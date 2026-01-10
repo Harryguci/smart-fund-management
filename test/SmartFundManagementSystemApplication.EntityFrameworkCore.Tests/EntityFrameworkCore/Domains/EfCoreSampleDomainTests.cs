@@ -1,0 +1,10 @@
+using SmartFundManagementSystemApplication.Samples;
+using Xunit;
+
+namespace SmartFundManagementSystemApplication.EntityFrameworkCore.Domains;
+
+[Collection(SmartFundManagementSystemApplicationTestConsts.CollectionDefinitionName)]
+public class EfCoreSampleDomainTests : SampleDomainTests<SmartFundManagementSystemApplicationEntityFrameworkCoreTestModule>
+{
+
+}

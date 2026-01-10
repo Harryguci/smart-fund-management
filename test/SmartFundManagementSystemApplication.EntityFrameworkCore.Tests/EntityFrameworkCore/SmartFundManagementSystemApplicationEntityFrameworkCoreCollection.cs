@@ -1,0 +1,9 @@
+﻿using Xunit;
+
+namespace SmartFundManagementSystemApplication.EntityFrameworkCore;
+
+[CollectionDefinition(SmartFundManagementSystemApplicationTestConsts.CollectionDefinitionName)]
+public class SmartFundManagementSystemApplicationEntityFrameworkCoreCollection : ICollectionFixture<SmartFundManagementSystemApplicationEntityFrameworkCoreFixture>
+{
+
+}

@@ -1,0 +1,23 @@
+<Solution>
+    <Configurations>
+        <Platform Name="Any CPU" />
+    </Configurations>
+    <Folder Name="/src/">
+        <Project Path="src/SmartFundManagementSystemApplication.Domain/SmartFundManagementSystemApplication.Domain.csproj" />
+        <Project Path="src/SmartFundManagementSystemApplication.Application/SmartFundManagementSystemApplication.Application.csproj" />
+        <Project Path="src/SmartFundManagementSystemApplication.EntityFrameworkCore/SmartFundManagementSystemApplication.EntityFrameworkCore.csproj" />
+        <Project Path="src/SmartFundManagementSystemApplication.Domain.Shared/SmartFundManagementSystemApplication.Domain.Shared.csproj" />
+        <Project Path="src/SmartFundManagementSystemApplication.Application.Contracts/SmartFundManagementSystemApplication.Application.Contracts.csproj" />
+        <Project Path="src/SmartFundManagementSystemApplication.HttpApi/SmartFundManagementSystemApplication.HttpApi.csproj" />
+        <Project Path="src/SmartFundManagementSystemApplication.HttpApi.Client/SmartFundManagementSystemApplication.HttpApi.Client.csproj" />
+        <Project Path="src/SmartFundManagementSystemApplication.DbMigrator/SmartFundManagementSystemApplication.DbMigrator.csproj" />
+        <Project Path="src/SmartFundManagementSystemApplication.HttpApi.Host/SmartFundManagementSystemApplication.HttpApi.Host.csproj" />
+    </Folder>
+    <Folder Name="/test/">
+        <Project Path="test/SmartFundManagementSystemApplication.Application.Tests/SmartFundManagementSystemApplication.Application.Tests.csproj" />
+        <Project Path="test/SmartFundManagementSystemApplication.EntityFrameworkCore.Tests/SmartFundManagementSystemApplication.EntityFrameworkCore.Tests.csproj" />
+        <Project Path="test/SmartFundManagementSystemApplication.TestBase/SmartFundManagementSystemApplication.TestBase.csproj" />
+        <Project Path="test/SmartFundManagementSystemApplication.Domain.Tests/SmartFundManagementSystemApplication.Domain.Tests.csproj" />
+        <Project Path="test/SmartFundManagementSystemApplication.HttpApi.Client.ConsoleTestApp/SmartFundManagementSystemApplication.HttpApi.Client.ConsoleTestApp.csproj" />
+    </Folder>
+</Solution>
