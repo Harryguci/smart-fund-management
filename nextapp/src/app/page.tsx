@@ -44,17 +44,6 @@ export default function Home() {
             </Link>
           </div>
         )}
-
-        <div className="mt-12 p-6 bg-gray-50 rounded-lg max-w-2xl">
-          <h2 className="text-lg font-semibold mb-3">Features</h2>
-          <ul className="text-left space-y-2 text-gray-600">
-            <li>✓ Identity & Access Management</li>
-            <li>✓ Multi-Tenant Support</li>
-            <li>✓ Role-Based Access Control</li>
-            <li>✓ Settings Management</li>
-            <li>✓ OAuth 2.0 / OpenID Connect Authentication</li>
-          </ul>
-        </div>
       </div>
     </MainLayout>
   );

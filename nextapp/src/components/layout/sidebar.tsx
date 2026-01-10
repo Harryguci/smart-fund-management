@@ -77,10 +77,11 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        "fixed left-0 top-0 z-40 h-screen transition-all duration-300 border-r shadow-sm",
-        "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800",
+        "fixed left-0 top-0 z-40 h-screen transition-all duration-300 border-r shadow-lg",
+        "border-gray-200 dark:border-gray-800",
         collapsed ? "w-20" : "w-72"
       )}
+      style={{ backgroundColor: "var(--sidebar-bg)" }}
     >
       <div className="flex h-full flex-col">
         {/* Logo Section */}
@@ -143,7 +144,9 @@ export function Sidebar() {
                         )}
                       />
                       {!collapsed && (
-                        <span className="font-medium text-sm">{item.label}</span>
+                        <span className="font-medium text-sm">
+                          {item.label}
+                        </span>
                       )}
                       {isActive && !collapsed && (
                         <div className="absolute right-2 w-1.5 h-1.5 rounded-full bg-white" />
@@ -158,30 +161,6 @@ export function Sidebar() {
 
         {/* Theme Toggle & User Section */}
         <div className="border-t border-gray-200 dark:border-gray-800 p-4 space-y-3">
-          {/* Theme Toggle */}
-          <Button
-            variant="outline"
-            size={collapsed ? "icon" : "sm"}
-            onClick={toggleTheme}
-            className={cn(
-              "transition-colors border-gray-300 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300",
-              collapsed ? "w-full" : "w-full justify-start gap-3"
-            )}
-            title={collapsed ? (theme === "light" ? "Dark Mode" : "Light Mode") : undefined}
-          >
-            {theme === "light" ? (
-              <>
-                <Moon className="h-4 w-4" />
-                {!collapsed && <span>Dark Mode</span>}
-              </>
-            ) : (
-              <>
-                <Sun className="h-4 w-4" />
-                {!collapsed && <span>Light Mode</span>}
-              </>
-            )}
-          </Button>
-
           {/* User Profile */}
           <div
             className={cn(
@@ -206,20 +185,52 @@ export function Sidebar() {
             )}
           </div>
 
-          {/* Sign Out Button */}
-          <Button
-            variant="outline"
-            size={collapsed ? "icon" : "sm"}
-            onClick={() => signOut({ callbackUrl: "/" })}
-            className={cn(
-              "transition-colors border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950",
-              collapsed ? "w-full" : "w-full justify-start gap-3"
-            )}
-            title={collapsed ? "Sign Out" : undefined}
-          >
-            <LogOut className="h-4 w-4" />
-            {!collapsed && <span>Sign Out</span>}
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size={collapsed ? "icon" : "sm"}
+              onClick={toggleTheme}
+              className={cn(
+                "transition-colors border-gray-300 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300",
+                collapsed
+                  ? "w-max-content"
+                  : "w-max-content justify-start gap-3"
+              )}
+              title={
+                collapsed
+                  ? theme === "light"
+                    ? "Dark Mode"
+                    : "Light Mode"
+                  : undefined
+              }
+            >
+              {theme === "light" ? (
+                <>
+                  <Moon className="h-4 w-4" />
+                  {/* {!collapsed && <span>Dark Mode</span>} */}
+                </>
+              ) : (
+                <>
+                  <Sun className="h-4 w-4" />
+                  {/* {!collapsed && <span>Light Mode</span>} */}
+                </>
+              )}
+            </Button>
+            {/* Sign Out Button */}
+            <Button
+              variant="outline"
+              size={collapsed ? "icon" : "sm"}
+              onClick={() => signOut({ callbackUrl: "/" })}
+              className={cn(
+                "transition-colors border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950",
+                collapsed ? "w-full" : "w-full justify-start gap-3"
+              )}
+              title={collapsed ? "Sign Out" : undefined}
+            >
+              <LogOut className="h-4 w-4" />
+              {!collapsed && <span>Sign Out</span>}
+            </Button>
+          </div>
 
           {/* Collapse Toggle */}
           <Button

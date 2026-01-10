@@ -44,6 +44,15 @@ body {
   color: #fafafa;
 }
 
+/* Sidebar Background */
+:root {
+  --sidebar-bg: rgb(255 255 255);
+}
+
+.dark {
+  --sidebar-bg: rgb(17 24 39);
+}
+
 /* Custom Scrollbar Styles */
 .scrollbar-thin::-webkit-scrollbar {
   width: 6px;
