@@ -1,0 +1,23 @@
+<Solution>
+    <Configurations>
+        <Platform Name="Any CPU" />
+    </Configurations>
+    <Folder Name="/src/">
+        <Project Path="src/IdentityService.Domain/IdentityService.Domain.csproj" />
+        <Project Path="src/IdentityService.Application/IdentityService.Application.csproj" />
+        <Project Path="src/IdentityService.EntityFrameworkCore/IdentityService.EntityFrameworkCore.csproj" />
+        <Project Path="src/IdentityService.Domain.Shared/IdentityService.Domain.Shared.csproj" />
+        <Project Path="src/IdentityService.Application.Contracts/IdentityService.Application.Contracts.csproj" />
+        <Project Path="src/IdentityService.HttpApi/IdentityService.HttpApi.csproj" />
+        <Project Path="src/IdentityService.HttpApi.Client/IdentityService.HttpApi.Client.csproj" />
+        <Project Path="src/IdentityService.DbMigrator/IdentityService.DbMigrator.csproj" />
+        <Project Path="src/IdentityService.HttpApi.Host/IdentityService.HttpApi.Host.csproj" />
+    </Folder>
+    <Folder Name="/test/">
+        <Project Path="test/IdentityService.Application.Tests/IdentityService.Application.Tests.csproj" />
+        <Project Path="test/IdentityService.EntityFrameworkCore.Tests/IdentityService.EntityFrameworkCore.Tests.csproj" />
+        <Project Path="test/IdentityService.TestBase/IdentityService.TestBase.csproj" />
+        <Project Path="test/IdentityService.Domain.Tests/IdentityService.Domain.Tests.csproj" />
+        <Project Path="test/IdentityService.HttpApi.Client.ConsoleTestApp/IdentityService.HttpApi.Client.ConsoleTestApp.csproj" />
+    </Folder>
+</Solution>

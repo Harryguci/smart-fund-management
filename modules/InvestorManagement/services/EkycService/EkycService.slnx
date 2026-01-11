@@ -1,0 +1,23 @@
+<Solution>
+    <Configurations>
+        <Platform Name="Any CPU" />
+    </Configurations>
+    <Folder Name="/src/">
+        <Project Path="src/EkycService.Domain/EkycService.Domain.csproj" />
+        <Project Path="src/EkycService.Application/EkycService.Application.csproj" />
+        <Project Path="src/EkycService.EntityFrameworkCore/EkycService.EntityFrameworkCore.csproj" />
+        <Project Path="src/EkycService.Domain.Shared/EkycService.Domain.Shared.csproj" />
+        <Project Path="src/EkycService.Application.Contracts/EkycService.Application.Contracts.csproj" />
+        <Project Path="src/EkycService.HttpApi/EkycService.HttpApi.csproj" />
+        <Project Path="src/EkycService.HttpApi.Client/EkycService.HttpApi.Client.csproj" />
+        <Project Path="src/EkycService.DbMigrator/EkycService.DbMigrator.csproj" />
+        <Project Path="src/EkycService.HttpApi.Host/EkycService.HttpApi.Host.csproj" />
+    </Folder>
+    <Folder Name="/test/">
+        <Project Path="test/EkycService.Application.Tests/EkycService.Application.Tests.csproj" />
+        <Project Path="test/EkycService.EntityFrameworkCore.Tests/EkycService.EntityFrameworkCore.Tests.csproj" />
+        <Project Path="test/EkycService.TestBase/EkycService.TestBase.csproj" />
+        <Project Path="test/EkycService.Domain.Tests/EkycService.Domain.Tests.csproj" />
+        <Project Path="test/EkycService.HttpApi.Client.ConsoleTestApp/EkycService.HttpApi.Client.ConsoleTestApp.csproj" />
+    </Folder>
+</Solution>
