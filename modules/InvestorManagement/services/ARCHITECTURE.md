@@ -1,32 +1,38 @@
 # Investor Management Module - Service Architecture
 
 ## Overview
+
 The Investor Management Module is designed using a hybrid microservices architecture, following the guidance from the tech stack document. Services are split between ABP Framework (for business logic with governance requirements) and ASP.NET Core Minimal API (for high-performance operations).
 
 ## Service Inventory
 
 ### ABP Framework Services (Business & Governance)
+
 These services handle user-facing operations with strong requirements for audit, compliance, and workflow management.
 
 1. **Identity & Access Service**
+
    - Authentication and authorization
    - User management
    - JWT token handling
    - 2FA support
 
 2. **Investor Profile Service**
+
    - Investor data management
    - Bank account management
    - Profile lifecycle
    - Multi-tenancy support
 
 3. **eKYC Service**
+
    - Document verification
    - OCR and face matching
    - Integration with VNeID
    - Manual review workflow
 
 4. **Compliance & AML Service**
+
    - AML screening
    - PEP checks
    - Sanctions screening
@@ -39,15 +45,18 @@ These services handle user-facing operations with strong requirements for audit,
    - Data retention
 
 ### Minimal API Services (High Performance)
+
 These services handle compute-intensive and high-throughput operations with low latency requirements.
 
 6. **Fund Balance Service**
+
    - Real-time balance queries
    - NAV calculations
    - Transaction history
    - Portfolio valuation
 
 7. **Payment Integration Service**
+
    - Deposit/withdrawal processing
    - Bank integration
    - Saga orchestration
@@ -105,17 +114,21 @@ These services handle compute-intensive and high-throughput operations with low 
 ## Communication Patterns
 
 ### Synchronous Communication
+
 - **REST API**: External clients → API Gateway → Services
 - **gRPC**: Internal service-to-service communication
 
 ### Asynchronous Communication
+
 - **RabbitMQ**: Event-driven communication
 - **Domain Events**: Cross-service notifications
 
 ## Data Management
 
 ### Database per Service
+
 Each service maintains its own PostgreSQL database:
+
 - `sfms_identity`
 - `sfms_investor_profile`
 - `sfms_ekyc`
@@ -126,6 +139,7 @@ Each service maintains its own PostgreSQL database:
 - `sfms_audit`
 
 ### Shared Data Access
+
 - No direct database access between services
 - All data sharing via APIs or events
 - CQRS pattern for read/write separation
@@ -133,6 +147,7 @@ Each service maintains its own PostgreSQL database:
 ## Key Workflows
 
 ### 1. Investor Registration & Activation
+
 ```
 Investor → Identity Service (Register)
          ↓
@@ -148,6 +163,7 @@ Notification Service (Welcome Email)
 ```
 
 ### 2. Fund Transaction Flow
+
 ```
 Investor → Payment Service (Initiate Deposit)
          ↓
@@ -161,6 +177,7 @@ Notification Service (Confirmation)
 ```
 
 ### 3. Compliance Check Flow
+
 ```
 Event (New Investor/Transaction) → Compliance Service
                                     ↓
@@ -176,7 +193,8 @@ Event (New Investor/Transaction) → Compliance Service
 ## Technology Stack Summary
 
 ### ABP Services
-- ABP Framework 8.x
+
+- ABP Framework 10.x
 - Entity Framework Core
 - PostgreSQL
 - Built-in features:
@@ -186,7 +204,8 @@ Event (New Investor/Transaction) → Compliance Service
   - Domain-Driven Design support
 
 ### Minimal API Services
-- ASP.NET Core 8.0
+
+- ASP.NET Core 10.0
 - Dapper (micro-ORM)
 - PostgreSQL
 - Redis (caching)
@@ -194,6 +213,7 @@ Event (New Investor/Transaction) → Compliance Service
 - Performance-optimized
 
 ### Cross-Cutting
+
 - **API Gateway**: YARP
 - **Event Bus**: RabbitMQ + MassTransit
 - **Caching**: Redis
@@ -203,12 +223,14 @@ Event (New Investor/Transaction) → Compliance Service
 ## Security
 
 ### Authentication & Authorization
+
 - JWT tokens issued by Identity Service
 - Role-based access control (RBAC)
 - Permission-based authorization
 - API Gateway validates all requests
 
 ### Data Protection
+
 - Encryption at rest
 - TLS for all communications
 - Sensitive data masking in logs
@@ -217,16 +239,19 @@ Event (New Investor/Transaction) → Compliance Service
 ## Scalability Strategy
 
 ### Horizontal Scaling
+
 - All services are stateless
 - Load balancing via Kubernetes
 - Database connection pooling
 
 ### Caching Strategy
+
 - Redis for NAV data (Fund Balance)
 - Redis for rate limiting (Notification, Payment)
 - Redis for idempotency keys (Payment)
 
 ### Performance Optimization
+
 - Dapper for high-performance queries
 - gRPC for inter-service communication
 - Async/await patterns throughout
@@ -235,7 +260,9 @@ Event (New Investor/Transaction) → Compliance Service
 ## Deployment
 
 ### Container Strategy
+
 Each service runs in its own container:
+
 ```
 sfms/identity-service:latest
 sfms/investor-profile-service:latest
@@ -248,12 +275,15 @@ sfms/audit-service:latest
 ```
 
 ### Environment Configuration
+
 - Development
 - Staging
 - Production
 
 ### Health Checks
+
 All services expose:
+
 - `/health` - Basic health check
 - `/health/ready` - Readiness probe
 - `/health/live` - Liveness probe
@@ -261,15 +291,18 @@ All services expose:
 ## Monitoring & Observability
 
 ### Metrics
+
 - Request/response times
 - Error rates
 - Resource utilization
 
 ### Tracing
+
 - Distributed tracing with OpenTelemetry
 - Correlation IDs across services
 
 ### Logging
+
 - Structured logging (JSON)
 - Centralized log aggregation
 - Log levels: Debug, Info, Warning, Error, Critical
@@ -277,16 +310,19 @@ All services expose:
 ## Development Guidelines
 
 ### Service Independence
+
 - Each service can be developed independently
 - Separate Git repositories or mono-repo structure
 - Independent deployment pipelines
 
 ### API Contracts
+
 - gRPC proto files for internal APIs
 - OpenAPI/Swagger for REST APIs
 - Versioning strategy (v1, v2)
 
 ### Testing Strategy
+
 - Unit tests (business logic)
 - Integration tests (database, external APIs)
 - Contract tests (service interactions)
@@ -305,6 +341,7 @@ All services expose:
 9. Documentation
 
 ## References
+
 - [Tech Stack Documentation](../docs/technical/tech_stack.md)
 - [BFD Documentation](../docs/technical/QLNDT- BFD.txt)
 - [Microservices Mapping](../docs/technical/QLNDT - microservices.txt)

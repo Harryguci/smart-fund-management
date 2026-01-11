@@ -36,18 +36,21 @@ services/
 ## Prerequisites
 
 ### For ABP Framework Services
-- .NET 8.0 SDK or later
+
+- .NET 10.0 SDK or later
 - PostgreSQL 14+
 - ABP CLI (`dotnet tool install -g Volo.Abp.Cli`)
 - Visual Studio 2022 or JetBrains Rider
 
 ### For Minimal API Services
-- .NET 8.0 SDK or later
+
+- .NET 10.0 SDK or later
 - PostgreSQL 14+
 - Redis (for caching)
 - Visual Studio 2022 or JetBrains Rider
 
 ### Infrastructure
+
 - Docker & Docker Compose (recommended for local development)
 - RabbitMQ (for event bus)
 - PostgreSQL (one database per service)
@@ -59,7 +62,7 @@ services/
 Create a `docker-compose.yml` file for local development:
 
 ```yaml
-version: '3.8'
+version: "3.8"
 
 services:
   postgres:
@@ -91,6 +94,7 @@ volumes:
 ```
 
 Start infrastructure:
+
 ```bash
 docker-compose up -d
 ```
@@ -220,6 +224,7 @@ Or use a solution-level run configuration in your IDE.
 ### 2. Database Migrations
 
 For ABP services:
+
 ```bash
 dotnet ef migrations add InitialCreate
 dotnet ef database update
@@ -230,6 +235,7 @@ For Minimal API services, use migration scripts or tools like FluentMigrator.
 ### 3. Testing
 
 Each service should have:
+
 - Unit tests for business logic
 - Integration tests for database operations
 - Contract tests for API contracts
@@ -242,11 +248,13 @@ dotnet test
 ### 4. API Documentation
 
 ABP services automatically generate Swagger UI at:
+
 ```
 https://localhost:[port]/swagger
 ```
 
 For Minimal API services, add Swashbuckle:
+
 ```bash
 dotnet add package Swashbuckle.AspNetCore
 ```
@@ -256,6 +264,7 @@ dotnet add package Swashbuckle.AspNetCore
 ### Event Publishing (RabbitMQ)
 
 In ABP services:
+
 ```csharp
 await _distributedEventBus.PublishAsync(new InvestorCreatedEto
 {
@@ -265,6 +274,7 @@ await _distributedEventBus.PublishAsync(new InvestorCreatedEto
 ```
 
 In Minimal API services:
+
 ```csharp
 await _publishEndpoint.Publish(new InvestorCreatedEvent
 {
@@ -299,6 +309,7 @@ await _cache.SetStringAsync($"nav:{fundId}",
 ### Health Checks
 
 All services expose health check endpoints:
+
 - `GET /health` - Overall health
 - `GET /health/ready` - Readiness probe
 - `GET /health/live` - Liveness probe
@@ -306,6 +317,7 @@ All services expose health check endpoints:
 ### Logs
 
 Structured logging with Serilog:
+
 ```json
 {
   "Serilog": {
@@ -318,7 +330,10 @@ Structured logging with Serilog:
     },
     "WriteTo": [
       { "Name": "Console" },
-      { "Name": "File", "Args": { "path": "logs/log-.txt", "rollingInterval": "Day" } }
+      {
+        "Name": "File",
+        "Args": { "path": "logs/log-.txt", "rollingInterval": "Day" }
+      }
     ]
   }
 }
@@ -336,6 +351,7 @@ Structured logging with Serilog:
 ### Debug Mode
 
 Run services with detailed logging:
+
 ```bash
 ASPNETCORE_ENVIRONMENT=Development dotnet run
 ```
@@ -343,6 +359,7 @@ ASPNETCORE_ENVIRONMENT=Development dotnet run
 ### Database Issues
 
 Check connections:
+
 ```bash
 psql -h localhost -U sfms -d sfms_identity
 ```
@@ -365,6 +382,7 @@ psql -h localhost -U sfms -d sfms_identity
 ## Support
 
 For questions or issues:
+
 1. Check service-specific README files
 2. Review architecture documentation
 3. Consult technical design documents in `../docs/technical/`

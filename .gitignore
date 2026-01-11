@@ -278,3 +278,4 @@ angular/yarn.lock
 # env
 .env
 .env.*
+modules/InvestorManagement/services/IdentityService/src/IdentityService.DbMigrator/Logs/*

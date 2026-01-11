@@ -5888,3 +5888,5 @@
 2026-01-11 22:41:04.340 +07:00 [DBG] Disposed channel pool with no channels in the pool.
 2026-01-11 22:41:04.368 +07:00 [DBG] Stopped background worker: Volo.Abp.BackgroundJobs.BackgroundJobWorker
 2026-01-11 22:41:04.368 +07:00 [DBG] Stopped background worker: Volo.Abp.OpenIddict.Tokens.TokenCleanupBackgroundWorker
+2026-01-12 00:23:35.040 +07:00 [INF] Starting IdentityService.HttpApi.Host.
+2026-01-12 00:23:35.790 +07:00 [FTL] Host terminated unexpectedly!
