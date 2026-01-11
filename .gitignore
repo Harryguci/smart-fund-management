@@ -274,3 +274,7 @@ tempkey.rsa
 tempkey.jwk
 angular/bun.lock
 angular/yarn.lock
+
+# env
+.env
+.env.*

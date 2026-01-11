@@ -1,0 +1,119 @@
+# ============================================================================
+# Prometheus Configuration for SFMS
+# ============================================================================
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'sfms-local'
+    environment: 'development'
+
+# Alertmanager configuration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
+
+# Load rules once and periodically evaluate them
+rule_files: []
+
+# Scrape configurations
+scrape_configs:
+  # Prometheus itself
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Identity Service
+  - job_name: 'identity-service'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['host.docker.internal:5001']
+        labels:
+          service: 'identity'
+          framework: 'abp'
+
+  # Investor Profile Service
+  - job_name: 'investor-profile-service'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['host.docker.internal:5002']
+        labels:
+          service: 'investor-profile'
+          framework: 'abp'
+
+  # eKYC Service
+  - job_name: 'ekyc-service'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['host.docker.internal:5003']
+        labels:
+          service: 'ekyc'
+          framework: 'abp'
+
+  # Compliance Service
+  - job_name: 'compliance-service'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['host.docker.internal:5004']
+        labels:
+          service: 'compliance'
+          framework: 'abp'
+
+  # Audit Service
+  - job_name: 'audit-service'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['host.docker.internal:5005']
+        labels:
+          service: 'audit'
+          framework: 'abp'
+
+  # Fund Balance Service
+  - job_name: 'fund-balance-service'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['host.docker.internal:5006']
+        labels:
+          service: 'fund-balance'
+          framework: 'minimal-api'
+
+  # Payment Service
+  - job_name: 'payment-service'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['host.docker.internal:5007']
+        labels:
+          service: 'payment'
+          framework: 'minimal-api'
+
+  # Notification Service
+  - job_name: 'notification-service'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['host.docker.internal:5008']
+        labels:
+          service: 'notification'
+          framework: 'minimal-api'
+
+  # PostgreSQL Exporter
+  - job_name: 'postgres'
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+        labels:
+          database: 'postgresql'
+
+  # Redis Exporter
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis-exporter:9121']
+        labels:
+          cache: 'redis'
+
+  # RabbitMQ
+  - job_name: 'rabbitmq'
+    static_configs:
+      - targets: ['sfms-rabbitmq:15692']
+        labels:
+          message_broker: 'rabbitmq'

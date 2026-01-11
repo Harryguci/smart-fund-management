@@ -1,0 +1,9 @@
+﻿using Xunit;
+
+namespace InvestorProfileService.EntityFrameworkCore;
+
+[CollectionDefinition(InvestorProfileServiceTestConsts.CollectionDefinitionName)]
+public class InvestorProfileServiceEntityFrameworkCoreCollection : ICollectionFixture<InvestorProfileServiceEntityFrameworkCoreFixture>
+{
+
+}

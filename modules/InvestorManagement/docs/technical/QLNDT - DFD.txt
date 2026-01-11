@@ -1,0 +1,114 @@
+# Sơ đồ DFD
+
+**Sơ đồ ngữ cảnh DFD (Context Diagram – Level 0)** của Module Quản Lý Nhà Đầu Tư như sau.
+
+## 1. Xác định phạm vi Sơ đồ ngữ cảnh
+
+👉 **Nguyên tắc Context DFD**
+
+* Chỉ có **1 tiến trình trung tâm** (Process 0)
+* Không vẽ Data Store
+* Chỉ thể hiện **tác nhân bên ngoài (External Entities)** và **luồng dữ liệu chính**
+
+### Tiến trình trung tâm
+
+* **P0: Module Quản Lý Nhà Đầu Tư (Investor Management Module – SFMS)**
+
+---
+
+## 2. Các tác nhân bên ngoài (External Entities)
+
+Từ mô tả nghiệp vụ, ta có các tác nhân chính:
+
+1. **Nhà đầu tư (Investor)**
+
+   * Đăng ký, eKYC
+   * Xem / cập nhật thông tin
+   * Xem số dư chứng chỉ quỹ, báo cáo
+
+2. **Quản trị hệ thống (Admin / Compliance Officer)**
+
+   * Duyệt / giám sát eKYC
+   * Khóa/mở tài khoản
+   * Kiểm tra tuân thủ AML/KYC
+
+3. **Dịch vụ eKYC bên thứ ba**
+
+   * VNeID / AI Face Recognition / OCR
+   * Trả kết quả xác thực danh tính
+
+4. **Hệ thống Ngân hàng / Thanh toán**
+
+   * Xác thực tài khoản ngân hàng
+   * Nạp / rút tiền
+
+5. **Hệ thống Thị trường Chứng khoán**
+
+   * Giá quỹ, NAV, dữ liệu thị trường
+
+6. **Module AI / Analytics (SFMS AI Intelligence)**
+
+   * Nhận dữ liệu hành vi (ẩn danh)
+   * Trả về gợi ý / phân tích (gián tiếp)
+
+---
+
+## 3. Các luồng dữ liệu chính
+
+| From → To             | Luồng dữ liệu                                   |
+| --------------------- | ----------------------------------------------- |
+| Investor → SFMS       | Thông tin đăng ký, hồ sơ eKYC, yêu cầu truy vấn |
+| SFMS → Investor       | Trạng thái eKYC, thông tin tài khoản, số dư quỹ |
+| SFMS → eKYC Service   | Ảnh giấy tờ, selfie                             |
+| eKYC Service → SFMS   | Kết quả xác thực                                |
+| Admin → SFMS          | Yêu cầu quản trị, phê duyệt                     |
+| SFMS → Admin          | Báo cáo, log, trạng thái nhà đầu tư             |
+| SFMS → Banking System | Yêu cầu xác thực / giao dịch                    |
+| Banking System → SFMS | Kết quả giao dịch                               |
+| Market Data → SFMS    | NAV, giá quỹ                                    |
+| SFMS → AI Module      | Dữ liệu hành vi (anonymized)                    |
+
+---
+
+## 4. Sơ đồ ngữ cảnh DFD – Mermaid
+
+Bạn có thể dùng trực tiếp đoạn sau để render:
+
+```mermaid
+flowchart LR
+    Investor[Nhà đầu tư]
+    Admin[Quản trị hệ thống]
+    eKYC[eKYC / VNeID / AI Verify]
+    Bank[Hệ thống Ngân hàng]
+    Market[Hệ thống Thị trường<br/>Chứng khoán]
+    AI[AI Intelligence Module]
+
+    P0((P0: Module<br/>Quản Lý Nhà Đầu Tư<br/>(SFMS)))
+
+    Investor -->|Đăng ký, eKYC,<br/>Yêu cầu tra cứu| P0
+    P0 -->|Thông tin tài khoản,<br/>Số dư, Trạng thái| Investor
+
+    P0 -->|Hồ sơ định danh,<br/>Ảnh, Selfie| eKYC
+    eKYC -->|Kết quả xác thực| P0
+
+    Admin -->|Phê duyệt, quản lý| P0
+    P0 -->|Báo cáo, log,<br/>trạng thái| Admin
+
+    P0 -->|Yêu cầu nạp/rút,<br/>xác thực TK| Bank
+    Bank -->|Kết quả giao dịch| P0
+
+    Market -->|Giá quỹ, NAV| P0
+
+    P0 -->|Dữ liệu hành vi<br/>(ẩn danh)| AI
+```
+
+---
+
+## 5. Ý nghĩa khi dùng trong tài liệu thiết kế
+
+* Phù hợp cho **SRS / SA / luận văn / hồ sơ thầu**
+* Giúp stakeholder **hiểu nhanh ranh giới module**
+* Là cơ sở để:
+
+  * Phân rã sang **DFD Level 1**
+  * Mapping sang **Microservice / API Design**

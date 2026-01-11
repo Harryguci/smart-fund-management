@@ -1,0 +1,8 @@
+﻿using InvestorProfileService.EntityFrameworkCore;
+
+namespace InvestorProfileService;
+
+public class InvestorProfileServiceWebCollection : InvestorProfileServiceEntityFrameworkCoreCollectionFixtureBase
+{
+
+}

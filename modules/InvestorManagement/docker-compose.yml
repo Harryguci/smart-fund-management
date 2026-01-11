@@ -1,0 +1,201 @@
+version: '3.8'
+
+name: sfms-investor-management
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:14-alpine
+    container_name: sfms-postgres
+    environment:
+      POSTGRES_USER: sfms
+      POSTGRES_PASSWORD: changeme_postgres
+      POSTGRES_DB: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/scripts/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sfms"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - sfms-network
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: sfms-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --requirepass changeme_redis
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - sfms-network
+
+  # RabbitMQ Message Broker
+  rabbitmq:
+    image: rabbitmq:3.12-management-alpine
+    container_name: sfms-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: sfms
+      RABBITMQ_DEFAULT_PASS: changeme_rabbit
+      RABBITMQ_DEFAULT_VHOST: sfms
+    ports:
+      - "5672:5672"   # AMQP port
+      - "15672:15672" # Management UI
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+      - ./infrastructure/config/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+    networks:
+      - sfms-network
+
+  # pgAdmin - PostgreSQL Management Tool (Optional)
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: sfms-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@sfms.local
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      - postgres
+    networks:
+      - sfms-network
+    profiles:
+      - tools
+
+  # Redis Commander - Redis Management Tool (Optional)
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: sfms-redis-commander
+    environment:
+      REDIS_HOSTS: local:sfms-redis:6379:0:changeme_redis
+    ports:
+      - "8081:8081"
+    depends_on:
+      - redis
+    networks:
+      - sfms-network
+    profiles:
+      - tools
+
+  # Seq - Structured Logging (Optional)
+  seq:
+    image: datalust/seq:latest
+    container_name: sfms-seq
+    environment:
+      ACCEPT_EULA: Y
+    ports:
+      - "5341:80"
+      - "5342:5341"
+    volumes:
+      - seq_data:/data
+    networks:
+      - sfms-network
+    profiles:
+      - observability
+
+  # Jaeger - Distributed Tracing (Optional)
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    container_name: sfms-jaeger
+    environment:
+      COLLECTOR_ZIPKIN_HOST_PORT: :9411
+      COLLECTOR_OTLP_ENABLED: true
+    ports:
+      - "5775:5775/udp"
+      - "6831:6831/udp"
+      - "6832:6832/udp"
+      - "5778:5778"
+      - "16686:16686" # Jaeger UI
+      - "14250:14250"
+      - "14268:14268"
+      - "14269:14269"
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+      - "9411:9411"
+    networks:
+      - sfms-network
+    profiles:
+      - observability
+
+  # Prometheus - Metrics Collection (Optional)
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: sfms-prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infrastructure/config/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    networks:
+      - sfms-network
+    profiles:
+      - observability
+
+  # Grafana - Metrics Visualization (Optional)
+  grafana:
+    image: grafana/grafana:latest
+    container_name: sfms-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: false
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./infrastructure/config/grafana/dashboards:/etc/grafana/provisioning/dashboards
+      - ./infrastructure/config/grafana/datasources:/etc/grafana/provisioning/datasources
+    depends_on:
+      - prometheus
+    networks:
+      - sfms-network
+    profiles:
+      - observability
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  rabbitmq_data:
+    driver: local
+  pgadmin_data:
+    driver: local
+  seq_data:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+
+networks:
+  sfms-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16

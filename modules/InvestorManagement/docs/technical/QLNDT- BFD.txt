@@ -1,0 +1,171 @@
+# Sơ đồ BFD 
+
+BFD – Business Flow Diagram, tập trung vào luồng nghiệp vụ end-to-end của Module Quản Lý Nhà Đầu Tư trong SFMS.
+
+## 1. Hiểu đúng về BFD trong ngữ cảnh này
+
+**BFD (Business Flow Diagram)** dùng để:
+
+* Mô tả **trình tự nghiệp vụ**
+* Trả lời câu hỏi: *Ai làm gì – theo thứ tự nào – có điều kiện rẽ nhánh ra sao*
+* Không quan tâm chi tiết kỹ thuật (DB, API, class)
+
+👉 Khác với DFD:
+
+* DFD = *Dữ liệu chảy*
+* BFD = *Nghiệp vụ chạy*
+
+---
+
+## 2. Xác định các Swimlane (Actor / Role)
+
+Từ mô tả module, BFD có các lane chính:
+
+1. **Nhà đầu tư (Investor)**
+2. **SFMS – Investor Management Module**
+3. **Dịch vụ eKYC**
+4. **Quản trị / Compliance**
+5. **Hệ thống Ngân hàng**
+6. **Hệ thống Thị trường**
+
+---
+
+## 3. Phân rã nghiệp vụ chính cho BFD
+
+### Các flow nghiệp vụ cốt lõi
+
+1. Đăng ký tài khoản
+2. Thực hiện eKYC
+3. Phê duyệt & kích hoạt
+4. Quản lý tài khoản
+5. Truy vấn số dư & NAV
+6. Nạp / rút tiền
+
+---
+
+## 4. BFD – Mermaid (Swimlane style)
+
+> Mermaid không hỗ trợ swimlane “chuẩn UML”, nhưng có thể mô phỏng bằng `subgraph`
+
+```mermaid
+flowchart TB
+
+%% ========== LANES ==========
+subgraph Investor["Nhà đầu tư"]
+    I1[Nhập thông tin đăng ký]
+    I2[Tải giấy tờ<br/>CMND/CCCD + Selfie]
+    I3[Theo dõi trạng thái]
+    I4[Đăng nhập & xem số dư]
+    I5[Yêu cầu nạp / rút tiền]
+end
+
+subgraph SFMS["SFMS - Module Quản Lý Nhà Đầu Tư"]
+    S1[Tiếp nhận đăng ký]
+    S2[Validate dữ liệu]
+    S3[Gửi hồ sơ eKYC]
+    S4[Nhận kết quả eKYC]
+    S5{eKYC hợp lệ?}
+    S6[Kích hoạt tài khoản]
+    S7[Từ chối / yêu cầu bổ sung]
+    S8[Truy vấn số dư quỹ]
+    S9[Tính NAV]
+    S10[Xử lý giao dịch tiền]
+end
+
+subgraph EKYC["Dịch vụ eKYC"]
+    E1[OCR giấy tờ]
+    E2[So khớp khuôn mặt]
+    E3[Kiểm tra blacklist / AML]
+end
+
+subgraph Admin["Quản trị / Compliance"]
+    A1[Giám sát & kiểm tra]
+    A2[Phê duyệt thủ công]
+end
+
+subgraph Bank["Hệ thống Ngân hàng"]
+    B1[Xác thực tài khoản]
+    B2[Xử lý nạp / rút]
+end
+
+subgraph Market["Hệ thống Thị trường"]
+    M1[Cung cấp giá quỹ / NAV]
+end
+
+%% ========== FLOWS ==========
+I1 --> S1
+S1 --> S2
+S2 --> I2
+I2 --> S3
+
+S3 --> E1
+E1 --> E2
+E2 --> E3
+E3 --> S4
+
+S4 --> S5
+S5 -- Có --> S6
+S5 -- Không --> S7
+
+S6 --> I3
+S7 --> I3
+
+S6 --> A1
+A1 --> A2
+
+I4 --> S8
+S8 --> M1
+M1 --> S9
+S9 --> I4
+
+I5 --> S10
+S10 --> B1
+B1 --> B2
+B2 --> S10
+S10 --> I5
+```
+
+---
+
+## 5. Diễn giải nghiệp vụ (để đưa vào tài liệu)
+
+### Luồng chuẩn (Happy Path)
+
+1. Nhà đầu tư đăng ký → tải giấy tờ
+2. Hệ thống gửi eKYC
+3. eKYC xác thực thành công
+4. Tài khoản được kích hoạt
+5. Nhà đầu tư truy vấn số dư & NAV
+6. Có thể nạp / rút tiền
+
+### Luồng ngoại lệ
+
+* eKYC thất bại → yêu cầu bổ sung
+* Giao dịch ngân hàng lỗi → rollback & thông báo
+* Compliance can thiệp thủ công
+
+---
+
+## 6. Giá trị của BFD trong SFMS
+
+BFD này giúp:
+
+* Product Owner xác nhận **đúng nghiệp vụ**
+* Dev mapping sang:
+
+  * API sequence
+  * Saga / Workflow (Camunda, Temporal)
+* Auditor / Compliance hiểu luồng KYC – AML
+
+---
+
+## 7. Bước tiếp theo nên làm
+
+Bạn có thể chọn 1 hướng sau, tôi sẽ làm tiếp ngay:
+
+1. 🔹 **BFD chi tiết riêng cho eKYC & AML**
+2. 🔹 **Mapping BFD → Microservices + API**
+3. 🔹 **Sequence Diagram (UML) cho Register + eKYC**
+4. 🔹 **DFD Level 1 tương ứng với BFD**
+
+👉 Bạn muốn đi tiếp theo hướng nào?

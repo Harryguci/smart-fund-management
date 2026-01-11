@@ -1,0 +1,24 @@
+<Solution>
+    <Configurations>
+        <Platform Name="Any CPU" />
+    </Configurations>
+    <Folder Name="/src/">
+        <Project Path="src/InvestorProfileService.Domain/InvestorProfileService.Domain.csproj" />
+        <Project Path="src/InvestorProfileService.Application/InvestorProfileService.Application.csproj" />
+        <Project Path="src/InvestorProfileService.EntityFrameworkCore/InvestorProfileService.EntityFrameworkCore.csproj" />
+        <Project Path="src/InvestorProfileService.Web/InvestorProfileService.Web.csproj" />
+        <Project Path="src/InvestorProfileService.Domain.Shared/InvestorProfileService.Domain.Shared.csproj" />
+        <Project Path="src/InvestorProfileService.Application.Contracts/InvestorProfileService.Application.Contracts.csproj" />
+        <Project Path="src/InvestorProfileService.HttpApi/InvestorProfileService.HttpApi.csproj" />
+        <Project Path="src/InvestorProfileService.HttpApi.Client/InvestorProfileService.HttpApi.Client.csproj" />
+        <Project Path="src/InvestorProfileService.DbMigrator/InvestorProfileService.DbMigrator.csproj" />
+    </Folder>
+    <Folder Name="/test/">
+        <Project Path="test/InvestorProfileService.Application.Tests/InvestorProfileService.Application.Tests.csproj" />
+        <Project Path="test/InvestorProfileService.Web.Tests/InvestorProfileService.Web.Tests.csproj" />
+        <Project Path="test/InvestorProfileService.EntityFrameworkCore.Tests/InvestorProfileService.EntityFrameworkCore.Tests.csproj" />
+        <Project Path="test/InvestorProfileService.TestBase/InvestorProfileService.TestBase.csproj" />
+        <Project Path="test/InvestorProfileService.Domain.Tests/InvestorProfileService.Domain.Tests.csproj" />
+        <Project Path="test/InvestorProfileService.HttpApi.Client.ConsoleTestApp/InvestorProfileService.HttpApi.Client.ConsoleTestApp.csproj" />
+    </Folder>
+</Solution>

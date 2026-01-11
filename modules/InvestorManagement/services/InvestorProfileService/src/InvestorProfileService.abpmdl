@@ -1,0 +1,113 @@
+{
+  "template": "app",
+  "imports": {
+    "Volo.Abp.LeptonXLiteTheme": {
+      "version": "5.0.1",
+      "isInstalled": true,
+      "creationTime": "01/11/2026 10:38:29 +00:00"
+    },
+    "Volo.Abp.Account": {
+      "version": "10.0.1",
+      "isInstalled": true,
+      "creationTime": "01/11/2026 10:38:29 +00:00"
+    },
+    "Volo.Abp.OpenIddict": {
+      "version": "10.0.1",
+      "isInstalled": true,
+      "creationTime": "01/11/2026 10:38:29 +00:00"
+    },
+    "Volo.Abp.Identity": {
+      "version": "10.0.1",
+      "isInstalled": true,
+      "creationTime": "01/11/2026 10:38:29 +00:00"
+    },
+    "Volo.Abp.TenantManagement": {
+      "version": "10.0.1",
+      "isInstalled": true,
+      "creationTime": "01/11/2026 10:38:29 +00:00"
+    },
+    "Volo.Abp.SettingManagement": {
+      "version": "10.0.1",
+      "isInstalled": true,
+      "creationTime": "01/11/2026 10:38:29 +00:00"
+    },
+    "Volo.Abp.PermissionManagement": {
+      "version": "10.0.1",
+      "isInstalled": true,
+      "creationTime": "01/11/2026 10:38:29 +00:00"
+    },
+    "Volo.Abp.FeatureManagement": {
+      "version": "10.0.1",
+      "isInstalled": true,
+      "creationTime": "01/11/2026 10:38:29 +00:00"
+    }
+  },
+  "folders": {
+    "items": {
+      "src": {},
+      "test": {}
+    }
+  },
+  "packages": {
+    "InvestorProfileService.Application": {
+      "path": "src/InvestorProfileService.Application/InvestorProfileService.Application.abppkg",
+      "folder": "src"
+    },
+    "InvestorProfileService.Application.Tests": {
+      "path": "test/InvestorProfileService.Application.Tests/InvestorProfileService.Application.Tests.abppkg",
+      "folder": "test"
+    },
+    "InvestorProfileService.Domain.Shared": {
+      "path": "src/InvestorProfileService.Domain.Shared/InvestorProfileService.Domain.Shared.abppkg",
+      "folder": "src"
+    },
+    "InvestorProfileService.Application.Contracts": {
+      "path": "src/InvestorProfileService.Application.Contracts/InvestorProfileService.Application.Contracts.abppkg",
+      "folder": "src"
+    },
+    "InvestorProfileService.HttpApi": {
+      "path": "src/InvestorProfileService.HttpApi/InvestorProfileService.HttpApi.abppkg",
+      "folder": "src"
+    },
+    "InvestorProfileService.HttpApi.Client": {
+      "path": "src/InvestorProfileService.HttpApi.Client/InvestorProfileService.HttpApi.Client.abppkg",
+      "folder": "src"
+    },
+    "InvestorProfileService.Web": {
+      "path": "src/InvestorProfileService.Web/InvestorProfileService.Web.abppkg",
+      "folder": "src"
+    },
+    "InvestorProfileService.Web.Tests": {
+      "path": "test/InvestorProfileService.Web.Tests/InvestorProfileService.Web.Tests.abppkg",
+      "folder": "test"
+    },
+    "InvestorProfileService.EntityFrameworkCore.Tests": {
+      "path": "test/InvestorProfileService.EntityFrameworkCore.Tests/InvestorProfileService.EntityFrameworkCore.Tests.abppkg",
+      "folder": "test"
+    },
+    "InvestorProfileService.EntityFrameworkCore": {
+      "path": "src/InvestorProfileService.EntityFrameworkCore/InvestorProfileService.EntityFrameworkCore.abppkg",
+      "folder": "src"
+    },
+    "InvestorProfileService.TestBase": {
+      "path": "test/InvestorProfileService.TestBase/InvestorProfileService.TestBase.abppkg",
+      "folder": "test"
+    },
+    "InvestorProfileService.Domain.Tests": {
+      "path": "test/InvestorProfileService.Domain.Tests/InvestorProfileService.Domain.Tests.abppkg",
+      "folder": "test"
+    },
+    "InvestorProfileService.HttpApi.Client.ConsoleTestApp": {
+      "path": "test/InvestorProfileService.HttpApi.Client.ConsoleTestApp/InvestorProfileService.HttpApi.Client.ConsoleTestApp.abppkg",
+      "folder": "test"
+    },
+    "InvestorProfileService.DbMigrator": {
+      "path": "src/InvestorProfileService.DbMigrator/InvestorProfileService.DbMigrator.abppkg",
+      "folder": "src"
+    },
+    "InvestorProfileService.Domain": {
+      "path": "src/InvestorProfileService.Domain/InvestorProfileService.Domain.abppkg",
+      "folder": "src"
+    }
+  }
+}

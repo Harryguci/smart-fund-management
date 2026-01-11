@@ -1,0 +1,221 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
+using Volo.Abp;
+using Volo.Abp.Application.Dtos;
+using Volo.Abp.Application.Services;
+using Volo.Abp.Domain.Repositories;
+
+namespace InvestorProfileService.Investors;
+
+[Authorize]
+public class InvestorAppService : ApplicationService, IInvestorAppService
+{
+    private readonly IInvestorRepository _investorRepository;
+    private readonly IRepository<BankAccount, Guid> _bankAccountRepository;
+
+    public InvestorAppService(
+        IInvestorRepository investorRepository,
+        IRepository<BankAccount, Guid> bankAccountRepository)
+    {
+        _investorRepository = investorRepository;
+        _bankAccountRepository = bankAccountRepository;
+    }
+
+    public virtual async Task<InvestorDto> GetAsync(Guid id)
+    {
+        var investor = await _investorRepository.GetAsync(id);
+        return ObjectMapper.Map<Investor, InvestorDto>(investor);
+    }
+
+    public virtual async Task<InvestorDto> GetByUserIdAsync(Guid userId)
+    {
+        var investor = await _investorRepository.FindByUserIdAsync(userId);
+        if (investor == null)
+        {
+            throw new BusinessException("InvestorProfileService:InvestorNotFound")
+                .WithData("UserId", userId);
+        }
+
+        return ObjectMapper.Map<Investor, InvestorDto>(investor);
+    }
+
+    public virtual async Task<PagedResultDto<InvestorDto>> GetListAsync(PagedAndSortedResultRequestDto input)
+    {
+        var totalCount = await _investorRepository.GetCountAsync();
+
+        var investors = await _investorRepository.GetPagedListAsync(
+            input.SkipCount,
+            input.MaxResultCount,
+            input.Sorting ?? nameof(Investor.CreationTime)
+        );
+
+        return new PagedResultDto<InvestorDto>(
+            totalCount,
+            ObjectMapper.Map<System.Collections.Generic.List<Investor>, System.Collections.Generic.List<InvestorDto>>(investors)
+        );
+    }
+
+    public virtual async Task<InvestorDto> CreateAsync(CreateInvestorDto input)
+    {
+        // Check if email is unique
+        var isEmailUnique = await _investorRepository.IsEmailUniqueAsync(input.Email);
+        if (!isEmailUnique)
+        {
+            throw new BusinessException("InvestorProfileService:EmailAlreadyExists")
+                .WithData("Email", input.Email);
+        }
+
+        // Check if identity number is unique
+        var isIdentityNumberUnique = await _investorRepository.IsIdentityNumberUniqueAsync(input.IdentityNumber);
+        if (!isIdentityNumberUnique)
+        {
+            throw new BusinessException("InvestorProfileService:IdentityNumberAlreadyExists")
+                .WithData("IdentityNumber", input.IdentityNumber);
+        }
+
+        var address = new Address(
+            input.Address.Street,
+            input.Address.City,
+            input.Address.Province,
+            input.Address.PostalCode,
+            input.Address.Country
+        );
+
+        var investor = new Investor(
+            GuidGenerator.Create(),
+            input.UserId,
+            input.FullName,
+            input.DateOfBirth,
+            input.IdentityNumber,
+            input.Email,
+            input.Phone,
+            address
+        );
+
+        await _investorRepository.InsertAsync(investor);
+
+        return ObjectMapper.Map<Investor, InvestorDto>(investor);
+    }
+
+    public virtual async Task<InvestorDto> UpdateAsync(Guid id, UpdateInvestorDto input)
+    {
+        var investor = await _investorRepository.GetAsync(id);
+
+        // Check if email is unique (excluding current investor)
+        var isEmailUnique = await _investorRepository.IsEmailUniqueAsync(input.Email, id);
+        if (!isEmailUnique)
+        {
+            throw new BusinessException("InvestorProfileService:EmailAlreadyExists")
+                .WithData("Email", input.Email);
+        }
+
+        investor.SetPersonalInfo(input.FullName, input.DateOfBirth, investor.IdentityNumber);
+        investor.SetContactInfo(input.Email, input.Phone);
+
+        var address = new Address(
+            input.Address.Street,
+            input.Address.City,
+            input.Address.Province,
+            input.Address.PostalCode,
+            input.Address.Country
+        );
+        investor.UpdateAddress(address);
+
+        await _investorRepository.UpdateAsync(investor);
+
+        return ObjectMapper.Map<Investor, InvestorDto>(investor);
+    }
+
+    public virtual async Task DeleteAsync(Guid id)
+    {
+        await _investorRepository.DeleteAsync(id);
+    }
+
+    public virtual async Task<InvestorDto> ActivateAsync(Guid id)
+    {
+        var investor = await _investorRepository.GetAsync(id);
+        investor.Activate();
+        await _investorRepository.UpdateAsync(investor);
+
+        return ObjectMapper.Map<Investor, InvestorDto>(investor);
+    }
+
+    public virtual async Task<InvestorDto> SuspendAsync(Guid id)
+    {
+        var investor = await _investorRepository.GetAsync(id);
+        investor.Suspend();
+        await _investorRepository.UpdateAsync(investor);
+
+        return ObjectMapper.Map<Investor, InvestorDto>(investor);
+    }
+
+    public virtual async Task<InvestorDto> DeactivateAsync(Guid id)
+    {
+        var investor = await _investorRepository.GetAsync(id);
+        investor.Deactivate();
+        await _investorRepository.UpdateAsync(investor);
+
+        return ObjectMapper.Map<Investor, InvestorDto>(investor);
+    }
+
+    public virtual async Task<PagedResultDto<BankAccountDto>> GetBankAccountsAsync(
+        Guid investorId,
+        PagedAndSortedResultRequestDto input)
+    {
+        var queryable = await _bankAccountRepository.GetQueryableAsync();
+
+        var query = queryable.Where(x => x.InvestorId == investorId);
+
+        var totalCount = query.Count();
+
+        var bankAccounts = query
+            .OrderBy(x => x.CreationTime)
+            .Skip(input.SkipCount)
+            .Take(input.MaxResultCount)
+            .ToList();
+
+        return new PagedResultDto<BankAccountDto>(
+            totalCount,
+            ObjectMapper.Map<System.Collections.Generic.List<BankAccount>, System.Collections.Generic.List<BankAccountDto>>(bankAccounts)
+        );
+    }
+
+    public virtual async Task<BankAccountDto> AddBankAccountAsync(Guid investorId, CreateBankAccountDto input)
+    {
+        var investor = await _investorRepository.GetAsync(investorId);
+
+        var bankAccount = investor.AddBankAccount(
+            GuidGenerator.Create(),
+            input.BankName,
+            input.AccountNumber,
+            input.AccountHolderName,
+            input.Branch,
+            input.SwiftCode
+        );
+
+        await _investorRepository.UpdateAsync(investor);
+
+        return ObjectMapper.Map<BankAccount, BankAccountDto>(bankAccount);
+    }
+
+    public virtual async Task<BankAccountDto> SetDefaultBankAccountAsync(Guid investorId, Guid bankAccountId)
+    {
+        var investor = await _investorRepository.GetAsync(investorId);
+        investor.SetDefaultBankAccount(bankAccountId);
+
+        await _investorRepository.UpdateAsync(investor);
+
+        var bankAccount = await _bankAccountRepository.GetAsync(bankAccountId);
+        return ObjectMapper.Map<BankAccount, BankAccountDto>(bankAccount);
+    }
+
+    public virtual async Task RemoveBankAccountAsync(Guid investorId, Guid bankAccountId)
+    {
+        var investor = await _investorRepository.GetAsync(investorId);
+        investor.RemoveBankAccount(bankAccountId);
+
+        await _investorRepository.UpdateAsync(investor);
+    }
+}

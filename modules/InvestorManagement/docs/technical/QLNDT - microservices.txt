@@ -1,0 +1,293 @@
+# Mapping BFD → Microservices + API
+
+Triển khai Module Quản lý nhà đầu tư theo kiến trúc Microservice.
+
+# 1. Nguyên tắc Mapping BFD → Microservices
+
+Khi tách microservice từ BFD, ta dựa vào:
+
+1. **Business Capability** (năng lực nghiệp vụ)
+2. **Ranh giới dữ liệu (Bounded Context – DDD)**
+3. **Tần suất thay đổi**
+4. **Yêu cầu tuân thủ & audit**
+
+👉 **Không map 1 activity = 1 service**
+👉 **Map theo “cụm nghiệp vụ ổn định”**
+
+---
+
+# 2. Phân rã Microservices từ BFD
+
+Từ BFD của Module Quản Lý Nhà Đầu Tư, ta có các **microservices cốt lõi** sau:
+
+```
+Investor Management Domain
+│
+├── Identity & Access Service
+├── Investor Profile Service
+├── eKYC Service
+├── Compliance & AML Service
+├── Fund Balance Service
+├── Payment Integration Service
+├── Notification Service
+└── Audit & Logging Service
+```
+
+---
+
+# 3. Mapping chi tiết: BFD Step → Microservice → API
+
+## 3.1 Đăng ký & xác thực người dùng
+
+### BFD Steps
+
+* Nhập thông tin đăng ký
+* Validate dữ liệu
+* Tạo tài khoản
+
+### Microservices
+
+🔹 **Identity & Access Service**
+
+### APIs
+
+```http
+POST /api/auth/register
+POST /api/auth/login
+POST /api/auth/verify-otp
+POST /api/auth/enable-2fa
+```
+
+### Dữ liệu quản lý
+
+* username, password_hash
+* otp, 2FA secret
+* token (JWT)
+
+---
+
+## 3.2 Quản lý hồ sơ nhà đầu tư
+
+### BFD Steps
+
+* Lưu thông tin cá nhân
+* Cập nhật profile
+
+### Microservices
+
+🔹 **Investor Profile Service**
+
+### APIs
+
+```http
+POST   /api/investors
+GET    /api/investors/{id}
+PUT    /api/investors/{id}
+PATCH  /api/investors/{id}/status
+```
+
+### Database
+
+* investors
+* bank_accounts (logical ownership)
+
+---
+
+## 3.3 eKYC – xác thực danh tính
+
+### BFD Steps
+
+* Upload giấy tờ
+* OCR + Face match
+* Nhận kết quả
+
+### Microservices
+
+🔹 **eKYC Service**
+(hoặc wrapper tích hợp VNeID/Jumio)
+
+### APIs
+
+```http
+POST /api/ekyc/submit
+GET  /api/ekyc/status/{investorId}
+POST /api/ekyc/retry
+```
+
+### Event phát sinh
+
+```json
+EkycCompleted
+EkycFailed
+```
+
+---
+
+## 3.4 Compliance & AML
+
+### BFD Steps
+
+* Kiểm tra blacklist
+* Phê duyệt thủ công
+
+### Microservices
+
+🔹 **Compliance & AML Service**
+
+### APIs
+
+```http
+POST /api/compliance/aml-check
+POST /api/compliance/pep-check
+POST /api/compliance/manual-approve
+```
+
+### Đặc điểm
+
+* Luồng **async**
+* Có audit bắt buộc
+
+---
+
+## 3.5 Kích hoạt tài khoản (Orchestration)
+
+### BFD Steps
+
+* Tổng hợp kết quả eKYC + AML
+* Kích hoạt / từ chối
+
+### Microservices
+
+🔹 **Investor Lifecycle Service** (hoặc Workflow Engine)
+
+### APIs
+
+```http
+POST /api/investor-lifecycle/activate
+POST /api/investor-lifecycle/suspend
+```
+
+> 👉 Khuyến nghị dùng **Saga / Workflow Engine**
+> (Camunda / Temporal / Azure Durable Function)
+
+---
+
+## 3.6 Quản lý số dư chứng chỉ quỹ
+
+### BFD Steps
+
+* Truy vấn số dư
+* Tính NAV
+
+### Microservices
+
+🔹 **Fund Balance Service**
+
+### APIs
+
+```http
+GET /api/funds/balances?investorId=
+GET /api/funds/nav/{fundId}
+GET /api/funds/transactions/{investorId}
+```
+
+### Tích hợp
+
+* Market Data Service
+* Redis cache
+
+---
+
+## 3.7 Nạp / Rút tiền
+
+### BFD Steps
+
+* Yêu cầu giao dịch
+* Xác thực ngân hàng
+* Hoàn tất / rollback
+
+### Microservices
+
+🔹 **Payment Integration Service**
+
+### APIs
+
+```http
+POST /api/payments/deposit
+POST /api/payments/withdraw
+GET  /api/payments/status/{transactionId}
+```
+
+### Pattern
+
+* **Saga**
+* Idempotency key
+* Retry policy
+
+---
+
+## 3.8 Thông báo & Audit
+
+### Microservices
+
+🔹 **Notification Service**
+
+```http
+POST /api/notifications/email
+POST /api/notifications/push
+```
+
+🔹 **Audit & Logging Service**
+
+```http
+POST /api/audit/log
+GET  /api/audit/investor/{id}
+```
+
+---
+
+# 4. Tổng hợp Mapping dạng bảng (rất hay cho tài liệu)
+
+| BFD Activity   | Microservice       | API chính       |
+| -------------- | ------------------ | --------------- |
+| Đăng ký        | Identity Service   | /auth/register  |
+| Cập nhật hồ sơ | Investor Profile   | /investors      |
+| eKYC           | eKYC Service       | /ekyc/submit    |
+| AML / PEP      | Compliance Service | /compliance     |
+| Kích hoạt      | Lifecycle Service  | /activate       |
+| Xem số dư      | Fund Balance       | /funds/balances |
+| NAV            | Fund Balance       | /funds/nav      |
+| Nạp/Rút        | Payment Service    | /payments       |
+| Thông báo      | Notification       | /notifications  |
+| Audit          | Audit Service      | /audit          |
+
+---
+
+# 5. Gợi ý kiến trúc triển khai (chuẩn Fintech)
+
+```
+API Gateway
+   │
+   ├── Auth Service
+   ├── Investor Service
+   ├── eKYC Service
+   ├── Compliance Service
+   ├── Fund Service
+   ├── Payment Service
+   ├── Notification Service
+   └── Audit Service
+
+Event Bus (RabbitMQ / Kafka)
+```
+
+---
+
+# 6. Bước tiếp theo (rất nên làm)
+
+Tôi đề xuất 1 trong 3 bước sau để hoàn thiện hồ sơ kỹ thuật:
+
+1. 🔥 **Sequence Diagram: Register → eKYC → Activate**
+2. 🔥 **Saga pattern chi tiết cho Payment**
+3. 🔥 **ERD theo từng microservice (DB per service)**
+
+👉 Bạn muốn tôi tiếp tục theo hướng nào?

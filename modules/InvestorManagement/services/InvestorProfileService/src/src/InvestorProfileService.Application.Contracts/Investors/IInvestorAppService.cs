@@ -1,0 +1,35 @@
+using System;
+using System.Threading.Tasks;
+using Volo.Abp.Application.Dtos;
+using Volo.Abp.Application.Services;
+
+namespace InvestorProfileService.Investors;
+
+public interface IInvestorAppService : IApplicationService
+{
+    Task<InvestorDto> GetAsync(Guid id);
+
+    Task<InvestorDto> GetByUserIdAsync(Guid userId);
+
+    Task<PagedResultDto<InvestorDto>> GetListAsync(PagedAndSortedResultRequestDto input);
+
+    Task<InvestorDto> CreateAsync(CreateInvestorDto input);
+
+    Task<InvestorDto> UpdateAsync(Guid id, UpdateInvestorDto input);
+
+    Task DeleteAsync(Guid id);
+
+    Task<InvestorDto> ActivateAsync(Guid id);
+
+    Task<InvestorDto> SuspendAsync(Guid id);
+
+    Task<InvestorDto> DeactivateAsync(Guid id);
+
+    Task<PagedResultDto<BankAccountDto>> GetBankAccountsAsync(Guid investorId, PagedAndSortedResultRequestDto input);
+
+    Task<BankAccountDto> AddBankAccountAsync(Guid investorId, CreateBankAccountDto input);
+
+    Task<BankAccountDto> SetDefaultBankAccountAsync(Guid investorId, Guid bankAccountId);
+
+    Task RemoveBankAccountAsync(Guid investorId, Guid bankAccountId);
+}

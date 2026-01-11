@@ -1,0 +1,9 @@
+﻿using InvestorProfileService.EntityFrameworkCore;
+using Xunit;
+
+namespace InvestorProfileService.EntityFrameworkCore;
+
+public class InvestorProfileServiceEntityFrameworkCoreCollectionFixtureBase : ICollectionFixture<InvestorProfileServiceEntityFrameworkCoreFixture>
+{
+
+}

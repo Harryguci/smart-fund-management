@@ -4,7 +4,11 @@
       "Bash(npx create-next-app:*)",
       "Bash(dotnet run)",
       "Bash(psql:*)",
-      "Bash(npm install:*)"
+      "Bash(npm install:*)",
+      "Bash(abp:*)",
+      "Bash(dotnet add package:*)",
+      "Bash(dotnet ef migrations add:*)",
+      "Bash(dotnet build:*)"
     ]
   }
 }
