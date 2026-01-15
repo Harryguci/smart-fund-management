@@ -1,0 +1,37 @@
+{
+  "name": "smartfund-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SmartFund Management System - Frontend Monorepo",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "type-check": "turbo run type-check",
+    "clean": "turbo run clean && rm -rf node_modules",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "turbo run build && changeset publish",
+    "dev:investor": "turbo run dev --filter=@sfms/investor-portal",
+    "dev:compliance": "turbo run dev --filter=@sfms/compliance-dashboard",
+    "dev:portfolio": "turbo run dev --filter=@sfms/portfolio-management",
+    "build:investor": "turbo run build --filter=@sfms/investor-portal",
+    "build:compliance": "turbo run build --filter=@sfms/compliance-dashboard",
+    "build:portfolio": "turbo run build --filter=@sfms/portfolio-management"
+  },
+  "keywords": ["smartfund", "monorepo", "nextjs", "turborepo"],
+  "author": "SFMS Development Team",
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@10.12.4",
+  "devDependencies": {
+    "@changesets/cli": "^2.29.8",
+    "@types/node": "^20.19.29",
+    "turbo": "^2.7.4",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  }
+}

@@ -11,7 +11,10 @@
       "Bash(dotnet build:*)",
       "Bash(docker-compose ps:*)",
       "Bash(docker exec:*)",
-      "Bash(dotnet restore:*)"
+      "Bash(dotnet restore:*)",
+      "Bash(pnpm install:*)",
+      "Bash(pnpm build:investor:*)",
+      "Bash(pnpm lint:*)"
     ]
   }
 }

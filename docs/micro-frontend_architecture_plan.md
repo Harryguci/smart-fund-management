@@ -1,1003 +1,1050 @@
----
-name: Micro-Frontend Architecture Plan
-overview: Design and implement independent Next.js frontends for each module using a monorepo structure with Module Federation for shared components, enabling subdomain-based routing and independent development/deployment.
-todos:
-  - id: setup-monorepo
-    content: Set up monorepo structure with pnpm workspaces at root level for all module frontends
-    status: pending
-  - id: create-shared-ui
-    content: Create shared-ui package with Module Federation host configuration and extract shared components from nextapp/
-    status: pending
-  - id: create-design-system
-    content: Create design-system package with design tokens, theme configuration, and Tailwind config
-    status: pending
-  - id: create-api-client
-    content: Create api-client package with type-safe clients for all backend services across modules
-    status: pending
-  - id: create-investor-management-frontend
-    content: Create investor-management-frontend Next.js app that integrates with all 8 Investor Management services
-    status: pending
-  - id: configure-subdomain-routing
-    content: Configure subdomain routing for development (localhost ports) and document production setup
-    status: pending
-  - id: create-other-module-frontends
-    content: Create frontends for other modules (Portfolio, NAV, AI Intelligence, Administration)
-    status: pending
-  - id: setup-build-tools
-    content: Configure Turborepo or build scripts for independent builds and parallel development
-    status: pending
-  - id: update-documentation
-    content: Create comprehensive documentation for frontend architecture, development workflow, and deployment
-    status: pending
-  - id: setup-cicd
-    content: Configure CI/CD pipelines for independent deployment of each module frontend
-    status: pending
-  - id: configure-cdn
-    content: Set up CDN configuration for each subdomain (Cloudflare/AWS CloudFront/Vercel Edge) with caching strategies
-    status: pending
-  - id: optimize-cdn-caching
-    content: Configure Next.js output modes (SSG/ISR/SSR) and cache headers for optimal CDN performance
-    status: pending
+# Multi-Team Next.js Frontend Architecture for SFMS
+
+**Last Updated**: January 14, 2026
+**Status**: Research Complete - Ready for Implementation
+
 ---
 
-# Micro-Frontend Architecture for SmartFund System Modules
+## Executive Summary
 
-## Overview
+This document outlines the **recommended frontend architecture** for the SmartFund Management System (SFMS) to enable **2-3 teams to develop independently** while maintaining code quality and consistency.
 
-This plan outlines how to develop independent Next.js frontends for each **module** in the SmartFund system (Investor Management, Portfolio Management, NAV Calculation, AI Intelligence, Administration & Compliance) while avoiding conflicts, enabling independent development, and maintaining a consistent user experience.
+**Final Recommendation**: **Monorepo with Turborepo + pnpm**
 
-Each module frontend integrates with multiple backend microservices within that module. For example, the Investor Management frontend integrates with all 8 Investor Management services (Identity, InvestorProfile, eKYC, Compliance, Audit, FundBalance, Payment, Notification).
+### Key Benefits
+- ✅ Team independence with clear boundaries
+- ✅ Shared components and design system
+- ✅ Type-safe API clients auto-generated from backend
+- ✅ Fast builds with intelligent caching
+- ✅ Self-hosted Docker deployment ready
+- ✅ 1-2 week migration timeline
 
-## Architecture Decision
+---
 
-**Approach**: Hybrid Monorepo with Module Federation
+## Table of Contents
 
-- **Monorepo Structure**: All module frontends in one repository for easier code sharing
-- **Module Federation**: Shared components and utilities loaded at runtime
-- **Subdomain Routing**: Each module frontend accessible via subdomain (investor.smartfund.com, portfolio.smartfund.com, etc.)
-- **Independent Deployment**: Each module frontend can be built and deployed separately
+1. [Context & Requirements](#context--requirements)
+2. [Architecture Options Evaluated](#architecture-options-evaluated)
+3. [Recommended Architecture](#recommended-architecture)
+4. [Project Structure](#project-structure)
+5. [Implementation Plan](#implementation-plan)
+6. [Deployment Strategy](#deployment-strategy)
+7. [Team Workflow](#team-workflow)
+8. [Migration Path](#migration-path)
+
+---
+
+## Context & Requirements
+
+### Current State
+
+**Backend Architecture**:
+- 8 microservices in InvestorManagement module
+  - 5 ABP Framework services (Identity, InvestorProfile, eKYC, Compliance, Audit)
+  - 3 Minimal API services (FundBalance, Payment, Notification)
+- Database per service pattern
+- RabbitMQ event bus
+- YARP API Gateway
+- All services expose OpenAPI/Swagger specs
+
+**Frontend**:
+- Single Next.js 16 app at `e:\final_project\SmartFund\nextapp`
+- React 19, TypeScript 5
+- TailwindCSS 4 + Radix UI
+- NextAuth authentication
+- React Query for data fetching
+
+### Business Requirements
+
+✅ **Team Structure**: 2-3 teams organized by domain
+   - Team 1: Investor Management (InvestorProfile + eKYC)
+   - Team 2: Compliance & Administration (Compliance + Audit + Identity)
+   - Team 3: Portfolio & Transactions (FundBalance + Payment + Notification)
+
+✅ **Deployment**: Self-hosted / On-premises
+   - Docker containerization required
+   - Kubernetes or Docker Swarm orchestration
+   - GitHub Actions or Azure DevOps CI/CD
+
+✅ **API Integration**: Type-safe clients from OpenAPI specs
+
+✅ **Timeline**: Immediate implementation (1-2 weeks setup)
+
+---
+
+## Architecture Options Evaluated
+
+### Research Methodology
+
+Three architectural patterns were thoroughly researched based on industry best practices in 2026:
+
+### 1. Monorepo (Turborepo + pnpm) ⭐ **RECOMMENDED**
+
+**Description**: Single repository with multiple Next.js apps and shared packages, orchestrated by Turborepo for optimal build performance.
+
+**Pros**:
+- ✅ Shared dependencies (single React/Next.js version)
+- ✅ Easy code reusability across teams
+- ✅ Atomic commits for coordinated changes
+- ✅ Excellent type safety with shared packages
+- ✅ Fast builds with Turborepo caching (3-5x speedup)
+- ✅ Best developer experience
+- ✅ Industry standard for 2025/2026
+
+**Cons**:
+- ⚠️ Medium complexity (learning curve)
+- ⚠️ Potential merge conflicts in shared packages
+- ⚠️ All apps may rebuild when core dependencies change
+- ⚠️ Repository size grows over time
+
+**Best for**: 3-20 teams with moderate code sharing needs
+
+**Technology Stack**:
+- pnpm workspaces (60-80% disk space savings)
+- Turborepo (parallel builds, remote caching)
+- Changesets (semantic versioning)
+- Full Next.js App Router support
+
+---
+
+### 2. Multi-Zones (Native Next.js)
+
+**Description**: Multiple independent Next.js applications served under one domain through routing configuration.
+
+**Pros**:
+- ✅ True independence (completely separate apps)
+- ✅ Independent deployments
+- ✅ Different tech stacks possible per zone
+- ✅ No runtime overhead
+- ✅ Simple to understand
+- ✅ Full App Router support
+
+**Cons**:
+- ❌ Hard navigation (full page reload between zones)
+- ❌ Difficult code sharing (requires published NPM packages)
+- ❌ Limited cross-zone state management
+- ❌ Must maintain complex routing configuration
+
+**Best for**: 5-15 teams with minimal code sharing, different release cycles
+
+---
+
+### 3. Module Federation (Advanced Micro-Frontends)
+
+**Description**: Runtime module sharing using Webpack 5 Module Federation for dynamic component loading.
+
+**Pros**:
+- ✅ Runtime component integration (no page reloads)
+- ✅ Component-level sharing
+- ✅ Most scalable for very large team counts
+- ✅ Independent deployments
+
+**Cons**:
+- ❌ **Does NOT support Next.js App Router** (Pages Router only)
+- ❌ Very high complexity (Webpack expertise required)
+- ❌ SSR limitations in 2026
+- ❌ Complex testing and debugging
+- ❌ Higher infrastructure costs
+
+**Best for**: 20+ teams, can accept Pages Router limitation
+
+---
+
+### Comparison Matrix
+
+| Criterion | Monorepo | Multi-Zones | Module Federation |
+|-----------|----------|-------------|-------------------|
+| **Team Independence** | Medium | High | Very High |
+| **Code Sharing** | Easy | Difficult | Runtime |
+| **SSR Support** | Full (App Router) | Full (App Router) | Pages Router only |
+| **Complexity** | Medium | Low | Very High |
+| **Learning Curve** | Medium | Low | High |
+| **Developer Experience** | Excellent | Good | Complex |
+| **Build Performance** | Excellent (cached) | N/A | Good |
+| **Type Safety** | Excellent | Good | Medium |
+| **Deployment** | Docker + K8s | Docker + K8s | Docker + K8s |
+| **Infrastructure Cost** | Low | Medium | High |
+| **Suitable Team Size** | 2-20 teams | 5-15 teams | 20+ teams |
+
+---
+
+## Recommended Architecture
+
+### PRIMARY STRATEGY: Monorepo (Turborepo + pnpm)
+
+Based on comprehensive research and your specific requirements, **Monorepo is the clear winner** because:
+
+1. **Backend Alignment**: Mirrors your microservices architecture
+2. **Team Scale**: Perfect for 2-3 teams (can scale to 10+)
+3. **Type Safety**: Shared types from backend APIs work seamlessly
+4. **Current Stack**: Leverages your existing Next.js 16 App Router
+5. **Developer Experience**: Fastest path to productivity
+6. **Proven Pattern**: Industry standard in 2025/2026 (used by Vercel, Google, Meta)
+7. **Self-Hosted Ready**: Docker deployment fully supported
+
+### Optional Future Enhancement: Multi-Zones
+
+If teams grow beyond 10 or require maximum independence, Multi-Zones can be added later for specific domains without disrupting the core monorepo structure.
+
+---
 
 ## Project Structure
 
+### Monorepo Layout
+
 ```
-SmartFund/
-├── frontends/                          # Root frontend directory
-│   ├── packages/                       # Shared packages
-│   │   ├── shared-ui/                 # Shared UI components (Module Federation host)
-│   │   │   ├── src/
-│   │   │   │   ├── components/        # Header, Footer, Sidebar, etc.
-│   │   │   │   ├── hooks/             # Shared React hooks
-│   │   │   │   ├── lib/               # Shared utilities
-│   │   │   │   ├── styles/            # Global styles, theme
-│   │   │   │   └── types/             # Shared TypeScript types
-│   │   │   ├── package.json
-│   │   │   └── next.config.ts         # Module Federation config
-│   │   ├── design-system/             # Design tokens, theme config
-│   │   │   ├── tokens/                # Colors, spacing, typography
-│   │   │   └── package.json
-│   │   └── api-client/                # Shared API client utilities
-│   │       ├── src/
-│   │       │   ├── investor-management/  # All 8 Investor Management services
-│   │       │   │   ├── identity/
-│   │       │   │   ├── investor-profile/
-│   │       │   │   ├── ekyc/
-│   │       │   │   └── ... (other services)
-│   │       │   ├── portfolio/        # Portfolio Management services
-│   │       │   ├── nav/              # NAV Calculation services
-│   │       │   ├── ai/               # AI Intelligence services
-│   │       │   └── admin/            # Administration services
-│   │       └── package.json
-│   │
-│   ├── apps/                          # Module frontend applications
-│   │   ├── investor-management-frontend/  # Investor Management module
-│   │   │   ├── src/
-│   │   │   │   ├── app/
-│   │   │   │   │   ├── (routes)/
-│   │   │   │   │   │   ├── identity/      # IdentityService pages
-│   │   │   │   │   │   ├── investor-profile/  # InvestorProfileService pages
-│   │   │   │   │   │   ├── ekyc/         # EkycService pages
-│   │   │   │   │   │   ├── compliance/   # ComplianceService pages
-│   │   │   │   │   │   ├── audit/        # AuditService pages
-│   │   │   │   │   │   ├── fund-balance/ # FundBalanceService pages
-│   │   │   │   │   │   ├── payment/      # PaymentService pages
-│   │   │   │   │   │   └── notification/ # NotificationService pages
-│   │   │   │   ├── components/          # Module-specific components
-│   │   │   │   └── services/            # Module-specific API calls
-│   │   │   ├── package.json
-│   │   │   ├── next.config.ts           # Module Federation remote
-│   │   │   └── .env.local
-│   │   │
-│   │   ├── portfolio-frontend/        # Portfolio & Transaction Management module
-│   │   ├── nav-frontend/              # NAV Calculation & Accounting module
-│   │   ├── ai-intelligence-frontend/  # AI Intelligence module
-│   │   └── admin-frontend/            # Administration & Compliance module
-│   │
-│   ├── shell/                         # Optional: Shell application
+smartfund-frontend/                     # New root directory
+├── apps/                               # Team applications
+│   ├── investor-portal/               # Team 1: Investor self-service
 │   │   ├── src/
-│   │   │   └── app/
-│   │   │       └── layout.tsx         # Main layout with cross-module navigation
+│   │   │   ├── app/                   # Next.js App Router
+│   │   │   │   ├── (auth)/           # Auth routes
+│   │   │   │   ├── profile/          # InvestorProfile features
+│   │   │   │   ├── ekyc/             # eKYC features
+│   │   │   │   └── layout.tsx
+│   │   │   ├── components/           # App-specific components
+│   │   │   └── lib/                  # App-specific utilities
 │   │   ├── package.json
-│   │   └── next.config.ts
+│   │   ├── next.config.ts
+│   │   ├── tsconfig.json
+│   │   └── Dockerfile
 │   │
-│   ├── package.json                   # Root package.json (workspaces)
-│   ├── pnpm-workspace.yaml           # or npm/yarn workspaces
-│   ├── turbo.json                     # Turborepo config (optional)
-│   └── README.md
+│   ├── compliance-dashboard/          # Team 2: Compliance & Admin
+│   │   ├── src/
+│   │   │   ├── app/
+│   │   │   │   ├── compliance/       # Compliance workflows
+│   │   │   │   ├── audit/            # Audit logs
+│   │   │   │   ├── users/            # Identity management
+│   │   │   │   └── layout.tsx
+│   │   │   ├── components/
+│   │   │   └── lib/
+│   │   ├── package.json
+│   │   ├── next.config.ts
+│   │   └── Dockerfile
+│   │
+│   └── portfolio-management/          # Team 3: Portfolio & Transactions
+│       ├── src/
+│       │   ├── app/
+│       │   │   ├── balances/         # Fund balances
+│       │   │   ├── payments/         # Payment processing
+│       │   │   ├── nav/              # NAV calculation
+│       │   │   └── layout.tsx
+│       │   ├── components/
+│       │   └── lib/
+│       ├── package.json
+│       ├── next.config.ts
+│       └── Dockerfile
 │
-├── modules/
-│   ├── InvestorManagement/
-│   │   └── services/                  # 8 backend services
-│   ├── PortfolioManagement/           # Other modules
-│   ├── NAVCalculation/
-│   └── ...
+├── packages/                          # Shared packages
+│   ├── ui-components/                 # Design system
+│   │   ├── src/
+│   │   │   ├── components/           # Button, Input, Modal, etc.
+│   │   │   │   ├── button.tsx
+│   │   │   │   ├── input.tsx
+│   │   │   │   ├── modal.tsx
+│   │   │   │   └── ...
+│   │   │   ├── layout/               # Header, Footer, Sidebar
+│   │   │   │   ├── header.tsx
+│   │   │   │   ├── footer.tsx
+│   │   │   │   ├── sidebar.tsx
+│   │   │   │   └── main-layout.tsx
+│   │   │   ├── styles/               # Global styles
+│   │   │   └── index.ts
+│   │   ├── tailwind.config.ts        # Shared Tailwind config
+│   │   ├── package.json
+│   │   └── tsconfig.json
+│   │
+│   ├── api-client/                   # Auto-generated API clients
+│   │   ├── scripts/
+│   │   │   └── generate.sh           # OpenAPI code generation
+│   │   ├── src/
+│   │   │   ├── generated/            # Auto-generated (gitignored)
+│   │   │   │   ├── identity/
+│   │   │   │   ├── investor-profile/
+│   │   │   │   ├── ekyc/
+│   │   │   │   ├── compliance/
+│   │   │   │   ├── audit/
+│   │   │   │   ├── fund-balance/
+│   │   │   │   ├── payment/
+│   │   │   │   └── notification/
+│   │   │   ├── clients/              # Wrapper classes
+│   │   │   │   ├── identity-client.ts
+│   │   │   │   ├── investor-client.ts
+│   │   │   │   └── ...
+│   │   │   ├── queries/              # React Query hooks
+│   │   │   │   ├── investor-queries.ts
+│   │   │   │   ├── ekyc-queries.ts
+│   │   │   │   └── ...
+│   │   │   └── index.ts
+│   │   ├── package.json
+│   │   └── tsconfig.json
+│   │
+│   ├── auth/                         # NextAuth configuration
+│   │   ├── src/
+│   │   │   ├── nextauth.config.ts    # Shared NextAuth config
+│   │   │   ├── providers/            # Auth providers
+│   │   │   ├── middleware.ts         # Auth middleware
+│   │   │   ├── guards/               # AuthGuard, PermissionGuard
+│   │   │   └── utils.ts              # Session helpers
+│   │   ├── package.json
+│   │   └── tsconfig.json
+│   │
+│   ├── types/                        # Shared TypeScript types
+│   │   ├── src/
+│   │   │   ├── investor.ts
+│   │   │   ├── payment.ts
+│   │   │   ├── common.ts
+│   │   │   └── index.ts
+│   │   └── package.json
+│   │
+│   ├── utils/                        # Common utilities
+│   │   ├── src/
+│   │   │   ├── date.ts               # Date formatters
+│   │   │   ├── validation.ts         # Validators
+│   │   │   ├── currency.ts           # Currency helpers
+│   │   │   └── index.ts
+│   │   └── package.json
+│   │
+│   ├── config-eslint/                # Shared ESLint config
+│   │   ├── index.js
+│   │   └── package.json
+│   │
+│   └── config-typescript/            # Shared TypeScript config
+│       ├── base.json
+│       ├── nextjs.json
+│       └── package.json
 │
-└── nextapp/                           # Existing Next.js app (to be migrated)
+├── .github/
+│   └── workflows/
+│       └── build-and-deploy.yml      # CI/CD pipeline
+│
+├── pnpm-workspace.yaml               # pnpm workspace config
+├── turbo.json                        # Turborepo config
+├── package.json                      # Root package.json
+├── .changeset/                       # Changesets for versioning
+├── docker-compose.frontend.yml       # Docker Compose for dev
+├── .dockerignore
+├── .gitignore
+└── README.md
 ```
 
-## Key Components
+### Team Ownership Model
 
-### 1. Shared UI Package (Module Federation Host)
+| Resource | Owner | Access |
+|----------|-------|--------|
+| **Apps** | Single team per app | Full control |
+| **Packages** | Shared (CODEOWNERS) | All teams contribute |
+| **UI Components** | Design system team | Maintain standards |
+| **API Clients** | DevOps/Backend teams | Auto-generated |
 
-**Location**: `frontends/packages/shared-ui/`
+---
 
-**Purpose**: Expose shared components, hooks, and utilities that all frontends can consume
+## Implementation Plan
 
-**Exposed Modules**:
+### Timeline: 2 Weeks
 
-- Layout components (Header, Footer, Sidebar, MainLayout)
-- Common UI components (Button, Input, Modal, Table, etc.)
-- Authentication components (AuthGuard, PermissionGuard)
-- Theme provider and context
-- Shared hooks (useAuth, useTheme, usePermissions)
-- HTTP client utilities
-- Error boundary components
+#### Week 1: Foundation & Migration
 
-**Module Federation Config**:
-
-```typescript
-// next.config.ts
-const NextFederationPlugin = require('@module-federation/nextjs-mf');
-
-module.exports = {
-  webpack: (config, options) => {
-    config.plugins.push(
-      new NextFederationPlugin({
-        name: 'shared_ui',
-        filename: 'static/chunks/remoteEntry.js',
-        exposes: {
-          './Header': './src/components/layout/Header',
-          './Footer': './src/components/layout/Footer',
-          './MainLayout': './src/components/layout/MainLayout',
-          './Button': './src/components/ui/Button',
-          './useAuth': './src/hooks/useAuth',
-          './ThemeProvider': './src/providers/ThemeProvider',
-        },
-        shared: {
-          react: { singleton: true, requiredVersion: '^19.0.0' },
-          'react-dom': { singleton: true, requiredVersion: '^19.0.0' },
-        },
-      })
-    );
-    return config;
-  },
-};
-```
-
-### 2. Module Frontends
-
-**Structure**: Each module frontend is a complete Next.js application that integrates with multiple backend services
-
-**Key Features**:
-
-- Independent routing (Next.js App Router)
-- Module-specific components and pages organized by service
-- Direct API integration with all backend services in that module
-- Module Federation remote configuration to consume shared UI
-- Independent build and deployment
-
-**Example: Investor Management Frontend**
-
-This frontend integrates with all 8 Investor Management services:
-
-```typescript
-// frontends/apps/investor-management-frontend/next.config.ts
-const NextFederationPlugin = require('@module-federation/nextjs-mf');
-
-module.exports = {
-  webpack: (config, options) => {
-    config.plugins.push(
-      new NextFederationPlugin({
-        name: 'investor_management_frontend',
-        remotes: {
-          shared_ui: 'shared_ui@http://localhost:3000/_next/static/chunks/remoteEntry.js',
-        },
-        shared: {
-          react: { singleton: true },
-          'react-dom': { singleton: true },
-        },
-      })
-    );
-    return config;
-  },
-};
-```
-
-**Route Structure**:
-```
-/investor-management/
-├── /identity              → IdentityService pages
-├── /investor-profile     → InvestorProfileService pages
-├── /ekyc                 → EkycService pages
-├── /compliance           → ComplianceService pages
-├── /audit                → AuditService pages
-├── /fund-balance         → FundBalanceService pages
-├── /payment              → PaymentService pages
-└── /notification         → NotificationService pages
-```
-
-**Usage in Components**:
-
-```typescript
-// frontends/apps/investor-management-frontend/src/app/identity/page.tsx
-import dynamic from 'next/dynamic';
-import { IdentityServiceClient } from '@api-client/investor-management/identity';
-
-const Header = dynamic(() => import('shared_ui/Header'), { ssr: false });
-const MainLayout = dynamic(() => import('shared_ui/MainLayout'), { ssr: false });
-
-export default function IdentityPage() {
-  return (
-    <MainLayout>
-      <Header />
-      {/* Identity service pages */}
-    </MainLayout>
-  );
-}
-```
-
-### 3. Design System Package
-
-**Location**: `frontends/packages/design-system/`
-
-**Purpose**: Centralized design tokens and theme configuration
-
-**Contents**:
-
-- Color palette
-- Typography scale
-- Spacing system
-- Component tokens
-- Theme configuration (light/dark mode)
-
-**Usage**: Imported by all frontends to ensure consistency
-
-### 4. API Client Package
-
-**Location**: `frontends/packages/api-client/`
-
-**Purpose**: Type-safe API clients for each backend service
-
-**Structure**:
-
-- One client per service
-- Generated types from OpenAPI/Swagger
-- Shared authentication handling
-- Error handling utilities
-
-## Dependency Management Strategy
-
-### Shared Dependencies (Singleton Pattern)
-
-**Critical**: These must be shared across all frontends to avoid conflicts:
-
-```json
-{
-  "react": "^19.2.3",
-  "react-dom": "^19.2.3",
-  "next": "^16.1.1",
-  "next-auth": "^4.24.13",
-  "@tanstack/react-query": "^5.90.16"
-}
-```
-
-**Configuration**: Use Module Federation's `shared` configuration to enforce singleton pattern
-
-### Module-Specific Dependencies
-
-Each module frontend can have its own dependencies for module-specific needs:
-
-- Chart libraries (for Portfolio and NAV frontends)
-- Form libraries (for Investor Management frontend)
-- Document viewers (for Investor Management eKYC pages)
-- AI/ML visualization libraries (for AI Intelligence frontend)
-
-## Routing Strategy: Subdomains
-
-### Subdomain Mapping
-
-```
-investor.smartfund.com          → Investor Management module frontend
-portfolio.smartfund.com          → Portfolio & Transaction Management module frontend
-nav.smartfund.com               → NAV Calculation & Accounting module frontend
-ai.smartfund.com                → AI Intelligence module frontend
-admin.smartfund.com             → Administration & Compliance module frontend
-app.smartfund.com               → Shell application (optional - main entry point)
-```
-
-### Implementation
-
-**Development**:
-
-- Use `localhost` with different ports:
-  - `localhost:3001` - Investor Management frontend
-  - `localhost:3002` - Portfolio Management frontend
-  - `localhost:3003` - NAV Calculation frontend
-  - `localhost:3004` - AI Intelligence frontend
-  - `localhost:3005` - Administration frontend
-  - `localhost:3000` - Shell app (optional)
-
-**Production**:
-
-- Configure DNS records for each subdomain
-- Use reverse proxy (Nginx/Traefik) or API Gateway to route requests
-- Each frontend deployed independently
-- **CDN Integration**: Each subdomain can be served via CDN for optimal performance
-
-### Cross-Module Navigation
-
-**Option 1: Direct Links**
-
-```typescript
-// Navigate to portfolio from investor management
-<a href="https://portfolio.smartfund.com">View Portfolio</a>
-```
-
-**Option 2: Shared Navigation Component**
-
-```typescript
-// In shared-ui package
-export function ModuleNavigation() {
-  return (
-    <nav>
-      <Link href="https://investor.smartfund.com">Investor Management</Link>
-      <Link href="https://portfolio.smartfund.com">Portfolio</Link>
-      <Link href="https://nav.smartfund.com">NAV Calculation</Link>
-      <Link href="https://ai.smartfund.com">AI Intelligence</Link>
-      <Link href="https://admin.smartfund.com">Administration</Link>
-    </nav>
-  );
-}
-```
-
-### Intra-Module Navigation (Within Investor Management)
-
-Within the Investor Management frontend, use Next.js routing:
-
-```typescript
-// Navigate between services within the same module
-<Link href="/investor-management/investor-profile">View Profile</Link>
-<Link href="/investor-management/ekyc">eKYC Status</Link>
-<Link href="/investor-management/fund-balance">Fund Balance</Link>
-```
-
-## CDN Integration Strategy
-
-### Overview
-
-**Yes, this architecture fully supports CDN usage with subdomains!** Each module frontend can be deployed behind a CDN for optimal global performance.
-
-### CDN Architecture
-
-```
-User Request
-    ↓
-CDN Edge (Cloudflare/AWS CloudFront/Vercel Edge)
-    ↓
-Subdomain Routing (investor.smartfund.com, portfolio.smartfund.com, etc.)
-    ↓
-Next.js Application (SSR/SSG/ISR)
-    ↓
-Backend APIs
-```
-
-### CDN Configuration per Subdomain
-
-Each subdomain can have its own CDN configuration:
-
-```
-investor.smartfund.com     → CDN → Investor Management Frontend
-portfolio.smartfund.com    → CDN → Portfolio Management Frontend
-nav.smartfund.com          → CDN → NAV Calculation Frontend
-ai.smartfund.com           → CDN → AI Intelligence Frontend
-admin.smartfund.com        → CDN → Administration Frontend
-```
-
-### Next.js Output Modes for CDN
-
-**Option 1: Static Site Generation (SSG)** - Best for CDN
-
-```typescript
-// next.config.ts
-export default {
-  output: 'export', // Static export
-  // All pages pre-rendered at build time
-  // Perfect for CDN caching
-}
-```
-
-**Option 2: Incremental Static Regeneration (ISR)** - Hybrid
-
-```typescript
-// pages/[...].tsx or app/[...]/page.tsx
-export const revalidate = 3600; // Revalidate every hour
-// Pages statically generated but can be updated
-// CDN caches static pages, updates on revalidation
-```
-
-**Option 3: Server-Side Rendering (SSR) with Edge Runtime**
-
-```typescript
-// app/page.tsx
-export const runtime = 'edge'; // Run on CDN edge
-// Dynamic rendering at edge locations
-// Lower latency for global users
-```
-
-**Option 4: Hybrid Approach** (Recommended)
-
-- Static pages (landing, docs) → SSG → Full CDN caching
-- Dynamic pages (dashboards, forms) → SSR/ISR → Edge rendering
-- API routes → Edge functions → Low latency
-
-### CDN Caching Strategy
-
-**Static Assets** (JS, CSS, Images):
-
-```typescript
-// next.config.ts
-export default {
-  assetPrefix: 'https://cdn.smartfund.com', // CDN URL for assets
-  // Or use relative paths and let CDN handle it
-}
-```
-
-**Cache Headers Configuration**:
-
-```typescript
-// next.config.ts
-export default {
-  async headers() {
-    return [
-      {
-        source: '/_next/static/:path*',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'public, max-age=31536000, immutable', // 1 year
-          },
-        ],
-      },
-      {
-        source: '/images/:path*',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'public, max-age=86400', // 1 day
-          },
-        ],
-      },
-    ];
-  },
-}
-```
-
-### Module Federation and CDN
-
-**Shared UI Package on CDN**:
-
-```typescript
-// shared-ui/next.config.ts
-export default {
-  output: 'export', // Static export
-  assetPrefix: 'https://cdn.smartfund.com/shared-ui',
-}
-
-// Module frontends consume from CDN
-// investor-frontend/next.config.ts
-const NextFederationPlugin = require('@module-federation/nextjs-mf');
-
-module.exports = {
-  webpack: (config) => {
-    config.plugins.push(
-      new NextFederationPlugin({
-        name: 'investor_management_frontend',
-        remotes: {
-          shared_ui: 'shared_ui@https://cdn.smartfund.com/shared-ui/_next/static/chunks/remoteEntry.js',
-        },
-      })
-    );
-    return config;
-  },
-};
-```
-
-### CDN Provider Options
-
-**Option 1: Cloudflare** (Recommended for subdomains)
-
-- Free SSL certificates
-- Easy subdomain management
-- Edge Workers for serverless functions
-- Automatic caching
-- DDoS protection
-
-**Configuration**:
+**Day 1-2: Initialize Monorepo**
 
 ```bash
-# DNS Records
-investor.smartfund.com    CNAME  → investor-frontend.vercel.app
-portfolio.smartfund.com   CNAME  → portfolio-frontend.vercel.app
+# Create new directory structure
+cd e:\final_project\SmartFund
+mkdir smartfund-frontend
+cd smartfund-frontend
 
-# Cloudflare Settings
-- SSL/TLS: Full (strict)
-- Caching Level: Standard
-- Browser Cache TTL: Respect Existing Headers
+# Initialize pnpm workspace
+pnpm init
+
+# Install core dependencies
+pnpm add -Dw turbo @changesets/cli typescript @types/node
+
+# Create workspace config
+# Create turbo.json
+# Create folder structure
+mkdir -p apps packages
 ```
 
-**Option 2: AWS CloudFront**
-
-- Global edge locations
-- Custom SSL certificates
-- Integration with S3/Origin
-- Lambda@Edge for edge functions
-
-**Option 3: Vercel Edge Network**
-
-- Built-in CDN
-- Automatic subdomain support
-- Edge Functions
-- Zero-config deployment
-
-**Option 4: Azure CDN / Google Cloud CDN**
-
-- Enterprise-grade
-- Integration with cloud services
-- Custom rules and policies
-
-### Deployment Architecture with CDN
-
-```
-┌─────────────────────────────────────────────────────────┐
-│                    CDN Layer (Edge)                      │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  │
-│  │  investor.   │  │  portfolio.  │  │  nav.         │  │
-│  │  smartfund   │  │  smartfund   │  │  smartfund   │  │
-│  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘  │
-└─────────┼──────────────────┼──────────────────┼──────────┘
-          │                  │                  │
-          ▼                  ▼                  ▼
-┌─────────────────────────────────────────────────────────┐
-│              Next.js Applications (Origin)               │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  │
-│  │  Investor    │  │  Portfolio  │  │  NAV         │  │
-│  │  Frontend    │  │  Frontend    │  │  Frontend    │  │
-│  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘  │
-└─────────┼──────────────────┼──────────────────┼──────────┘
-          │                  │                  │
-          ▼                  ▼                  ▼
-┌─────────────────────────────────────────────────────────┐
-│                    Backend APIs                          │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  │
-│  │  Investor    │  │  Portfolio   │  │  NAV         │  │
-│  │  Services    │  │  Services    │  │  Services    │  │
-│  └──────────────┘  └──────────────┘  └──────────────┘  │
-└─────────────────────────────────────────────────────────┘
-```
-
-### CDN Benefits with This Architecture
-
-1. **Global Performance**: Users access nearest CDN edge location
-2. **Reduced Latency**: Static assets cached at edge
-3. **Bandwidth Savings**: CDN handles most traffic
-4. **DDoS Protection**: Built-in protection from CDN providers
-5. **SSL/TLS**: Free certificates for all subdomains
-6. **Independent Scaling**: Each subdomain scales independently
-7. **Cost Efficiency**: Pay only for what you use
-
-### CDN Caching Rules
-
-**Static Assets** (Build output):
-
-- Cache: 1 year (immutable)
-- Path: `/_next/static/*`
-
-**Images**:
-
-- Cache: 1 day - 1 week
-- Path: `/images/*`, `/public/*`
-
-**API Routes** (if using Edge Functions):
-
-- Cache: No cache (always fresh)
-- Path: `/api/*`
-
-**HTML Pages**:
-
-- SSG: Cache forever (until rebuild)
-- ISR: Cache for revalidate period
-- SSR: No cache (always fresh)
-
-### Environment-Specific CDN Configuration
-
-**Development**:
-
-```typescript
-// No CDN, direct localhost access
-NEXT_PUBLIC_CDN_URL=
-```
-
-**Staging**:
-
-```typescript
-// Staging CDN
-NEXT_PUBLIC_CDN_URL=https://staging-cdn.smartfund.com
-```
-
-**Production**:
-
-```typescript
-// Production CDN
-NEXT_PUBLIC_CDN_URL=https://cdn.smartfund.com
-```
-
-### Module Federation Remote URLs with CDN
-
-```typescript
-// Development
-remotes: {
-  shared_ui: 'shared_ui@http://localhost:3000/_next/static/chunks/remoteEntry.js',
-}
-
-// Production
-remotes: {
-  shared_ui: 'shared_ui@https://cdn.smartfund.com/shared-ui/_next/static/chunks/remoteEntry.js',
-}
-```
-
-### CDN Deployment Workflow
-
-1. **Build**: Each module frontend builds independently
-2. **Deploy**: Deploy to origin (Vercel/AWS/Cloudflare Pages)
-3. **CDN**: CDN automatically caches from origin
-4. **DNS**: Point subdomain to CDN endpoint
-5. **SSL**: CDN provider issues SSL certificate
-
-### Example: Cloudflare + Vercel Setup
+**Day 3-4: Migrate Existing App**
 
 ```bash
-# 1. Deploy to Vercel
-vercel deploy --prod
+# Move current Next.js app
+mv ../nextapp apps/dashboard
 
-# 2. Get Vercel URL
-# investor-frontend.vercel.app
+# Update package name
+cd apps/dashboard
+# Edit package.json: "name": "@sfms/dashboard"
 
-# 3. Configure Cloudflare DNS
-# investor.smartfund.com → CNAME → investor-frontend.vercel.app
+# Configure for monorepo
+# Update next.config.ts
+# Update tsconfig.json
 
-# 4. Cloudflare automatically:
-# - Issues SSL certificate
-# - Caches static assets
-# - Provides DDoS protection
-# - Routes through edge network
+# Test
+cd ../..
+pnpm install
+pnpm --filter dashboard dev
 ```
 
-### Performance Optimization
+**Day 5: Extract Shared Packages**
 
-**CDN + Next.js Optimizations**:
+Create 5 shared packages:
+1. `packages/ui-components/` - Move UI components from dashboard
+2. `packages/auth/` - Extract NextAuth configuration
+3. `packages/types/` - Create shared TypeScript types
+4. `packages/utils/` - Move common utilities
+5. `packages/config-typescript/` - Shared TS config
 
-- Image optimization (Next.js Image component → CDN)
-- Font optimization (self-hosted fonts → CDN)
-- Code splitting (automatic with Next.js)
-- Prefetching (Next.js Link prefetch → CDN cache)
-- Compression (Gzip/Brotli at CDN edge)
+**Day 6-7: API Client Generation**
 
-### Monitoring CDN Performance
+```bash
+# Install code generation tools
+pnpm add -Dw openapi-typescript-codegen
 
-- **CDN Analytics**: Track cache hit rates, bandwidth usage
-- **Real User Monitoring (RUM)**: Measure actual user experience
-- **Edge Logs**: Monitor edge function execution
-- **Cache Invalidation**: Tools to purge CDN cache when needed
+# Create api-client package structure
+mkdir -p packages/api-client/src/{generated,clients,queries}
+mkdir -p packages/api-client/scripts
 
-### Cache Invalidation Strategy
-
-```typescript
-// Purge CDN cache on deployment
-// Using Cloudflare API
-const purgeCache = async (urls: string[]) => {
-  await fetch('https://api.cloudflare.com/client/v4/zones/{zone_id}/purge_cache', {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${CF_API_TOKEN}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ files: urls }),
-  });
-};
-
-// On deployment
-await purgeCache([
-  'https://investor.smartfund.com/*',
-  'https://cdn.smartfund.com/shared-ui/*',
-]);
+# Create generation script
+# scripts/generate.sh
 ```
 
-## State Management Strategy
+Generation script:
+```bash
+#!/bin/bash
+# Fetch OpenAPI specs from backend
+curl http://localhost:44366/swagger/v1/swagger.json > specs/investor-profile.json
+curl http://localhost:44367/swagger/v1/swagger.json > specs/identity.json
+curl http://localhost:44368/swagger/v1/swagger.json > specs/ekyc.json
+curl http://localhost:44369/swagger/v1/swagger.json > specs/compliance.json
+curl http://localhost:44370/swagger/v1/swagger.json > specs/audit.json
+curl http://localhost:44371/swagger/v1/swagger.json > specs/fund-balance.json
+curl http://localhost:44372/swagger/v1/swagger.json > specs/payment.json
+curl http://localhost:44373/swagger/v1/swagger.json > specs/notification.json
 
-### Authentication State
+# Generate TypeScript clients
+for service in investor-profile identity ekyc compliance audit fund-balance payment notification; do
+  openapi-typescript-codegen \
+    --input specs/${service}.json \
+    --output src/generated/${service} \
+    --client axios
+done
+```
 
-**Shared via Module Federation**:
+#### Week 2: Team Apps & Deployment
 
-- Auth context/provider in `shared-ui`
-- JWT token stored in httpOnly cookies (shared across subdomains)
-- All frontends consume the same auth state
+**Day 8-9: Create Team Apps**
 
-### Module-Specific State
+```bash
+cd apps
 
-**Local State Management**:
+# Team 1: Investor Portal
+pnpm create next-app investor-portal --typescript --tailwind --app
+# Configure for monorepo
 
-- React Query for server state (each module frontend manages its own)
-- React Context for UI state (module-specific)
-- No global state sharing between modules (maintains independence)
+# Team 2: Compliance Dashboard
+pnpm create next-app compliance-dashboard --typescript --tailwind --app
+# Configure for monorepo
 
-### Cross-Service Communication
+# Team 3: Portfolio Management
+pnpm create next-app portfolio-management --typescript --tailwind --app
+# Configure for monorepo
+```
 
-**Via Backend APIs**: Services communicate through backend APIs, not frontend state
+**Day 10-11: Docker Configuration**
 
-## Build and Deployment
+Create Dockerfile for each app:
 
-### Monorepo Build Tools
+```dockerfile
+# apps/investor-portal/Dockerfile
+FROM node:20-alpine AS base
+RUN npm install -g pnpm
 
-**Option 1: Turborepo** (Recommended)
+FROM base AS dependencies
+WORKDIR /app
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
+COPY apps/investor-portal/package.json ./apps/investor-portal/
+COPY packages/ ./packages/
+RUN pnpm install --frozen-lockfile
 
+FROM base AS build
+WORKDIR /app
+COPY --from=dependencies /app/node_modules ./node_modules
+COPY . .
+RUN pnpm --filter investor-portal build
+
+FROM base AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build /app/apps/investor-portal/.next ./apps/investor-portal/.next
+COPY --from=build /app/apps/investor-portal/public ./apps/investor-portal/public
+COPY --from=build /app/apps/investor-portal/package.json ./apps/investor-portal/
+COPY --from=build /app/node_modules ./node_modules
+
+EXPOSE 3000
+CMD ["pnpm", "--filter", "investor-portal", "start"]
+```
+
+**Day 12-13: CI/CD Pipeline**
+
+Create GitHub Actions workflow:
+
+```yaml
+# .github/workflows/build-and-deploy.yml
+name: Build and Deploy Frontend Apps
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.filter.outputs.changes }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v2
+        id: filter
+        with:
+          filters: |
+            investor-portal:
+              - 'apps/investor-portal/**'
+              - 'packages/**'
+            compliance-dashboard:
+              - 'apps/compliance-dashboard/**'
+              - 'packages/**'
+            portfolio-management:
+              - 'apps/portfolio-management/**'
+              - 'packages/**'
+
+  build-and-test:
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: ${{ fromJSON(needs.detect-changes.outputs.apps) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: 9.15.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run Turborepo build
+        run: pnpm build --filter=${{ matrix.app }}
+
+      - name: Run tests
+        run: pnpm test --filter=${{ matrix.app }}
+
+      - name: Build Docker image
+        run: |
+          docker build -f apps/${{ matrix.app }}/Dockerfile \
+            -t sfms-registry/${{ matrix.app }}:${{ github.sha }} \
+            -t sfms-registry/${{ matrix.app }}:latest \
+            .
+
+      - name: Push to registry
+        if: github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.REGISTRY_PASSWORD }}" | docker login sfms-registry -u ${{ secrets.REGISTRY_USERNAME }} --password-stdin
+          docker push sfms-registry/${{ matrix.app }}:${{ github.sha }}
+          docker push sfms-registry/${{ matrix.app }}:latest
+
+      - name: Deploy to Kubernetes
+        if: github.ref == 'refs/heads/main'
+        run: |
+          kubectl set image deployment/${{ matrix.app }} \
+            ${{ matrix.app }}=sfms-registry/${{ matrix.app }}:${{ github.sha }} \
+            -n sfms-frontend
+```
+
+**Day 14: Documentation & Testing**
+
+1. Create documentation:
+   - `CONTRIBUTING.md` - Contribution guidelines
+   - `DEVELOPMENT.md` - Local development guide
+   - `DEPLOYMENT.md` - Deployment instructions
+   - `ARCHITECTURE.md` - Architecture overview
+
+2. Set up Storybook:
+```bash
+cd packages/ui-components
+pnpm dlx storybook@latest init
+```
+
+3. Write tests:
+   - Unit tests for utils
+   - Component tests for ui-components
+   - Integration tests for API clients
+
+---
+
+## Deployment Strategy
+
+### Self-Hosted Docker + Kubernetes
+
+#### Docker Compose (Development)
+
+```yaml
+# docker-compose.frontend.yml
+version: '3.8'
+
+services:
+  investor-portal:
+    build:
+      context: .
+      dockerfile: apps/investor-portal/Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXTAUTH_URL=http://localhost:3000
+      - API_GATEWAY_URL=http://api-gateway:8080
+    networks:
+      - sfms-network
+
+  compliance-dashboard:
+    build:
+      context: .
+      dockerfile: apps/compliance-dashboard/Dockerfile
+    ports:
+      - "3001:3000"
+    environment:
+      - NEXTAUTH_URL=http://localhost:3001
+      - API_GATEWAY_URL=http://api-gateway:8080
+    networks:
+      - sfms-network
+
+  portfolio-management:
+    build:
+      context: .
+      dockerfile: apps/portfolio-management/Dockerfile
+    ports:
+      - "3002:3000"
+    environment:
+      - NEXTAUTH_URL=http://localhost:3002
+      - API_GATEWAY_URL=http://api-gateway:8080
+    networks:
+      - sfms-network
+
+networks:
+  sfms-network:
+    external: true
+```
+
+#### Kubernetes (Production)
+
+```yaml
+# k8s/investor-portal-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: investor-portal
+  namespace: sfms-frontend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: investor-portal
+  template:
+    metadata:
+      labels:
+        app: investor-portal
+    spec:
+      containers:
+      - name: investor-portal
+        image: sfms-registry/investor-portal:latest
+        ports:
+        - containerPort: 3000
+        env:
+        - name: NEXTAUTH_URL
+          value: "https://investor.sfms.local"
+        - name: API_GATEWAY_URL
+          value: "https://api.sfms.local"
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: investor-portal-service
+  namespace: sfms-frontend
+spec:
+  selector:
+    app: investor-portal
+  ports:
+  - protocol: TCP
+    port: 80
+    targetPort: 3000
+  type: ClusterIP
+```
+
+---
+
+## Team Workflow
+
+### Daily Development
+
+```bash
+# Install all dependencies (from root)
+pnpm install
+
+# Run specific app
+pnpm --filter investor-portal dev
+
+# Run all apps in parallel
+pnpm dev
+
+# Build with caching (instant second build!)
+pnpm build
+
+# Run tests for changed packages
+pnpm test --filter=...[origin/main]
+```
+
+### Making Changes to Shared Packages
+
+```bash
+# Edit packages/ui-components/src/button.tsx
+# All apps hot-reload automatically!
+
+# Create changeset for tracking
+pnpm changeset
+# Select packages changed
+# Describe changes
+# Commit changeset file with code
+
+git add .
+git commit -m "feat: update button component"
+git push
+```
+
+### Deployment
+
+```bash
+# Option 1: Deploy specific app
+kubectl apply -f k8s/investor-portal-deployment.yaml
+
+# Option 2: CI/CD auto-deploys on merge to main
+git checkout main
+git merge feature/new-investor-page
+git push  # GitHub Actions triggers deployment
+```
+
+---
+
+## Migration Path
+
+### From Current Single App
+
+#### Step 1: Backup
+
+```bash
+cd e:\final_project\SmartFund
+git checkout -b feature/monorepo-migration
+cp -r nextapp nextapp-backup
+```
+
+#### Step 2: Initialize Monorepo
+
+```bash
+mkdir smartfund-frontend
+cd smartfund-frontend
+pnpm init
+```
+
+Create `pnpm-workspace.yaml`:
+```yaml
+packages:
+  - 'apps/*'
+  - 'packages/*'
+```
+
+Create `turbo.json`:
 ```json
-// turbo.json
 {
+  "$schema": "https://turbo.build/schema.json",
   "pipeline": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": [".next/**"]
+      "outputs": [".next/**", "dist/**"]
     },
     "dev": {
-      "cache": false
-    }
+      "cache": false,
+      "persistent": true
+    },
+    "lint": { "outputs": [] },
+    "type-check": { "outputs": [] },
+    "test": { "outputs": ["coverage/**"] }
   }
 }
 ```
 
-**Option 2: Nx**
-
-- More features but heavier
-- Good for large teams
-
-**Option 3: Simple npm/pnpm workspaces**
-
-- Lightweight
-- Manual dependency management
-
-### Independent Deployment
-
-Each frontend can be deployed separately:
+#### Step 3: Move Current App
 
 ```bash
-# Build investor management frontend
-cd apps/investor-management-frontend
-npm run build
-# Deploy to investor.smartfund.com
-
-# Build portfolio frontend
-cd apps/portfolio-frontend
-npm run build
-# Deploy to portfolio.smartfund.com
+mv ../nextapp apps/dashboard
+cd apps/dashboard
+# Edit package.json: "name": "@sfms/dashboard"
 ```
 
-### CI/CD Pipeline
+#### Step 4: Extract Shared Code
 
-Each frontend has its own pipeline:
+Move components to packages:
+- `apps/dashboard/src/components/ui/*` → `packages/ui-components/src/components/`
+- `apps/dashboard/src/components/layout/*` → `packages/ui-components/src/layout/`
+- NextAuth config → `packages/auth/src/`
+- Common types → `packages/types/src/`
 
-1. Build frontend
-2. Run tests
-3. Build Docker image (optional)
-4. Deploy to subdomain
+#### Step 5: Update Import Paths
 
-## Conflict Avoidance Strategies
+```typescript
+// Before
+import { Button } from '@/components/ui/button'
+import { useAuth } from '@/lib/auth'
 
-### 1. Dependency Conflicts
+// After
+import { Button } from '@sfms/ui-components'
+import { useAuth } from '@sfms/auth'
+```
 
-**Solution**: Module Federation shared dependencies
+#### Step 6: Test Build
 
-- Enforce singleton pattern for React, Next.js, etc.
-- Use exact versions in shared dependencies
+```bash
+cd ../..  # Back to root
+pnpm install
+pnpm dev
+pnpm build
+```
 
-### 2. Routing Conflicts
+#### Step 7: Update CI/CD
 
-**Solution**: Subdomain-based routing
+Update GitHub Actions to use monorepo structure.
 
-- Each frontend has its own domain
-- No path conflicts
-- Clear service boundaries
+---
 
-### 3. State Conflicts
+## Configuration Files
 
-**Solution**: Isolated state management
-
-- Each frontend manages its own state
-- Only authentication shared via cookies
-- No global state sharing
-
-### 4. Style Conflicts
-
-**Solution**: Scoped CSS and design system
-
-- Tailwind CSS with scoped classes
-- CSS Modules for component styles
-- Shared design tokens from design-system package
-
-### 5. Build Conflicts
-
-**Solution**: Independent build processes
-
-- Each frontend builds separately
-- Turborepo handles dependency order
-- Parallel builds where possible
-
-### 6. Port Conflicts (Development)
-
-**Solution**: Port assignment strategy
+### Root package.json
 
 ```json
-// package.json scripts
 {
-  "dev:investor": "next dev -p 3001",
-  "dev:portfolio": "next dev -p 3002",
-  "dev:nav": "next dev -p 3003",
-  "dev:ai": "next dev -p 3004",
-  "dev:admin": "next dev -p 3005",
-  "dev:shell": "next dev -p 3000"
+  "name": "smartfund-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "type-check": "turbo run type-check",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "turbo run build && changeset publish"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^2.27.1",
+    "turbo": "^2.3.3",
+    "typescript": "^5",
+    "@types/node": "^20"
+  },
+  "packageManager": "pnpm@9.15.0"
 }
 ```
 
-## Development Workflow
+### App next.config.ts
 
-### Setup
+```typescript
+import type { NextConfig } from "next";
 
-```bash
-# Install dependencies
-pnpm install
+const nextConfig: NextConfig = {
+  transpilePackages: [
+    "@sfms/ui-components",
+    "@sfms/auth",
+    "@sfms/api-client",
+    "@sfms/types",
+    "@sfms/utils"
+  ],
+  experimental: {
+    externalDir: true,
+  },
+  output: 'standalone', // For Docker deployment
+};
 
-# Start all frontends in development
-pnpm dev:all
-
-# Or start specific frontend
-pnpm --filter investor-management-frontend dev
+export default nextConfig;
 ```
 
-### Adding New Module Frontend
+### App tsconfig.json
 
-1. Create new Next.js app in `apps/`
-2. Configure Module Federation to consume `shared-ui`
-3. Set up module-specific API clients for all services in that module
-4. Configure subdomain routing
-5. Add to workspace configuration
-6. Create route structure for all services within the module
+```json
+{
+  "extends": "../../packages/config-typescript/nextjs.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"],
+      "@sfms/ui-components": ["../../packages/ui-components/src"],
+      "@sfms/auth": ["../../packages/auth/src"],
+      "@sfms/api-client": ["../../packages/api-client/src"],
+      "@sfms/types": ["../../packages/types/src"],
+      "@sfms/utils": ["../../packages/utils/src"]
+    }
+  },
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx"],
+  "exclude": ["node_modules"]
+}
+```
 
-### Shared Component Updates
+---
 
-1. Update component in `packages/shared-ui`
-2. Rebuild shared-ui package
-3. All consuming frontends automatically get updates (hot reload in dev)
+## Verification Checklist
 
-## Testing Strategy
+After implementation, verify:
 
-### Unit Tests
+### ✅ Build & Development
 
-- Each frontend has its own test suite
-- Shared components tested in `shared-ui` package
+```bash
+# 1. All apps build successfully
+pnpm build
 
-### Integration Tests
+# 2. Second build uses cache (instant!)
+pnpm build
 
-- Test each frontend independently
-- Test cross-service navigation
-- Test Module Federation integration
+# 3. Development mode runs all apps
+pnpm dev
 
-### E2E Tests
+# 4. Type checking passes
+pnpm type-check
+```
 
-- Test complete user flows across services
-- Use Playwright or Cypress
-- Test subdomain navigation
+### ✅ API Integration
 
-## Migration from Current Next.js App
+```bash
+# 5. Generate API clients from backend
+pnpm --filter @sfms/api-client generate
 
-### Phase 1: Extract Shared Components
+# 6. Test API calls in apps
+curl http://localhost:3000/api/investors
+```
 
-1. Move shared components from `nextapp/` to `packages/shared-ui/`
-2. Set up Module Federation in shared-ui
-3. Update current app to use Module Federation
+### ✅ Docker Deployment
 
-### Phase 2: Create Investor Management Frontend
+```bash
+# 7. Build Docker images
+docker-compose -f docker-compose.frontend.yml build
 
-1. Create investor-management-frontend Next.js app
-2. Set up routes for all 8 services within the module
-3. Migrate service-specific pages from nextapp/
-4. Test Module Federation integration
-5. Test integration with all 8 backend services
+# 8. Run containers
+docker-compose -f docker-compose.frontend.yml up
 
-### Phase 3: Create Other Module Frontends
+# 9. Access apps
+curl http://localhost:3000  # investor-portal
+curl http://localhost:3001  # compliance-dashboard
+curl http://localhost:3002  # portfolio-management
+```
 
-1. Create frontends for remaining modules (Portfolio, NAV, AI, Admin)
-2. Migrate module-specific functionality
-3. Update cross-module navigation
+### ✅ Hot Reload
 
-### Phase 4: Cleanup
+```bash
+# 10. Edit packages/ui-components/src/button.tsx
+# Verify all apps reload automatically
+```
 
-1. Remove old `nextapp/` directory
-2. Update documentation
-3. Update CI/CD pipelines
+---
 
-## Benefits of This Architecture
+## Benefits Summary
 
-1. **Independent Development**: Teams can work on different modules without conflicts
-2. **Independent Deployment**: Deploy modules separately without affecting others
-3. **Code Reuse**: Shared components via Module Federation
-4. **Scalability**: Easy to add new module frontends
-5. **Technology Flexibility**: Can use different Next.js versions per module (if needed)
-6. **Clear Boundaries**: Subdomain routing creates clear module boundaries
-7. **Performance**: Only load code needed for each module
-8. **Logical Grouping**: Services within a module are naturally grouped together in the frontend
-9. **Simpler Architecture**: One frontend per module is easier to manage than one per service
-10. **CDN Support**: Full CDN integration with subdomain routing for optimal global performance
+### For Developers
 
-## Challenges and Mitigations
+✅ **Fast Builds**: Turborepo caching makes second builds instant
+✅ **Type Safety**: Auto-generated API clients prevent runtime errors
+✅ **Hot Reload**: Changes to shared packages reflect immediately
+✅ **Clear Structure**: Easy to find code
+✅ **Modern Stack**: Next.js 16, React 19, TypeScript 5
 
-### Challenge 1: Module Federation Complexity
+### For Teams
 
-**Mitigation**:
+✅ **Independence**: Each team owns their app
+✅ **Code Sharing**: Reuse components without duplication
+✅ **Parallel Development**: No blocking between teams
+✅ **Clear Boundaries**: CODEOWNERS defines ownership
+✅ **Easy Onboarding**: Consistent structure across apps
 
-- Start simple, add complexity gradually
-- Document Module Federation setup clearly
-- Use established patterns
+### For Operations
 
-### Challenge 2: Shared Dependency Updates
+✅ **Independent Deployment**: Deploy apps without affecting others
+✅ **Docker Ready**: Containerization built-in
+✅ **CI/CD Optimized**: Only builds changed apps
+✅ **Self-Hosted**: Full control over infrastructure
+✅ **Scalable**: Add new apps easily
 
-**Mitigation**:
+---
 
-- Use exact versions for shared dependencies
-- Test updates in shared-ui first
-- Coordinate updates across teams
+## Technology Stack
 
-### Challenge 3: Cross-Service User Experience
+### Core Tools
+- **Package Manager**: pnpm 9.15.0
+- **Build System**: Turborepo 2.3.3
+- **Version Management**: Changesets
+- **Container**: Docker + Kubernetes
 
-**Mitigation**:
+### Frontend Stack
+- **Framework**: Next.js 16 (App Router)
+- **UI Library**: React 19
+- **Language**: TypeScript 5
+- **Styling**: TailwindCSS 4
+- **Components**: Radix UI
+- **Auth**: NextAuth
+- **Data Fetching**: React Query
 
-- Consistent design system
-- Shared navigation component
-- Clear service boundaries in UI
+### Code Generation
+- **API Clients**: openapi-typescript-codegen
+- **Type Safety**: Auto-generated from OpenAPI specs
+
+---
 
 ## Next Steps
 
-1. Set up monorepo structure with workspaces at root level
-2. Create `shared-ui` package with Module Federation
-3. Create `investor-management-frontend` as first module frontend
-4. Migrate shared components from existing `nextapp/`
-5. Set up routes for all 8 Investor Management services within the frontend
-6. Create frontends for other modules (Portfolio, NAV, AI, Admin)
-7. Set up subdomain routing (development and production)
-8. Configure CI/CD pipelines for each module frontend
-9. Set up CDN configuration for each subdomain
-10. Document development workflow
+1. ✅ **Review this document** with team leads
+2. ✅ **Schedule kickoff meeting** (1 hour)
+3. 🚀 **Start Phase 1** (Week 1: Foundation)
+4. 🚀 **Complete Phase 2** (Week 2: Team Apps)
+5. 📚 **Document workflow** for teams
+6. 🎓 **Train developers** on monorepo patterns
+
+---
 
 ## References
 
-- [Module Federation for Next.js](https://module-federation.io/)
+### Official Documentation
 - [Turborepo Documentation](https://turbo.build/repo/docs)
-- [Next.js App Router](https://nextjs.org/docs/app)
-- [Micro-Frontend Architecture Patterns](https://martinfowler.com/articles/micro-frontends.html)
+- [pnpm Workspaces](https://pnpm.io/workspaces)
+- [Next.js Monorepo Guide](https://nextjs.org/docs/app/guides/monorepos)
+- [Changesets Guide](https://github.com/changesets/changesets)
+
+### Research Sources
+- [Module Federation in Next.js](https://medium.com/better-dev-nextjs-react/module-federation-in-next-js-micro-frontends-that-actually-work)
+- [Turborepo: Making Monorepos Fast](https://rohitarya18.medium.com/turborepo-explained-making-monorepos-fast-scalable)
+- [Top 5 Monorepo Tools for 2025](https://www.aviator.co/blog/monorepo-tools/)
+- [Next.js Multi-Zones Guide](https://nextjs.org/docs/app/guides/multi-zones)
+
+---
+
+**Document Version**: 2.0
+**Created**: January 14, 2026
+**Author**: SFMS Development Team
+**Status**: ✅ Ready for Implementation

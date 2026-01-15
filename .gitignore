@@ -279,3 +279,4 @@ angular/yarn.lock
 .env
 .env.*
 modules/InvestorManagement/services/IdentityService/src/IdentityService.DbMigrator/Logs/*
+smartfund-frontend/.turbo/*
