@@ -286,3 +286,4 @@ smartfund-frontend/pnpm-lock.yaml
 modules/InvestorManagement/services/IdentityService/src/IdentityService.HttpApi.Host/Logs/logs.txt
 modules/InvestorManagement/services/IdentityService/src/IdentityService.DbMigrator/Logs/logs.txt
 logs.txt
+modules/InvestorManagement/services/IdentityService/src/IdentityService.HttpApi.Host/appsettings.Development.json

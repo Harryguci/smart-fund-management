@@ -1,6 +1,6 @@
 "use client";
 
-import { useSession, signIn } from "next-auth/react";
+import { useSession, signIn, signOut } from "next-auth/react";
 import { Button } from "@sfms/ui-components";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -11,9 +11,52 @@ export default function LandingPage() {
   const isLoading = status === "loading";
   const isAuthenticated = status === "authenticated";
 
+  // Handle logout completion after ABP redirect
+  useEffect(() => {
+    console.log("[HomePage] useEffect - logout check", {
+      isAuthenticated,
+      status,
+      currentUrl: typeof window !== "undefined" ? window.location.href : "N/A",
+    });
+
+    // Check if we're returning from ABP logout (using sessionStorage flag)
+    const abpLogoutInProgress = typeof window !== "undefined" 
+      ? sessionStorage.getItem("abp_logout_in_progress")
+      : null;
+    
+    console.log("[HomePage] sessionStorage abp_logout_in_progress:", abpLogoutInProgress);
+
+    if (abpLogoutInProgress === "true" && isAuthenticated) {
+      console.log("[HomePage] Detected ABP logout completion - clearing NextAuth session");
+      
+      // Clear the flag
+      sessionStorage.removeItem("abp_logout_in_progress");
+      console.log("[HomePage] Removed sessionStorage flag");
+      
+      // ABP logout complete, but NextAuth session still exists
+      // Clear NextAuth session
+      console.log("[HomePage] Calling signOut to clear NextAuth session...");
+      signOut({ 
+        callbackUrl: "/",
+        redirect: false 
+      }).then(() => {
+        console.log("[HomePage] NextAuth signOut completed - reloading page");
+        // Force a page reload to ensure clean state
+        window.location.href = "/";
+      }).catch((error) => {
+        console.error("[HomePage] ERROR during NextAuth signOut:", error);
+      });
+    }
+  }, [isAuthenticated, router, status]);
+
   // Redirect authenticated users to dashboard
   useEffect(() => {
-    if (isAuthenticated) {
+    // Only redirect if not handling logout
+    const abpLogoutInProgress = typeof window !== "undefined" 
+      ? sessionStorage.getItem("abp_logout_in_progress")
+      : null;
+    
+    if (isAuthenticated && abpLogoutInProgress !== "true") {
       router.push("/dashboard");
     }
   }, [isAuthenticated, router]);

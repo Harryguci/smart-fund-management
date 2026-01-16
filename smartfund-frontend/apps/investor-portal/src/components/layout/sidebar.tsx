@@ -2,7 +2,7 @@
 
 import React from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useSession, signOut } from "next-auth/react";
+import { useSession } from "next-auth/react";
 import { Layout, Menu, Avatar, Dropdown, Button, theme } from "antd";
 import type { MenuProps } from "antd";
 import {
@@ -14,7 +14,6 @@ import {
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
-  BellOutlined,
   QuestionCircleOutlined,
   PieChartOutlined,
   BankOutlined,
@@ -97,7 +96,7 @@ export function Sidebar({ collapsed, onCollapse }: SidebarProps) {
       key: "logout",
       icon: <LogoutOutlined />,
       label: "Sign Out",
-      onClick: () => signOut({ callbackUrl: "/" }),
+      onClick: () => router.push("/auth/signout"),
     },
   ];
 

@@ -208,13 +208,27 @@ public class IdentityServiceHttpApiHostModule : AbpModule
         {
             options.AddDefaultPolicy(builder =>
             {
+                var corsOrigins = configuration["App:CorsOrigins"]?
+                    .Split(",", StringSplitOptions.RemoveEmptyEntries)
+                    .Select(o => o.Trim().RemovePostFix("/"))
+                    .ToArray() ?? Array.Empty<string>();
+
+                // In development, also allow localhost origins for Next.js apps
+                var hostingEnvironment = context.Services.GetHostingEnvironment();
+                if (hostingEnvironment.IsDevelopment())
+                {
+                    var developmentOrigins = new List<string>(corsOrigins)
+                    {
+                        "http://localhost:3000",
+                        "https://localhost:3000",
+                        "http://localhost:3001",
+                        "https://localhost:3001"
+                    };
+                    corsOrigins = developmentOrigins.Distinct().ToArray();
+                }
+
                 builder
-                    .WithOrigins(
-                        configuration["App:CorsOrigins"]?
-                            .Split(",", StringSplitOptions.RemoveEmptyEntries)
-                            .Select(o => o.Trim().RemovePostFix("/"))
-                            .ToArray() ?? Array.Empty<string>()
-                    )
+                    .WithOrigins(corsOrigins)
                     .WithAbpExposedHeaders()
                     .SetIsOriginAllowedToAllowWildcardSubdomains()
                     .AllowAnyHeader()
