@@ -1,9 +1,0 @@
-﻿using SmartFundManagementSystemApplication.EntityFrameworkCore;
-using Xunit;
-
-namespace SmartFundManagementSystemApplication.EntityFrameworkCore;
-
-public class SmartFundManagementSystemApplicationEntityFrameworkCoreCollectionFixtureBase : ICollectionFixture<SmartFundManagementSystemApplicationEntityFrameworkCoreFixture>
-{
-
-}
