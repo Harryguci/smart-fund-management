@@ -1,7 +1,7 @@
 import { createHttpClient, setDefaultHttpClient } from "@sfms/api-client";
 
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "https://localhost:44366";
+  process.env.NEXT_PUBLIC_API_URL || "https://localhost:5000";
 
 /**
  * Initialize the HTTP client for the investor portal

@@ -36,11 +36,18 @@ public class OpenIddictDataSeedContributor : OpenIddictDataSeedContributorBase, 
 
     private async Task CreateScopesAsync()
     {
-        await CreateScopesAsync(new OpenIddictScopeDescriptor 
+        await CreateScopesAsync(new OpenIddictScopeDescriptor
         {
-            Name = "IdentityService", 
-            DisplayName = "IdentityService API", 
+            Name = "IdentityService",
+            DisplayName = "IdentityService API",
             Resources = { "IdentityService" }
+        });
+
+        await CreateScopesAsync(new OpenIddictScopeDescriptor
+        {
+            Name = "SmartFundManagementSystemApplication",
+            DisplayName = "SmartFund Management System API",
+            Resources = { "SmartFundManagementSystemApplication" }
         });
     }
 
@@ -113,6 +120,41 @@ public class OpenIddictDataSeedContributor : OpenIddictDataSeedContributorBase, 
             );
         }
 
+        // Investor Portal (Next.js) Client
+        var investorPortalClientId = configurationSection["InvestorPortal_App:ClientId"];
+        if (!investorPortalClientId.IsNullOrWhiteSpace())
+        {
+            var investorPortalRootUrl = configurationSection["InvestorPortal_App:RootUrl"]?.TrimEnd('/');
+            var investorPortalClientSecret = configurationSection["InvestorPortal_App:ClientSecret"];
 
+            await CreateOrUpdateApplicationAsync(
+                applicationType: OpenIddictConstants.ApplicationTypes.Web,
+                name: investorPortalClientId!,
+                type: OpenIddictConstants.ClientTypes.Confidential,
+                consentType: OpenIddictConstants.ConsentTypes.Implicit,
+                displayName: "Investor Portal Application",
+                secret: investorPortalClientSecret,
+                grantTypes: new List<string>
+                {
+                    OpenIddictConstants.GrantTypes.AuthorizationCode,
+                    OpenIddictConstants.GrantTypes.RefreshToken
+                },
+                scopes: new List<string>
+                {
+                    OpenIddictConstants.Permissions.Scopes.Address,
+                    OpenIddictConstants.Permissions.Scopes.Email,
+                    OpenIddictConstants.Permissions.Scopes.Phone,
+                    OpenIddictConstants.Permissions.Scopes.Profile,
+                    OpenIddictConstants.Permissions.Scopes.Roles,
+                    "offline_access",
+                    "IdentityService",
+                    "SmartFundManagementSystemApplication"
+                },
+                redirectUris: new List<string> { $"{investorPortalRootUrl}/api/auth/callback/abp" },
+                postLogoutRedirectUris: new List<string> { investorPortalRootUrl! },
+                clientUri: investorPortalRootUrl,
+                logoUri: "/images/clients/nextjs.svg"
+            );
+        }
     }
 }

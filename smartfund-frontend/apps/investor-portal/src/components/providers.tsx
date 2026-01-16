@@ -6,6 +6,7 @@ import { SessionProvider } from "next-auth/react";
 import { useState } from "react";
 import { AuthSync } from "./auth/auth-sync";
 import { ThemeProvider } from "@/contexts/theme-context";
+import { AntdProvider } from "./antd-registry";
 
 interface ProvidersProps {
   children: React.ReactNode;
@@ -32,9 +33,11 @@ export function Providers({ children }: ProvidersProps) {
     <SessionProvider>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
-          <AuthSync />
-          {children}
-          <ReactQueryDevtools initialIsOpen={false} />
+          <AntdProvider>
+            <AuthSync />
+            {children}
+            <ReactQueryDevtools initialIsOpen={false} />
+          </AntdProvider>
         </ThemeProvider>
       </QueryClientProvider>
     </SessionProvider>
