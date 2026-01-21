@@ -30,7 +30,11 @@ export function Providers({ children }: ProvidersProps) {
   );
 
   return (
-    <SessionProvider>
+    <SessionProvider
+      refetchInterval={0} // Disable automatic refetching - let NextAuth handle it
+      refetchOnWindowFocus={false} // Prevent refetch on window focus to avoid flickering
+      basePath="/api/auth" // Explicitly set basePath to ensure correct API routes
+    >
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
           <AntdProvider>

@@ -287,3 +287,7 @@ modules/InvestorManagement/services/IdentityService/src/IdentityService.HttpApi.
 modules/InvestorManagement/services/IdentityService/src/IdentityService.DbMigrator/Logs/logs.txt
 logs.txt
 modules/InvestorManagement/services/IdentityService/src/IdentityService.HttpApi.Host/appsettings.Development.json
+smartfund-frontend/bun.lock
+smartfund-frontend/apps/system-management/.next/*
+smartfund-frontend/apps/system-management/nul
+modules/InvestorManagement/services/IdentityService/src/IdentityService.DbMigrator/Logs/*

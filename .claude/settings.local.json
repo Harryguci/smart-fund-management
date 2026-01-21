@@ -14,7 +14,8 @@
       "Bash(dotnet restore:*)",
       "Bash(pnpm install:*)",
       "Bash(pnpm build:investor:*)",
-      "Bash(pnpm lint:*)"
+      "Bash(pnpm lint:*)",
+      "Bash(pnpm --filter investor-portal build:*)"
     ]
   }
 }

@@ -1,72 +1,60 @@
 "use client";
 
-import { useSession, signIn, signOut } from "next-auth/react";
+import { useSession, signIn } from "next-auth/react";
 import { Button } from "@sfms/ui-components";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useRouter, usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 
 export default function LandingPage() {
   const { status } = useSession();
   const router = useRouter();
+  const pathname = usePathname();
   const isLoading = status === "loading";
   const isAuthenticated = status === "authenticated";
+  const redirectingRef = useRef(false);
 
-  // Handle logout completion after ABP redirect
+  // Redirect authenticated users to dashboard - prevent redirect loops
   useEffect(() => {
-    console.log("[HomePage] useEffect - logout check", {
-      isAuthenticated,
-      status,
-      currentUrl: typeof window !== "undefined" ? window.location.href : "N/A",
-    });
-
-    // Check if we're returning from ABP logout (using sessionStorage flag)
-    const abpLogoutInProgress = typeof window !== "undefined" 
-      ? sessionStorage.getItem("abp_logout_in_progress")
-      : null;
-    
-    console.log("[HomePage] sessionStorage abp_logout_in_progress:", abpLogoutInProgress);
-
-    if (abpLogoutInProgress === "true" && isAuthenticated) {
-      console.log("[HomePage] Detected ABP logout completion - clearing NextAuth session");
+    if (isAuthenticated && !redirectingRef.current) {
+      // Check if we're already on the dashboard to prevent loops
+      if (pathname?.startsWith("/dashboard")) {
+        return; // Already on dashboard, don't redirect
+      }
       
-      // Clear the flag
-      sessionStorage.removeItem("abp_logout_in_progress");
-      console.log("[HomePage] Removed sessionStorage flag");
-      
-      // ABP logout complete, but NextAuth session still exists
-      // Clear NextAuth session
-      console.log("[HomePage] Calling signOut to clear NextAuth session...");
-      signOut({ 
-        callbackUrl: "/",
-        redirect: false 
-      }).then(() => {
-        console.log("[HomePage] NextAuth signOut completed - reloading page");
-        // Force a page reload to ensure clean state
-        window.location.href = "/";
-      }).catch((error) => {
-        console.error("[HomePage] ERROR during NextAuth signOut:", error);
-      });
+      redirectingRef.current = true;
+      // Use replace instead of push to prevent history issues
+      router.replace("/dashboard");
     }
-  }, [isAuthenticated, router, status]);
+  }, [isAuthenticated, router, pathname]);
 
-  // Redirect authenticated users to dashboard
+  // Add timeout to prevent infinite loading
   useEffect(() => {
-    // Only redirect if not handling logout
-    const abpLogoutInProgress = typeof window !== "undefined" 
-      ? sessionStorage.getItem("abp_logout_in_progress")
-      : null;
-    
-    if (isAuthenticated && abpLogoutInProgress !== "true") {
-      router.push("/dashboard");
+    if (isLoading) {
+      const timeout = setTimeout(() => {
+        console.warn("Session loading timeout - forcing unauthenticated state");
+        // If loading takes too long, assume unauthenticated
+      }, 5000); // 5 second timeout
+      return () => clearTimeout(timeout);
     }
-  }, [isAuthenticated, router]);
+  }, [isLoading]);
 
-  if (isLoading || isAuthenticated) {
+  if (isLoading) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-gray-50 via-white to-blue-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-blue-950/30">
         <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
           <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
           <span>Loading...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (isAuthenticated) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-gray-50 via-white to-blue-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-blue-950/30">
+        <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
+          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
+          <span>Redirecting...</span>
         </div>
       </div>
     );

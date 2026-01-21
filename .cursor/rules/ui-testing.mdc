@@ -1,0 +1,14 @@
+---
+description: Apply when testing on UI web in browser
+alwaysApply: false
+---
+
+Sử dụng browser mcp để test, diagnose lỗi xảy ra trên UI.
+Link test: https://localhost:3000
+login info nếu cần: 
+username: admin
+password: 1q2w3E*
+
+# Lưu ý chung:
+- Các màn hình, modal có thể lớn và có scrollbar, cần scroll để nắm được toàn bộ thông tin màn hình
+- Khi kết thúc 1 lượt xử lý mà vẫn còn việc để làm thì hãy hỏi tôi chính xác nhất

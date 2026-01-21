@@ -1,8 +1,8 @@
 "use client";
 
-import { signIn, getProviders } from "next-auth/react";
-import { useSearchParams } from "next/navigation";
-import { useEffect, useState, Suspense } from "react";
+import { signIn, getProviders, useSession } from "next-auth/react";
+import { useSearchParams, useRouter } from "next/navigation";
+import { useEffect, useState, Suspense, useRef } from "react";
 
 interface Provider {
   id: string;
@@ -11,13 +11,26 @@ interface Provider {
 }
 
 function SignInContent() {
+  const { status } = useSession();
+  const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/";
+  // Default to /dashboard instead of / to avoid extra redirect
+  const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
   const error = searchParams.get("error");
   const [providers, setProviders] = useState<Record<string, Provider> | null>(
-    null
+    null,
   );
   const [isLoading, setIsLoading] = useState(false);
+  const redirectingRef = useRef(false);
+
+  // Redirect if already authenticated - prevent redirect loops
+  useEffect(() => {
+    if (status === "authenticated" && !redirectingRef.current) {
+      redirectingRef.current = true;
+      // Immediately redirect - no delay needed
+      router.replace(callbackUrl);
+    }
+  }, [status, router, callbackUrl]);
 
   useEffect(() => {
     getProviders().then(setProviders);
@@ -27,6 +40,18 @@ function SignInContent() {
     setIsLoading(true);
     await signIn(providerId, { callbackUrl });
   };
+
+  // Show loading while checking session or if already authenticated
+  if (status === "loading" || status === "authenticated") {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-gray-50 via-white to-blue-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-blue-950/30">
+        <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
+          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
+          <span>{status === "authenticated" ? "Redirecting..." : "Loading..."}</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-gray-50 via-white to-blue-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-blue-950/30">
@@ -45,13 +70,24 @@ function SignInContent() {
 
         {error && (
           <div className="mb-6 rounded-lg bg-red-50 dark:bg-red-900/20 p-4 text-sm text-red-600 dark:text-red-400">
-            {error === "OAuthSignin" && "Error starting the OAuth sign-in flow. Please check that the Identity Service is running."}
-            {error === "OAuthCallback" && "Error during OAuth callback. Please try again."}
+            {error === "OAuthSignin" &&
+              "Error starting the OAuth sign-in flow. Please check that the Identity Service is running."}
+            {error === "OAuthCallback" &&
+              "Error during OAuth callback. Please try again."}
             {error === "OAuthCreateAccount" && "Could not create user account."}
             {error === "Callback" && "Error during callback. Please try again."}
-            {error === "AccessDenied" && "Access denied. You do not have permission to sign in."}
-            {error === "Verification" && "The verification link has expired or has already been used."}
-            {!["OAuthSignin", "OAuthCallback", "OAuthCreateAccount", "Callback", "AccessDenied", "Verification"].includes(error) && `Authentication error: ${error}`}
+            {error === "AccessDenied" &&
+              "Access denied. You do not have permission to sign in."}
+            {error === "Verification" &&
+              "The verification link has expired or has already been used."}
+            {![
+              "OAuthSignin",
+              "OAuthCallback",
+              "OAuthCreateAccount",
+              "Callback",
+              "AccessDenied",
+              "Verification",
+            ].includes(error) && `Authentication error: ${error}`}
           </div>
         )}
 

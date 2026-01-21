@@ -151,7 +151,7 @@ public class OpenIddictDataSeedContributor : OpenIddictDataSeedContributorBase, 
                     "SmartFundManagementSystemApplication"
                 },
                 redirectUris: new List<string> { $"{investorPortalRootUrl}/api/auth/callback/abp" },
-                postLogoutRedirectUris: new List<string> { investorPortalRootUrl! },
+                postLogoutRedirectUris: new List<string> { investorPortalRootUrl!, $"{investorPortalRootUrl}/auth/signout" },
                 clientUri: investorPortalRootUrl,
                 logoUri: "/images/clients/nextjs.svg"
             );
