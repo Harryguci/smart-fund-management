@@ -7,7 +7,7 @@ using Volo.Abp.AspNetCore.Mvc;
 
 namespace InvestorProfileService.Investors;
 
-[Route("api/investors")]
+[Route("api/investors/profiles")]
 public class InvestorController : AbpControllerBase, IInvestorAppService
 {
     private readonly IInvestorAppService _investorAppService;

@@ -1,3 +1,5 @@
+using System.Linq;
+using System.Security.Claims;
 using AspNetCoreRateLimit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -181,14 +183,81 @@ try
             context.Request.Headers.Append("X-Gateway-Request-Id", requestId);
             context.Response.Headers.Append("X-Request-Id", requestId);
 
-            // Forward user ID if authenticated
+            // Forward Authorization header to backend services - they validate JWT tokens directly
+            // Backend services use JWT Bearer authentication with IdentityService
+            // The Authorization header will be forwarded automatically by YARP
+
+            // Forward user information from JWT claims to backend services (optional headers for logging/tracing)
             if (context.User.Identity?.IsAuthenticated == true)
             {
-                var userId = context.User.FindFirst("sub")?.Value;
+                var claims = context.User.Claims;
+                
+                // Log all claim types for debugging
+                var claimTypes = string.Join(", ", claims.Select(c => c.Type).Distinct());
+                Log.Information("User authenticated, forwarding headers. Claims found: {ClaimTypes}", claimTypes);
+                
+                // Forward user ID (optional - for logging/tracing headers)
+                // Backend services validate JWT tokens directly, so these headers are optional
+                var userId = claims.FirstOrDefault(c => c.Type == "sub")?.Value
+                    ?? claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier)?.Value
+                    ?? claims.FirstOrDefault(c => c.Type == "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier")?.Value
+                    ?? claims.FirstOrDefault(c => c.Type == "user_id")?.Value;
+                    
                 if (!string.IsNullOrEmpty(userId))
                 {
-                    context.Request.Headers.Append("X-User-Id", userId);
+                    context.Request.Headers["X-User-Id"] = userId;
+                    Log.Information("Set X-User-Id header: {UserId}", userId);
                 }
+                else
+                {
+                    Log.Error("User authenticated but user ID claim not found. Available claims: {ClaimTypes}", claimTypes);
+                    // Log all claims with values for debugging
+                    foreach (var claim in claims)
+                    {
+                        Log.Debug("Claim: {Type} = {Value}", claim.Type, claim.Value);
+                    }
+                }
+                
+                // Keep the Authorization header so backend services can validate JWT tokens directly
+
+                // Forward user name (optional)
+                var userName = claims.FirstOrDefault(c => c.Type == "preferred_username")?.Value
+                    ?? claims.FirstOrDefault(c => c.Type == "unique_name")?.Value;
+                if (!string.IsNullOrEmpty(userName))
+                {
+                    context.Request.Headers["X-User-Name"] = userName;
+                }
+
+                // Forward user email (optional)
+                var email = claims.FirstOrDefault(c => c.Type == "email")?.Value;
+                if (!string.IsNullOrEmpty(email))
+                {
+                    context.Request.Headers["X-User-Email"] = email;
+                }
+
+                // Forward user roles (optional - comma-separated)
+                var roles = claims.Where(c => c.Type == "role" || c.Type == "http://schemas.microsoft.com/ws/2008/06/identity/claims/role")
+                    .Select(c => c.Value)
+                    .Where(r => !string.IsNullOrEmpty(r))
+                    .ToList();
+                if (roles.Any())
+                {
+                    context.Request.Headers["X-User-Roles"] = string.Join(",", roles);
+                }
+
+                // Forward tenant ID (optional)
+                var tenantId = claims.FirstOrDefault(c => c.Type == "oi_tkn_id" || c.Type == "tenant_id")?.Value;
+                if (!string.IsNullOrEmpty(tenantId))
+                {
+                    context.Request.Headers["X-Tenant-Id"] = tenantId;
+                }
+                
+                Log.Information("Headers forwarded - X-User-Id: {UserId}, X-User-Name: {UserName}, X-User-Email: {Email}, X-User-Roles: {Roles}", 
+                    userId, userName, email, roles.Any() ? string.Join(",", roles) : "none");
+            }
+            else
+            {
+                Log.Warning("User not authenticated when forwarding request to {Path}", context.Request.Path);
             }
 
             await next();

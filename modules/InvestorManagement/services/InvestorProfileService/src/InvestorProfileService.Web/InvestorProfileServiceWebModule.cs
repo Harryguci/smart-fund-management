@@ -12,6 +12,8 @@ using InvestorProfileService.MultiTenancy;
 using InvestorProfileService.Permissions;
 using InvestorProfileService.Web.Menus;
 using InvestorProfileService.Web.HealthChecks;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Volo.Abp;
 using Volo.Abp.Studio;
@@ -23,7 +25,6 @@ using Volo.Abp.AspNetCore.Mvc.UI.Theme.Shared;
 using Volo.Abp.AspNetCore.Mvc.UI.Theme.LeptonXLite;
 using Volo.Abp.AspNetCore.Mvc.UI.Theme.LeptonXLite.Bundling;
 using Volo.Abp.Autofac;
-using Volo.Abp.Mapperly;
 using Volo.Abp.Modularity;
 using Volo.Abp.PermissionManagement;
 using Volo.Abp.PermissionManagement.Web;
@@ -33,20 +34,16 @@ using Volo.Abp.UI.Navigation;
 using Volo.Abp.VirtualFileSystem;
 using Volo.Abp.Identity.Web;
 using Volo.Abp.FeatureManagement;
-using OpenIddict.Server.AspNetCore;
-using OpenIddict.Validation.AspNetCore;
 using Volo.Abp.TenantManagement.Web;
 using System;
-using System.Security.Cryptography.X509Certificates;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Extensions.DependencyInjection;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Volo.Abp.Account.Web;
 using Volo.Abp.AspNetCore.Mvc.UI.Bundling;
 using Volo.Abp.AspNetCore.Mvc.UI.Theme.Shared.Toolbars;
 using Volo.Abp.AspNetCore.Serilog;
 using Volo.Abp.Identity;
 using Volo.Abp.Swashbuckle;
-using Volo.Abp.OpenIddict;
 using Volo.Abp.Security.Claims;
 using Volo.Abp.SettingManagement.Web;
 using Volo.Abp.Studio.Client.AspNetCore;
@@ -61,7 +58,7 @@ namespace InvestorProfileService.Web;
     typeof(AbpStudioClientAspNetCoreModule),
     typeof(AbpIdentityWebModule),
     typeof(AbpAspNetCoreMvcUiLeptonXLiteThemeModule),
-    typeof(AbpAccountWebOpenIddictModule),
+    typeof(AbpAccountWebModule),
     typeof(AbpTenantManagementWebModule),
     typeof(AbpFeatureManagementWebModule),
     typeof(AbpSwashbuckleModule),
@@ -71,9 +68,6 @@ public class InvestorProfileServiceWebModule : AbpModule
 {
     public override void PreConfigureServices(ServiceConfigurationContext context)
     {
-        var hostingEnvironment = context.Services.GetHostingEnvironment();
-        var configuration = context.Services.GetConfiguration();
-
         context.Services.PreConfigure<AbpMvcDataAnnotationsLocalizationOptions>(options =>
         {
             options.AddAssemblyResource(
@@ -85,30 +79,6 @@ public class InvestorProfileServiceWebModule : AbpModule
                 typeof(InvestorProfileServiceWebModule).Assembly
             );
         });
-
-        PreConfigure<OpenIddictBuilder>(builder =>
-        {
-            builder.AddValidation(options =>
-            {
-                options.AddAudiences("InvestorProfileService");
-                options.UseLocalServer();
-                options.UseAspNetCore();
-            });
-        });
-
-        if (!hostingEnvironment.IsDevelopment())
-        {
-            PreConfigure<AbpOpenIddictAspNetCoreOptions>(options =>
-            {
-                options.AddDevelopmentEncryptionAndSigningCertificate = false;
-            });
-
-            PreConfigure<OpenIddictServerBuilder>(serverBuilder =>
-            {
-                serverBuilder.AddProductionEncryptionAndSigningCertificate("openiddict.pfx", configuration["AuthServer:CertificatePassPhrase"]!);
-                serverBuilder.SetIssuer(new Uri(configuration["AuthServer:Authority"]!));
-            });
-        }
     }
 
     public override void ConfigureServices(ServiceConfigurationContext context)
@@ -122,20 +92,12 @@ public class InvestorProfileServiceWebModule : AbpModule
             Microsoft.IdentityModel.Logging.IdentityModelEventSource.LogCompleteSecurityArtifact = true;
         }
 
-        if (!configuration.GetValue<bool>("AuthServer:RequireHttpsMetadata"))
+        Configure<ForwardedHeadersOptions>(options =>
         {
-            Configure<OpenIddictServerAspNetCoreOptions>(options =>
-            {
-                options.DisableTransportSecurityRequirement = true;
-            });
-            
-            Configure<ForwardedHeadersOptions>(options =>
-            {
-                options.ForwardedHeaders = ForwardedHeaders.XForwardedProto;
-                options.KnownIPNetworks.Clear();
-                options.KnownProxies.Clear();
-            });
-        }
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedFor;
+            options.KnownNetworks.Clear();
+            options.KnownProxies.Clear();
+        });
 
         ConfigureBundles();
         ConfigureUrls(configuration);
@@ -190,10 +152,53 @@ public class InvestorProfileServiceWebModule : AbpModule
 
     private void ConfigureAuthentication(ServiceConfigurationContext context)
     {
-        context.Services.ForwardIdentityAuthenticationForBearer(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme);
+        var configuration = context.Services.GetConfiguration();
+        var authSettings = configuration.GetSection("AuthServer");
+
+        // Configure JWT Bearer authentication to validate tokens from IdentityService
+        context.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(options =>
+            {
+                options.Authority = authSettings["Authority"];
+                options.Audience = "SmartFundManagementSystemApplication"; // Match IdentityService audience
+                options.RequireHttpsMetadata = authSettings.GetValue<bool>("RequireHttpsMetadata");
+
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuer = true,
+                    ValidateAudience = true,
+                    ValidateLifetime = true,
+                    ClockSkew = TimeSpan.FromMinutes(5)
+                };
+
+                options.Events = new JwtBearerEvents
+                {
+                    OnAuthenticationFailed = context =>
+                    {
+                        var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<InvestorProfileServiceWebModule>>();
+                        logger.LogWarning("JWT authentication failed: {Error}", context.Exception.Message);
+                        return Task.CompletedTask;
+                    },
+                    OnTokenValidated = context =>
+                    {
+                        var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<InvestorProfileServiceWebModule>>();
+                        var userId = context.Principal?.FindFirst("sub")?.Value;
+                        logger.LogDebug("JWT token validated for user: {UserId}", userId);
+                        return Task.CompletedTask;
+                    }
+                };
+            });
+
+        // In this microservice, users live in the central IdentityService and this
+        // service has no local IdentityUser store. Enabling dynamic claims causes
+        // ABP's IdentityDynamicClaimsPrincipalContributor to try loading users
+        // from the local database, which fails and breaks authentication.
+        //
+        // Disable dynamic claims so that the authenticated principal is taken
+        // directly from the validated JWT issued by IdentityService.
         context.Services.Configure<AbpClaimsPrincipalFactoryOptions>(options =>
         {
-            options.IsDynamicClaimsEnabled = true;
+            options.IsDynamicClaimsEnabled = false;
         });
     }
 
@@ -274,7 +279,6 @@ public class InvestorProfileServiceWebModule : AbpModule
         app.UseAbpStudioLink();
         app.UseAbpSecurityHeaders();
         app.UseAuthentication();
-        app.UseAbpOpenIddictValidation();
 
         if (MultiTenancyConsts.IsEnabled)
         {
@@ -282,7 +286,9 @@ public class InvestorProfileServiceWebModule : AbpModule
         }
 
         app.UseUnitOfWork();
-        app.UseDynamicClaims();
+        // Dynamic claims are disabled for this microservice; rely solely on JWT
+        // claims coming from IdentityService instead of trying to load users
+        // from a local Identity database.
         app.UseAuthorization();
         app.UseSwagger();
         app.UseAbpSwaggerUI(options =>

@@ -14,27 +14,25 @@ export function initializeHttpClient(getAccessToken: () => Promise<string | null
     baseURL: API_BASE_URL,
     getAccessToken,
     onUnauthorized: () => {
-      debugger;
       // Prevent redirect loops - only redirect if not already on auth pages
       if (typeof window !== "undefined" && !isRedirecting) {
         const currentPath = window.location.pathname;
-        
+
         // Don't redirect if already on auth pages or if we're in the middle of auth flow
         if (
           currentPath.startsWith("/auth/") ||
-          currentPath.startsWith("/api/auth/") ||
-          currentPath === "/"
+          currentPath.startsWith("/api/auth/")
         ) {
           return;
         }
 
         isRedirecting = true;
-        
-        // Use Next.js router for better navigation (if available)
-        // Otherwise fall back to window.location
-        const callbackUrl = encodeURIComponent(currentPath);
-        window.location.href = `/auth/signin?callbackUrl=${callbackUrl}`;
-        
+
+        // For 401s, force a clean logout so NextAuth session is cleared.
+        // This avoids the "authenticated session + 401 API" redirect loop.
+        const callbackUrl = encodeURIComponent(currentPath || "/dashboard");
+        window.location.href = `/auth/signout?callbackUrl=${callbackUrl}`;
+
         // Reset flag after a delay to allow for navigation
         setTimeout(() => {
           isRedirecting = false;
