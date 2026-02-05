@@ -93,8 +93,8 @@ public class OpenIddictDataSeedContributor : OpenIddictDataSeedContributorBase, 
             );
         }
 
-        
-        
+
+
 
 
 
@@ -153,6 +153,43 @@ public class OpenIddictDataSeedContributor : OpenIddictDataSeedContributorBase, 
                 redirectUris: new List<string> { $"{investorPortalRootUrl}/api/auth/callback/abp" },
                 postLogoutRedirectUris: new List<string> { investorPortalRootUrl!, $"{investorPortalRootUrl}/auth/signout" },
                 clientUri: investorPortalRootUrl,
+                logoUri: "/images/clients/nextjs.svg"
+            );
+        }
+
+        // Compliance Dashboard (Next.js) Client
+        var complianceDashboardClientId = configurationSection["ComplianceDashboard_App:ClientId"];
+        if (!complianceDashboardClientId.IsNullOrWhiteSpace())
+        {
+            var complianceDashboardRootUrl = configurationSection["ComplianceDashboard_App:RootUrl"]?.TrimEnd('/');
+            var complianceDashboardClientSecret = configurationSection["ComplianceDashboard_App:ClientSecret"];
+
+            await CreateOrUpdateApplicationAsync(
+                applicationType: OpenIddictConstants.ApplicationTypes.Web,
+                name: complianceDashboardClientId!,
+                type: OpenIddictConstants.ClientTypes.Confidential,
+                consentType: OpenIddictConstants.ConsentTypes.Implicit,
+                displayName: "Compliance Dashboard Application",
+                secret: complianceDashboardClientSecret,
+                grantTypes: new List<string>
+                {
+                    OpenIddictConstants.GrantTypes.AuthorizationCode,
+                    OpenIddictConstants.GrantTypes.RefreshToken
+                },
+                scopes: new List<string>
+                {
+                    OpenIddictConstants.Permissions.Scopes.Address,
+                    OpenIddictConstants.Permissions.Scopes.Email,
+                    OpenIddictConstants.Permissions.Scopes.Phone,
+                    OpenIddictConstants.Permissions.Scopes.Profile,
+                    OpenIddictConstants.Permissions.Scopes.Roles,
+                    "offline_access",
+                    "IdentityService",
+                    "SmartFundManagementSystemApplication"
+                },
+                redirectUris: new List<string> { $"{complianceDashboardRootUrl}/api/auth/callback/abp" },
+                postLogoutRedirectUris: new List<string> { complianceDashboardRootUrl!, $"{complianceDashboardRootUrl}/auth/signout" },
+                clientUri: complianceDashboardRootUrl,
                 logoUri: "/images/clients/nextjs.svg"
             );
         }
