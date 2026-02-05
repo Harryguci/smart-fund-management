@@ -20,7 +20,12 @@
     "build:compliance": "turbo run build --filter=@sfms/compliance-dashboard",
     "build:portfolio": "turbo run build --filter=@sfms/portfolio-management"
   },
-  "keywords": ["smartfund", "monorepo", "nextjs", "turborepo"],
+  "keywords": [
+    "smartfund",
+    "monorepo",
+    "nextjs",
+    "turborepo"
+  ],
   "author": "SFMS Development Team",
   "license": "UNLICENSED",
   "packageManager": "pnpm@10.12.4",
@@ -28,7 +33,7 @@
     "@changesets/cli": "^2.29.8",
     "@types/node": "^20.19.29",
     "turbo": "^2.7.4",
-    "typescript": "^5.9.3"
+    "typescript": "^5.7.0"
   },
   "engines": {
     "node": ">=20.0.0",

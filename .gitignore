@@ -291,3 +291,4 @@ smartfund-frontend/bun.lock
 smartfund-frontend/apps/system-management/.next/*
 smartfund-frontend/apps/system-management/nul
 modules/InvestorManagement/services/IdentityService/src/IdentityService.DbMigrator/Logs/*
+smartfund-frontend/pnpm-lock.yaml

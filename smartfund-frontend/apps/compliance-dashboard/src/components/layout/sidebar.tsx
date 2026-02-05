@@ -8,11 +8,13 @@ import {
   FileText,
   Settings,
   LayoutDashboard,
+  Briefcase,
 } from "lucide-react";
 import { cn } from "@sfms/ui-components";
 
 const navigation = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { name: "Investors", href: "/investors", icon: Briefcase },
   { name: "Compliance", href: "/compliance", icon: Shield },
   { name: "Users", href: "/users", icon: Users },
   { name: "Audit Logs", href: "/audit", icon: FileText },

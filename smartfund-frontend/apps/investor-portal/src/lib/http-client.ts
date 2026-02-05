@@ -9,7 +9,9 @@ let isRedirecting = false;
 /**
  * Initialize the HTTP client for the investor portal
  */
-export function initializeHttpClient(getAccessToken: () => Promise<string | null>) {
+export function initializeHttpClient(
+  getAccessToken: () => Promise<string | null>,
+) {
   const client = createHttpClient({
     baseURL: API_BASE_URL,
     getAccessToken,
