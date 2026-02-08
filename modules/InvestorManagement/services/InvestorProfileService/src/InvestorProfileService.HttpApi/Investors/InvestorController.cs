@@ -30,7 +30,7 @@ public class InvestorController : AbpControllerBase, IInvestorAppService
     }
 
     [HttpGet]
-    public virtual Task<PagedResultDto<InvestorDto>> GetListAsync(PagedAndSortedResultRequestDto input)
+    public virtual Task<PagedResultDto<InvestorDto>> GetListAsync(GetInvestorsInput input)
     {
         return _investorAppService.GetListAsync(input);
     }
@@ -69,6 +69,12 @@ public class InvestorController : AbpControllerBase, IInvestorAppService
     public virtual Task<InvestorDto> DeactivateAsync(Guid id)
     {
         return _investorAppService.DeactivateAsync(id);
+    }
+
+    [HttpPatch("{id}/reject")]
+    public virtual Task<InvestorDto> RejectAsync(Guid id)
+    {
+        return _investorAppService.RejectAsync(id);
     }
 
     [HttpGet("{investorId}/bank-accounts")]

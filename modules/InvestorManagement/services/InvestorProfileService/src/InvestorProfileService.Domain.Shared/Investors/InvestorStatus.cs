@@ -33,5 +33,10 @@ public enum InvestorStatus
     /// <summary>
     /// Account has failed compliance checks
     /// </summary>
-    ComplianceReview = 5
+    ComplianceReview = 5,
+
+    /// <summary>
+    /// Account has been rejected
+    /// </summary>
+    Rejected = 6
 }

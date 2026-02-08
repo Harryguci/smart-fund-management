@@ -21,7 +21,7 @@ public class Investor : FullAuditedAggregateRoot<Guid>
     public InvestorStatus Status { get; private set; }
 
     private readonly List<BankAccount> _bankAccounts = new();
-    public IReadOnlyList<BankAccount> BankAccounts => _bankAccounts.AsReadOnly();
+    public IReadOnlyList<BankAccount> BankAccounts => _bankAccounts;
 
     private Investor()
     {
@@ -113,6 +113,18 @@ public class Investor : FullAuditedAggregateRoot<Guid>
             InvestorId = Id,
             OldStatus = Status,
             NewStatus = InvestorStatus.Inactive,
+            ChangedAt = DateTime.UtcNow
+        });
+    }
+
+    public void Reject()
+    {
+        Status = InvestorStatus.Rejected;
+        AddDistributedEvent(new InvestorStatusChangedEvent
+        {
+            InvestorId = Id,
+            OldStatus = Status,
+            NewStatus = InvestorStatus.Rejected,
             ChangedAt = DateTime.UtcNow
         });
     }

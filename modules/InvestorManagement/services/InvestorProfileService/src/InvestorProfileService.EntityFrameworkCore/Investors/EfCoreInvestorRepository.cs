@@ -4,6 +4,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using InvestorProfileService.EntityFrameworkCore;
+using System.Collections.Generic;
+using System.Linq.Dynamic.Core;
 using Volo.Abp.Domain.Repositories.EntityFrameworkCore;
 using Volo.Abp.EntityFrameworkCore;
 
@@ -85,5 +87,43 @@ public class EfCoreInvestorRepository :
     {
         // Include BankAccounts when querying investors
         return (await GetQueryableAsync()).Include(x => x.BankAccounts);
+    }
+
+    public async Task<List<Investor>> GetListAsync(
+        string? filter = null,
+        InvestorStatus? status = null,
+        string? sorting = null,
+        int skipCount = 0,
+        int maxResultCount = int.MaxValue,
+        CancellationToken cancellationToken = default)
+    {
+        var dbSet = await GetDbSetAsync();
+        var query = ApplyFilter(dbSet, filter, status);
+        query = query.OrderBy(string.IsNullOrWhiteSpace(sorting) ? nameof(Investor.CreationTime) + " desc" : sorting);
+        return await query.PageBy(skipCount, maxResultCount).ToListAsync(cancellationToken);
+    }
+
+    public async Task<long> GetCountAsync(
+        string? filter = null,
+        InvestorStatus? status = null,
+        CancellationToken cancellationToken = default)
+    {
+        var dbSet = await GetDbSetAsync();
+        var query = ApplyFilter(dbSet, filter, status);
+        return await query.LongCountAsync(cancellationToken);
+    }
+
+    protected virtual IQueryable<Investor> ApplyFilter(
+        IQueryable<Investor> query,
+        string? filter,
+        InvestorStatus? status)
+    {
+        return query
+            .WhereIf(!string.IsNullOrWhiteSpace(filter), e =>
+                e.FullName.Contains(filter!) ||
+                e.Email.Contains(filter!) ||
+                e.IdentityNumber.Contains(filter!)
+            )
+            .WhereIf(status.HasValue, e => e.Status == status);
     }
 }

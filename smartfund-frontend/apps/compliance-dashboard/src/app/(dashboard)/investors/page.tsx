@@ -43,6 +43,7 @@ export default function InvestorProfilePage() {
     maxResultCount: pageSize,
     sorting: sorting,
     filter: debouncedSearch || undefined,
+    status: statusFilter || undefined,
     enabled: status === "authenticated",
   });
 
@@ -160,12 +161,14 @@ export default function InvestorProfilePage() {
                   onChange={(e) => setStatusFilter(e.target.value)}
                   options={[
                     { value: "", label: "All Statuses" },
-                    { value: "Verified", label: "Verified" },
+                    { value: "Active", label: "Active" },
                     { value: "Pending", label: "Pending" },
-                    { value: "Rejected", label: "Rejected" },
+                    { value: "Suspended", label: "Suspended" },
+                    { value: "Inactive", label: "Inactive" },
+                    { value: "RequiresKyc", label: "Requires KYC" },
+                    { value: "ComplianceReview", label: "Compliance Review" },
                   ]}
                   placeholder="Filter by Status"
-                  disabled // Disabled until backend supports explicit status filtering
                 />
               </div>
             </div>

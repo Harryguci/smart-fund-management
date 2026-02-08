@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Volo.Abp.Domain.Repositories;
@@ -19,4 +20,19 @@ public interface IInvestorRepository : IRepository<Investor, Guid>
     Task<bool> IsEmailUniqueAsync(string email, Guid? excludeInvestorId = null, CancellationToken cancellationToken = default);
 
     Task<bool> IsIdentityNumberUniqueAsync(string identityNumber, Guid? excludeInvestorId = null, CancellationToken cancellationToken = default);
+
+    Task<List<Investor>> GetListAsync(
+        string? filter = null,
+        InvestorStatus? status = null,
+        string? sorting = null,
+        int skipCount = 0,
+        int maxResultCount = int.MaxValue,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<long> GetCountAsync(
+        string? filter = null,
+        InvestorStatus? status = null,
+        CancellationToken cancellationToken = default
+    );
 }

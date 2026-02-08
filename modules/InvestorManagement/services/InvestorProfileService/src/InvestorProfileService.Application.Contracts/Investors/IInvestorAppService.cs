@@ -11,7 +11,7 @@ public interface IInvestorAppService : IApplicationService
 
     Task<InvestorDto> GetByUserIdAsync(Guid userId);
 
-    Task<PagedResultDto<InvestorDto>> GetListAsync(PagedAndSortedResultRequestDto input);
+    Task<PagedResultDto<InvestorDto>> GetListAsync(GetInvestorsInput input);
 
     Task<InvestorDto> CreateAsync(CreateInvestorDto input);
 
@@ -24,6 +24,8 @@ public interface IInvestorAppService : IApplicationService
     Task<InvestorDto> SuspendAsync(Guid id);
 
     Task<InvestorDto> DeactivateAsync(Guid id);
+
+    Task<InvestorDto> RejectAsync(Guid id);
 
     Task<PagedResultDto<BankAccountDto>> GetBankAccountsAsync(Guid investorId, PagedAndSortedResultRequestDto input);
 

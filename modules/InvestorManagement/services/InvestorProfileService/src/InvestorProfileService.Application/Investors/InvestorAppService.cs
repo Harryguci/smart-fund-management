@@ -41,14 +41,16 @@ public class InvestorAppService : ApplicationService, IInvestorAppService
         return ObjectMapper.Map<Investor, InvestorDto>(investor);
     }
 
-    public virtual async Task<PagedResultDto<InvestorDto>> GetListAsync(PagedAndSortedResultRequestDto input)
+    public virtual async Task<PagedResultDto<InvestorDto>> GetListAsync(GetInvestorsInput input)
     {
-        var totalCount = await _investorRepository.GetCountAsync();
+        var totalCount = await _investorRepository.GetCountAsync(input.Filter, input.Status);
 
-        var investors = await _investorRepository.GetPagedListAsync(
+        var investors = await _investorRepository.GetListAsync(
+            input.Filter,
+            input.Status,
+            input.Sorting ?? nameof(Investor.CreationTime),
             input.SkipCount,
-            input.MaxResultCount,
-            input.Sorting ?? nameof(Investor.CreationTime)
+            input.MaxResultCount
         );
 
         return new PagedResultDto<InvestorDto>(
@@ -155,6 +157,15 @@ public class InvestorAppService : ApplicationService, IInvestorAppService
     {
         var investor = await _investorRepository.GetAsync(id);
         investor.Deactivate();
+        await _investorRepository.UpdateAsync(investor);
+
+        return ObjectMapper.Map<Investor, InvestorDto>(investor);
+    }
+
+    public virtual async Task<InvestorDto> RejectAsync(Guid id)
+    {
+        var investor = await _investorRepository.GetAsync(id);
+        investor.Reject();
         await _investorRepository.UpdateAsync(investor);
 
         return ObjectMapper.Map<Investor, InvestorDto>(investor);

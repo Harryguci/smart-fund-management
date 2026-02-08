@@ -2,7 +2,14 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { useInvestorProfile, useUpdateInvestorProfile } from "@sfms/api-client";
+import {
+  useInvestorProfile,
+  useUpdateInvestorProfile,
+  useActivateInvestorProfile,
+  useSuspendInvestorProfile,
+  useRejectInvestorProfile,
+} from "@sfms/api-client";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Card,
   CardHeader,
@@ -17,6 +24,7 @@ import { Label } from "@sfms/ui-components/components/label";
 import { ChevronLeft } from "lucide-react";
 import { UpdateInvestorDto } from "@sfms/types";
 import { use } from "react";
+import { Modal } from "antd";
 
 export default function EditInvestorPage({
   params,
@@ -257,7 +265,96 @@ export default function EditInvestorPage({
             </CardFooter>
           </Card>
         </form>
+
+        <StatusManagementCard investor={investor} />
       </div>
     </div>
+  );
+}
+
+function StatusManagementCard({ investor }: { investor: any }) {
+  const queryClient = useQueryClient();
+  const [modal, contextHolder] = Modal.useModal();
+  const activateMutation = useActivateInvestorProfile();
+  const suspendMutation = useSuspendInvestorProfile();
+  const rejectMutation = useRejectInvestorProfile();
+
+  const handleStatusChange = (action: "activate" | "suspend" | "reject") => {
+    modal.confirm({
+      title: `Are you sure you want to ${action} this investor?`,
+      content: "This action cannot be easily undone.",
+      okText: "Yes",
+      cancelText: "No",
+      onOk: async () => {
+        try {
+          if (action === "activate") {
+            await activateMutation.mutateAsync(investor.id);
+          } else if (action === "suspend") {
+            await suspendMutation.mutateAsync(investor.id);
+          } else if (action === "reject") {
+            await rejectMutation.mutateAsync(investor.id);
+          }
+        } catch (error) {
+          console.error(`Failed to ${action} investor`, error);
+          modal.error({
+            title: "Error",
+            content: `Failed to ${action} investor. Please try again.`,
+          });
+        }
+      },
+    });
+  };
+
+  const isPending =
+    activateMutation.isPending ||
+    suspendMutation.isPending ||
+    rejectMutation.isPending;
+
+  return (
+    <Card>
+      {contextHolder}
+      <CardHeader>
+        <CardTitle>Status Management</CardTitle>
+        <CardDescription>
+          Current Status:{" "}
+          <span className="font-semibold text-primary">{investor.status}</span>
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-wrap gap-4">
+        {investor.status !== 1 && ( // Not Active
+          <Button
+            variant="default"
+            onClick={() => handleStatusChange("activate")}
+            disabled={isPending}
+            className="bg-green-600 hover:bg-green-700"
+          >
+            {activateMutation.isPending
+              ? "Activating..."
+              : "Approve / Activate"}
+          </Button>
+        )}
+
+        {investor.status === 1 && ( // Active
+          <Button
+            variant="secondary"
+            onClick={() => handleStatusChange("suspend")}
+            disabled={isPending}
+            className="bg-yellow-600 hover:bg-yellow-700 text-white"
+          >
+            {suspendMutation.isPending ? "Suspending..." : "Suspend"}
+          </Button>
+        )}
+
+        {investor.status !== 6 && ( // Not Rejected
+          <Button
+            variant="destructive"
+            onClick={() => handleStatusChange("reject")}
+            disabled={isPending}
+          >
+            {rejectMutation.isPending ? "Rejecting..." : "Reject"}
+          </Button>
+        )}
+      </CardContent>
+    </Card>
   );
 }

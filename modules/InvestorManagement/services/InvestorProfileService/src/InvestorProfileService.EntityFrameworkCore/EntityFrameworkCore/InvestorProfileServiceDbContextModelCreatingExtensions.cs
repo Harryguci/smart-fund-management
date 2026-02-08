@@ -46,13 +46,13 @@ public static class InvestorProfileServiceDbContextModelCreatingExtensions
             b.HasIndex(x => x.Status);
 
             // Navigation - one-to-many relationship with BankAccount
-            b.HasMany(typeof(BankAccount))
+            // Navigation - one-to-many relationship with BankAccount
+            b.HasMany(x => x.BankAccounts)
                 .WithOne()
                 .HasForeignKey(nameof(BankAccount.InvestorId))
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // Ignore the BankAccounts collection property (managed via repository)
-            b.Ignore(x => x.BankAccounts);
+            b.Navigation(x => x.BankAccounts).UsePropertyAccessMode(PropertyAccessMode.Field);
         });
 
         builder.Entity<BankAccount>(b =>
