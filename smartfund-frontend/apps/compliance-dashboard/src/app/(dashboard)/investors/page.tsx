@@ -148,12 +148,12 @@ export default function InvestorProfilePage() {
         </CardHeader>
         <CardContent>
           <div className="flex items-center justify-between py-4">
-            <div className="flex flex-1 items-center space-x-2">
+            <div className="flex flex-1 items-center space-x-2 me-2">
               <Input
                 placeholder="Filter investors..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="max-w-sm"
+                className="max-w-sm py-1 px-3"
               />
               <div className="w-[180px]">
                 <Select
@@ -173,7 +173,7 @@ export default function InvestorProfilePage() {
               </div>
             </div>
             <div className="flex items-center space-x-2">
-              <span className="text-sm text-gray-500">
+              <span className="text-sm text-gray-500 p-1">
                 Showing {investors.length} of {totalCount}
               </span>
               <Button
@@ -181,6 +181,7 @@ export default function InvestorProfilePage() {
                 size="icon"
                 onClick={handlePrevPage}
                 disabled={page === 0 || isLoading}
+                className="p-1"
               >
                 &lt;
               </Button>
@@ -189,6 +190,7 @@ export default function InvestorProfilePage() {
                 size="icon"
                 onClick={handleNextPage}
                 disabled={page >= totalPages - 1 || isLoading}
+                className="p-1"
               >
                 &gt;
               </Button>
