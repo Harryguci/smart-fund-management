@@ -61,6 +61,14 @@ public class InvestorAppService : ApplicationService, IInvestorAppService
 
     public virtual async Task<InvestorDto> CreateAsync(CreateInvestorDto input)
     {
+        // Check if user already has an investor profile
+        var existingInvestor = await _investorRepository.FindByUserIdAsync(input.UserId);
+        if (existingInvestor != null)
+        {
+            throw new BusinessException("InvestorProfileService:UserAlreadyHasProfile")
+                .WithData("UserId", input.UserId);
+        }
+
         // Check if email is unique
         var isEmailUnique = await _investorRepository.IsEmailUniqueAsync(input.Email);
         if (!isEmailUnique)
