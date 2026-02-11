@@ -1,0 +1,29 @@
+version: '3.8'
+
+services:
+  sentiment-api:
+    build: .
+    container_name: sfms-sentiment-api
+    ports:
+      - "8000:8000"
+    environment:
+      - APP_NAME=SentimentAnalysisService
+      - ENVIRONMENT=development
+      - DEBUG=true
+      - LOG_LEVEL=INFO
+      - MODEL_NAME=ProsusAI/finbert
+      - MODEL_DEVICE=cpu
+    volumes:
+      - ./app:/app/app  # Mount for hot reload during development
+      - model_cache:/root/.cache/huggingface  # Cache downloaded models
+    restart: unless-stopped
+    networks:
+      - sfms-network
+
+volumes:
+  model_cache:
+    driver: local
+
+networks:
+  sfms-network:
+    driver: bridge
