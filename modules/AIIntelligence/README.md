@@ -1,0 +1,452 @@
+# AIIntelligence Module
+
+**SmartFund Management System - AI Intelligence Module**  
+**Status**: 🆕 New Module - Ready for Development  
+**Last Updated**: February 11, 2026
+
+---
+
+## Overview
+
+The **AIIntelligence** module provides AI-powered analytics and insights for the SmartFund Management System. It includes three main services for intelligent fund management:
+
+1. **SentimentAnalysisService** - Analyzes market sentiment from financial news
+2. **FinancialRAGService** (Future) - Retrieval-Augmented Generation for financial reports
+3. **PredictiveAnalyticsService** (Future) - Forecasts cash flows and liquidity
+
+---
+
+## Module Structure
+
+```
+AIIntelligence/
+├── services/
+│   ├── SentimentAnalysisService/     ← Currently in development
+│   │   ├── app/                      # FastAPI application
+│   │   ├── tests/                    # Unit & integration tests
+│   │   ├── Dockerfile
+│   │   ├── docker-compose.yml
+│   │   └── pyproject.toml            # Poetry dependencies
+│   │
+│   ├── FinancialRAGService/          ← Planned
+│   │   └── (Uses RAG to answer queries from PDFs)
+│   │
+│   └── PredictiveAnalyticsService/   ← Planned
+│       └── (Forecasts subscriptions/redemptions)
+│
+├── docs/
+│   ├── SENTIMENT_ANALYSIS_MODULE_ARCHITECTURE.md
+│   └── architecture_diagrams/
+│
+├── docker-compose.yml                # All AIIntelligence services
+└── README.md                         # This file
+```
+
+---
+
+## Services
+
+### 1. Sentiment Analysis Service 📊
+
+**Status**: 🟡 In Development  
+**Technology**: Python 3.11, FastAPI, FinBERT, PostgreSQL  
+**Purpose**: Analyze market sentiment from financial news
+
+**Key Features**:
+- Real-time sentiment analysis for stocks and sectors
+- Historical sentiment trends
+- Sentiment shift alerts
+- Multi-source news aggregation (Alpha Vantage, NewsAPI)
+
+**API Endpoints**:
+- `GET /api/sentiment/v1/sentiment/ticker/{ticker}` - Get sentiment for a ticker
+- `POST /api/sentiment/v1/sentiment/batch` - Batch analysis
+- `GET /api/sentiment/v1/sentiment/history/{ticker}` - Historical trends
+- `POST /api/sentiment/v1/sentiment/analyze-text` - Analyze custom text
+
+**Documentation**:
+- Architecture: `docs/SENTIMENT_ANALYSIS_MODULE_ARCHITECTURE.md`
+- Quick Start: `services/SentimentAnalysisService/QUICKSTART.md`
+
+---
+
+### 2. Financial RAG Service 📄
+
+**Status**: 🔵 Planned  
+**Technology**: Python 3.11, FastAPI, LangChain, pgvector  
+**Purpose**: Answer questions based on financial PDF reports
+
+**Planned Features**:
+- Upload and index financial reports (10-K, 10-Q, annual reports)
+- Natural language queries: "What was Apple's revenue growth in Q4?"
+- Vector similarity search (pgvector)
+- Multi-document retrieval
+
+**Use Cases**:
+- Fund manager queries: "What are the risk factors for TSLA?"
+- Compliance checks: "Does this fund meet ESG criteria?"
+- Due diligence: "Summarize this company's financials"
+
+---
+
+### 3. Predictive Analytics Service 📈
+
+**Status**: 🔵 Planned  
+**Technology**: Python 3.11, FastAPI, scikit-learn/TensorFlow  
+**Purpose**: Forecast cash flows (subscriptions and redemptions)
+
+**Planned Features**:
+- Time-series forecasting (ARIMA, LSTM)
+- Predict subscription/redemption volumes
+- Liquidity risk alerts
+- Scenario analysis
+
+**Use Cases**:
+- Liquidity management: "How much cash do we need next month?"
+- Portfolio planning: "Expected net flows for Q2?"
+- Risk management: "Probability of mass redemptions?"
+
+---
+
+## Technology Stack
+
+### Common Infrastructure
+
+| Component | Technology | Purpose |
+|-----------|-----------|---------|
+| **Language** | Python 3.11+ | AI/ML services |
+| **Framework** | FastAPI | REST API |
+| **Database** | PostgreSQL 16 + pgvector | Data & vector storage |
+| **Message Queue** | RabbitMQ | Event-driven communication |
+| **Cache** | Redis | Performance optimization |
+| **Task Queue** | Celery | Background jobs |
+| **Container** | Docker | Deployment |
+| **Orchestration** | Kubernetes | Production deployment |
+
+### ML/AI Libraries
+
+| Library | Purpose |
+|---------|---------|
+| **Transformers** | FinBERT, BERT models |
+| **PyTorch** | Deep learning |
+| **LangChain** | RAG pipelines |
+| **scikit-learn** | Traditional ML |
+| **Hugging Face** | Pre-trained models |
+
+---
+
+## Integration with SFMS
+
+### Authentication
+
+All AIIntelligence services use **IdentityService** for JWT authentication:
+
+```
+User → Frontend → YARP Gateway → AIIntelligence Service
+                    ↓ (validates JWT)
+```
+
+### Event Bus (RabbitMQ)
+
+Services publish events to `SFMS.AIIntelligence` exchange:
+
+**Published Events**:
+- `sentiment.analyzed` - When sentiment is calculated
+- `sentiment.shift_detected` - When significant change occurs
+- `rag.query_completed` - When RAG query finishes
+- `prediction.forecast_updated` - When forecast is refreshed
+
+**Consumed Events**:
+- `portfolio.updated` - Trigger sentiment re-analysis
+- `compliance.risk_check` - Trigger predictive analytics
+
+### API Gateway (YARP)
+
+Routes configured in main YARP gateway:
+
+```
+/api/sentiment/v1/*    → SentimentAnalysisService:8000
+/api/rag/v1/*          → FinancialRAGService:8001
+/api/analytics/v1/*    → PredictiveAnalyticsService:8002
+```
+
+---
+
+## Development Setup
+
+### Prerequisites
+
+- Python 3.11+
+- Docker Desktop
+- Poetry (Python package manager)
+- PostgreSQL client
+- Git
+
+### Quick Start
+
+```bash
+# Navigate to module
+cd modules/AIIntelligence
+
+# Start infrastructure (reuse from InvestorManagement)
+cd ../InvestorManagement
+docker-compose up -d postgres rabbitmq redis
+
+# Go to service
+cd ../AIIntelligence/services/SentimentAnalysisService
+
+# Follow QUICKSTART.md
+```
+
+---
+
+## Deployment
+
+### Development
+
+```bash
+# Single service
+cd services/SentimentAnalysisService
+docker-compose up -d
+
+# All AIIntelligence services
+cd modules/AIIntelligence
+docker-compose up -d
+```
+
+### Production (Kubernetes)
+
+```bash
+# Apply Kubernetes manifests
+kubectl apply -f k8s/namespace.yaml
+kubectl apply -f k8s/sentiment-analysis/
+
+# Check status
+kubectl get pods -n ai-intelligence
+```
+
+---
+
+## Monitoring
+
+### Health Checks
+
+Each service exposes:
+- `GET /health` - Basic health status
+- `GET /metrics` - Prometheus metrics
+
+### Logs
+
+Logs are collected via:
+- **Development**: Docker logs
+- **Production**: ELK Stack (Elasticsearch, Logstash, Kibana)
+
+### Metrics
+
+Key metrics tracked:
+- Request latency (p50, p95, p99)
+- Throughput (requests/min)
+- Error rate
+- Model inference time
+- Cache hit rate
+- Queue depth (Celery)
+
+---
+
+## Testing
+
+### Unit Tests
+
+```bash
+# Run tests for a service
+cd services/SentimentAnalysisService
+poetry run pytest tests/unit/
+```
+
+### Integration Tests
+
+```bash
+# Run integration tests (requires infrastructure)
+poetry run pytest tests/integration/
+```
+
+### Load Tests
+
+```bash
+# Using Locust
+poetry run locust -f tests/load/locustfile.py
+```
+
+---
+
+## Documentation
+
+### Architecture Documents
+
+| Document | Description |
+|----------|-------------|
+| `docs/SENTIMENT_ANALYSIS_MODULE_ARCHITECTURE.md` | Complete architecture (70+ pages) |
+| `docs/SENTIMENT_ANALYSIS_SUMMARY.md` | Executive summary |
+| `services/SentimentAnalysisService/QUICKSTART.md` | Implementation guide |
+
+### API Documentation
+
+Auto-generated Swagger/OpenAPI docs:
+- Sentiment Analysis: http://localhost:8000/docs
+- Financial RAG: http://localhost:8001/docs (when available)
+- Predictive Analytics: http://localhost:8002/docs (when available)
+
+---
+
+## Roadmap
+
+### Phase 1: Sentiment Analysis (Current) 🚧
+
+**Timeline**: 10 weeks  
+**Status**: Research complete, ready to start development
+
+**Milestones**:
+- ✅ Week 1-2: Foundation (FastAPI, database, FinBERT)
+- ⏳ Week 3-4: Core features (sentiment analysis API)
+- ⏳ Week 5: Background jobs (Celery, caching)
+- ⏳ Week 6: Historical data (time-series, trends)
+- ⏳ Week 7-8: Integration (RabbitMQ, YARP, frontend)
+- ⏳ Week 9-10: Production (optimization, monitoring, deployment)
+
+### Phase 2: Financial RAG (Planned) 📋
+
+**Timeline**: TBD (after Sentiment Analysis)  
+**Status**: Not started
+
+**Key Tasks**:
+- Research RAG architectures
+- Select vector database (pgvector vs alternatives)
+- Choose LLM (OpenAI, Anthropic, or open-source)
+- Implement PDF ingestion pipeline
+- Build query interface
+
+### Phase 3: Predictive Analytics (Planned) 📋
+
+**Timeline**: TBD  
+**Status**: Not started
+
+**Key Tasks**:
+- Research time-series forecasting models
+- Collect historical subscription/redemption data
+- Train ARIMA/LSTM models
+- Build forecasting API
+- Implement alert system
+
+---
+
+## Team
+
+### Current Team
+
+- **Backend Developers** (Python/FastAPI): TBD
+- **ML Engineer** (Part-time): TBD
+- **DevOps Engineer** (Part-time): TBD
+
+### Skills Needed
+
+**For Sentiment Analysis**:
+- Python (async/await, type hints)
+- FastAPI framework
+- PostgreSQL & SQLAlchemy
+- Celery & Redis
+- Transformers & PyTorch
+- Docker & Kubernetes
+
+**For Future Services**:
+- LangChain (for RAG)
+- Vector databases (pgvector, Pinecone)
+- Time-series analysis (ARIMA, LSTM)
+- scikit-learn or TensorFlow
+
+---
+
+## Cost Estimate
+
+### Monthly Operating Costs
+
+| Resource | Cost | Notes |
+|----------|------|-------|
+| **Infrastructure** | | |
+| Kubernetes nodes | $200 | 3 nodes |
+| PostgreSQL | $150 | RDS or self-hosted |
+| Redis | $50 | Elasticache |
+| RabbitMQ | $0 | Reuse existing |
+| **External APIs** | | |
+| Alpha Vantage | $50 | Premium plan |
+| NewsAPI | $30 | Professional plan |
+| OpenAI (for RAG) | $100 | Future |
+| **Optional** | | |
+| NVIDIA T4 GPU | $300 | 20x faster inference |
+| **Total** | **$580-880** | Per month |
+
+---
+
+## Security & Compliance
+
+### Authentication
+- JWT validation from IdentityService
+- Role-based access control
+
+### Data Privacy
+- No personal investor data stored
+- Only public financial news and market data
+- GDPR compliant (no PII)
+
+### Security Measures
+- HTTPS/TLS encryption
+- Rate limiting (per user/IP)
+- Input validation (Pydantic)
+- SQL injection protection (SQLAlchemy ORM)
+- CORS restrictions
+
+---
+
+## Contributing
+
+### Development Workflow
+
+1. Create feature branch: `git checkout -b feature/your-feature`
+2. Make changes
+3. Run tests: `poetry run pytest`
+4. Format code: `poetry run black app/`
+5. Commit: `git commit -m "feat: your feature"`
+6. Push and create PR
+
+### Coding Standards
+
+- **Style**: Black (line length: 100)
+- **Linting**: Flake8
+- **Type Hints**: Required for all functions
+- **Tests**: Minimum 80% coverage
+- **Documentation**: Docstrings for all public functions
+
+---
+
+## Support
+
+### Documentation
+- Architecture docs: `docs/`
+- API docs: http://localhost:8000/docs
+- Service Development Guide: `.claude/rules/SERVICE_DEVELOPMENT_GUIDE.md`
+
+### Getting Help
+- Check documentation first
+- Ask in team chat
+- Review existing InvestorManagement services for patterns
+
+---
+
+## License
+
+Proprietary - SmartFund Management System
+
+---
+
+**Module Status**: 🟢 Active Development  
+**Last Updated**: February 11, 2026  
+**Next Review**: After Sentiment Analysis Phase 1 completion

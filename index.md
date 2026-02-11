@@ -1,6 +1,6 @@
 # Smart Fund Management System (SFMS) - Project Index
 
-**Last Updated:** January 17, 2026
+**Last Updated:** February 11, 2026
 **Status:** Active Development
 
 ---
@@ -39,7 +39,22 @@ A specialized module broken down into microservices.
 - **PaymentService** (Minimal API)
 - **NotificationService** (Minimal API)
 
-### C. Frontend (Monorepo)
+### C. AI Intelligence Module (Microservices) 🆕
+**Location:** `modules/AIIntelligence/services/`
+**Stack:** Python 3.11, FastAPI, ML/NLP libraries
+AI-powered analytics and insights for intelligent fund management.
+- **SentimentAnalysisService** (FastAPI) - 🚧 In Development
+  - Analyzes market sentiment from financial news
+  - Uses FinBERT (financial BERT model)
+  - Real-time and historical sentiment tracking
+- **FinancialRAGService** (FastAPI) - 📋 Planned
+  - Retrieval-Augmented Generation for financial reports
+  - Answer queries from PDF documents
+- **PredictiveAnalyticsService** (FastAPI) - 📋 Planned
+  - Forecasts cash flows and liquidity
+  - Time-series predictions for subscriptions/redemptions
+
+### D. Frontend (Monorepo)
 **Location:** `smartfund-frontend/` (Previously `nextapp/`)
 **Stack:** Next.js 16, React 19, Tailwind 4, Turborepo
 - **Apps**:
@@ -56,6 +71,7 @@ A specialized module broken down into microservices.
 |------|-------------|
 | `src/` | Core ABP Backend (Monolith Host). |
 | `modules/InvestorManagement/` | Microservices for Investor Domain. |
+| `modules/AIIntelligence/` | 🆕 **AI Services** (Sentiment, RAG, Predictive Analytics). |
 | `smartfund-frontend/` | Frontend Monorepo (Turborepo). |
 | `nextapp/` | **[DEPRECATED]** Legacy Frontend (Reference only). |
 | `docs/` | Project documentation. |
@@ -65,12 +81,20 @@ A specialized module broken down into microservices.
 
 ## 4. Technology Stack & Standards
 
-### Backend
+### Backend (.NET Services)
 - **Framework**: ABP Framework 10.0
 - **Language**: C# (.NET 10)
 - **Database**: PostgreSQL (Service-per-DB pattern)
 - **Messaging**: RabbitMQ
 - **API Spec**: OpenAPI (Swagger)
+
+### AI Services (Python) 🆕
+- **Framework**: FastAPI
+- **Language**: Python 3.11+
+- **ML/NLP**: Transformers, PyTorch, scikit-learn
+- **Database**: PostgreSQL + pgvector
+- **Cache**: Redis
+- **Task Queue**: Celery
 
 ### Frontend
 - **Framework**: Next.js 16 (App Router)
@@ -82,6 +106,17 @@ A specialized module broken down into microservices.
 ---
 
 ## 5. Key Documentation Links
+
+### General
+- [Project Overview](docs/project_overview.txt) - High-level project description
+- [Frontend Architecture](docs/micro-frontend_architecture_plan.md) - Monorepo structure
+
+### Backend Development
 - [Service Development Guide](.claude/rules/SERVICE_DEVELOPMENT_GUIDE.md) - **READ BEFORE BACKEND WORK**
-- [Frontend Architecture](docs/micro-frontend_architecture_plan.md)
-- [Project Overview](docs/project_overview.txt)
+- [Authentication & Data Flow](docs/AUTHENTICATION_DATA_FLOW.md) - OAuth2/OIDC flow
+
+### AI Intelligence Module 🆕
+- [Sentiment Analysis - Architecture](docs/SENTIMENT_ANALYSIS_MODULE_ARCHITECTURE.md) - Complete technical specification (70+ pages)
+- [Sentiment Analysis - Summary](docs/SENTIMENT_ANALYSIS_SUMMARY.md) - Executive summary
+- [AIIntelligence Module README](modules/AIIntelligence/README.md) - Module overview
+- [Sentiment Analysis - Quick Start](modules/AIIntelligence/QUICKSTART.md) - Implementation guide
