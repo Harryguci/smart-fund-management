@@ -1,0 +1,56 @@
+import { getClientEnv } from "@/lib/env/client";
+import { ApiError } from "@/lib/api/errors";
+
+type RequestOptions = {
+  accessToken?: string;
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  body?: string;
+};
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const env = getClientEnv();
+  const correlationId = globalThis.crypto?.randomUUID?.() ?? `cid-${Date.now()}`;
+  const requestUrl = `${env.NEXT_PUBLIC_API_URL}${path}`;
+
+  if (process.env.NODE_ENV !== "production") {
+    console.info(`[api] ${options.method ?? "GET"} ${requestUrl} (${correlationId})`);
+  }
+
+  const response = await fetch(`${env.NEXT_PUBLIC_API_URL}${path}`, {
+    method: options.method ?? "GET",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Correlation-Id": correlationId,
+      ...(options.accessToken ? { Authorization: `Bearer ${options.accessToken}` } : {}),
+    },
+    body: options.body,
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    let apiCode: string | undefined;
+    let apiMessage: string | undefined;
+
+    try {
+      const errorPayload = (await response.json()) as {
+        error?: { code?: string; message?: string };
+      };
+      apiCode = errorPayload.error?.code;
+      apiMessage = errorPayload.error?.message;
+    } catch {
+      // Ignore response parsing errors and keep default message.
+    }
+
+    throw new ApiError(
+      apiMessage ?? `API request failed (${correlationId})`,
+      response.status,
+      apiCode,
+    );
+  }
+
+  if (process.env.NODE_ENV !== "production") {
+    console.info(`[api] completed ${response.status} (${correlationId})`);
+  }
+
+  return (await response.json()) as T;
+}
