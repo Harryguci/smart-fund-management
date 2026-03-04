@@ -292,3 +292,13 @@ smartfund-frontend/apps/system-management/.next/*
 smartfund-frontend/apps/system-management/nul
 modules/InvestorManagement/services/IdentityService/src/IdentityService.DbMigrator/Logs/*
 smartfund-frontend/pnpm-lock.yaml
+.venv/*
+modules/AIIntelligence/services/SentimentAnalysisService/app/__pycache__/*
+modules/AIIntelligence/services/SentimentAnalysisService/app/api/v1/endpoints/__pycache__/*
+modules/AIIntelligence/services/SentimentAnalysisService/app/services/__pycache__/*
+modules/AIIntelligence/services/SentimentAnalysisService/app/ml/__pycache__/*
+modules/AIIntelligence/services/SentimentAnalysisService/app/core/__pycache__/*
+modules/AIIntelligence/services/SentimentAnalysisService/app/api/v1/__pycache__/*
+modules/AIIntelligence/services/SentimentAnalysisService/app/api/__pycache__/*
+modules/AIIntelligence/services/SentimentAnalysisService/app/schemas/__pycache__/*
+modules/AIIntelligence/services/SentimentAnalysisService/poetry.lock
