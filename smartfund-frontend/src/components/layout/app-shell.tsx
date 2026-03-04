@@ -24,6 +24,9 @@ export function AppShell({ children }: AppShellProps) {
                 {item.label}
               </Link>
             ))}
+            <Link href="/admin" className="text-xs text-slate-600 hover:text-slate-900">
+              Admin console
+            </Link>
             <Link href="/auth/signout" className="rounded bg-slate-900 px-3 py-1 text-white">
               Sign out
             </Link>
