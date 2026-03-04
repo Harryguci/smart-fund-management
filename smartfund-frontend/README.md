@@ -43,6 +43,19 @@ pnpm dev
 - `/profile` - protected placeholder
 - `/ekyc` - protected placeholder
 - `/balances` - protected placeholder
+- `/sentiment` - protected sentiment page (ticker sentiment + history)
+
+## Sentiment Integration (AIIntelligence)
+
+- Uses **SentimentAnalysisService** behind the main API gateway (`NEXT_PUBLIC_API_URL`).
+- Client code lives in:
+  - `src/lib/api/sentiment.ts` - typed API wrapper over `/api/sentiment/v1/sentiment/*`.
+  - `src/features/sentiment/queries/*` - React Query hooks using NextAuth access tokens.
+  - `src/features/sentiment/components/*` - sentiment card and history chart.
+- To try it locally:
+  1. Start SentimentAnalysisService on the backend and configure YARP to route `/api/sentiment/v1/*`.
+  2. Set `NEXT_PUBLIC_API_URL` in `.env.local` to the gateway base URL.
+  3. Sign in, then navigate to `/sentiment` and query a ticker (e.g. `AAPL`).
 
 ## Troubleshooting
 
