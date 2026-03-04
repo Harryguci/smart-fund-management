@@ -1,13 +1,13 @@
-"""FastAPI main application."""
+import logging
+from datetime import datetime
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from contextlib import asynccontextmanager
-import logging
-from datetime import datetime
 
-from app.core.config import settings
 from app.api.v1.router import api_router
+from app.core.config import settings
+from app.db.session import Base, engine
 from app.schemas.sentiment import HealthResponse
 
 # Configure logging
@@ -23,6 +23,14 @@ async def lifespan(app: FastAPI):
     """Manage application lifecycle (startup and shutdown events)."""
     logger.info(f"Starting {settings.APP_NAME} v{settings.APP_VERSION}")
     logger.info(f"Environment: {settings.ENVIRONMENT}")
+
+    # Create database tables for all models on startup (minimal migration strategy for now)
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        logger.info("Database tables created or already exist")
+    except Exception as db_error:  # pragma: no cover - defensive logging
+        logger.error("Failed to create database tables: %s", db_error, exc_info=True)
 
     # Pre-load FinBERT model at startup
     try:

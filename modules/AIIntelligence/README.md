@@ -1,8 +1,8 @@
 # AIIntelligence Module
 
 **SmartFund Management System - AI Intelligence Module**  
-**Status**: 🆕 New Module - Ready for Development  
-**Last Updated**: February 11, 2026
+**Status**: 🟢 Active Development  
+**Last Updated**: March 4, 2026
 
 ---
 
@@ -48,21 +48,24 @@ AIIntelligence/
 
 ### 1. Sentiment Analysis Service 📊
 
-**Status**: 🟡 In Development  
+**Status**: 🟢 Core API Implemented  
 **Technology**: Python 3.11, FastAPI, FinBERT, PostgreSQL  
 **Purpose**: Analyze market sentiment from financial news
 
-**Key Features**:
-- Real-time sentiment analysis for stocks and sectors
-- Historical sentiment trends
-- Sentiment shift alerts
-- Multi-source news aggregation (Alpha Vantage, NewsAPI)
+**Key Features (Phase 1)**:
+- Real-time sentiment analysis for arbitrary financial text (FinBERT)
+- On-demand aggregated sentiment for individual tickers based on latest news
+- Basic historical sentiment series stored in PostgreSQL
+- Multi-source news aggregation via provider pattern (Alpha Vantage, NewsAPI, custom crawler)
+- Background processing with Celery workers (news collection, ticker analysis, cache warming)
+- Redis-backed caching for ticker and article-level sentiment
 
-**API Endpoints**:
-- `GET /api/sentiment/v1/sentiment/ticker/{ticker}` - Get sentiment for a ticker
-- `POST /api/sentiment/v1/sentiment/batch` - Batch analysis
-- `GET /api/sentiment/v1/sentiment/history/{ticker}` - Historical trends
+**Core API Endpoints**:
 - `POST /api/sentiment/v1/sentiment/analyze-text` - Analyze custom text
+- `POST /api/sentiment/v1/sentiment/batch` - Analyze a batch of texts
+- `GET /api/sentiment/v1/sentiment/ticker/{ticker}` - Aggregated sentiment for a ticker
+- `GET /api/sentiment/v1/sentiment/history/{ticker}` - Aggregated historical sentiment trends (hourly/daily)
+- `GET /api/sentiment/v1/sentiment/history/raw/{ticker}` - Raw sentiment snapshot history (debug/advanced)
 
 **Documentation**:
 - Architecture: `docs/SENTIMENT_ANALYSIS_MODULE_ARCHITECTURE.md`
@@ -303,13 +306,13 @@ Auto-generated Swagger/OpenAPI docs:
 ### Phase 1: Sentiment Analysis (Current) 🚧
 
 **Timeline**: 10 weeks  
-**Status**: Research complete, ready to start development
+**Status**: Core sentiment API and background jobs implemented; integrations in progress
 
 **Milestones**:
 - ✅ Week 1-2: Foundation (FastAPI, database, FinBERT)
-- ⏳ Week 3-4: Core features (sentiment analysis API)
-- ⏳ Week 5: Background jobs (Celery, caching)
-- ⏳ Week 6: Historical data (time-series, trends)
+- ✅ Week 3-4: Core features (sentiment analysis API)
+- ✅ Week 5: Background jobs (Celery workers, Redis caching, job status API)
+- ✅ Week 6: Historical data (time-series aggregates, trends API, aggregate jobs)
 - ⏳ Week 7-8: Integration (RabbitMQ, YARP, frontend)
 - ⏳ Week 9-10: Production (optimization, monitoring, deployment)
 
