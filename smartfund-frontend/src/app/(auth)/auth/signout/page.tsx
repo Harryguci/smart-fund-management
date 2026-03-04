@@ -9,8 +9,8 @@ export default function SignOutPage() {
 
   useEffect(() => {
     const performLogout = async () => {
-      const searchParams = new URLSearchParams(window.location.search);
-      if (searchParams.get("abp") === "done") {
+      if (sessionStorage.getItem("abp_logout_in_progress") === "true") {
+        sessionStorage.removeItem("abp_logout_in_progress");
         await signOut({ callbackUrl: "/auth/signin", redirect: true });
         return;
       }
@@ -27,10 +27,7 @@ export default function SignOutPage() {
 
       const logoutUrl = new URL(openIdConfig.end_session_endpoint);
       logoutUrl.searchParams.set("id_token_hint", session.idToken);
-      logoutUrl.searchParams.set(
-        "post_logout_redirect_uri",
-        `${window.location.origin}/auth/signout?abp=done`,
-      );
+      logoutUrl.searchParams.set("post_logout_redirect_uri", `${window.location.origin}/auth/signout`);
 
       sessionStorage.setItem("abp_logout_in_progress", "true");
       window.location.href = logoutUrl.toString();
