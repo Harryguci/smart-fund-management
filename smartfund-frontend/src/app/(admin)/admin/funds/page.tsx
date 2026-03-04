@@ -1,14 +1,20 @@
+import * as React from "react";
 import { useFundsSummary } from "@/features/admin-ops/queries/use-funds-summary";
+import { FundRagPanel } from "@/features/admin-ops/components/fund-rag-panel";
 
 export default function AdminFundsPage() {
   const fundsQuery = useFundsSummary();
+  const [selectedFundId, setSelectedFundId] = React.useState<string | null>(null);
+
+  const selectedFund =
+    fundsQuery.data?.find((fund) => fund.fundId === selectedFundId) ?? null;
 
   return (
     <section className="space-y-3">
       <div>
         <h2 className="text-2xl font-semibold">Funds</h2>
         <p className="text-sm text-slate-600">
-          Overview of funds with key NAV, AUM, and cash metrics.
+          Overview of funds with key NAV, AUM, cash metrics, and AI-assisted document insights.
         </p>
       </div>
       <div className="overflow-hidden rounded-lg border bg-white shadow-sm">
@@ -44,7 +50,13 @@ export default function AdminFundsPage() {
                 </thead>
                 <tbody>
                   {fundsQuery.data.map((fund) => (
-                    <tr key={fund.fundId} className="bg-white">
+                    <tr
+                      key={fund.fundId}
+                      className={`bg-white ${
+                        selectedFundId === fund.fundId ? "ring-1 ring-sky-200" : ""
+                      } cursor-pointer`}
+                      onClick={() => setSelectedFundId(fund.fundId)}
+                    >
                       <td className="px-3 py-2 align-middle">
                         <div className="flex flex-col">
                           <span className="text-sm font-medium text-slate-900">{fund.name}</span>
@@ -100,6 +112,9 @@ export default function AdminFundsPage() {
           </div>
         )}
       </div>
+      {selectedFund && (
+        <FundRagPanel fundId={selectedFund.fundId} fundName={selectedFund.name} />
+      )}
     </section>
   );
 }

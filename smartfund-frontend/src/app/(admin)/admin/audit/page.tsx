@@ -6,6 +6,7 @@ export default function AdminAuditPage() {
   const [toDate, setToDate] = React.useState<string | undefined>();
   const [action, setAction] = React.useState<string | undefined>();
   const [entityType, setEntityType] = React.useState<string | undefined>();
+  const [selectedEntryId, setSelectedEntryId] = React.useState<string | null>(null);
 
   const auditQuery = useAuditStream({
     fromDate,
@@ -106,7 +107,13 @@ export default function AdminAuditPage() {
                 </thead>
                 <tbody>
                   {auditQuery.data.map((entry) => (
-                    <tr key={entry.id} className="bg-white">
+                    <tr
+                      key={entry.id}
+                      className={`bg-white ${
+                        entry.id === selectedEntryId ? "ring-1 ring-sky-200" : ""
+                      } cursor-pointer`}
+                      onClick={() => setSelectedEntryId(entry.id)}
+                    >
                       <td className="px-3 py-2 align-middle text-xs">
                         {new Date(entry.timestamp).toLocaleString()}
                       </td>
@@ -133,6 +140,22 @@ export default function AdminAuditPage() {
           </div>
         )}
       </div>
+      {selectedEntryId && (
+        <div className="overflow-hidden rounded-lg border bg-white shadow-sm">
+          <div className="border-b bg-slate-50 px-4 py-2 text-xs font-medium text-slate-500">
+            Entry details
+          </div>
+          <div className="px-4 py-4 text-sm text-slate-700">
+            <p className="text-xs text-slate-600">
+              Selected entry ID: <span className="font-mono text-slate-800">{selectedEntryId}</span>
+            </p>
+            <p className="mt-2 text-xs text-slate-500">
+              (AI summary of related history can be added here once a dedicated endpoint is
+              available.)
+            </p>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

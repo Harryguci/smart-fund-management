@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useComplianceAction, useComplianceBreaches } from "@/features/compliance-lite/hooks";
+import { useFundRagQuery } from "@/features/admin-ops/queries/use-fund-rag";
 
 export default function AdminRiskPage() {
   const [status, setStatus] = React.useState<string | undefined>("open");
@@ -13,6 +14,7 @@ export default function AdminRiskPage() {
   const [selectedBreachId, setSelectedBreachId] = React.useState<string | null>(null);
   const [comment, setComment] = React.useState("");
   const selectedBreach = breachesQuery.data?.find((b) => b.id === selectedBreachId) ?? null;
+  const ragMutation = useFundRagQuery(selectedBreach?.fundId);
 
   return (
     <section className="space-y-3">
@@ -232,6 +234,36 @@ export default function AdminRiskPage() {
                 )}
               </div>
             </form>
+            <div className="space-y-2 border-t border-slate-100 pt-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  AI-assisted explanation
+                </p>
+                <button
+                  type="button"
+                  className="inline-flex items-center rounded-md bg-slate-900 px-3 py-1 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-60"
+                  disabled={ragMutation.isPending}
+                  onClick={() => {
+                    if (!selectedBreach) return;
+                    const q = `Explain why exceeding rule ${selectedBreach.ruleCode} for fund ${selectedBreach.fundName} (metric ${selectedBreach.metricValue} vs limit ${selectedBreach.limitValue}) is a risk.`;
+                    ragMutation.mutate(q);
+                  }}
+                >
+                  {ragMutation.isPending ? "Explaining…" : "Explain this breach"}
+                </button>
+              </div>
+              {ragMutation.isError && (
+                <p className="text-xs text-rose-600">
+                  Failed to load AI explanation. Please try again later.
+                </p>
+              )}
+              {ragMutation.data && (
+                <div className="space-y-1 rounded-md bg-slate-50 p-3 text-xs text-slate-700">
+                  <p className="font-semibold text-slate-900">Summary</p>
+                  <p>{ragMutation.data.answer}</p>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

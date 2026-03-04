@@ -97,3 +97,49 @@ export type AuditStreamFilters = {
   entityId?: string;
 };
 
+export type FundRagDocument = {
+  documentId: string;
+  title: string;
+  uploadedAt: string;
+  docType: string;
+};
+
+export type FundRagSource = {
+  documentId: string;
+  title: string;
+  page: number;
+  snippet: string;
+};
+
+export type FundRagAnswer = {
+  answer: string;
+  confidence: number;
+  sources: FundRagSource[];
+};
+
+export type FlowsForecastPoint = {
+  timestamp: string;
+  expectedNetFlow: number;
+  p10: number;
+  p90: number;
+};
+
+export type FlowsForecastResponse = {
+  fundId: string;
+  horizonDays: number;
+  points: FlowsForecastPoint[];
+};
+
+export type LiquidityAlert = {
+  id: string;
+  level: "info" | "warning" | "critical";
+  title: string;
+  description: string;
+  createdAt: string;
+};
+
+export type LiquidityAlertResponse = {
+  alerts: LiquidityAlert[];
+};
+
+
