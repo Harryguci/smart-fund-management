@@ -1,0 +1,98 @@
+## Admin Backend APIs – Implementation Plan
+
+This document captures the backend work needed to support the finance-specialist admin console.
+
+**Current status (backend)**:
+- FundBalanceService, PaymentService, ComplianceService, and AuditService minimal APIs are scaffolded on net10 with JWT auth, Postgres connections, and health endpoints wired, but **no `/api/admin/*` endpoints are implemented yet**.
+- Next focus: implement fund & flows admin APIs in FundBalanceService, then compliance and audit admin APIs, followed by identity roles, gateway routing, and cross-cutting concerns as outlined below.
+
+### 1. Fund & Flows Admin APIs (FundBalanceService / PaymentService)
+
+- **Fund summaries**
+  - [ ] Implement `GET /api/admin/funds/summary` in **FundBalanceService**:
+    - Returns `FundSummary[]` matching `smartfund-frontend/src/lib/api/admin/types.ts`:
+      - `fundId`, `name`, `currency`, `nav`, `navDate`, `aum`, `cashPercentage`, `investorCount`, `status`.
+
+- **Net flows overview**
+  - [ ] Implement `GET /api/admin/funds/net-flows-overview` in **FundBalanceService** or **PaymentService**:
+    - Returns `NetFlowsOverview` with:
+      - `todayNetFlow`, `last7DaysNetFlow`, `totalSubscriptionsToday`, `totalRedemptionsToday`.
+
+- **Flows listing**
+  - [ ] Implement `GET /api/admin/funds/flows`:
+    - Query params: `fromDate`, `toDate`, `fundId`, `transactionType` (`subscription|redemption`), `channel`.
+    - Returns `FundFlowEntry[]` (id, fundId, fundName, type, amount, currency, investorName, channel, createdAt).
+
+- **Routing & auth**
+  - [ ] Wire these endpoints through YARP as `/api/admin/funds/*`.
+  - [ ] Enforce JWT auth and require finance/admin roles on all `/api/admin/funds/*` endpoints.
+
+---
+
+### 2. Compliance Admin APIs (ComplianceService)
+
+- **Breaches listing**
+  - [ ] Implement `GET /api/admin/compliance/breaches` in **ComplianceService**:
+    - Filters: `status`, `severity`, `fundId`, `ruleCode`.
+    - Returns `ComplianceBreach[]` matching frontend types (rule, severity, status, metric/limit, currency, timestamps).
+
+- **Actions on breaches**
+  - [ ] Implement `POST /api/admin/compliance/breaches/{breachId}/actions`:
+    - Body: `ComplianceActionRequest`:
+      - `{ action: "approve" | "reject" | "investigating"; comment: string }`.
+    - Updates breach status, stores comment and user id, and emits appropriate domain/audit events.
+
+- **Routing & auth**
+  - [ ] Expose endpoints as `/api/admin/compliance/*` through YARP.
+  - [ ] Restrict access to users with `FinanceSpecialist` / `Backoffice` (or equivalent) roles.
+
+---
+
+### 3. Audit Admin APIs (AuditService)
+
+- **Audit stream**
+  - [ ] Implement `GET /api/admin/audit/stream` in **AuditService**:
+    - Filters (all optional):
+      - `fromDate`, `toDate`, `userId`, `action` (substring match), `entityType`, `entityId`.
+    - Returns `AuditEntry[]`:
+      - `id`, `timestamp`, `userId`, `userName`, `action`, `entityType`, `entityId`, `entityDisplay`, `result`.
+
+- **Indexing & performance**
+  - [ ] Add DB indexes on:
+    - `timestamp`, `userId`, `entityType`, `entityId`, `action` to support efficient filtering at admin scale.
+
+- **Routing & auth**
+  - [ ] Route via YARP as `/api/admin/audit/*`.
+  - [ ] Enforce finance/admin roles; consider more restrictive access for highly sensitive audit classes if needed.
+
+---
+
+### 4. Identity & Role Wiring for Admin APIs
+
+- **IdentityService**
+  - [ ] Define and configure roles for finance users:
+    - `FinanceSpecialist`, `Backoffice` (or similar).
+  - [ ] Ensure these roles are included in the `roles` claim in JWTs issued for the frontend.
+
+- **Service-level authorization**
+  - [ ] On all `/api/admin/*` endpoints (funds, flows, compliance, audit):
+    - Enforce role-based authorization (e.g., policy/attribute that checks for finance/admin roles).
+
+---
+
+### 5. Cross-Cutting Concerns for Admin APIs
+
+- **Error handling**
+  - [ ] Standardize error responses (HTTP status, code, message) so the frontend `ApiError` mapping behaves consistently across services.
+
+- **Correlation & logging**
+  - [ ] Propagate and log `X-Correlation-Id` from frontend for all `/api/admin/*` requests.
+  - [ ] Ensure structured logs capture service, endpoint, correlation id, user id, and role.
+
+- **Testing**
+  - [ ] Add unit tests for each controller/handler:
+    - Happy paths, filter combinations, unauthorized and forbidden scenarios.
+  - [ ] Add integration tests verifying that:
+    - `/api/admin/*` endpoints respect role restrictions.
+    - Data returned matches the shapes expected by `smartfund-frontend`.
+

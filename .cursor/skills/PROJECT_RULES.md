@@ -15,6 +15,10 @@ This document defines the operational rules, coding standards, and behavioral ex
 
 ## 2. Backend Development Rules (.NET/ABP)
 
+### Version
+
+- Always use .NET 10
+
 ### Architecture
 
 - **Layered DDD**: Strictly follow Domain-Driven Design layers: `Domain` -> `Domain.Shared` -> `Application` -> `Application.Contracts` -> `HttpApi` -> `Client`.

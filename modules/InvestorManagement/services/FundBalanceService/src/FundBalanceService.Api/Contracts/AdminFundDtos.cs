@@ -1,0 +1,96 @@
+using System.Text.Json.Serialization;
+
+namespace FundBalanceService.Api.Contracts;
+
+public sealed record FundSummaryDto
+{
+    [JsonPropertyName("fundId")]
+    public string FundId { get; init; } = default!;
+
+    [JsonPropertyName("name")]
+    public string Name { get; init; } = default!;
+
+    [JsonPropertyName("currency")]
+    public string Currency { get; init; } = default!;
+
+    [JsonPropertyName("nav")]
+    public decimal Nav { get; init; }
+
+    [JsonPropertyName("navDate")]
+    public DateTimeOffset NavDate { get; init; }
+
+    [JsonPropertyName("aum")]
+    public decimal Aum { get; init; }
+
+    [JsonPropertyName("aumChange1d")]
+    public decimal? AumChange1d { get; init; }
+
+    [JsonPropertyName("cashPercentage")]
+    public decimal? CashPercentage { get; init; }
+
+    [JsonPropertyName("investorCount")]
+    public int? InvestorCount { get; init; }
+
+    [JsonPropertyName("status")]
+    public string Status { get; init; } = "active";
+}
+
+public sealed record FundFlowEntryDto
+{
+    [JsonPropertyName("id")]
+    public string Id { get; init; } = default!;
+
+    [JsonPropertyName("fundId")]
+    public string FundId { get; init; } = default!;
+
+    [JsonPropertyName("fundName")]
+    public string FundName { get; init; } = default!;
+
+    [JsonPropertyName("type")]
+    public string Type { get; init; } = default!;
+
+    [JsonPropertyName("amount")]
+    public decimal Amount { get; init; }
+
+    [JsonPropertyName("currency")]
+    public string Currency { get; init; } = default!;
+
+    [JsonPropertyName("investorName")]
+    public string? InvestorName { get; init; }
+
+    [JsonPropertyName("channel")]
+    public string? Channel { get; init; }
+
+    [JsonPropertyName("createdAt")]
+    public DateTimeOffset CreatedAt { get; init; }
+}
+
+public sealed record NetFlowsOverviewDto
+{
+    [JsonPropertyName("asOfDate")]
+    public DateTimeOffset AsOfDate { get; init; }
+
+    [JsonPropertyName("todayNetFlow")]
+    public decimal TodayNetFlow { get; init; }
+
+    [JsonPropertyName("last7DaysNetFlow")]
+    public decimal Last7DaysNetFlow { get; init; }
+
+    [JsonPropertyName("totalSubscriptionsToday")]
+    public decimal TotalSubscriptionsToday { get; init; }
+
+    [JsonPropertyName("totalRedemptionsToday")]
+    public decimal TotalRedemptionsToday { get; init; }
+}
+
+public sealed record FundFlowsQuery
+{
+    public DateOnly? FromDate { get; init; }
+    public DateOnly? ToDate { get; init; }
+    public string? FundId { get; init; }
+    public string? TransactionType { get; init; }
+    public string? Channel { get; init; }
+    public int Page { get; init; } = 1;
+    public int PageSize { get; init; } = 100;
+}
+

@@ -1,0 +1,64 @@
+using FundBalanceService.Api;
+using FundBalanceService.Api.Infrastructure;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using Npgsql;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var configuration = builder.Configuration;
+
+// Authentication & Authorization
+var authSettings = configuration.GetSection("Authentication:JwtBearer");
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.Authority = authSettings["Authority"];
+        options.Audience = authSettings["Audience"];
+        options.RequireHttpsMetadata = authSettings.GetValue<bool?>("RequireHttpsMetadata") ?? false;
+
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = authSettings.GetValue<bool?>("ValidateIssuer") ?? false,
+            ValidateAudience = authSettings.GetValue<bool?>("ValidateAudience") ?? false,
+            ValidateLifetime = authSettings.GetValue<bool?>("ValidateLifetime") ?? true
+        };
+    });
+
+builder.Services.AddAuthorization();
+
+// Database connection factory (PostgreSQL)
+var connectionString = configuration.GetConnectionString("Default");
+builder.Services.AddSingleton<Func<NpgsqlConnection>>(_ =>
+    () => new NpgsqlConnection(connectionString));
+
+// Repositories
+builder.Services.AddScoped<IFundReadRepository, DapperFundReadRepository>();
+
+// Health checks
+builder.Services.AddHealthChecks();
+
+var app = builder.Build();
+
+app.UseHttpsRedirection();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+// Health endpoints used by gateway active checks
+app.MapGet("/health", () => Results.Ok(new { status = "Healthy" }));
+app.MapGet("/health-status", () => Results.Ok(new { status = "Healthy" }));
+
+// Basic root endpoint
+app.MapGet("/", () => Results.Ok(new
+{
+    Service = "FundBalanceService",
+    Status = "Running"
+}));
+
+// Admin funds endpoints
+app.MapAdminFundsEndpoints();
+
+app.Run();
