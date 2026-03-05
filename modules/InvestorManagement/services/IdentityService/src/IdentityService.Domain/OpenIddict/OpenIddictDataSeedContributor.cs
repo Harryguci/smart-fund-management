@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
@@ -151,7 +151,12 @@ public class OpenIddictDataSeedContributor : OpenIddictDataSeedContributorBase, 
                     "SmartFundManagementSystemApplication"
                 },
                 redirectUris: new List<string> { $"{investorPortalRootUrl}/api/auth/callback/abp" },
-                postLogoutRedirectUris: new List<string> { investorPortalRootUrl!, $"{investorPortalRootUrl}/auth/signout" },
+                postLogoutRedirectUris: new List<string>
+                {
+                    investorPortalRootUrl!,
+                    $"{investorPortalRootUrl}/auth/signout",
+                    $"{investorPortalRootUrl}/auth/signout?abp=done"
+                },
                 clientUri: investorPortalRootUrl,
                 logoUri: "/images/clients/nextjs.svg"
             );
@@ -188,7 +193,12 @@ public class OpenIddictDataSeedContributor : OpenIddictDataSeedContributorBase, 
                     "SmartFundManagementSystemApplication"
                 },
                 redirectUris: new List<string> { $"{complianceDashboardRootUrl}/api/auth/callback/abp" },
-                postLogoutRedirectUris: new List<string> { complianceDashboardRootUrl!, $"{complianceDashboardRootUrl}/auth/signout" },
+                postLogoutRedirectUris: new List<string>
+                {
+                    complianceDashboardRootUrl!,
+                    $"{complianceDashboardRootUrl}/auth/signout",
+                    $"{complianceDashboardRootUrl}/auth/signout?abp=done"
+                },
                 clientUri: complianceDashboardRootUrl,
                 logoUri: "/images/clients/nextjs.svg"
             );
