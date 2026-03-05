@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  predictive-analytics-api:
+    build: .
+    container_name: sfms-predictive-analytics-api
+    ports:
+      - "8002:8002"
+    environment:
+      - APP_NAME=PredictiveAnalyticsService
+      - PORT=8002
+      - ENVIRONMENT=development
+      - LOG_LEVEL=INFO
+      # Point to FundBalanceService (e.g. gateway or direct; adjust for your setup)
+      - FUND_BALANCE_SERVICE_URL=http://host.docker.internal:44303
+    restart: unless-stopped
+    networks:
+      - sfms-network
+
+networks:
+  sfms-network:
+    driver: bridge

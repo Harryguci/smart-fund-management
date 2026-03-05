@@ -1,0 +1,29 @@
+"""Application configuration settings."""
+
+from typing import Optional
+
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment variables."""
+
+    APP_NAME: str = "PredictiveAnalyticsService"
+    APP_VERSION: str = "1.0.0"
+    ENVIRONMENT: str = "development"
+    DEBUG: bool = True
+    LOG_LEVEL: str = "INFO"
+
+    HOST: str = "0.0.0.0"
+    PORT: int = 8002
+    WORKERS: int = 4
+
+    # URL of FundBalanceService for fetching flows (e.g. http://host.docker.internal:44303)
+    FUND_BALANCE_SERVICE_URL: Optional[str] = None
+
+    class Config:
+        env_file = ".env"
+        case_sensitive = True
+
+
+settings = Settings()

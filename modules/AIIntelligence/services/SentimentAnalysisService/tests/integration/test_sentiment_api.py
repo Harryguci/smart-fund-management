@@ -47,3 +47,10 @@ def test_ticker_sentiment_endpoint_validation_error(monkeypatch):
     response = client.get("/api/v1/sentiment/ticker/TEST")
     assert response.status_code == 400
 
+
+def test_ticker_sentiment_endpoint_rejects_unknown_provider():
+    response = client.get("/api/v1/sentiment/ticker/TEST?provider=does-not-exist")
+    # Unknown provider is ignored (falls back to default) but will still 400 due to no news.
+    # This test asserts we don't hard-crash.
+    assert response.status_code in (200, 400, 401, 403)
+

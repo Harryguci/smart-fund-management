@@ -6,6 +6,7 @@ This document captures the backend work needed to support the finance-specialist
 - FundBalanceService, ComplianceService, and AuditService now expose `/api/admin/funds/*`, `/api/admin/compliance/*`, and `/api/admin/audit/*` endpoints on net10 with JWT auth and Postgres-backed queries implemented.
 - ApiGateway is wired with a `FinanceAdminOnly` policy and YARP routes for all `/api/admin/*` paths pointing at the corresponding clusters.
 - IdentityService seeds `FinanceSpecialist` and `Backoffice` roles (alongside `Admin`) and issues them in JWTs; gateway enforces these roles on admin endpoints.
+- **AI (Sentiment)**: SentimentAnalysisService is exposed via YARP at `/api/sentiment/v1/*` with `RequireAuthenticated`; the Python service enforces `FinanceSpecialist` / `Backoffice` / `Admin` for sentiment and jobs endpoints. Admin frontend surfaces sentiment on dashboard, funds, and flows pages.
 - Remaining work: harden cross-cutting concerns (standard error envelope, correlation-id logging) and add more thorough automated tests as described below.
 
 ### 1. Fund & Flows Admin APIs (FundBalanceService / PaymentService)
@@ -97,4 +98,30 @@ This document captures the backend work needed to support the finance-specialist
   - [ ] Add integration tests verifying that:
     - `/api/admin/*` endpoints respect role restrictions.
     - Data returned matches the shapes expected by `smartfund-frontend`.
+
+---
+
+### 6. AI Intelligence (Sentiment) for Admin
+
+- **Gateway routing**
+  - [x] Add YARP route `sentiment-v1-route`: match `/api/sentiment/v1/{**catch-all}`, cluster `sentiment-cluster`.
+  - [x] Path transform: request to gateway `/api/sentiment/v1/sentiment/...` forwarded to service as `/api/v1/sentiment/...`.
+  - [x] Apply `AuthorizationPolicy: RequireAuthenticated` on the route (JWT validated at gateway).
+  - [x] Configure `sentiment-cluster` in `appsettings.json`, `appsettings.Development.json` (localhost:8000), and `appsettings.Production.json` (sentiment-service:8000).
+
+- **SentimentAnalysisService (Python)**
+  - [x] JWT bearer dependency: decode claims (no signature re-check; gateway validates). Extract `sub` and `roles` for `UserContext`.
+  - [x] Require finance-admin roles (`FinanceSpecialist`, `Backoffice`, `Admin`) on: analyze-text, batch, ticker sentiment, history, and jobs endpoints via `require_finance_admin` in `app/core/security.py`.
+  - [x] Health and root sentiment health remain unauthenticated for probes if needed.
+
+- **Admin frontend**
+  - [x] Dashboard: `MarketSentimentPulse` with configurable tickers (e.g. AAPL).
+  - [x] Funds page: when a fund is selected, show `MarketSentimentPulse` for that fund (ticker = `fundId`) alongside the RAG panel.
+  - [x] Flows page: show `MarketSentimentPulse` in sidebar; ticker = selected `fundId` or default AAPL.
+  - Frontend calls `/api/sentiment/v1/sentiment/ticker/{ticker}` and history via existing `smartfund-frontend` API client and React Query hooks.
+
+- **Optional follow-ups**
+  - [x] Use `FinanceAdminOnly` on the sentiment route at gateway for parity with other admin APIs.
+  - [x] Add RabbitMQ event publishing for sentiment shift alerts and wire NotificationService/ComplianceService consumers (ComplianceService consumes and logs; NotificationService contract documented for future implementation).
+  - [x] Add sentiment context to risk/compliance breach detail (e.g. ticker sentiment for breached fund).
 

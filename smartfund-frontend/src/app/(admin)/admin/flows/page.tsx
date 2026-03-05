@@ -2,6 +2,8 @@ import * as React from "react";
 import { useFundFlows } from "@/features/admin-ops/queries/use-fund-flows";
 import { useFlowsForecast, useLiquidityAlerts } from "@/features/admin-ops/queries/use-flows-forecast";
 import { AiLabel } from "@/features/admin-ops/components/ai-label";
+import { MarketSentimentPulse } from "@/features/admin-ops/components/market-sentiment-pulse";
+import { MarketPricePulse } from "@/features/market-data/components/market-price-pulse";
 
 export default function AdminFlowsPage() {
   const [fromDate, setFromDate] = React.useState<string | undefined>();
@@ -198,6 +200,9 @@ export default function AdminFlowsPage() {
               )}
             </div>
           </div>
+
+          <MarketPricePulse symbols={[fundId ?? "AAPL"]} />
+          <MarketSentimentPulse tickers={fundId ? [fundId] : ["AAPL"]} />
         </div>
       </div>
     </section>

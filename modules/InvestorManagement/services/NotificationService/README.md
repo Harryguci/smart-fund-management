@@ -90,6 +90,45 @@ service NotificationService {
 - TransactionCompleted
 - ComplianceApproved
 - InvestorStatusChanged
+- **sentiment.shift_detected** (AI Intelligence) – see [Event contract: sentiment.shift_detected](#event-contract-sentimentshift_detected) below.
+
+### Event contract: sentiment.shift_detected
+
+When the NotificationService is implemented, it should subscribe to sentiment shift events from the AI Intelligence module to send alerts (email/push) to finance admins or relevant users.
+
+- **Exchange**: `SFMS.AIIntelligence` (RabbitMQ topic exchange)
+- **Event**: `sentiment.shift_detected`
+- **Routing key pattern**: `sentiment.shift_detected.{ticker}` (e.g. `sentiment.shift_detected.TSLA`)
+
+**Payload schema (JSON)**:
+
+| Field               | Type   | Description                          |
+|---------------------|--------|--------------------------------------|
+| `event_type`        | string | `"sentiment.shift_detected"`         |
+| `ticker`            | string | Ticker symbol (e.g. TSLA, AAPL)      |
+| `shift_type`        | string | Direction: `bullish`, `bearish`, `neutral` |
+| `magnitude`         | number | Shift magnitude (e.g. 0.45)           |
+| `current_sentiment` | string | Current dominant sentiment           |
+| `previous_sentiment`| string | Previous dominant sentiment          |
+| `severity`          | string | `low`, `medium`, `high`               |
+| `detected_at`       | string | ISO 8601 UTC (e.g. `2026-02-11T14:00:00Z`) |
+
+**Example**:
+
+```json
+{
+  "event_type": "sentiment.shift_detected",
+  "ticker": "TSLA",
+  "shift_type": "bearish",
+  "magnitude": 0.45,
+  "current_sentiment": "bearish",
+  "previous_sentiment": "bullish",
+  "severity": "high",
+  "detected_at": "2026-02-11T14:00:00Z"
+}
+```
+
+Subscribe to this event (e.g. via MassTransit) with a queue bound to the exchange using routing key `sentiment.shift_detected.#` to receive all tickers.
 
 ## Notification Types
 - Welcome email after registration

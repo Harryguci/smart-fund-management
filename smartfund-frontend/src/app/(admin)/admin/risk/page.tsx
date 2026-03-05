@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useComplianceAction, useComplianceBreaches } from "@/features/compliance-lite/hooks";
 import { useFundRagQuery } from "@/features/admin-ops/queries/use-fund-rag";
+import { MarketSentimentPulse } from "@/features/admin-ops/components/market-sentiment-pulse";
 
 export default function AdminRiskPage() {
   const [status, setStatus] = React.useState<string | undefined>("open");
@@ -234,6 +235,12 @@ export default function AdminRiskPage() {
                 )}
               </div>
             </form>
+            <div className="space-y-2 border-t border-slate-100 pt-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Fund sentiment context
+              </p>
+              <MarketSentimentPulse tickers={[selectedBreach.fundId]} />
+            </div>
             <div className="space-y-2 border-t border-slate-100 pt-3">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">

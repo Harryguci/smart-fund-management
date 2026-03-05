@@ -1,5 +1,7 @@
 using ComplianceService.Api;
+using ComplianceService.Api.Consumers;
 using ComplianceService.Api.Infrastructure;
+using MassTransit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
@@ -38,6 +40,39 @@ builder.Services.AddSingleton<Func<NpgsqlConnection>>(_ =>
 
 // Repositories
 builder.Services.AddScoped<IComplianceBreachRepository, DapperComplianceBreachRepository>();
+
+// MassTransit + RabbitMQ (sentiment.shift_detected from SentimentAnalysisService)
+var rabbitHost = configuration["RabbitMQ:Host"] ?? "localhost";
+var rabbitVHost = configuration["RabbitMQ:VirtualHost"] ?? "/";
+var rabbitUser = configuration["RabbitMQ:Username"] ?? "guest";
+var rabbitPass = configuration["RabbitMQ:Password"] ?? "guest";
+builder.Services.AddMassTransit(x =>
+{
+    x.AddConsumer<SentimentShiftDetectedConsumer>();
+    x.UsingRabbitMq((context, cfg) =>
+    {
+        cfg.Host(rabbitHost, rabbitVHost, h =>
+        {
+            h.Username(rabbitUser);
+            h.Password(rabbitPass);
+        });
+        cfg.ReceiveEndpoint("compliance-sentiment-shifts", e =>
+        {
+            e.ConfigureConsumeTopology = false;
+            e.DefaultContentType = new System.Net.Mime.ContentType("application/json");
+            e.UseRawJsonDeserializer();
+            if (e is IRabbitMqReceiveEndpointConfigurator rabbit)
+            {
+                rabbit.Bind("SFMS.AIIntelligence", x =>
+                {
+                    x.RoutingKey = "sentiment.shift_detected.#";
+                    x.ExchangeType = "topic";
+                });
+            }
+            e.ConfigureConsumer<SentimentShiftDetectedConsumer>(context);
+        });
+    });
+});
 
 // Health checks
 builder.Services.AddHealthChecks();

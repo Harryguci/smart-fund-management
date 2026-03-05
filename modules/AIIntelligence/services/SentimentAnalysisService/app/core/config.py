@@ -41,6 +41,18 @@ class Settings(BaseSettings):
     ALPHA_VANTAGE_API_KEY: str = "your_key_here"
     NEWSAPI_KEY: str = "your_key_here"
 
+    # ProviderSystem (finance news provider) (optional)
+    PROVIDER_SYSTEM_BASE_URL: str = ""
+    PROVIDER_SYSTEM_API_KEY: str = ""
+    PROVIDER_SYSTEM_TIMEOUT_SECONDS: int = 30
+    PROVIDER_SYSTEM_RATE_LIMIT_RPM: int = 60
+    PROVIDER_SYSTEM_MAX_SYMBOLS_PER_REQUEST: int = 25
+    PROVIDER_SYSTEM_API_KEY_HEADER_NAME: str = "X-API-Key"
+    PROVIDER_SYSTEM_TICKER_PATH: str = "/v1/news/by-ticker"
+    PROVIDER_SYSTEM_BATCH_PATH: str = "/v1/news/by-tickers"
+    PROVIDER_SYSTEM_SEARCH_PATH: str = "/v1/news/search"
+    PROVIDER_SYSTEM_NEWS_MODE: str = "ticker"  # ticker | batch
+
     # ML Model
     MODEL_NAME: str = "ProsusAI/finbert"
     MODEL_DEVICE: str = "cpu"  # or "cuda" if GPU available

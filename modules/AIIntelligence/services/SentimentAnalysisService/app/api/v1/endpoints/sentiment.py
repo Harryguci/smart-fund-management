@@ -6,6 +6,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from app.core.security import UserContext, require_finance_admin
 from app.db.repositories.sentiment_aggregate_repository import SentimentAggregateRepository
 from app.db.repositories.sentiment_repository import SentimentRepository
 from app.db.session import get_db
@@ -24,6 +25,7 @@ from app.schemas.sentiment import (
 from app.services.sentiment_service import SentimentService
 from app.utils import cache as cache_utils
 import logging
+from app.services.providers.provider_factory import NewsProviderFactory, ProviderType
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +48,7 @@ def get_sentiment_service() -> SentimentService:
 async def analyze_text(
     request: AnalyzeTextRequest,
     service: SentimentService = Depends(get_sentiment_service),
+    current_user: UserContext = Depends(require_finance_admin),
 ):
     """
     Analyze sentiment of arbitrary financial text.
@@ -82,6 +85,7 @@ async def analyze_text(
 async def analyze_batch_text(
     request: BatchAnalyzeTextRequest,
     service: SentimentService = Depends(get_sentiment_service),
+    current_user: UserContext = Depends(require_finance_admin),
 ):
     """
     Analyze sentiment for a batch of texts.
@@ -138,6 +142,7 @@ async def get_ticker_sentiment(
         description="Maximum number of articles to analyze",
     ),
     service: SentimentService = Depends(get_sentiment_service),
+    current_user: UserContext = Depends(require_finance_admin),
 ):
     """
     Get aggregated sentiment for a given ticker symbol.
@@ -146,8 +151,18 @@ async def get_ticker_sentiment(
     and then applies the FinBERT model to compute an average sentiment.
     """
     try:
-        # For now we ignore the provider override and rely on the configured default.
-        # In a later phase we can route this explicitly based on the `provider` value.
+        provider_instance = None
+        if provider:
+            raw = provider.strip().lower()
+            mapping = {
+                "provider_system": ProviderType.PROVIDER_SYSTEM,
+                "alpha_vantage": ProviderType.ALPHA_VANTAGE,
+                "newsapi": ProviderType.NEWSAPI,
+                "custom_crawler": ProviderType.CUSTOM_CRAWLER,
+            }
+            if raw in mapping:
+                provider_instance = NewsProviderFactory.create_provider(mapping[raw])
+
         logger.info(
             "Received ticker sentiment request for %s (lookback=%sh, limit=%s, provider=%s)",
             ticker,
@@ -159,12 +174,18 @@ async def get_ticker_sentiment(
             ticker=ticker,
             lookback_hours=lookback_hours,
             limit=limit,
+            provider=provider_instance,
         )
     except ValueError as e:
         logger.error("Ticker sentiment validation error: %s", e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
+        ) from e
+    except KeyError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported provider: {provider}",
         ) from e
     except Exception as e:  # pragma: no cover - defensive logging
         logger.error(
@@ -203,6 +224,7 @@ async def get_ticker_history(
     ),
     service: SentimentService = Depends(get_sentiment_service),
     db=Depends(get_db),
+    current_user: UserContext = Depends(require_finance_admin),
 ):
     """
     Get aggregated sentiment history for a ticker.

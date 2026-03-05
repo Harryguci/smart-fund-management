@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.security import UserContext, require_finance_admin
 from app.db.repositories.analysis_job_repository import AnalysisJobRepository
 from app.db.session import get_db
 
@@ -19,7 +20,11 @@ router = APIRouter()
     summary="Get analysis job status",
     description="Retrieve the status and basic information about a background analysis job.",
 )
-async def get_job_status(job_id: UUID, db: AsyncSession = Depends(get_db)):
+async def get_job_status(
+    job_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: UserContext = Depends(require_finance_admin),
+):
     repo = AnalysisJobRepository(session=db)
     job = await repo.get_job(job_id)
     if job is None:

@@ -11,8 +11,8 @@
 The **AIIntelligence** module provides AI-powered analytics and insights for the SmartFund Management System. It includes three main services for intelligent fund management:
 
 1. **SentimentAnalysisService** - Analyzes market sentiment from financial news
-2. **FinancialRAGService** (Future) - Retrieval-Augmented Generation for financial reports
-3. **PredictiveAnalyticsService** (Future) - Forecasts cash flows and liquidity
+2. **FinancialRAGService** (MVP stub) - Document Q&A for funds; Phase 2 adds real RAG (pgvector, LLM)
+3. **PredictiveAnalyticsService** (MVP) - Forecasts cash flows and liquidity alerts
 
 ---
 
@@ -28,11 +28,17 @@ AIIntelligence/
 │   │   ├── docker-compose.yml
 │   │   └── pyproject.toml            # Poetry dependencies
 │   │
-│   ├── FinancialRAGService/          ← Planned
-│   │   └── (Uses RAG to answer queries from PDFs)
+│   ├── FinancialRAGService/          ← MVP stub
+│   │   ├── app/
+│   │   ├── Dockerfile
+│   │   ├── docker-compose.yml
+│   │   └── pyproject.toml
 │   │
-│   └── PredictiveAnalyticsService/   ← Planned
-│       └── (Forecasts subscriptions/redemptions)
+│   └── PredictiveAnalyticsService/   ← MVP
+│       ├── app/
+│       ├── Dockerfile
+│       ├── docker-compose.yml
+│       └── pyproject.toml
 │
 ├── docs/
 │   ├── SENTIMENT_ANALYSIS_MODULE_ARCHITECTURE.md
@@ -59,6 +65,7 @@ AIIntelligence/
 - Multi-source news aggregation via provider pattern (Alpha Vantage, NewsAPI, custom crawler)
 - Background processing with Celery workers (news collection, ticker analysis, cache warming)
 - Redis-backed caching for ticker and article-level sentiment
+- **Admin integration**: JWT + finance-admin role checks; exposed via YARP at `/api/sentiment/v1/*`; sentiment widgets on admin dashboard, funds, and flows pages (see `docs/AI_INTELLIGENCE_ADMIN_PROGRESS.md`).
 
 **Core API Endpoints**:
 - `POST /api/sentiment/v1/sentiment/analyze-text` - Analyze custom text
@@ -75,39 +82,35 @@ AIIntelligence/
 
 ### 2. Financial RAG Service 📄
 
-**Status**: 🔵 Planned  
-**Technology**: Python 3.11, FastAPI, LangChain, pgvector  
-**Purpose**: Answer questions based on financial PDF reports
+**Status**: 🟢 MVP (stub) Implemented  
+**Technology**: Python 3.11, FastAPI  
+**Purpose**: Document Q&A for funds in the admin console (FundRagPanel on Funds page, RAG on Risk page)
 
-**Planned Features**:
-- Upload and index financial reports (10-K, 10-Q, annual reports)
-- Natural language queries: "What was Apple's revenue growth in Q4?"
-- Vector similarity search (pgvector)
-- Multi-document retrieval
+**MVP (Phase 1)**:
+- **GET** `/api/rag/v1/funds/{fundId}/documents` – returns empty list (contract-compliant).
+- **POST** `/api/rag/v1/funds/{fundId}/query` – returns placeholder answer ("No documents indexed yet..."), confidence 0, sources [].
+- JWT + finance-admin role checks; exposed via YARP at `/api/rag/v1/*` (FinanceAdminOnly).
+- Admin Funds and Risk pages already call these endpoints; they now receive valid stub responses.
 
-**Use Cases**:
-- Fund manager queries: "What are the risk factors for TSLA?"
-- Compliance checks: "Does this fund meet ESG criteria?"
-- Due diligence: "Summarize this company's financials"
+**Phase 2 (later)**: Document upload/ingestion, chunking, embeddings, pgvector, retrieval, LLM-based answers.
 
 ---
 
 ### 3. Predictive Analytics Service 📈
 
-**Status**: 🔵 Planned  
-**Technology**: Python 3.11, FastAPI, scikit-learn/TensorFlow  
-**Purpose**: Forecast cash flows (subscriptions and redemptions)
+**Status**: 🟢 MVP Implemented  
+**Technology**: Python 3.11, FastAPI, httpx  
+**Purpose**: Forecast cash flows and liquidity alerts for finance admins
 
-**Planned Features**:
-- Time-series forecasting (ARIMA, LSTM)
-- Predict subscription/redemption volumes
-- Liquidity risk alerts
-- Scenario analysis
+**MVP Features**:
+- **Flows forecast**: GET `/api/analytics/v1/flows/forecast?fundId=&horizonDays=` – uses historical flows from FundBalanceService, returns daily expected net flow and p10/p90.
+- **Liquidity alerts**: GET `/api/analytics/v1/flows/liquidity-alerts?fundId=` – simple rules on recent outflows and projected outflows.
+- JWT + finance-admin role checks; exposed via YARP at `/api/analytics/v1/*` (FinanceAdminOnly).
+- Admin flows page and dashboard already consume these endpoints.
 
-**Use Cases**:
-- Liquidity management: "How much cash do we need next month?"
-- Portfolio planning: "Expected net flows for Q2?"
-- Risk management: "Probability of mass redemptions?"
+**Data source**: FundBalanceService `GET /api/admin/funds/flows` (forward user JWT). Set `FUND_BALANCE_SERVICE_URL` for the service to fetch flows.
+
+**Future**: Time-series models (ARIMA/statsmodels), caching, AUM-based thresholds.
 
 ---
 
@@ -306,15 +309,15 @@ Auto-generated Swagger/OpenAPI docs:
 ### Phase 1: Sentiment Analysis (Current) 🚧
 
 **Timeline**: 10 weeks  
-**Status**: Core sentiment API and background jobs implemented; integrations in progress
+**Status**: Core sentiment API and background jobs implemented; gateway and admin UI integration done.
 
 **Milestones**:
 - ✅ Week 1-2: Foundation (FastAPI, database, FinBERT)
 - ✅ Week 3-4: Core features (sentiment analysis API)
 - ✅ Week 5: Background jobs (Celery workers, Redis caching, job status API)
 - ✅ Week 6: Historical data (time-series aggregates, trends API, aggregate jobs)
-- ⏳ Week 7-8: Integration (RabbitMQ, YARP, frontend)
-- ⏳ Week 9-10: Production (optimization, monitoring, deployment)
+- ✅ Week 7-8: Integration (YARP route `/api/sentiment/v1/*`, JWT + finance-admin auth, admin dashboard/funds/flows sentiment widgets – see `docs/AI_INTELLIGENCE_ADMIN_PROGRESS.md`)
+- ⏳ Week 9-10: Production (RabbitMQ events, optimization, monitoring, deployment)
 
 ### Phase 2: Financial RAG (Planned) 📋
 

@@ -2,6 +2,7 @@ import { MarketSentimentPulse } from "@/features/admin-ops/components/market-sen
 import { AiLabel } from "@/features/admin-ops/components/ai-label";
 import { useFundsSummary, useNetFlowsOverview } from "@/features/admin-ops/queries/use-funds-summary";
 import { useFlowsForecast } from "@/features/admin-ops/queries/use-flows-forecast";
+import { MarketPricePulse } from "@/features/market-data/components/market-price-pulse";
 
 export default function AdminDashboardPage() {
   const netFlowsQuery = useNetFlowsOverview();
@@ -123,6 +124,7 @@ export default function AdminDashboardPage() {
             high-risk alerts requiring action.
           </p>
         </div>
+        <MarketPricePulse symbols={["AAPL"]} />
         <MarketSentimentPulse tickers={["AAPL"]} />
       </div>
     </section>

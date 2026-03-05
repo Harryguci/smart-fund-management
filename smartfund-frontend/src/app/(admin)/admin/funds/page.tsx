@@ -1,6 +1,8 @@
 import * as React from "react";
 import { useFundsSummary } from "@/features/admin-ops/queries/use-funds-summary";
 import { FundRagPanel } from "@/features/admin-ops/components/fund-rag-panel";
+import { MarketSentimentPulse } from "@/features/admin-ops/components/market-sentiment-pulse";
+import { MarketPricePulse } from "@/features/market-data/components/market-price-pulse";
 
 export default function AdminFundsPage() {
   const fundsQuery = useFundsSummary();
@@ -113,7 +115,13 @@ export default function AdminFundsPage() {
         )}
       </div>
       {selectedFund && (
-        <FundRagPanel fundId={selectedFund.fundId} fundName={selectedFund.name} />
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <FundRagPanel fundId={selectedFund.fundId} fundName={selectedFund.name} />
+          <div className="space-y-3">
+            <MarketPricePulse symbols={["AAPL"]} />
+            <MarketSentimentPulse tickers={[selectedFund.fundId]} />
+          </div>
+        </div>
       )}
     </section>
   );

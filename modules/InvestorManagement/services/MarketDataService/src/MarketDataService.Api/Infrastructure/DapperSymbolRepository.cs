@@ -1,0 +1,73 @@
+using Dapper;
+using Npgsql;
+
+namespace MarketDataService.Api.Infrastructure;
+
+internal sealed class DapperSymbolRepository : ISymbolRepository
+{
+    private readonly Func<NpgsqlConnection> _connectionFactory;
+
+    public DapperSymbolRepository(Func<NpgsqlConnection> connectionFactory)
+    {
+        _connectionFactory = connectionFactory;
+    }
+
+    public async Task<IReadOnlyList<SymbolConfig>> GetActiveSymbolsAsync(CancellationToken ct)
+    {
+        const string sql = """
+            select symbol as Symbol,
+                   is_active as IsActive,
+                   polling_tier as PollingTier,
+                   created_at as CreatedAt
+            from market_data.market_symbols
+            where is_active = true
+            order by symbol asc
+            """;
+
+        await using var connection = _connectionFactory();
+        var rows = await connection.QueryAsync<SymbolConfig>(new CommandDefinition(sql, cancellationToken: ct));
+        return rows.ToList();
+    }
+
+    public async Task<IReadOnlyList<SymbolConfig>> GetAllSymbolsAsync(CancellationToken ct)
+    {
+        const string sql = """
+            select symbol as Symbol,
+                   is_active as IsActive,
+                   polling_tier as PollingTier,
+                   created_at as CreatedAt
+            from market_data.market_symbols
+            order by symbol asc
+            """;
+
+        await using var connection = _connectionFactory();
+        var rows = await connection.QueryAsync<SymbolConfig>(new CommandDefinition(sql, cancellationToken: ct));
+        return rows.ToList();
+    }
+
+    public async Task UpsertSymbolAsync(string symbol, bool isActive, string pollingTier, CancellationToken ct)
+    {
+        const string sql = """
+            insert into market_data.market_symbols(symbol, is_active, polling_tier)
+            values (@symbol, @isActive, @pollingTier)
+            on conflict (symbol)
+            do update set is_active = excluded.is_active,
+                          polling_tier = excluded.polling_tier
+            """;
+
+        await using var connection = _connectionFactory();
+        await connection.ExecuteAsync(new CommandDefinition(sql, new { symbol, isActive, pollingTier }, cancellationToken: ct));
+    }
+
+    public async Task DeleteSymbolAsync(string symbol, CancellationToken ct)
+    {
+        const string sql = """
+            delete from market_data.market_symbols
+            where symbol = @symbol
+            """;
+
+        await using var connection = _connectionFactory();
+        await connection.ExecuteAsync(new CommandDefinition(sql, new { symbol }, cancellationToken: ct));
+    }
+}
+

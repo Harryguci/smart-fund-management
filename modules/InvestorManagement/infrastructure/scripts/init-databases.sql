@@ -132,7 +132,34 @@ ALTER DATABASE sfms_fund_balance SET search_path TO fund_balance, public;
 CREATE EXTENSION IF NOT EXISTS btree_gin;
 
 -- ============================================================================
--- 6. Payment Service Database
+-- 6. Market Data Service Database
+-- ============================================================================
+\c postgres;
+
+CREATE DATABASE sfms_market_data
+    WITH
+    OWNER = sfms
+    ENCODING = 'UTF8'
+    LC_COLLATE = 'en_US.utf8'
+    LC_CTYPE = 'en_US.utf8'
+    TABLESPACE = pg_default
+    CONNECTION LIMIT = -1
+    TEMPLATE = template0;
+
+COMMENT ON DATABASE sfms_market_data IS 'Market Data Service - Near real-time quotes, history, alert rules/events';
+
+\c sfms_market_data;
+
+CREATE SCHEMA IF NOT EXISTS market_data;
+COMMENT ON SCHEMA market_data IS 'Market data symbols, quotes, and alert rules/events';
+
+ALTER DATABASE sfms_market_data SET search_path TO market_data, public;
+
+-- Optional extensions for indexing/time-series patterns
+CREATE EXTENSION IF NOT EXISTS btree_gin;
+
+-- ============================================================================
+-- 7. Payment Service Database
 -- ============================================================================
 \c postgres;
 
@@ -159,7 +186,7 @@ ALTER DATABASE sfms_payment SET search_path TO payment, public;
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- ============================================================================
--- 7. Notification Service Database
+-- 8. Notification Service Database
 -- ============================================================================
 \c postgres;
 
@@ -183,7 +210,7 @@ COMMENT ON SCHEMA notification IS 'Notification queue, templates, and delivery l
 ALTER DATABASE sfms_notification SET search_path TO notification, public;
 
 -- ============================================================================
--- 8. Audit Service Database
+-- 9. Audit Service Database
 -- ============================================================================
 \c postgres;
 
@@ -223,6 +250,7 @@ GRANT ALL PRIVILEGES ON DATABASE sfms_investor_profile TO sfms;
 GRANT ALL PRIVILEGES ON DATABASE sfms_ekyc TO sfms;
 GRANT ALL PRIVILEGES ON DATABASE sfms_compliance TO sfms;
 GRANT ALL PRIVILEGES ON DATABASE sfms_fund_balance TO sfms;
+GRANT ALL PRIVILEGES ON DATABASE sfms_market_data TO sfms;
 GRANT ALL PRIVILEGES ON DATABASE sfms_payment TO sfms;
 GRANT ALL PRIVILEGES ON DATABASE sfms_notification TO sfms;
 GRANT ALL PRIVILEGES ON DATABASE sfms_audit TO sfms;
@@ -240,6 +268,7 @@ GRANT CONNECT ON DATABASE sfms_investor_profile TO sfms_readonly;
 GRANT CONNECT ON DATABASE sfms_ekyc TO sfms_readonly;
 GRANT CONNECT ON DATABASE sfms_compliance TO sfms_readonly;
 GRANT CONNECT ON DATABASE sfms_fund_balance TO sfms_readonly;
+GRANT CONNECT ON DATABASE sfms_market_data TO sfms_readonly;
 GRANT CONNECT ON DATABASE sfms_payment TO sfms_readonly;
 GRANT CONNECT ON DATABASE sfms_notification TO sfms_readonly;
 GRANT CONNECT ON DATABASE sfms_audit TO sfms_readonly;
@@ -269,6 +298,11 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA compliance GRANT SELECT ON TABLES TO sfms_rea
 GRANT USAGE ON SCHEMA fund_balance TO sfms_readonly;
 GRANT SELECT ON ALL TABLES IN SCHEMA fund_balance TO sfms_readonly;
 ALTER DEFAULT PRIVILEGES IN SCHEMA fund_balance GRANT SELECT ON TABLES TO sfms_readonly;
+
+\c sfms_market_data;
+GRANT USAGE ON SCHEMA market_data TO sfms_readonly;
+GRANT SELECT ON ALL TABLES IN SCHEMA market_data TO sfms_readonly;
+ALTER DEFAULT PRIVILEGES IN SCHEMA market_data GRANT SELECT ON TABLES TO sfms_readonly;
 
 \c sfms_payment;
 GRANT USAGE ON SCHEMA payment TO sfms_readonly;

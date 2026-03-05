@@ -37,6 +37,12 @@ builder.Services.AddSingleton<Func<NpgsqlConnection>>(_ =>
 // Repositories
 builder.Services.AddScoped<IFundReadRepository, DapperFundReadRepository>();
 
+// Market data integration (for NAV/valuation previews)
+builder.Services.AddHttpClient<IMarketDataClient, MarketDataClient>();
+
+// Event publisher (NAVCalculated)
+builder.Services.AddSingleton<RabbitMqPublisher>();
+
 // Health checks
 builder.Services.AddHealthChecks();
 

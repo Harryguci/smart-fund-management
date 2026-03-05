@@ -1,8 +1,12 @@
 # Sentiment Analysis Module - Research Summary
 
 **Date**: February 11, 2026  
-**Status**: ✅ Research Complete - Ready for Implementation  
+**Status**: ✅ Research Complete – Admin integration in progress  
 **Prepared For**: SmartFund Management System (SFMS)
+
+**Implementation status (March 2026)**:
+- SentimentAnalysisService is exposed via ApiGateway at `/api/sentiment/v1/*` with JWT auth; the service enforces finance-admin roles (FinanceSpecialist, Backoffice, Admin) on sentiment and jobs endpoints.
+- Admin dashboard, Funds, and Flows pages surface `MarketSentimentPulse` (ticker sentiment cards). See [AI Intelligence Admin Progress](AI_INTELLIGENCE_ADMIN_PROGRESS.md) and [Admin Backend APIs – Section 6](admin-apis-backend-plan.md#6-ai-intelligence-sentiment-for-admin).
 
 ---
 

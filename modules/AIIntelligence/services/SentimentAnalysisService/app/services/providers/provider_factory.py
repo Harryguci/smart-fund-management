@@ -8,6 +8,7 @@ from app.services.providers.news_provider import NewsProvider
 from app.services.providers.alpha_vantage_provider import AlphaVantageProvider
 from app.services.providers.newsapi_provider import NewsAPIProvider
 from app.services.providers.custom_crawler_provider import CustomCrawlerProvider
+from app.services.providers.provider_system_provider import ProviderSystemNewsProvider
 
 logger = logging.getLogger(__name__)
 
@@ -15,6 +16,7 @@ logger = logging.getLogger(__name__)
 class ProviderType(str, Enum):
     """Available news provider types."""
 
+    PROVIDER_SYSTEM = "provider_system"
     ALPHA_VANTAGE = "alpha_vantage"
     NEWSAPI = "newsapi"
     CUSTOM_CRAWLER = "custom_crawler"
@@ -50,7 +52,31 @@ class NewsProviderFactory:
         Raises:
             ValueError: If provider type is invalid or API key is missing
         """
-        if provider_type == ProviderType.ALPHA_VANTAGE:
+        if provider_type == ProviderType.PROVIDER_SYSTEM:
+            if not settings.PROVIDER_SYSTEM_BASE_URL:
+                raise ValueError(
+                    "ProviderSystem base URL not configured. Set PROVIDER_SYSTEM_BASE_URL in .env"
+                )
+            key = api_key or settings.PROVIDER_SYSTEM_API_KEY
+            if not key:
+                raise ValueError(
+                    "ProviderSystem API key not configured. Set PROVIDER_SYSTEM_API_KEY in .env"
+                )
+            logger.info("Creating ProviderSystem provider")
+            return ProviderSystemNewsProvider(
+                base_url=settings.PROVIDER_SYSTEM_BASE_URL,
+                api_key=key,
+                timeout_seconds=settings.PROVIDER_SYSTEM_TIMEOUT_SECONDS,
+                rate_limit_rpm=settings.PROVIDER_SYSTEM_RATE_LIMIT_RPM,
+                max_symbols_per_request=settings.PROVIDER_SYSTEM_MAX_SYMBOLS_PER_REQUEST,
+                api_key_header_name=settings.PROVIDER_SYSTEM_API_KEY_HEADER_NAME,
+                ticker_path=settings.PROVIDER_SYSTEM_TICKER_PATH,
+                batch_path=settings.PROVIDER_SYSTEM_BATCH_PATH,
+                search_path=settings.PROVIDER_SYSTEM_SEARCH_PATH,
+                mode=settings.PROVIDER_SYSTEM_NEWS_MODE,
+            )
+
+        elif provider_type == ProviderType.ALPHA_VANTAGE:
             key = api_key or settings.ALPHA_VANTAGE_API_KEY
             if not key or key == "your_key_here":
                 raise ValueError(
@@ -84,7 +110,13 @@ class NewsProviderFactory:
         Returns:
             Default NewsProvider instance
         """
-        # Try Alpha Vantage first
+        # Try ProviderSystem first
+        try:
+            return NewsProviderFactory.create_provider(ProviderType.PROVIDER_SYSTEM)
+        except ValueError:
+            pass
+
+        # Try Alpha Vantage next
         try:
             return NewsProviderFactory.create_provider(ProviderType.ALPHA_VANTAGE)
         except ValueError:
