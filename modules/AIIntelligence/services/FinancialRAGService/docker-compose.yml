@@ -11,9 +11,20 @@ services:
       - PORT=8001
       - ENVIRONMENT=development
       - LOG_LEVEL=INFO
+      # Set DATABASE_URL to enable document storage (e.g. postgresql://sfms:password@host.docker.internal:5432/sfms_rag)
+      - DATABASE_URL=${RAG_DATABASE_URL:-}
+      # Set OPENAI_API_KEY to enable embeddings and LLM
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - STORAGE_BASE_PATH=/app/data/documents
+    volumes:
+      - rag-documents:/app/data/documents
     restart: unless-stopped
     networks:
       - sfms-network
+
+volumes:
+  rag-documents:
+    driver: local
 
 networks:
   sfms-network:

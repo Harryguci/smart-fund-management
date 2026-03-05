@@ -1,5 +1,6 @@
 import { MarketSentimentPulse } from "@/features/admin-ops/components/market-sentiment-pulse";
 import { AiLabel } from "@/features/admin-ops/components/ai-label";
+import { FlowsForecastChart } from "@/features/admin-ops/components/flows-forecast-chart";
 import { useFundsSummary, useNetFlowsOverview } from "@/features/admin-ops/queries/use-funds-summary";
 import { useFlowsForecast } from "@/features/admin-ops/queries/use-flows-forecast";
 import { MarketPricePulse } from "@/features/market-data/components/market-price-pulse";
@@ -106,14 +107,9 @@ export default function AdminDashboardPage() {
             </p>
           )}
           {firstFund && forecastQuery.data && (
-            <div className="mt-2 space-y-1 text-sm text-slate-700">
-              <p className="font-semibold text-slate-900">{firstFund.name}</p>
-              <p>
-                Sample expected net flow:{" "}
-                <span className="font-semibold">
-                  {forecastQuery.data.points[0]?.expectedNetFlow.toLocaleString() ?? "n/a"}
-                </span>
-              </p>
+            <div className="mt-2">
+              <p className="mb-2 text-xs font-medium text-slate-600">{firstFund.name}</p>
+              <FlowsForecastChart data={forecastQuery.data} height={180} />
             </div>
           )}
         </div>

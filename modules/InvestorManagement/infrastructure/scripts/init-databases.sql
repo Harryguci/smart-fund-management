@@ -210,7 +210,33 @@ COMMENT ON SCHEMA notification IS 'Notification queue, templates, and delivery l
 ALTER DATABASE sfms_notification SET search_path TO notification, public;
 
 -- ============================================================================
--- 9. Audit Service Database
+-- 9. Financial RAG Service Database (AIIntelligence)
+-- ============================================================================
+\c postgres;
+
+CREATE DATABASE sfms_rag
+    WITH
+    OWNER = sfms
+    ENCODING = 'UTF8'
+    LC_COLLATE = 'en_US.utf8'
+    LC_CTYPE = 'en_US.utf8'
+    TABLESPACE = pg_default
+    CONNECTION LIMIT = -1
+    TEMPLATE = template0;
+
+COMMENT ON DATABASE sfms_rag IS 'Financial RAG Service - Document storage, chunks, embeddings for fund Q&A';
+
+\c sfms_rag;
+
+CREATE EXTENSION IF NOT EXISTS vector;
+
+CREATE SCHEMA IF NOT EXISTS rag;
+COMMENT ON SCHEMA rag IS 'RAG documents, chunks, and vector embeddings';
+
+ALTER DATABASE sfms_rag SET search_path TO rag, public;
+
+-- ============================================================================
+-- 10. Audit Service Database
 -- ============================================================================
 \c postgres;
 
@@ -253,6 +279,7 @@ GRANT ALL PRIVILEGES ON DATABASE sfms_fund_balance TO sfms;
 GRANT ALL PRIVILEGES ON DATABASE sfms_market_data TO sfms;
 GRANT ALL PRIVILEGES ON DATABASE sfms_payment TO sfms;
 GRANT ALL PRIVILEGES ON DATABASE sfms_notification TO sfms;
+GRANT ALL PRIVILEGES ON DATABASE sfms_rag TO sfms;
 GRANT ALL PRIVILEGES ON DATABASE sfms_audit TO sfms;
 
 -- ============================================================================
@@ -271,6 +298,7 @@ GRANT CONNECT ON DATABASE sfms_fund_balance TO sfms_readonly;
 GRANT CONNECT ON DATABASE sfms_market_data TO sfms_readonly;
 GRANT CONNECT ON DATABASE sfms_payment TO sfms_readonly;
 GRANT CONNECT ON DATABASE sfms_notification TO sfms_readonly;
+GRANT CONNECT ON DATABASE sfms_rag TO sfms_readonly;
 GRANT CONNECT ON DATABASE sfms_audit TO sfms_readonly;
 
 -- Grant schema usage and select on all tables
@@ -314,6 +342,11 @@ GRANT USAGE ON SCHEMA notification TO sfms_readonly;
 GRANT SELECT ON ALL TABLES IN SCHEMA notification TO sfms_readonly;
 ALTER DEFAULT PRIVILEGES IN SCHEMA notification GRANT SELECT ON TABLES TO sfms_readonly;
 
+\c sfms_rag;
+GRANT USAGE ON SCHEMA rag TO sfms_readonly;
+GRANT SELECT ON ALL TABLES IN SCHEMA rag TO sfms_readonly;
+ALTER DEFAULT PRIVILEGES IN SCHEMA rag GRANT SELECT ON TABLES TO sfms_readonly;
+
 \c sfms_audit;
 GRANT USAGE ON SCHEMA audit TO sfms_readonly;
 GRANT SELECT ON ALL TABLES IN SCHEMA audit TO sfms_readonly;
@@ -327,7 +360,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA audit GRANT SELECT ON TABLES TO sfms_readonly
 
 SELECT
     'Database initialization completed successfully!' AS status,
-    '8 databases created' AS databases,
+    '9 databases created' AS databases,
     'All schemas configured' AS schemas,
     'Permissions granted' AS permissions;
 

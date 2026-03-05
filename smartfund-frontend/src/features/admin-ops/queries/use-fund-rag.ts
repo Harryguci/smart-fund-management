@@ -1,9 +1,10 @@
 "use client";
 
 import { useSession } from "next-auth/react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getFundRagDocuments,
+  postFundRagDocument,
   postFundRagQuery,
 } from "@/lib/api/admin/ai";
 import type { FundRagAnswer, FundRagDocument } from "@/lib/api/admin/types";
@@ -27,6 +28,24 @@ export function useFundRagQuery(fundId: string | undefined) {
     mutationKey: ["admin", "ai", "fund-rag-query", fundId],
     mutationFn: async (question: string): Promise<FundRagAnswer> => {
       return postFundRagQuery(fundId ?? "", question, accessToken ?? "");
+    },
+  });
+}
+
+export function useFundRagUpload(fundId: string | undefined) {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken as string | undefined;
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: ["admin", "ai", "fund-rag-upload", fundId],
+    mutationFn: async (file: File): Promise<FundRagDocument> => {
+      return postFundRagDocument(fundId ?? "", file, accessToken ?? "");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "ai", "fund-rag-documents", fundId],
+      });
     },
   });
 }

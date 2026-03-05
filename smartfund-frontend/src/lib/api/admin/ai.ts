@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/api/http";
+import { getClientEnv } from "@/lib/env/client";
 import type {
   FlowsForecastResponse,
   FundRagAnswer,
@@ -13,6 +14,31 @@ export async function getFundRagDocuments(
   const path = `/api/rag/v1/funds/${encodeURIComponent(fundId)}/documents`;
   const response = await apiRequest<{ documents: FundRagDocument[] }>(path, { accessToken });
   return response.documents;
+}
+
+export async function postFundRagDocument(
+  fundId: string,
+  file: File,
+  accessToken: string,
+): Promise<FundRagDocument> {
+  const baseUrl = getClientEnv().NEXT_PUBLIC_API_URL;
+  const path = `/api/rag/v1/funds/${encodeURIComponent(fundId)}/documents`;
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch(`${baseUrl}${path}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(text || `Upload failed: ${response.status}`);
+  }
+  return response.json();
 }
 
 export async function postFundRagQuery(

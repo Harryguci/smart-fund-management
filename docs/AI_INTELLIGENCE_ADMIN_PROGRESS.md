@@ -100,7 +100,7 @@
 
 - **SentimentAnalysisService**: Publisher in `app/integrations/rabbitmq.py` (aio-pika); publishes `sentiment.shift_detected` to exchange `SFMS.AIIntelligence` with routing key `sentiment.shift_detected.{ticker}`. Celery task `alerts.detect_sentiment_shifts` in `app/workers/tasks_alerts.py` computes recent vs baseline aggregates, detects shifts (threshold 0.3), and calls the publisher. No-op when `RABBITMQ_URL` is unset.
 - **ComplianceService**: MassTransit.RabbitMQ consumer for `sentiment.shift_detected`; queue `compliance-sentiment-shifts` bound to `SFMS.AIIntelligence` with pattern `sentiment.shift_detected.#`. Consumes and logs events; can be extended for breach-context enrichment.
-- **NotificationService**: Not implemented; event contract (exchange, routing key, payload schema) is documented in `modules/InvestorManagement/services/NotificationService/README.md` for future implementation.
+- **NotificationService**: `SentimentShiftDetectedConsumer` implemented; consumes `sentiment.shift_detected`, logs and prepares alert body. Email/SMS sending and recipient resolution are TODO.
 
 ---
 

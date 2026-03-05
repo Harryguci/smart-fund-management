@@ -1,6 +1,7 @@
 """FinancialRAGService FastAPI application."""
 
 import logging
+from contextlib import asynccontextmanager
 from datetime import datetime
 
 from fastapi import FastAPI
@@ -15,10 +16,34 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Manage application lifecycle."""
+    logger.info("Starting %s v%s", settings.APP_NAME, settings.APP_VERSION)
+
+    if settings.DATABASE_URL:
+        try:
+            from app.db.session import Base, engine
+
+            async with engine.begin() as conn:
+                await conn.run_sync(Base.metadata.create_all)
+            logger.info("Database tables created or already exist")
+        except Exception as e:
+            logger.error("Failed to create database tables: %s", e, exc_info=True)
+    else:
+        logger.warning("DATABASE_URL not set; document storage disabled")
+
+    yield
+
+    logger.info("Shutting down...")
+
+
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
-    description="Financial RAG Service for SmartFund - document Q&A for funds (MVP stub)",
+    description="Financial RAG Service for SmartFund - document Q&A for funds",
+    lifespan=lifespan,
     docs_url="/docs",
     redoc_url="/redoc",
 )

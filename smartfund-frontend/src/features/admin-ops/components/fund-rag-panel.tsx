@@ -1,7 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { useFundRagDocuments, useFundRagQuery } from "@/features/admin-ops/queries/use-fund-rag";
+import {
+  useFundRagDocuments,
+  useFundRagQuery,
+  useFundRagUpload,
+} from "@/features/admin-ops/queries/use-fund-rag";
 import { AiLabel } from "@/features/admin-ops/components/ai-label";
 
 type FundRagPanelProps = {
@@ -13,6 +17,7 @@ export function FundRagPanel({ fundId, fundName }: FundRagPanelProps) {
   const [question, setQuestion] = React.useState("");
   const documentsQuery = useFundRagDocuments(fundId);
   const ragMutation = useFundRagQuery(fundId);
+  const uploadMutation = useFundRagUpload(fundId);
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -56,6 +61,32 @@ export function FundRagPanel({ fundId, fundName }: FundRagPanelProps) {
           )}
         </div>
       </form>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="cursor-pointer rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
+          Upload PDF
+          <input
+            type="file"
+            accept=".pdf"
+            className="sr-only"
+            disabled={uploadMutation.isPending}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) uploadMutation.mutate(f);
+              e.target.value = "";
+            }}
+          />
+        </label>
+        {uploadMutation.isPending && (
+          <span className="text-xs text-slate-500">Uploading...</span>
+        )}
+        {uploadMutation.isError && (
+          <span className="text-xs text-rose-600">
+            {uploadMutation.error instanceof Error
+              ? uploadMutation.error.message
+              : "Upload failed"}
+          </span>
+        )}
+      </div>
       {documentsQuery.data && documentsQuery.data.length > 0 && (
         <div className="space-y-1 rounded-md bg-slate-50 p-2">
           <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">

@@ -2,6 +2,7 @@ import * as React from "react";
 import { useFundFlows } from "@/features/admin-ops/queries/use-fund-flows";
 import { useFlowsForecast, useLiquidityAlerts } from "@/features/admin-ops/queries/use-flows-forecast";
 import { AiLabel } from "@/features/admin-ops/components/ai-label";
+import { FlowsForecastChart } from "@/features/admin-ops/components/flows-forecast-chart";
 import { MarketSentimentPulse } from "@/features/admin-ops/components/market-sentiment-pulse";
 import { MarketPricePulse } from "@/features/market-data/components/market-price-pulse";
 
@@ -147,22 +148,7 @@ export default function AdminFlowsPage() {
                 </p>
               )}
               {fundId && forecastQuery.data && (
-                <div className="space-y-1 text-sm text-slate-700">
-                  <p>
-                    Horizon:{" "}
-                    <span className="font-semibold">
-                      {forecastQuery.data.horizonDays} days
-                    </span>
-                  </p>
-                  {/* Simple textual summary for now; charts can be added later */}
-                  <p>
-                    Sample point: expected net flow{" "}
-                    <span className="font-semibold">
-                      {forecastQuery.data.points[0]?.expectedNetFlow.toLocaleString() ?? "n/a"}
-                    </span>
-                    .
-                  </p>
-                </div>
+                <FlowsForecastChart data={forecastQuery.data} height={200} />
               )}
             </div>
           </div>

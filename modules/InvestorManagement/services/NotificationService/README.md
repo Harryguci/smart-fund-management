@@ -90,7 +90,7 @@ service NotificationService {
 - TransactionCompleted
 - ComplianceApproved
 - InvestorStatusChanged
-- **sentiment.shift_detected** (AI Intelligence) – see [Event contract: sentiment.shift_detected](#event-contract-sentimentshift_detected) below.
+- **sentiment.shift_detected** (AI Intelligence) – consumed by `SentimentShiftDetectedConsumer`; see [Event contract: sentiment.shift_detected](#event-contract-sentimentshift_detected) below.
 
 ### Event contract: sentiment.shift_detected
 
@@ -180,4 +180,8 @@ Subscribe to this event (e.g. via MassTransit) with a queue bound to the exchang
 - FirebaseAdmin (Push)
 
 ## Status
-🚧 Setup phase - Not implemented yet
+Setup phase – consumers implemented:
+- **MarketAlertTriggeredConsumer**: Consumes `market.alert.triggered` from SFMS.MarketData; logs alerts.
+- **SentimentShiftDetectedConsumer**: Consumes `sentiment.shift_detected` from SFMS.AIIntelligence; logs and prepares alert body for future email/SMS.
+
+Email/SMS/push sending and recipient resolution (finance admins) are TODO.

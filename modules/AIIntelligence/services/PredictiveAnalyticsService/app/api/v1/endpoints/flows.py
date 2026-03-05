@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 import uuid
@@ -11,6 +12,7 @@ from fastapi import APIRouter, Depends, Request
 
 from app.core.config import settings
 from app.core.security import UserContext, require_finance_admin
+from app.integrations.rabbitmq import publish_forecast_updated
 from app.schemas.flows import (
     FlowsForecastPoint,
     FlowsForecastResponse,
@@ -78,7 +80,11 @@ async def get_flows_forecast(
                     p90=0.0,
                 )
             )
-        return FlowsForecastResponse(fundId=fundId, horizonDays=horizonDays, points=points)
+        resp = FlowsForecastResponse(fundId=fundId, horizonDays=horizonDays, points=points)
+        asyncio.create_task(
+            publish_forecast_updated(fundId, horizonDays, len(points))
+        )
+        return resp
 
     daily_values = list(by_day.values())
     mean_flow = sum(daily_values) / len(daily_values)
@@ -100,7 +106,11 @@ async def get_flows_forecast(
                 p90=round(mean_flow + p90_offset, 2),
             )
         )
-    return FlowsForecastResponse(fundId=fundId, horizonDays=horizonDays, points=points)
+    resp = FlowsForecastResponse(fundId=fundId, horizonDays=horizonDays, points=points)
+    asyncio.create_task(
+        publish_forecast_updated(fundId, horizonDays, len(points))
+    )
+    return resp
 
 
 @router.get(

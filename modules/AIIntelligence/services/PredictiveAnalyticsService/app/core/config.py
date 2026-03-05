@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     # URL of FundBalanceService for fetching flows (e.g. http://host.docker.internal:44303)
     FUND_BALANCE_SERVICE_URL: Optional[str] = None
 
+    # RabbitMQ (optional, for publishing prediction.forecast_updated)
+    RABBITMQ_URL: Optional[str] = None
+    RABBITMQ_EXCHANGE: str = "SFMS.AIIntelligence"
+
     class Config:
         env_file = ".env"
         case_sensitive = True

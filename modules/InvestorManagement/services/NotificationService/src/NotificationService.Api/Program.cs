@@ -35,6 +35,7 @@ var rabbitPass = configuration["RabbitMQ:Password"] ?? "guest";
 builder.Services.AddMassTransit(x =>
 {
     x.AddConsumer<MarketAlertTriggeredConsumer>();
+    x.AddConsumer<SentimentShiftDetectedConsumer>();
 
     x.UsingRabbitMq((context, cfg) =>
     {
@@ -60,6 +61,24 @@ builder.Services.AddMassTransit(x =>
             }
 
             e.ConfigureConsumer<MarketAlertTriggeredConsumer>(context);
+        });
+
+        cfg.ReceiveEndpoint("notification-sentiment-shifts", e =>
+        {
+            e.ConfigureConsumeTopology = false;
+            e.DefaultContentType = new System.Net.Mime.ContentType("application/json");
+            e.UseRawJsonDeserializer();
+
+            if (e is IRabbitMqReceiveEndpointConfigurator rabbit)
+            {
+                rabbit.Bind("SFMS.AIIntelligence", x =>
+                {
+                    x.RoutingKey = "sentiment.shift_detected.#";
+                    x.ExchangeType = "topic";
+                });
+            }
+
+            e.ConfigureConsumer<SentimentShiftDetectedConsumer>(context);
         });
     });
 });
