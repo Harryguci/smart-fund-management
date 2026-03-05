@@ -8,6 +8,18 @@ Single-app Next.js App Router foundation for SFMS with OIDC auth (NextAuth), pro
 - pnpm 10+
 - Running IdentityService and API Gateway
 
+## API Gateway and Auth URLs
+
+The frontend uses two base URLs from env:
+
+- **`NEXT_PUBLIC_API_URL`** — All business API calls (investors, admin, market-data, sentiment, etc.) go through the API Gateway. Set this to the gateway base URL (e.g. `https://localhost:5000`).
+- **`NEXT_PUBLIC_AUTH_AUTHORITY`** — OAuth login, token refresh, well-known, and sign-out hit the Identity Service directly. Set this to the Identity Service URL (e.g. `https://localhost:44301`).
+
+**Optional: route auth through the gateway** — For a single entry point or simpler CORS:
+
+1. Set `NEXT_PUBLIC_AUTH_AUTHORITY` to the gateway URL (same as `NEXT_PUBLIC_API_URL`, e.g. `https://localhost:5000`).
+2. No code changes; only env configuration. The gateway forwards `/connect/*` and `/api/identity/*` to Identity.
+
 ## Setup
 
 1. Copy `.env.example` to `.env.local`.
