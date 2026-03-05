@@ -1,3 +1,5 @@
+using ComplianceService.Api;
+using ComplianceService.Api.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
@@ -34,6 +36,9 @@ var connectionString = configuration.GetConnectionString("Default");
 builder.Services.AddSingleton<Func<NpgsqlConnection>>(_ =>
     () => new NpgsqlConnection(connectionString));
 
+// Repositories
+builder.Services.AddScoped<IComplianceBreachRepository, DapperComplianceBreachRepository>();
+
 // Health checks
 builder.Services.AddHealthChecks();
 
@@ -54,5 +59,8 @@ app.MapGet("/", () => Results.Ok(new
     Service = "ComplianceService",
     Status = "Running"
 }));
+
+// Admin compliance endpoints
+app.MapAdminComplianceEndpoints();
 
 app.Run();

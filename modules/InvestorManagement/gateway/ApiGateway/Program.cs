@@ -85,6 +85,8 @@ try
             policy.RequireRole("Admin"));
         options.AddPolicy("InvestorOnly", policy =>
             policy.RequireRole("Investor"));
+        options.AddPolicy("FinanceAdminOnly", policy =>
+            policy.RequireRole("FinanceSpecialist", "Backoffice", "Admin"));
     });
 
     // Configure Rate Limiting

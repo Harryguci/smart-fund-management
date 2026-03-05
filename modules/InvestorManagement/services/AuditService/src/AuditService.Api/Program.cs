@@ -1,3 +1,5 @@
+using AuditService.Api;
+using AuditService.Api.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
@@ -34,6 +36,9 @@ var connectionString = configuration.GetConnectionString("Default");
 builder.Services.AddSingleton<Func<NpgsqlConnection>>(_ =>
     () => new NpgsqlConnection(connectionString));
 
+// Repositories
+builder.Services.AddScoped<IAuditLogRepository, DapperAuditLogRepository>();
+
 // Health checks
 builder.Services.AddHealthChecks();
 
@@ -54,5 +59,8 @@ app.MapGet("/", () => Results.Ok(new
     Service = "AuditService",
     Status = "Running"
 }));
+
+// Admin audit endpoints
+app.MapAdminAuditEndpoints();
 
 app.Run();

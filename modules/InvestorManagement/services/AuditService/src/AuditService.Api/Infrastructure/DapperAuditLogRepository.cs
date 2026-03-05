@@ -1,0 +1,93 @@
+using System.Text;
+using AuditService.Api.Contracts;
+using Dapper;
+using Npgsql;
+
+namespace AuditService.Api.Infrastructure;
+
+internal sealed class DapperAuditLogRepository : IAuditLogRepository
+{
+    private readonly Func<NpgsqlConnection> _connectionFactory;
+
+    public DapperAuditLogRepository(Func<NpgsqlConnection> connectionFactory)
+    {
+        _connectionFactory = connectionFactory;
+    }
+
+    public async Task<IReadOnlyList<AuditEntryDto>> QueryAsync(
+        AuditStreamFiltersDto filters,
+        CancellationToken cancellationToken)
+    {
+        var sql = new StringBuilder(
+            """
+            select
+                id              as Id,
+                timestamp       as Timestamp,
+                user_id         as UserId,
+                user_name       as UserName,
+                action          as Action,
+                entity_type     as EntityType,
+                entity_id       as EntityId,
+                entity_display  as EntityDisplay,
+                details         as Details,
+                result          as Result
+            from audit_logs
+            where 1 = 1
+            """);
+
+        var parameters = new DynamicParameters();
+
+        if (filters.FromDate is not null)
+        {
+            sql.Append(" and timestamp >= @fromDate");
+            parameters.Add("fromDate", filters.FromDate);
+        }
+
+        if (filters.ToDate is not null)
+        {
+            sql.Append(" and timestamp <= @toDate");
+            parameters.Add("toDate", filters.ToDate);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filters.UserId))
+        {
+            sql.Append(" and user_id = @userId");
+            parameters.Add("userId", filters.UserId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filters.EntityId))
+        {
+            sql.Append(" and entity_id = @entityId");
+            parameters.Add("entityId", filters.EntityId);
+        }
+
+        if (filters.EntityType is not null)
+        {
+            sql.Append(" and entity_type = @entityType");
+            parameters.Add("entityType", filters.EntityType.ToString()?.ToLowerInvariant());
+        }
+
+        if (!string.IsNullOrWhiteSpace(filters.Action))
+        {
+            sql.Append(" and action ilike @actionPattern");
+            parameters.Add("actionPattern", $"%{filters.Action}%");
+        }
+
+        sql.Append(" order by timestamp desc");
+        sql.Append(" limit @limit offset @offset");
+
+        const int defaultLimit = 200;
+        var limit = defaultLimit;
+        var offset = 0;
+
+        parameters.Add("limit", limit);
+        parameters.Add("offset", offset);
+
+        await using var connection = _connectionFactory();
+        var rows = await connection.QueryAsync<AuditEntryDto>(
+            new CommandDefinition(sql.ToString(), parameters, cancellationToken: cancellationToken));
+
+        return rows.ToList();
+    }
+}
+
