@@ -1,25 +1,27 @@
 namespace MarketDataService.Api.Infrastructure;
 
-internal sealed record AlertRule(
-    string RuleId,
-    string Symbol,
-    string Condition,
-    decimal Threshold,
-    int CooldownSeconds,
-    string Severity,
-    bool IsActive,
-    DateTimeOffset CreatedAt
-);
+internal sealed class AlertRule
+{
+    public string RuleId { get; init; } = "";
+    public string Symbol { get; init; } = "";
+    public string Condition { get; init; } = "";
+    public decimal Threshold { get; init; }
+    public int CooldownSeconds { get; init; }
+    public string Severity { get; init; } = "";
+    public bool IsActive { get; init; }
+    public DateTimeOffset CreatedAt { get; init; }
+}
 
-internal sealed record AlertEvent(
-    long Id,
-    string RuleId,
-    string Symbol,
-    string Condition,
-    decimal Threshold,
-    decimal TriggerPrice,
-    string Severity,
-    DateTimeOffset TriggeredAt,
-    Guid IngestId
-);
+internal sealed class AlertEvent
+{
+    public long Id { get; init; }
+    public string RuleId { get; init; } = "";
+    public string Symbol { get; init; } = "";
+    public string Condition { get; init; } = "";
+    public decimal Threshold { get; init; }
+    public decimal TriggerPrice { get; init; }
+    public string Severity { get; init; } = "";
+    public DateTimeOffset TriggeredAt { get; init; }
+    public Guid IngestId { get; init; }
+}
 

@@ -3,9 +3,9 @@ version: '3.8'
 name: sfms-investor-management
 
 services:
-  # PostgreSQL Database
+  # PostgreSQL Database (pgvector image for RAG/embeddings support)
   postgres:
-    image: postgres:14-alpine
+    image: pgvector/pgvector:pg14
     container_name: sfms-postgres
     environment:
       POSTGRES_USER: sfms

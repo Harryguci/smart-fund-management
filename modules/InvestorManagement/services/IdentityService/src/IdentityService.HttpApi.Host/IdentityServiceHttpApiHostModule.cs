@@ -39,6 +39,7 @@ using Volo.Abp.OpenIddict;
 using Volo.Abp.Swashbuckle;
 using Volo.Abp.Studio.Client.AspNetCore;
 using Volo.Abp.Security.Claims;
+using Volo.Abp.AspNetCore.Mvc.Libs;
 
 namespace IdentityService;
 
@@ -111,6 +112,11 @@ public class IdentityServiceHttpApiHostModule : AbpModule
                 options.KnownProxies.Clear();
             });
         }
+
+        Configure<AbpMvcLibsOptions>(options =>
+        {
+            options.CheckLibs = false;
+        });
 
         ConfigureAuthentication(context);
         ConfigureUrls(configuration);

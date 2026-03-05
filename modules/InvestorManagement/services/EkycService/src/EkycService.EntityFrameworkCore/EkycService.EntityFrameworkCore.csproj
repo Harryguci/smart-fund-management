@@ -26,6 +26,7 @@
     <PackageReference Include="Volo.Abp.OpenIddict.EntityFrameworkCore" Version="10.0.1" />
     <PackageReference Include="Volo.Abp.Identity.EntityFrameworkCore" Version="10.0.1" />
     <PackageReference Include="Volo.Abp.TenantManagement.EntityFrameworkCore" Version="10.0.1" />
+    <PackageReference Include="Volo.Abp.EventBus.RabbitMQ" Version="10.0.1" />
   </ItemGroup>
 
   <ItemGroup>

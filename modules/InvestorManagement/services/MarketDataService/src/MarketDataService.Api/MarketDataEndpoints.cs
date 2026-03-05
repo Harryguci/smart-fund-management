@@ -186,15 +186,17 @@ public static class MarketDataEndpoints
             var cooldown = Math.Clamp(req.CooldownSeconds, 0, 86_400);
             var severity = string.IsNullOrWhiteSpace(req.Severity) ? "medium" : req.Severity.Trim();
 
-            var rule = new AlertRule(
-                RuleId: ruleId,
-                Symbol: symbol,
-                Condition: condition,
-                Threshold: req.Threshold,
-                CooldownSeconds: cooldown,
-                Severity: severity,
-                IsActive: req.IsActive,
-                CreatedAt: DateTimeOffset.UtcNow);
+            var rule = new AlertRule
+            {
+                RuleId = ruleId,
+                Symbol = symbol,
+                Condition = condition,
+                Threshold = req.Threshold,
+                CooldownSeconds = cooldown,
+                Severity = severity,
+                IsActive = req.IsActive,
+                CreatedAt = DateTimeOffset.UtcNow
+            };
 
             await repo.UpsertRuleAsync(rule, ct);
 

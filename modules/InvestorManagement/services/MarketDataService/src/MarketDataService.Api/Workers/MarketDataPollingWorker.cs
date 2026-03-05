@@ -90,17 +90,19 @@ internal sealed class MarketDataPollingWorker : BackgroundService
         foreach (var q in providerQuotes)
         {
             var tsUtc = q.ProviderTsUtc?.ToUniversalTime() ?? ingestedAt;
-            var normalized = new NormalizedQuote(
-                Symbol: q.Symbol.ToUpperInvariant(),
-                Currency: string.IsNullOrWhiteSpace(q.Currency) ? "USD" : q.Currency,
-                LastPrice: q.LastPrice,
-                Bid: q.Bid,
-                Ask: q.Ask,
-                Volume: q.Volume,
-                TsUtc: tsUtc,
-                ProviderTsUtc: q.ProviderTsUtc?.ToUniversalTime(),
-                Provider: _provider.ProviderName,
-                Sequence: q.Sequence);
+            var normalized = new NormalizedQuote
+            {
+                Symbol = q.Symbol.ToUpperInvariant(),
+                Currency = string.IsNullOrWhiteSpace(q.Currency) ? "USD" : q.Currency,
+                LastPrice = q.LastPrice,
+                Bid = q.Bid,
+                Ask = q.Ask,
+                Volume = q.Volume,
+                TsUtc = tsUtc,
+                ProviderTsUtc = q.ProviderTsUtc?.ToUniversalTime(),
+                Provider = _provider.ProviderName,
+                Sequence = q.Sequence
+            };
 
             await _cache.SetLatestAsync(normalized, ct);
             await quoteRepo.InsertQuoteAsync(normalized, ingestId, ct);
@@ -152,16 +154,17 @@ internal sealed class MarketDataPollingWorker : BackgroundService
 
             _lastTriggeredByRuleId[rule.RuleId] = now;
 
-            var evt = new AlertEvent(
-                Id: 0,
-                RuleId: rule.RuleId,
-                Symbol: quote.Symbol,
-                Condition: rule.Condition,
-                Threshold: rule.Threshold,
-                TriggerPrice: quote.LastPrice,
-                Severity: rule.Severity,
-                TriggeredAt: now,
-                IngestId: ingestId);
+            var evt = new AlertEvent
+            {
+                RuleId = rule.RuleId,
+                Symbol = quote.Symbol,
+                Condition = rule.Condition,
+                Threshold = rule.Threshold,
+                TriggerPrice = quote.LastPrice,
+                Severity = rule.Severity,
+                TriggeredAt = now,
+                IngestId = ingestId
+            };
 
             await alertRepo.InsertEventAsync(evt, ct);
 

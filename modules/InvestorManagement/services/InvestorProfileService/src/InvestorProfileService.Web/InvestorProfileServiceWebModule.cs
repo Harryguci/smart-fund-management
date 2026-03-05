@@ -47,6 +47,7 @@ using Volo.Abp.Swashbuckle;
 using Volo.Abp.Security.Claims;
 using Volo.Abp.SettingManagement.Web;
 using Volo.Abp.Studio.Client.AspNetCore;
+using Volo.Abp.AspNetCore.Mvc.Libs;
 
 namespace InvestorProfileService.Web;
 
@@ -91,6 +92,11 @@ public class InvestorProfileServiceWebModule : AbpModule
             Microsoft.IdentityModel.Logging.IdentityModelEventSource.ShowPII = true;
             Microsoft.IdentityModel.Logging.IdentityModelEventSource.LogCompleteSecurityArtifact = true;
         }
+
+        Configure<AbpMvcLibsOptions>(options =>
+        {
+            options.CheckLibs = false;
+        });
 
         Configure<ForwardedHeadersOptions>(options =>
         {

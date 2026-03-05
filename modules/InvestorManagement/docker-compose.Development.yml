@@ -1,0 +1,79 @@
+version: '3.8'
+
+name: sfms-investor-management
+
+services:
+  # PostgreSQL Database (pgvector image for RAG/embeddings support)
+  postgres:
+    image: pgvector/pgvector:pg14
+    container_name: sfms-postgres
+    environment:
+      POSTGRES_USER: sfms
+      POSTGRES_PASSWORD: changeme_postgres
+      POSTGRES_DB: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/scripts/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sfms"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - sfms-network
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: sfms-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --requirepass changeme_redis
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - sfms-network
+
+  # RabbitMQ Message Broker
+  rabbitmq:
+    image: rabbitmq:3.12-management-alpine
+    container_name: sfms-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: sfms
+      RABBITMQ_DEFAULT_PASS: changeme_rabbit
+      RABBITMQ_DEFAULT_VHOST: sfms
+    ports:
+      - "5672:5672"   # AMQP port
+      - "15672:15672" # Management UI
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+      - ./infrastructure/config/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+    networks:
+      - sfms-network
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  rabbitmq_data:
+    driver: local
+
+networks:
+  sfms-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16

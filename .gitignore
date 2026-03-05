@@ -305,3 +305,8 @@ modules/AIIntelligence/services/SentimentAnalysisService/poetry.lock
 modules/AIIntelligence/services/FinancialRAGService/app/core/__pycache__/*
 modules/AIIntelligence/services/FinancialRAGService/app/db/__pycache__/*
 __pycache__/*
+modules/AIIntelligence/services/FinancialRAGService/app/__pycache__/*
+modules/AIIntelligence/services/PredictiveAnalyticsService/app/integrations/__pycache__/*
+modules/AIIntelligence/services/PredictiveAnalyticsService/app/core/__pycache__/*
+modules/AIIntelligence/services/PredictiveAnalyticsService/app/api/v1/endpoints/__pycache__/*
+modules/AIIntelligence/services/PredictiveAnalyticsService/app/core/__pycache__/*
