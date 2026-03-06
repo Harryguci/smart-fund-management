@@ -58,10 +58,11 @@ git init
 pip install poetry
 
 # Initialize project
-poetry init --name sentiment-analysis-service --python "^3.11"
+# Note: Python <3.15 required for torch/triton compatibility
+poetry init --name sentiment-analysis-service --python ">=3.11,<3.15"
 
 # Add core dependencies
-poetry add fastapi uvicorn[standard] sqlalchemy alembic psycopg2-binary
+poetry add fastapi uvicorn[standard] sqlalchemy alembic psycopg2-binary asyncpg
 poetry add pydantic-settings python-multipart python-jose[cryptography]
 poetry add transformers torch torchvision torchaudio
 poetry add celery redis aio-pika  # RabbitMQ
@@ -104,6 +105,49 @@ touch app/utils/__init__.py
 # Create tests directory
 mkdir -p tests/{unit,integration,fixtures}
 touch tests/__init__.py
+```
+
+### Windows (PowerShell)
+
+```powershell
+# Create app directory structure
+$dirs = @(
+  "app/api/v1/endpoints",
+  "app/core",
+  "app/models",
+  "app/schemas",
+  "app/services",
+  "app/ml",
+  "app/integrations",
+  "app/workers",
+  "app/db/repositories",
+  "app/db/migrations",
+  "app/utils",
+  "tests/unit",
+  "tests/integration",
+  "tests/fixtures"
+)
+$dirs | ForEach-Object { New-Item -ItemType Directory -Force -Path $_ | Out-Null }
+
+# Create __init__.py files
+$initFiles = @(
+  "app/__init__.py",
+  "app/api/__init__.py",
+  "app/api/v1/__init__.py",
+  "app/api/v1/endpoints/__init__.py",
+  "app/core/__init__.py",
+  "app/models/__init__.py",
+  "app/schemas/__init__.py",
+  "app/services/__init__.py",
+  "app/ml/__init__.py",
+  "app/integrations/__init__.py",
+  "app/workers/__init__.py",
+  "app/db/__init__.py",
+  "app/db/repositories/__init__.py",
+  "app/utils/__init__.py",
+  "tests/__init__.py"
+)
+$initFiles | ForEach-Object { New-Item -ItemType File -Force -Path $_ | Out-Null }
 ```
 
 ---
@@ -160,16 +204,67 @@ CELERY_RESULT_BACKEND=redis://localhost:6379/2
 EOF
 ```
 
+### Windows (PowerShell)
+
+```powershell
+# Create .env file
+@'
+# Application
+APP_NAME=SentimentAnalysisService
+APP_VERSION=1.0.0
+ENVIRONMENT=development
+DEBUG=true
+LOG_LEVEL=INFO
+
+# Server
+HOST=0.0.0.0
+PORT=8000
+WORKERS=4
+
+# Database
+DATABASE_URL=postgresql://sfms:changeme_postgres@localhost:5432/sfms_sentiment_analysis
+DATABASE_POOL_SIZE=20
+DATABASE_MAX_OVERFLOW=0
+
+# Redis
+REDIS_URL=redis://localhost:6379/0
+CACHE_TTL=3600
+
+# RabbitMQ
+RABBITMQ_URL=amqp://sfms:changeme_rabbit@localhost:5672/sfms
+RABBITMQ_EXCHANGE=SFMS.AIIntelligence
+
+# JWT Authentication
+JWT_ALGORITHM=RS256
+JWT_AUDIENCE=SFMS.ApiGateway
+AUTH_SERVER_URL=https://localhost:44301
+
+# External APIs
+ALPHA_VANTAGE_API_KEY=your_key_here
+NEWSAPI_KEY=your_key_here
+
+# ML Model
+MODEL_NAME=ProsusAI/finbert
+MODEL_DEVICE=cpu
+BATCH_SIZE=16
+
+# Celery
+CELERY_BROKER_URL=redis://localhost:6379/1
+CELERY_RESULT_BACKEND=redis://localhost:6379/2
+'@ | Set-Content -Path ".env" -Encoding utf8
+```
+
 ### 4.2 Configuration Settings (`app/core/config.py`)
 
 ```python
 # app/core/config.py
 
-from pydantic_settings import BaseSettings
-from typing import Optional
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     """Application settings."""
+
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=True)
     
     # Application
     APP_NAME: str = "SentimentAnalysisService"
@@ -213,10 +308,6 @@ class Settings(BaseSettings):
     # Celery
     CELERY_BROKER_URL: str
     CELERY_RESULT_BACKEND: str
-    
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
 
 settings = Settings()
 ```
@@ -298,6 +389,135 @@ if __name__ == "__main__":
     )
 ```
 
+### Windows (PowerShell): create Step 4 files
+
+Run this from the folder that contains your `app/` directory (for example `...\services\SentimentAnalysisService\` or `...\modules\AIIntelligence\`).
+
+```powershell
+# app/core/config.py
+New-Item -ItemType Directory -Force -Path "app/core" | Out-Null
+@'
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=True)
+
+    # Application
+    APP_NAME: str = "SentimentAnalysisService"
+    APP_VERSION: str = "1.0.0"
+    ENVIRONMENT: str = "development"
+    DEBUG: bool = True
+    LOG_LEVEL: str = "INFO"
+
+    # Server
+    HOST: str = "0.0.0.0"
+    PORT: int = 8000
+    WORKERS: int = 4
+
+    # Database
+    DATABASE_URL: str
+    DATABASE_POOL_SIZE: int = 20
+    DATABASE_MAX_OVERFLOW: int = 0
+
+    # Redis
+    REDIS_URL: str
+    CACHE_TTL: int = 3600
+
+    # RabbitMQ
+    RABBITMQ_URL: str
+    RABBITMQ_EXCHANGE: str = "SFMS.AIIntelligence"
+
+    # JWT
+    JWT_ALGORITHM: str = "RS256"
+    JWT_AUDIENCE: str = "SFMS.ApiGateway"
+    AUTH_SERVER_URL: str
+
+    # External APIs
+    ALPHA_VANTAGE_API_KEY: str
+    NEWSAPI_KEY: str
+
+    # ML Model
+    MODEL_NAME: str = "ProsusAI/finbert"
+    MODEL_DEVICE: str = "cpu"
+    BATCH_SIZE: int = 16
+
+    # Celery
+    CELERY_BROKER_URL: str
+    CELERY_RESULT_BACKEND: str
+
+
+settings = Settings()
+'@ | Set-Content -Path "app/core/config.py" -Encoding utf8
+
+# app/main.py
+@'
+from contextlib import asynccontextmanager
+import logging
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.config import settings
+from app.api.v1.router import api_router
+from app.db.session import engine, Base
+
+
+logging.basicConfig(
+    level=settings.LOG_LEVEL,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+)
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    logger.info(f"Starting {settings.APP_NAME} v{settings.APP_VERSION}")
+
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+    logger.info("Database tables created")
+    yield
+    logger.info("Shutting down...")
+
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    version=settings.APP_VERSION,
+    description="Sentiment Analysis Service for SmartFund Management System",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(api_router, prefix="/api/v1")
+
+
+@app.get("/health")
+async def health_check():
+    return {"status": "healthy", "service": settings.APP_NAME, "version": settings.APP_VERSION}
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(
+        "app.main:app",
+        host=settings.HOST,
+        port=settings.PORT,
+        reload=settings.DEBUG,
+        workers=1 if settings.DEBUG else settings.WORKERS,
+    )
+'@ | Set-Content -Path "app/main.py" -Encoding utf8
+```
+
 ---
 
 ## Step 5: Set Up Database
@@ -343,7 +563,17 @@ async def get_db():
 
 ```bash
 # Create database
-docker exec -it sfms-postgres psql -U sfms -c "CREATE DATABASE sfms_sentiment_analysis;"
+docker exec -it sfms-postgres psql -U sfms -d postgres -c "CREATE DATABASE sfms_sentiment_analysis;"
+
+# Verify
+docker exec -it sfms-postgres psql -U sfms -d sfms_sentiment_analysis -c "SELECT version();"
+```
+
+### Windows (PowerShell)
+
+```powershell
+# Create database (connect to maintenance DB `postgres`)
+docker exec -it sfms-postgres psql -U sfms -d postgres -c "CREATE DATABASE sfms_sentiment_analysis;"
 
 # Verify
 docker exec -it sfms-postgres psql -U sfms -d sfms_sentiment_analysis -c "SELECT version();"
@@ -434,7 +664,7 @@ api_router.include_router(
 poetry shell
 
 # Run FastAPI server
-python app/main.py
+python -m app.main
 
 # Or use uvicorn directly
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000

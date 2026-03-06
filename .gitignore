@@ -310,3 +310,31 @@ modules/AIIntelligence/services/PredictiveAnalyticsService/app/integrations/__py
 modules/AIIntelligence/services/PredictiveAnalyticsService/app/core/__pycache__/*
 modules/AIIntelligence/services/PredictiveAnalyticsService/app/api/v1/endpoints/__pycache__/*
 modules/AIIntelligence/services/PredictiveAnalyticsService/app/core/__pycache__/*
+.venv/*
+modules/AIIntelligence/.venv/*
+modules/AIIntelligence/poetry.lock
+
+# ----------------------------
+# Python (common dev artifacts)
+# ----------------------------
+*.py[cod]
+*$py.class
+
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.tox/
+.nox/
+
+.coverage
+.coverage.*
+coverage/
+htmlcov/
+
+dist/
+build/
+*.egg-info/
+
+# Keep sample env files tracked
+!.env.example
