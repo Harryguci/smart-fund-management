@@ -9,6 +9,16 @@ import {
   useUpdateInvestorProfile,
 } from "@/features/investor/queries/use-investor-queries";
 import { useEffect } from "react";
+import {
+  Phone,
+  MapPin,
+  Globe,
+  Building,
+  Mail,
+  Save,
+  AlertCircle,
+  CheckCircle2,
+} from "lucide-react";
 
 const updateProfileSchema = z.object({
   phone: z.string().min(8, "Phone number is too short"),
@@ -26,7 +36,7 @@ type UpdateProfileValues = z.infer<typeof updateProfileSchema>;
 export function EditProfileForm() {
   const { data: session } = useSession();
   const userId = session?.user?.id;
-  
+
   const { data: profile, isLoading } = useInvestorProfile(userId);
   const updateMutation = useUpdateInvestorProfile();
 
@@ -61,7 +71,7 @@ export function EditProfileForm() {
 
   const onSubmit = (values: UpdateProfileValues) => {
     if (!profile) return;
-    
+
     updateMutation.mutate({
       id: profile.id,
       data: values,
@@ -69,75 +79,121 @@ export function EditProfileForm() {
   };
 
   if (isLoading || !profile) {
-    return <p className="text-sm text-slate-600">Loading profile data...</p>;
+    return (
+      <div className="mg-card animate-pulse space-y-4">
+        <div className="h-6 w-48 bg-white/5 rounded-md" />
+        <div className="space-y-3">
+          <div className="h-10 w-full bg-white/5 rounded-md" />
+          <div className="grid grid-cols-2 gap-4">
+            <div className="h-10 w-full bg-white/5 rounded-md" />
+            <div className="h-10 w-full bg-white/5 rounded-md" />
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h3 className="mb-4 text-lg font-semibold text-slate-800">Contact Information</h3>
-      
+    <div className="mg-card h-full">
+      <div className="flex items-center gap-3 mb-8">
+        <div className="w-10 h-10 rounded-xl bg-[var(--mg-accent-start)]/10 border border-[var(--mg-accent-start)]/20 flex items-center justify-center text-[var(--mg-accent-start)] shadow-[0_0_12px_rgba(var(--mg-accent-glow),0.2)]">
+          <MapPin className="w-5 h-5" />
+        </div>
+        <div>
+          <h3 className="text-xl font-bold text-white tracking-tight leading-none">
+            Contact Information
+          </h3>
+          <p className="text-xs text-[var(--mg-text-muted)] mt-1.5 font-bold uppercase tracking-wider">
+            Update your current residency
+          </p>
+        </div>
+      </div>
+
       {updateMutation.isSuccess && (
-        <div className="mb-4 rounded bg-green-50 p-3 text-sm text-green-800">
+        <div className="mb-6 rounded-xl border border-[var(--mg-success)]/20 bg-[var(--mg-success)]/5 p-4 text-xs font-bold text-[var(--mg-success)] flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
+          <CheckCircle2 className="w-4 h-4" />
           Profile updated successfully.
         </div>
       )}
-      
+
       {updateMutation.isError && (
-        <div className="mb-4 rounded bg-rose-50 p-3 text-sm text-rose-800">
+        <div className="mb-6 rounded-xl border border-rose-500/20 bg-rose-500/5 p-4 text-xs font-bold text-rose-300 flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
+          <AlertCircle className="w-4 h-4" />
           Failed to update profile. Please try again.
         </div>
       )}
 
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700">Phone</label>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <div className="space-y-2">
+          <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5 pl-1">
+            <Phone className="w-3 h-3" /> Phone Number
+          </label>
           <input
             {...form.register("phone")}
-            className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            placeholder="+1 (555) 000-0000"
+            className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white placeholder-white/10 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all shadow-inner"
           />
           {form.formState.errors.phone && (
-            <p className="mt-1 text-xs text-rose-500">{form.formState.errors.phone.message}</p>
+            <p className="mt-1.5 text-[10px] font-bold text-rose-400 pl-1">
+              {form.formState.errors.phone.message}
+            </p>
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="md:col-span-2">
-            <label className="block text-sm font-medium text-slate-700">Street</label>
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className="md:col-span-2 space-y-2">
+            <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5 pl-1">
+              <Building className="w-3 h-3" /> Street Address
+            </label>
             <input
               {...form.register("address.street")}
-              className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              placeholder="123 Financial Way"
+              className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white placeholder-white/10 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all shadow-inner"
             />
           </div>
-          
-          <div>
-            <label className="block text-sm font-medium text-slate-700">City</label>
+
+          <div className="space-y-2">
+            <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5 pl-1">
+              City
+            </label>
             <input
               {...form.register("address.city")}
-              className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              placeholder="New York"
+              className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white placeholder-white/10 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all shadow-inner"
             />
           </div>
-          
-          <div>
-            <label className="block text-sm font-medium text-slate-700">Province/State</label>
+
+          <div className="space-y-2">
+            <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5 pl-1">
+              Province/State
+            </label>
             <input
               {...form.register("address.province")}
-              className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              placeholder="NY"
+              className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white placeholder-white/10 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all shadow-inner"
             />
           </div>
-          
-          <div>
-            <label className="block text-sm font-medium text-slate-700">Postal Code</label>
+
+          <div className="space-y-2">
+            <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5 pl-1">
+              Postal Code
+            </label>
             <input
               {...form.register("address.postalCode")}
-              className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              placeholder="10001"
+              className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white placeholder-white/10 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all shadow-inner"
             />
           </div>
-          
-          <div>
-            <label className="block text-sm font-medium text-slate-700">Country</label>
+
+          <div className="space-y-2">
+            <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5 pl-1 text-white">
+              <Globe className="w-3 h-3 text-[var(--mg-accent-start)]" />{" "}
+              Country
+            </label>
             <input
               {...form.register("address.country")}
-              className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              placeholder="United States"
+              className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white placeholder-white/10 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all shadow-inner font-bold"
             />
           </div>
         </div>
@@ -146,9 +202,12 @@ export function EditProfileForm() {
           <button
             type="submit"
             disabled={updateMutation.isPending}
-            className="inline-flex justify-center rounded-md border border-transparent bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50"
+            className="mg-btn-primary py-3 px-8 text-sm flex items-center gap-2 group shadow-[0_8px_20px_var(--mg-accent-glow)] transition-all hover:scale-[1.02]"
           >
-            {updateMutation.isPending ? "Saving..." : "Save Changes"}
+            {updateMutation.isPending ? "Syncing..." : "Save Changes"}
+            <Save
+              className={`w-4 h-4 transition-transform ${updateMutation.isPending ? "animate-pulse" : "group-hover:translate-x-0.5"}`}
+            />
           </button>
         </div>
       </form>

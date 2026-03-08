@@ -26,20 +26,20 @@ type NavItem = {
 };
 
 const ADMIN_NAV: NavItem[] = [
-  { href: "/admin",           label: "Dashboard",  icon: LayoutDashboard },
-  { href: "/admin/funds",     label: "Funds",       icon: TrendingUp },
-  { href: "/admin/flows",     label: "Cash Flows",  icon: ArrowLeftRight },
-  { href: "/admin/risk",      label: "Risk",        icon: ShieldAlert },
-  { href: "/admin/audit",     label: "Audit Log",   icon: ClipboardList },
-  { href: "/admin/investors", label: "Investors",   icon: Users },
+  { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/admin/funds", label: "Funds", icon: TrendingUp },
+  { href: "/admin/flows", label: "Cash Flows", icon: ArrowLeftRight },
+  { href: "/admin/risk", label: "Risk", icon: ShieldAlert },
+  { href: "/admin/audit", label: "Audit Log", icon: ClipboardList },
+  { href: "/admin/investors", label: "Investors", icon: Users },
 ];
 
 const INVESTOR_NAV: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard",  icon: LayoutDashboard },
-  { href: "/profile",   label: "My Profile", icon: User },
-  { href: "/ekyc",      label: "eKYC",        icon: BadgeCheck },
-  { href: "/balances",  label: "Balances",    icon: Wallet },
-  { href: "/sentiment", label: "Sentiment",   icon: BrainCircuit },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/profile", label: "My Profile", icon: User },
+  { href: "/ekyc", label: "eKYC", icon: BadgeCheck },
+  { href: "/balances", label: "Balances", icon: Wallet },
+  { href: "/sentiment", label: "Sentiment", icon: BrainCircuit },
 ];
 
 type SidebarNavProps = {
@@ -54,7 +54,8 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
   const items = role === "admin" ? ADMIN_NAV : INVESTOR_NAV;
   const brandTitle = "SmartFund";
   const brandSubtitle = role === "admin" ? "Admin Console" : "Investor Portal";
-  const switchPortalLabel = role === "admin" ? "Investor Portal" : "Admin Console";
+  const switchPortalLabel =
+    role === "admin" ? "Investor Portal" : "Admin Console";
   const switchPortalHref: Route = role === "admin" ? "/dashboard" : "/admin";
 
   const isActive = (href: string) => {
@@ -66,26 +67,28 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
 
   return (
     <>
-      <div 
-        className={`mg-sidebar-overlay ${isOpen ? 'visible' : ''}`}
+      <div
+        className={`mg-sidebar-overlay ${isOpen ? "visible" : ""}`}
         onClick={onClose}
       />
 
-      <aside className={`mg-sidebar ${isOpen ? 'open' : ''}`}>
+      <aside className={`mg-sidebar ${isOpen ? "open" : ""}`}>
         <div className="p-6 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-[12px] bg-gradient-to-br from-[var(--mg-accent-start)] to-[var(--mg-accent-end)] flex items-center justify-center text-white font-bold text-lg shadow-[0_4px_16px_var(--mg-accent-glow)] flex-shrink-0">
               SF
             </div>
             <div>
-              <div className="text-white font-bold leading-none tracking-tight text-[15px]">{brandTitle}</div>
+              <div className="text-white font-bold leading-none tracking-tight text-[15px]">
+                {brandTitle}
+              </div>
               <div className="text-[11px] text-[var(--mg-text-muted)] mt-1 font-semibold uppercase tracking-wider">
                 {brandSubtitle}
               </div>
             </div>
           </div>
-          
-          <button 
+
+          <button
             onClick={onClose}
             className="lg:hidden p-2 text-[var(--mg-text-secondary)] hover:text-white transition-colors cursor-pointer focus:outline-none"
             aria-label="Close menu"
@@ -110,7 +113,7 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
                 <Icon
                   size={18}
                   strokeWidth={active ? 2.5 : 2}
-                  className={`transition-all duration-200 ${active ? 'scale-110 drop-shadow-[0_0_8px_var(--mg-accent-glow)]' : ''}`}
+                  className={`transition-all duration-200 ${active ? "scale-110 drop-shadow-[0_0_8px_var(--mg-accent-glow)]" : ""}`}
                 />
                 <span className="flex-1">{item.label}</span>
               </Link>
@@ -124,7 +127,10 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
             className="flex items-center gap-3 px-4 py-2 text-sm text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)] hover:bg-white/5 rounded-xl transition-all group"
             onClick={onClose}
           >
-            <ArrowLeftRight size={15} className="group-hover:rotate-180 transition-transform duration-500" />
+            <ArrowLeftRight
+              size={15}
+              className="group-hover:rotate-180 transition-transform duration-500"
+            />
             <span>{switchPortalLabel}</span>
           </Link>
 
