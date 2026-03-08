@@ -6,7 +6,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from app.core.security import UserContext, require_finance_admin
+from app.core.security import UserContext, get_current_user, require_finance_admin
 from app.db.repositories.sentiment_aggregate_repository import SentimentAggregateRepository
 from app.db.repositories.sentiment_repository import SentimentRepository
 from app.db.session import get_db
@@ -142,7 +142,7 @@ async def get_ticker_sentiment(
         description="Maximum number of articles to analyze",
     ),
     service: SentimentService = Depends(get_sentiment_service),
-    current_user: UserContext = Depends(require_finance_admin),
+    current_user: UserContext = Depends(get_current_user),
 ):
     """
     Get aggregated sentiment for a given ticker symbol.
@@ -224,7 +224,7 @@ async def get_ticker_history(
     ),
     service: SentimentService = Depends(get_sentiment_service),
     db=Depends(get_db),
-    current_user: UserContext = Depends(require_finance_admin),
+    current_user: UserContext = Depends(get_current_user),
 ):
     """
     Get aggregated sentiment history for a ticker.

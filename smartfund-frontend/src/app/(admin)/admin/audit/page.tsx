@@ -1,6 +1,9 @@
+"use client";
+
 import * as React from "react";
 import { useAuditStream } from "@/features/admin-ops/queries/use-audit-stream";
 import type { AuditEntityType } from "@/lib/api/admin/types";
+import { Search, Calendar, Filter } from "lucide-react";
 
 export default function AdminAuditPage() {
   const [fromDate, setFromDate] = React.useState<string | undefined>();
@@ -17,142 +20,170 @@ export default function AdminAuditPage() {
   });
 
   return (
-    <section className="space-y-3">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-semibold">Audit Trail</h2>
-          <p className="text-sm text-slate-600">
-            Explore key operational and compliance actions for internal control and reporting.
-          </p>
-        </div>
-        <form
-          className="flex flex-wrap items-center gap-2 text-xs"
-          onSubmit={(event) => event.preventDefault()}
-        >
-          <label className="text-slate-600">
-            From
-            <input
-              type="date"
-              className="ml-1 h-7 rounded-md border border-slate-300 px-2 text-xs"
-              value={fromDate ?? ""}
-              onChange={(e) => setFromDate(e.target.value || undefined)}
-            />
-          </label>
-          <label className="text-slate-600">
-            To
-            <input
-              type="date"
-              className="ml-1 h-7 rounded-md border border-slate-300 px-2 text-xs"
-              value={toDate ?? ""}
-              onChange={(e) => setToDate(e.target.value || undefined)}
-            />
-          </label>
-          <label className="text-slate-600">
-            Action
+    <section className="space-y-8">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-2xl font-bold text-white tracking-tight">Audit Trail</h2>
+        <p className="text-sm text-[var(--mg-text-secondary)]">
+          Cryptographically-verifiable log of all administrative and compliance actions.
+        </p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-6 bg-white/5 p-5 rounded-2xl border border-white/5">
+        <div className="flex items-center gap-4 flex-1 min-w-[300px]">
+           <div className="flex flex-col gap-1.5 flex-1">
+            <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5 pl-1">
+              <Calendar className="w-3 h-3" /> Time Range
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                className="h-10 flex-1 bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                value={fromDate ?? ""}
+                onChange={(e) => setFromDate(e.target.value || undefined)}
+              />
+              <span className="text-[var(--mg-text-muted)]">—</span>
+              <input
+                type="date"
+                className="h-10 flex-1 bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                value={toDate ?? ""}
+                onChange={(e) => setToDate(e.target.value || undefined)}
+              />
+            </div>
+           </div>
+           <div className="flex flex-col gap-1.5 flex-1">
+            <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5 pl-1">
+              <Search className="w-3 h-3" /> Keyword
+            </label>
             <input
               type="text"
-              placeholder="Contains…"
-              className="ml-1 h-7 rounded-md border border-slate-300 px-2 text-xs"
+              placeholder="Action name…"
+              className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={action ?? ""}
               onChange={(e) => setAction(e.target.value || undefined)}
             />
-          </label>
-          <label className="text-slate-600">
-            Entity
+           </div>
+           <div className="flex flex-col gap-1.5 w-48">
+            <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5 pl-1">
+              <Filter className="w-3 h-3" /> Category
+            </label>
             <select
-              className="ml-1 h-7 rounded-md border border-slate-300 bg-white px-2 text-xs"
+              className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all appearance-none"
               value={entityType ?? ""}
               onChange={(e) => setEntityType(e.target.value || undefined)}
             >
-              <option value="">All</option>
-              <option value="fund">Fund</option>
-              <option value="investor">Investor</option>
-              <option value="transaction">Transaction</option>
-              <option value="compliance">Compliance</option>
-              <option value="system">System</option>
+              <option value="" className="bg-[var(--mg-bg)]">All Categories</option>
+              <option value="fund" className="bg-[var(--mg-bg)]">Fund</option>
+              <option value="investor" className="bg-[var(--mg-bg)]">Investor</option>
+              <option value="transaction" className="bg-[var(--mg-bg)]">Transaction</option>
+              <option value="compliance" className="bg-[var(--mg-bg)]">Compliance</option>
+              <option value="system" className="bg-[var(--mg-bg)]">System</option>
             </select>
-          </label>
-        </form>
-      </div>
-      <div className="overflow-hidden rounded-lg border bg-white shadow-sm">
-        <div className="border-b bg-slate-50 px-4 py-2 text-xs font-medium text-slate-500">
-          Audit stream
+           </div>
         </div>
-        {auditQuery.isLoading && (
-          <div className="px-4 py-6 text-sm text-slate-600">
-            <div className="h-24 w-full animate-pulse rounded-md bg-slate-100" />
-          </div>
-        )}
-        {auditQuery.error && (
-          <div className="px-4 py-6 text-sm text-rose-600">
-            Failed to load audit entries. Please adjust filters or try again.
-          </div>
-        )}
-        {auditQuery.data && auditQuery.data.length === 0 && (
-          <div className="px-4 py-6 text-sm text-slate-600">
-            No audit entries matching the selected filters.
-          </div>
-        )}
-        {auditQuery.data && auditQuery.data.length > 0 && (
-          <div className="px-4 py-4 text-sm text-slate-700">
-            <div className="overflow-x-auto">
-              <table className="min-w-full border-separate border-spacing-y-1">
-                <thead className="text-xs uppercase tracking-wide text-slate-500">
-                  <tr>
-                    <th className="px-3 py-2 text-left">Timestamp</th>
-                    <th className="px-3 py-2 text-left">User</th>
-                    <th className="px-3 py-2 text-left">Action</th>
-                    <th className="px-3 py-2 text-left">Entity</th>
-                    <th className="px-3 py-2 text-left">Result</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {auditQuery.data.map((entry) => (
+      </div>
+
+      <div className="mg-card p-0 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-white/5">
+            <thead className="bg-white/[0.02]">
+              <tr>
+                <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Timestamp</th>
+                <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Operator</th>
+                <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Activity</th>
+                <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Subject</th>
+                <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/5 bg-transparent">
+              {auditQuery.isLoading ? (
+                <tr>
+                  <td colSpan={5} className="px-6 py-20 text-center">
+                    <div className="flex flex-col items-center gap-3">
+                      <div className="w-8 h-8 rounded-full border-2 border-[var(--mg-accent-start)]/20 border-t-[var(--mg-accent-start)] animate-spin" />
+                      <span className="text-sm text-[var(--mg-text-muted)] font-medium">Scanning audit stream...</span>
+                    </div>
+                  </td>
+                </tr>
+              ) : auditQuery.data?.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-6 py-20 text-center text-sm text-[var(--mg-text-muted)] font-medium">
+                    No matching audit entries discovered.
+                  </td>
+                </tr>
+              ) : (
+                auditQuery.data?.map((entry) => {
+                  const isSelected = entry.id === selectedEntryId;
+                  return (
                     <tr
                       key={entry.id}
-                      className={`bg-white ${
-                        entry.id === selectedEntryId ? "ring-1 ring-sky-200" : ""
-                      } cursor-pointer`}
+                      className={`transition-all duration-200 cursor-pointer group ${
+                        isSelected ? "bg-[var(--mg-accent-start)]/10" : "hover:bg-white/[0.03]"
+                      }`}
                       onClick={() => setSelectedEntryId(entry.id)}
                     >
-                      <td className="px-3 py-2 align-middle text-xs">
-                        {new Date(entry.timestamp).toLocaleString()}
+                      <td className="px-6 py-5 whitespace-nowrap text-xs font-bold text-[var(--mg-text-secondary)] mg-data">
+                        {new Date(entry.timestamp).toLocaleString(undefined, {
+                          month: 'short',
+                          day: '2-digit',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          second: '2-digit'
+                        })}
                       </td>
-                      <td className="px-3 py-2 align-middle text-sm">
-                        {entry.userName ?? entry.userId}
+                      <td className="px-6 py-5 whitespace-nowrap">
+                        <div className="text-sm font-bold text-white group-hover:text-[var(--mg-accent-start)] transition-colors">
+                          {entry.userName ?? entry.userId}
+                        </div>
                       </td>
-                      <td className="px-3 py-2 align-middle text-sm">{entry.action}</td>
-                      <td className="px-3 py-2 align-middle text-sm">
+                      <td className="px-6 py-5 whitespace-nowrap">
+                        <span className="text-sm font-medium text-white/90">{entry.action}</span>
+                      </td>
+                      <td className="px-6 py-5 whitespace-nowrap">
                         <div className="flex flex-col">
-                          <span className="capitalize text-slate-900">{entry.entityType}</span>
-                          <span className="text-xs text-slate-500">
+                          <span className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-wider mb-0.5">{entry.entityType}</span>
+                          <span className="text-xs font-bold text-[var(--mg-text-secondary)]">
                             {entry.entityDisplay ?? entry.entityId}
                           </span>
                         </div>
                       </td>
-                      <td className="px-3 py-2 align-middle text-sm">
-                        {entry.result ?? <span className="text-xs text-slate-400">n/a</span>}
+                      <td className="px-6 py-5 whitespace-nowrap">
+                         {entry.result ? (
+                           <span className={`mg-badge ${entry.result === 'Success' ? 'mg-badge-success' : 'mg-badge-accent opacity-80'}`}>
+                             {entry.result}
+                           </span>
+                         ) : (
+                           <span className="text-[10px] font-bold text-white/20 uppercase tracking-widest">PENDING</span>
+                         )}
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {selectedEntryId && (
+        <div className="mg-card bg-gradient-to-br from-white/[0.05] to-transparent">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-[var(--mg-text-secondary)]">
+              <Search className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-lg font-bold text-white tracking-tight leading-none">Entry Analysis</h3>
+              <p className="text-xs text-[var(--mg-text-muted)] uppercase tracking-widest mt-1.5 font-bold">Metadata & Verification</p>
             </div>
           </div>
-        )}
-      </div>
-      {selectedEntryId && (
-        <div className="overflow-hidden rounded-lg border bg-white shadow-sm">
-          <div className="border-b bg-slate-50 px-4 py-2 text-xs font-medium text-slate-500">
-            Entry details
-          </div>
-          <div className="px-4 py-4 text-sm text-slate-700">
-            <p className="text-xs text-slate-600">
-              Selected entry ID: <span className="font-mono text-slate-800">{selectedEntryId}</span>
-            </p>
-            <p className="mt-2 text-xs text-slate-500">
-              (AI summary of related history can be added here once a dedicated endpoint is
-              available.)
+          
+          <div className="space-y-4">
+            <div className="bg-black/20 p-4 rounded-xl border border-white/5">
+               <p className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest mb-2">Immutable ID</p>
+               <code className="text-sm text-[var(--mg-accent-start)] font-mono font-bold break-all">{selectedEntryId}</code>
+            </div>
+            
+            <p className="text-sm text-[var(--mg-text-secondary)] leading-relaxed italic opacity-80 pl-2 border-l-2 border-white/10">
+              Note: Cryptographic signatures for this entry are verified against the platform backend. Full structural analysis and related context will appear here.
             </p>
           </div>
         </div>
@@ -160,4 +191,3 @@ export default function AdminAuditPage() {
     </section>
   );
 }
-

@@ -25,20 +25,20 @@ export function MarketPricePulse({ symbols, refetchIntervalMs = 2000 }: MarketPr
   const historyQuery = useMarketHistory({ symbol: primary, limit: 60 });
 
   return (
-    <div className="space-y-3 rounded-lg border bg-white p-4 shadow-sm">
+    <div className="mg-card space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+          <p className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1">
             Market price pulse
           </p>
-          <p className="text-xs text-slate-600">
-            Near real-time quote snapshot and micro-trend for a key symbol.
+          <p className="text-xs text-[var(--mg-text-secondary)]">
+            Near real-time quote snapshot.
           </p>
         </div>
         <div className="text-right">
-          <p className="text-xs font-semibold text-slate-900">{primary}</p>
+          <p className="text-sm font-bold text-white tracking-tight">{primary}</p>
           {quoteQuery.data && (
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[10px] text-[var(--mg-text-muted)] tracking-wider uppercase font-semibold">
               age {formatAgeSeconds(quoteQuery.data.tsUtc)}
             </p>
           )}
@@ -46,56 +46,54 @@ export function MarketPricePulse({ symbols, refetchIntervalMs = 2000 }: MarketPr
       </div>
 
       {quoteQuery.isLoading && (
-        <div className="h-16 w-full animate-pulse rounded-md bg-slate-100" />
+        <div className="h-16 w-full animate-pulse rounded-2xl bg-white/5" />
       )}
       {quoteQuery.error && (
-        <p className="text-xs text-rose-600">
-          Failed to load quote for <span className="font-semibold">{primary}</span>.
+        <p className="text-xs text-rose-400">
+          Failed to load quote.
         </p>
       )}
       {quoteQuery.data && (
-        <div className="grid grid-cols-2 gap-3 text-sm">
-          <div>
-            <p className="text-xs text-slate-500">Last</p>
-            <p className="text-lg font-semibold text-slate-900">
-              {quoteQuery.data.lastPrice.toLocaleString(undefined, {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 4,
-              })}{" "}
-              <span className="text-xs font-medium text-slate-500">
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-1">
+            <p className="text-[11px] font-medium text-[var(--mg-text-muted)] uppercase tracking-wider leading-none">Last</p>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-2xl font-bold text-white mg-data leading-none drop-shadow-[0_0_12px_rgba(255,255,255,0.2)]">
+                {quoteQuery.data.lastPrice.toLocaleString(undefined, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 4,
+                })}
+              </span>
+              <span className="text-[11px] font-bold text-[var(--mg-text-muted)] uppercase">
                 {quoteQuery.data.currency}
               </span>
-            </p>
-            <p className="text-[11px] text-slate-500">
-              as of {new Date(quoteQuery.data.tsUtc).toLocaleTimeString()}
-            </p>
+            </div>
           </div>
           <div className="space-y-1 text-right">
-            <p className="text-xs text-slate-500">Bid / Ask</p>
-            <p className="font-medium text-slate-900">
+            <p className="text-[11px] font-medium text-[var(--mg-text-muted)] uppercase tracking-wider leading-none">Bid / Ask</p>
+            <p className="text-sm font-bold text-[var(--mg-text-primary)] mg-data leading-none mt-1.5 opacity-90">
               {(quoteQuery.data.bid ?? quoteQuery.data.lastPrice).toLocaleString(undefined, {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 4,
-              })}{" "}
-              /{" "}
+              })}
+              <span className="mx-1.5 text-white/20">/</span>
               {(quoteQuery.data.ask ?? quoteQuery.data.lastPrice).toLocaleString(undefined, {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 4,
               })}
             </p>
-            <p className="text-[11px] text-slate-500">provider {quoteQuery.data.provider}</p>
           </div>
         </div>
       )}
 
-      {historyQuery.data && <PriceHistorySparkline data={historyQuery.data} />}
-      {historyQuery.isLoading && (
-        <div className="h-20 w-full animate-pulse rounded-md bg-slate-100" />
+      {historyQuery.data && (
+        <div className="bg-black/20 rounded-2xl p-3 border border-white/5">
+          <PriceHistorySparkline data={historyQuery.data} />
+        </div>
       )}
-      {historyQuery.error && (
-        <p className="text-xs text-slate-500">Price history is not available yet.</p>
+      {historyQuery.isLoading && (
+        <div className="h-20 w-full animate-pulse rounded-2xl bg-white/5" />
       )}
     </div>
   );
 }
-

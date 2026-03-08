@@ -16,27 +16,26 @@ export function MarketSentimentPulse({ tickers }: MarketSentimentPulseProps) {
   });
 
   return (
-    <div className="space-y-3 rounded-lg border bg-white p-4 shadow-sm">
+    <div className="mg-card space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+          <p className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1">
             Market sentiment pulse
           </p>
-          <p className="text-xs text-slate-600">
-            Snapshot of FinBERT-based sentiment for a key holding (e.g. top fund constituent).
+          <p className="text-xs text-[var(--mg-text-secondary)]">
+            FinBERT-based sentiment for top fund constituents.
           </p>
         </div>
       </div>
       {sentimentQuery.isLoading && (
-        <div className="h-24 w-full animate-pulse rounded-md bg-slate-100" />
+        <div className="h-24 w-full animate-pulse rounded-md bg-white/5" />
       )}
       {sentimentQuery.error && (
-        <p className="text-xs text-rose-600">
-          Failed to load sentiment for <span className="font-semibold">{primaryTicker}</span>.
+        <p className="text-xs text-rose-400">
+          Failed to load sentiment.
         </p>
       )}
       {sentimentQuery.data && <TickerSentimentCard data={sentimentQuery.data} />}
     </div>
   );
 }
-

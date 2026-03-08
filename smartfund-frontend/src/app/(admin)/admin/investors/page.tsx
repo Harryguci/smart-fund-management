@@ -16,102 +16,110 @@ export default function AdminInvestorsPage() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Investor Profiles"
         description="Manage all signed-up investors on the platform."
       />
 
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between bg-white/5 p-4 rounded-2xl border border-white/5">
         <div className="relative w-full max-w-sm">
-          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-            <Search className="h-4 w-4 text-slate-400" />
+          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4">
+            <Search className="h-4 w-4 text-[var(--mg-text-muted)]" />
           </div>
           <input
             type="text"
-            className="block w-full rounded-md border border-slate-300 bg-white py-2 pl-10 pr-3 text-sm placeholder-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="block w-full rounded-xl border border-white/10 bg-black/20 py-2.5 pl-11 pr-4 text-sm text-white placeholder-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)] transition-all"
             placeholder="Search investors (Name, Email, ID)..."
           />
         </div>
+        <div className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-widest bg-white/5 px-3 py-1.5 rounded-lg border border-white/5">
+          {data?.totalCount ?? 0} Total
+        </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <table className="min-w-full divide-y divide-slate-200">
-          <thead className="bg-slate-50">
-            <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500">Name & Email</th>
-              <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500">Identity Number</th>
-              <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500">Status</th>
-              <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-slate-500">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-200 bg-white">
-            {isLoading ? (
+      <div className="mg-card p-0 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-white/5">
+            <thead className="bg-white/[0.02]">
               <tr>
-                <td colSpan={4} className="px-6 py-12 text-center text-sm text-slate-500">
-                  Loading investors...
-                </td>
+                <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Name & Email</th>
+                <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Identity Number</th>
+                <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Status</th>
+                <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Actions</th>
               </tr>
-            ) : (!data?.items || data.items.length === 0) ? (
-              <tr>
-                <td colSpan={4} className="px-6 py-12 text-center text-sm text-slate-500">
-                  No investors found.
-                </td>
-              </tr>
-            ) : (
-              data.items.map((investor) => (
-                <tr key={investor.id} className="hover:bg-slate-50">
-                  <td className="whitespace-nowrap px-6 py-4">
-                    <div className="flex items-center">
-                      <div>
-                        <div className="font-medium text-slate-900">{investor.fullName}</div>
-                        <div className="text-sm text-slate-500">{investor.email}</div>
-                      </div>
+            </thead>
+            <tbody className="divide-y divide-white/5 bg-transparent">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={4} className="px-6 py-20 text-center">
+                    <div className="flex flex-col items-center gap-3">
+                      <div className="w-8 h-8 rounded-full border-2 border-[var(--mg-accent-start)]/20 border-t-[var(--mg-accent-start)] animate-spin" />
+                      <span className="text-sm text-[var(--mg-text-muted)] font-medium">Loading investors...</span>
                     </div>
                   </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm text-slate-500">
-                    {investor.identityNumber}
-                  </td>
-                  <td className="whitespace-nowrap px-6 py-4">
-                    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                      investor.status === "Active" ? "bg-green-100 text-green-800" :
-                      investor.status === "Pending" ? "bg-yellow-100 text-yellow-800" :
-                      "bg-slate-100 text-slate-800"
-                    }`}>
-                      {investor.status}
-                    </span>
-                  </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-right text-sm font-medium">
-                    <Link
-                      href={`/admin/investors/${investor.id}` as any}
-                      className="text-blue-600 hover:text-blue-900"
-                    >
-                      View Details
-                    </Link>
+                </tr>
+              ) : (!data?.items || data.items.length === 0) ? (
+                <tr>
+                  <td colSpan={4} className="px-6 py-20 text-center">
+                    <span className="text-sm text-[var(--mg-text-muted)] font-medium">No investors found.</span>
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : (
+                data.items.map((investor) => (
+                  <tr key={investor.id} className="hover:bg-white/[0.03] transition-colors group">
+                    <td className="whitespace-nowrap px-6 py-5">
+                      <div className="flex items-center">
+                        <div>
+                          <div className="font-bold text-white group-hover:text-[var(--mg-accent-start)] transition-colors">{investor.fullName}</div>
+                          <div className="text-sm text-[var(--mg-text-secondary)] mt-0.5">{investor.email}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap px-6 py-5 text-sm font-medium text-[var(--mg-text-secondary)] mg-data">
+                      {investor.identityNumber}
+                    </td>
+                    <td className="whitespace-nowrap px-6 py-5">
+                      <span className={`mg-badge ${
+                        investor.status === "Active" ? "mg-badge-success" :
+                        investor.status === "Pending" ? "mg-badge-accent opacity-80" :
+                        "bg-white/5 text-[var(--mg-text-muted)] border border-white/10"
+                      }`}>
+                        {investor.status}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-6 py-5 text-right text-sm font-medium">
+                      <Link
+                        href={`/admin/investors/${investor.id}` as any}
+                        className="text-[var(--mg-accent-start)] hover:text-white transition-colors bg-[var(--mg-accent-start)]/10 hover:bg-[var(--mg-accent-start)] px-3 py-1.5 rounded-lg border border-[var(--mg-accent-start)]/20"
+                      >
+                        Details
+                      </Link>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
         
         {data && data.totalCount > pageSize && (
-          <div className="flex items-center justify-between border-t border-slate-200 bg-white px-6 py-3">
-            <div className="text-sm text-slate-500">
-              Showing <span className="font-medium">{(page - 1) * pageSize + 1}</span> to <span className="font-medium">{Math.min(page * pageSize, data.totalCount)}</span> of <span className="font-medium">{data.totalCount}</span> results
+          <div className="flex items-center justify-between border-t border-white/5 bg-white/[0.01] px-6 py-4">
+            <div className="text-sm text-[var(--mg-text-secondary)] font-medium">
+              Showing <span className="text-white">{(page - 1) * pageSize + 1}</span> to <span className="text-white">{Math.min(page * pageSize, data.totalCount)}</span> of <span className="text-white">{data.totalCount}</span>
             </div>
             <div className="flex gap-2">
               <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="rounded border px-3 py-1 text-sm disabled:opacity-50"
+                className="mg-btn-secondary py-1.5 px-4 text-xs disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white/10"
               >
                 Previous
               </button>
               <button
                 onClick={() => setPage((p) => p + 1)}
                 disabled={page * pageSize >= data.totalCount}
-                className="rounded border px-3 py-1 text-sm disabled:opacity-50"
+                className="mg-btn-secondary py-1.5 px-4 text-xs disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white/10"
               >
                 Next
               </button>

@@ -12,7 +12,21 @@ export function ProfileSummaryCard() {
   const { data, isLoading, error } = useInvestorProfile(userId);
 
   if (isLoading) {
-    return <p className="text-sm text-slate-600">Loading profile...</p>;
+    return (
+      <div className="mg-card animate-pulse">
+        <div className="h-6 w-32 bg-white/5 rounded-md" />
+        <div className="mt-6 grid grid-cols-2 gap-6">
+          <div className="space-y-4">
+            <div className="h-10 w-full bg-white/5 rounded-md" />
+            <div className="h-10 w-full bg-white/5 rounded-md" />
+          </div>
+          <div className="space-y-4">
+            <div className="h-10 w-full bg-white/5 rounded-md" />
+            <div className="h-10 w-full bg-white/5 rounded-md" />
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (error) {
@@ -23,7 +37,7 @@ export function ProfileSummaryCard() {
         ? mapApiError((error as { status: number }).status)
         : "Failed to load profile.";
     return (
-      <div className="rounded border border-rose-200 bg-rose-50 p-4 text-rose-800">
+      <div className="mg-card border-rose-500/30 bg-rose-500/5 text-rose-200">
         {message}
       </div>
     );
@@ -34,45 +48,45 @@ export function ProfileSummaryCard() {
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h3 className="mb-4 text-lg font-semibold text-slate-800">Investor Profile</h3>
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <dl className="space-y-4 text-sm">
+    <div className="mg-card">
+      <h3 className="mb-6 text-xl font-bold text-white tracking-tight">Investor Profile</h3>
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
+        <dl className="space-y-6">
           <div>
-            <dt className="text-slate-500 font-medium">Full Name</dt>
-            <dd className="mt-1 text-slate-900 font-semibold">{data.fullName}</dd>
+            <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">Full Name</dt>
+            <dd className="text-base font-bold text-white leading-none">{data.fullName}</dd>
           </div>
           <div>
-            <dt className="text-slate-500 font-medium">Email</dt>
-            <dd className="mt-1 text-slate-900">{data.email}</dd>
+            <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">Email</dt>
+            <dd className="text-base font-medium text-[var(--mg-text-secondary)] leading-none">{data.email}</dd>
           </div>
           <div>
-             <dt className="text-slate-500 font-medium">Date of Birth</dt>
-             <dd className="mt-1 text-slate-900">
+             <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">Date of Birth</dt>
+             <dd className="text-base font-medium text-[var(--mg-text-secondary)] leading-none">
                 {new Date(data.dateOfBirth).toLocaleDateString()}
              </dd>
           </div>
         </dl>
-        <dl className="space-y-4 text-sm">
+        <dl className="space-y-6">
           <div>
-            <dt className="text-slate-500 font-medium">Identity Number</dt>
-            <dd className="mt-1 text-slate-900">{data.identityNumber}</dd>
+            <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">Identity Number</dt>
+            <dd className="text-base font-bold text-white leading-none mg-data">{data.identityNumber}</dd>
           </div>
           <div>
-            <dt className="text-slate-500 font-medium">Status</dt>
+            <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">Status</dt>
             <dd className="mt-1">
-              <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                data.status === "Active" ? "bg-green-100 text-green-800" :
-                data.status === "Pending" ? "bg-yellow-100 text-yellow-800" :
-                "bg-slate-100 text-slate-800"
+              <span className={`mg-badge ${
+                data.status === "Active" ? "mg-badge-success" :
+                data.status === "Pending" ? "mg-badge-accent opacity-80" :
+                "bg-white/5 text-[var(--mg-text-muted)] border border-white/10"
               }`}>
                 {data.status}
               </span>
             </dd>
           </div>
            <div>
-             <dt className="text-slate-500 font-medium">Member Since</dt>
-             <dd className="mt-1 text-slate-900">
+             <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">Member Since</dt>
+             <dd className="text-base font-medium text-[var(--mg-text-secondary)] leading-none">
                 {new Date(data.creationTime).toLocaleDateString()}
              </dd>
           </div>

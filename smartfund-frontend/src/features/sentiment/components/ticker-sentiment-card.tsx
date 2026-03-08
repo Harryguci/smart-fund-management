@@ -7,63 +7,72 @@ type Props = {
 };
 
 export function TickerSentimentCard({ data }: Props) {
-  const sentimentColors: Record<string, string> = {
-    bullish: "text-emerald-600 bg-emerald-50 border-emerald-200",
-    bearish: "text-rose-600 bg-rose-50 border-rose-200",
-    neutral: "text-slate-600 bg-slate-50 border-slate-200",
+  const sentimentStyles: Record<string, { badge: string; text: string; glow: string }> = {
+    bullish: {
+      badge: "mg-badge-success",
+      text: "text-[var(--mg-success)]",
+      glow: "drop-shadow-[0_0_8px_rgba(38,229,165,0.4)]",
+    },
+    bearish: {
+      badge: "bg-red-500/10 text-red-400 border border-red-500/20",
+      text: "text-red-400",
+      glow: "drop-shadow-[0_0_8px_rgba(248,113,113,0.4)]",
+    },
+    neutral: {
+      badge: "bg-white/5 text-[var(--mg-text-muted)] border border-white/10",
+      text: "text-[var(--mg-text-secondary)]",
+      glow: "",
+    },
   };
 
-  const badgeClass = sentimentColors[data.sentiment] ?? sentimentColors.neutral;
+  const style = sentimentStyles[data.sentiment] ?? sentimentStyles.neutral;
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+    <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">
+          <p className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest mb-1">
             Ticker
           </p>
-          <p className="text-xl font-semibold tracking-tight">{data.ticker}</p>
+          <p className="text-2xl font-black tracking-tighter text-white leading-none break-all">{data.ticker}</p>
         </div>
-        <div
-          className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${badgeClass}`}
-        >
-          <span className="mr-1 uppercase tracking-wide">Sentiment</span>
-          <span>{data.sentiment}</span>
+        <div className={`mg-badge ${style.badge} scale-110`}>
+          <span className="mr-1.5 opacity-70">SENTIMENT</span>
+          <span className="font-black">{data.sentiment}</span>
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-3 text-xs">
+      <div className="grid grid-cols-3 gap-3 bg-black/20 p-3 rounded-2xl border border-white/5">
         <div className="space-y-1">
-          <p className="text-slate-500">Bullish</p>
-          <p className="text-sm font-semibold text-emerald-600">
+          <p className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-wider">Bullish</p>
+          <p className={`text-lg font-bold mg-data leading-none ${sentimentStyles.bullish.text} ${sentimentStyles.bullish.glow}`}>
             {(data.bullish_score * 100).toFixed(1)}%
           </p>
         </div>
         <div className="space-y-1">
-          <p className="text-slate-500">Bearish</p>
-          <p className="text-sm font-semibold text-rose-600">
+          <p className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-wider">Bearish</p>
+          <p className={`text-lg font-bold mg-data leading-none ${sentimentStyles.bearish.text} ${sentimentStyles.bearish.glow}`}>
             {(data.bearish_score * 100).toFixed(1)}%
           </p>
         </div>
         <div className="space-y-1">
-          <p className="text-slate-500">Neutral</p>
-          <p className="text-sm font-semibold text-slate-700">
+          <p className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-wider">Neutral</p>
+          <p className={`text-lg font-bold mg-data leading-none ${sentimentStyles.neutral.text}`}>
             {(data.neutral_score * 100).toFixed(1)}%
           </p>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-        <p>
-          Articles analyzed:{" "}
-          <span className="font-medium text-slate-700">{data.article_count}</span>
-        </p>
-        <p>
-          Provider:{" "}
-          <span className="font-medium text-slate-700">{data.provider_used}</span>
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div className="flex items-center gap-1.5">
+          <span className="text-[11px] font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider">Articles:</span>
+          <span className="text-[11px] font-bold text-white mg-data opacity-90">{data.article_count}</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="text-[11px] font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider">Provider:</span>
+          <span className="text-[11px] font-bold text-[var(--mg-accent-start)] opacity-90">{data.provider_used}</span>
+        </div>
       </div>
     </div>
   );
 }
-

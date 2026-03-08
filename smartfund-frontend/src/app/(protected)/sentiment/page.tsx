@@ -32,62 +32,69 @@ export default function SentimentPage() {
   };
 
   return (
-    <section className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-semibold">Sentiment</h2>
-        <p className="text-sm text-slate-600">
-          Explore FinBERT-based sentiment for a ticker and its recent trend.
+    <section className="space-y-8">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-2xl font-bold text-white tracking-tight">Market Sentiment</h2>
+        <p className="text-sm text-[var(--mg-text-secondary)]">
+          FinBERT-based AI analysis of news and social data for specific tickers.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-wrap items-center gap-2">
-        <label className="text-xs font-medium text-slate-600" htmlFor="ticker">
-          Ticker
-        </label>
-        <input
-          id="ticker"
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          className="h-8 rounded-md border border-slate-300 bg-white px-2 text-sm shadow-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
-          placeholder="AAPL"
-        />
-        <button
-          type="submit"
-          className="inline-flex h-8 items-center rounded-md bg-slate-900 px-3 text-xs font-medium text-white hover:bg-slate-800"
-        >
-          Load sentiment
-        </button>
+      <form onSubmit={handleSubmit} className="flex flex-wrap items-center gap-4 bg-white/5 p-4 rounded-2xl border border-white/5">
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest pl-1" htmlFor="ticker">
+            Enter Ticker Symbol
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              id="ticker"
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              className="h-10 w-32 rounded-xl border border-white/10 bg-black/20 px-4 text-sm text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)] transition-all font-bold tracking-wider"
+              placeholder="AAPL"
+            />
+            <button
+              type="submit"
+              className="mg-btn-primary h-10 px-6 flex items-center justify-center text-xs"
+            >
+              Analyze
+            </button>
+          </div>
+        </div>
       </form>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1.7fr)]">
-        <div className="space-y-3">
+      <div className="grid gap-6 lg:grid-cols-[400px_minmax(0,1fr)]">
+        <div className="mg-card h-fit">
+          <p className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-4">Current Snapshot</p>
           {sentimentQuery.isLoading && (
-            <div className="h-32 w-full animate-pulse rounded-lg bg-slate-100" />
+            <div className="h-48 w-full animate-pulse rounded-2xl bg-white/5" />
           )}
           {sentimentQuery.error && (
-            <p className="text-xs text-rose-600">
-              Failed to load sentiment for <span className="font-semibold">{ticker}</span>. Please
-              try again.
+            <p className="text-xs text-rose-400">
+              Failed to load sentiment for <span className="font-bold">{ticker}</span>.
             </p>
           )}
           {sentimentQuery.data && <TickerSentimentCard data={sentimentQuery.data} />}
         </div>
 
-        <div className="space-y-3">
+        <div className="mg-card">
+          <p className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-4">Historical Trend (30d)</p>
           {historyQuery.isLoading && (
-            <div className="h-24 w-full animate-pulse rounded-md bg-slate-100" />
+            <div className="h-64 w-full animate-pulse rounded-2xl bg-white/5" />
           )}
           {historyQuery.error && (
-            <p className="text-xs text-rose-600">
-              Failed to load sentiment history for{" "}
-              <span className="font-semibold">{ticker}</span>.
+            <p className="text-xs text-rose-400">
+              Historical data unavailable for <span className="font-bold">{ticker}</span>.
             </p>
           )}
-          {historyQuery.data && <TickerSentimentHistoryChart data={historyQuery.data} />}
+          {historyQuery.data && (
+            <div className="bg-black/20 p-4 rounded-2xl border border-white/5">
+               <TickerSentimentHistoryChart data={historyQuery.data} />
+            </div>
+          )}
         </div>
       </div>
     </section>
   );
 }
-

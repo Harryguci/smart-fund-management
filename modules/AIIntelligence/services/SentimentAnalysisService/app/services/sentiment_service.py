@@ -123,7 +123,20 @@ class SentimentService:
         )
 
         if not articles:
-            raise ValueError(f"No news articles found for ticker {normalized_ticker}")
+            logger.warning("No news articles found for ticker %s — returning neutral placeholder", normalized_ticker)
+            return TickerSentimentResult(
+                sentiment="neutral",
+                confidence=0.0,
+                bullish_score=0.0,
+                bearish_score=0.0,
+                neutral_score=1.0,
+                ticker=normalized_ticker,
+                article_count=0,
+                from_timestamp=from_ts,
+                to_timestamp=to_ts,
+                provider_used=provider_to_use.get_provider_name(),
+                cache_hit=False,
+            )
 
         # Run sentiment on each article (use summary/content to keep it short)
         bullish_sum = bearish_sum = neutral_sum = 0.0

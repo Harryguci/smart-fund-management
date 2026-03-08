@@ -3,19 +3,24 @@ import { ProfileSummaryCard } from "@/features/investor/components/profile-summa
 
 export default function DashboardPage() {
   return (
-    <section className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="text-2xl font-semibold">Dashboard</h2>
-          <p className="text-sm text-slate-600">
-            Authenticated landing page for the SFMS frontend core.
+    <section className="space-y-8">
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-2xl font-bold text-white tracking-tight">Dashboard</h2>
+          <p className="text-sm text-[var(--mg-text-secondary)]">
+            Your intelligence platform for SmartFund investments.
           </p>
         </div>
         <Link
           href="/sentiment"
-          className="inline-flex items-center rounded-md border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+          className="mg-btn-secondary py-2 px-5 text-xs flex items-center gap-2"
         >
-          View sentiment
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 12V3H12" />
+            <path d="M21 3 13.5 10.5" />
+            <path d="M10.5 13.5 3 21" />
+          </svg>
+          Market Sentiment
         </Link>
       </div>
       <ProfileSummaryCard />
