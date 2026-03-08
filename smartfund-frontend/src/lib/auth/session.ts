@@ -17,9 +17,13 @@ export async function requireSession() {
 export async function requireFinanceSession() {
   const session = await requireSession();
   const roles = (session.user as { roles?: string[] } | undefined)?.roles ?? [];
+  console.log("DEBUG: Checking Finance Session. Roles:", roles, "User:", session.user);
+  
   const hasFinanceRole = Array.isArray(roles)
-    ? roles.some((role) => role === "FinanceSpecialist" || role === "Backoffice")
+    ? roles.some((role) => role === "FinanceSpecialist" || role === "Backoffice" || role.toLowerCase() === "admin")
     : false;
+
+  console.log("DEBUG: hasFinanceRole:", hasFinanceRole);
 
   if (!hasFinanceRole) {
     redirect("/dashboard");

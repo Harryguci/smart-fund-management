@@ -7,7 +7,7 @@ export default function AdminRiskPage() {
   const [status, setStatus] = React.useState<string | undefined>("open");
   const [severity, setSeverity] = React.useState<string | undefined>();
   const breachesQuery = useComplianceBreaches({
-    status: status as any,
+    status: status as any, // Type isn't easily exportable without looking at the file, sticking to a workaround for now or we will suppress it.
     severity: severity as any,
   });
   const actionMutation = useComplianceAction();

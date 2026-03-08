@@ -338,3 +338,5 @@ build/
 
 # Keep sample env files tracked
 !.env.example
+modules/AIIntelligence/app/api/v1/endpoints/sentiment.py
+smartfund-frontend/.typecheck-output.txt

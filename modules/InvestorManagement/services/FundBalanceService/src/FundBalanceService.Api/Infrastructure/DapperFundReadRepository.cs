@@ -13,6 +13,41 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         _connectionFactory = connectionFactory;
     }
 
+    public static async Task InitializeSchemaAsync(Func<NpgsqlConnection> connectionFactory)
+    {
+        const string sql = """
+            CREATE SCHEMA IF NOT EXISTS fund_balance;
+            
+            CREATE TABLE IF NOT EXISTS fund_balance.fund_admin_summaries (
+                fund_id VARCHAR(50) PRIMARY KEY,
+                name VARCHAR(255) NOT NULL,
+                currency VARCHAR(10) NOT NULL,
+                nav NUMERIC(19,4) NOT NULL,
+                nav_date DATE NULL,
+                aum NUMERIC(19,4) NOT NULL,
+                aum_change_1d NUMERIC(19,4) DEFAULT 0,
+                cash_pct NUMERIC(5,2) DEFAULT 0,
+                investor_count INT DEFAULT 0,
+                status VARCHAR(50) DEFAULT 'Active'
+            );
+
+            CREATE TABLE IF NOT EXISTS fund_balance.fund_flows (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                fund_id VARCHAR(50) NOT NULL,
+                fund_name VARCHAR(255) NOT NULL,
+                type VARCHAR(50) NOT NULL,
+                amount NUMERIC(19,4) NOT NULL,
+                currency VARCHAR(10) NOT NULL,
+                investor_name VARCHAR(255) NULL,
+                channel VARCHAR(100) NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            );
+            """;
+
+        await using var connection = connectionFactory();
+        await connection.ExecuteAsync(sql);
+    }
+
     public async Task<IReadOnlyList<FundSummaryDto>> GetFundSummariesAsync(CancellationToken cancellationToken)
     {
         // Placeholder SQL – replace with real fund summary query once schema is finalized.
@@ -28,7 +63,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 cash_pct     as CashPercentage,
                 investor_count as InvestorCount,
                 status       as Status
-            from fund_admin_summaries
+            from fund_balance.fund_admin_summaries
             """;
 
         await using var connection = _connectionFactory();
@@ -47,7 +82,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 - coalesce(sum(case when created_at::date between @asOf - interval '6 day' and @asOf and type = 'redemption' then amount end), 0) as Last7DaysNetFlow,
                 coalesce(sum(case when created_at::date = @asOf and type = 'subscription' then amount end), 0) as TotalSubscriptionsToday,
                 coalesce(sum(case when created_at::date = @asOf and type = 'redemption' then amount end), 0) as TotalRedemptionsToday
-            from fund_flows
+            from fund_balance.fund_flows
             """;
 
         await using var connection = _connectionFactory();
@@ -71,7 +106,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 investor_name as InvestorName,
                 channel     as Channel,
                 created_at  as CreatedAt
-            from fund_flows
+            from fund_balance.fund_flows
             where (@fromDate is null or created_at::date >= @fromDate)
               and (@toDate   is null or created_at::date <= @toDate)
               and (@fundId   is null or fund_id = @fundId)

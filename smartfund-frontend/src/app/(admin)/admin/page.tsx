@@ -1,3 +1,5 @@
+"use client";
+
 import { MarketSentimentPulse } from "@/features/admin-ops/components/market-sentiment-pulse";
 import { AiLabel } from "@/features/admin-ops/components/ai-label";
 import { FlowsForecastChart } from "@/features/admin-ops/components/flows-forecast-chart";

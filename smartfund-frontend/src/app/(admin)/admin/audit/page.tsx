@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useAuditStream } from "@/features/admin-ops/queries/use-audit-stream";
+import type { AuditEntityType } from "@/lib/api/admin/types";
 
 export default function AdminAuditPage() {
   const [fromDate, setFromDate] = React.useState<string | undefined>();
@@ -12,7 +13,7 @@ export default function AdminAuditPage() {
     fromDate,
     toDate,
     action,
-    entityType: entityType as any,
+    entityType: entityType as AuditEntityType | undefined,
   });
 
   return (

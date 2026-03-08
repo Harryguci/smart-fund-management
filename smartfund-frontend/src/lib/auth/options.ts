@@ -7,7 +7,8 @@ type OidcProfile = {
   sub?: string;
   name?: string;
   email?: string;
-  roles?: string[];
+  roles?: string | string[];
+  role?: string | string[];
 };
 
 async function refreshAccessToken(token: JWT): Promise<JWT> {
@@ -77,11 +78,14 @@ export function getAuthOptions(): NextAuthOptions {
       },
     },
     profile(profile: OidcProfile) {
+      const rolesClaim = profile.roles || profile.role || [];
+      const roles = Array.isArray(rolesClaim) ? rolesClaim : [rolesClaim];
+
       return {
         id: profile.sub ?? "",
         name: profile.name ?? "",
         email: profile.email ?? "",
-        roles: profile.roles ?? [],
+        roles: roles,
       };
     },
   };
@@ -93,7 +97,11 @@ export function getAuthOptions(): NextAuthOptions {
     callbacks: {
       async jwt({ token, account, profile }) {
         if (account && profile) {
-          const profileWithId = profile as OidcProfile;
+          console.log("DEBUG: Raw Profile from ABP:", profile);
+          const profileWithId = profile as OidcProfile & Record<string, any>;
+          const rolesClaim = profileWithId.roles || profileWithId.role || profileWithId["http://schemas.microsoft.com/ws/2008/06/identity/claims/role"] || [];
+          const roles = Array.isArray(rolesClaim) ? rolesClaim : [rolesClaim];
+          
           return {
             ...token,
             accessToken: account.access_token,
@@ -104,7 +112,7 @@ export function getAuthOptions(): NextAuthOptions {
               id: profileWithId.sub,
               name: profileWithId.name,
               email: profileWithId.email,
-              roles: profileWithId.roles ?? [],
+              roles: roles,
             },
           };
         }

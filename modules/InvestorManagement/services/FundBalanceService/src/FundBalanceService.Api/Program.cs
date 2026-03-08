@@ -67,4 +67,7 @@ app.MapGet("/", () => Results.Ok(new
 // Admin funds endpoints
 app.MapAdminFundsEndpoints();
 
+var connectionFactory = app.Services.GetRequiredService<Func<NpgsqlConnection>>();
+await DapperFundReadRepository.InitializeSchemaAsync(connectionFactory);
+
 app.Run();

@@ -1,10 +1,23 @@
+import { ProfileSummaryCard } from "@/features/investor/components/profile-summary-card";
+import { EditProfileForm } from "@/features/investor/components/edit-profile-form";
+import { PageHeader } from "@/components/layout/page-header";
+
 export default function ProfilePage() {
   return (
-    <section className="space-y-2">
-      <h2 className="text-2xl font-semibold">Profile</h2>
-      <p className="text-sm text-slate-600">
-        Placeholder route for InvestorProfile module integration.
-      </p>
-    </section>
+    <div className="space-y-6">
+      <PageHeader
+        title="My Profile"
+        description="View your personal information and update your contact details."
+      />
+
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <div className="space-y-6">
+          <ProfileSummaryCard />
+        </div>
+        <div className="space-y-6">
+          <EditProfileForm />
+        </div>
+      </div>
+    </div>
   );
 }
