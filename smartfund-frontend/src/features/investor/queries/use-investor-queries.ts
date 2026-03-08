@@ -2,13 +2,29 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import {
   getInvestorProfile,
+  createInvestorProfile,
   updateInvestorProfile,
   getBankAccounts,
   addBankAccount,
   setBankAccountDefault,
   deleteBankAccount,
+  CreateInvestorDto,
 } from "@/lib/api/investor";
 import { CreateBankAccountDto, UpdateInvestorDto } from "@/lib/api/investor-types";
+
+export function useCreateInvestorProfile() {
+  const { data: session } = useSession();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: CreateInvestorDto) =>
+      createInvestorProfile(data, session?.accessToken as string),
+    onSuccess: (data) => {
+      queryClient.setQueryData(["investorProfile", data.userId], data);
+      queryClient.invalidateQueries({ queryKey: ["investorProfile"] });
+    },
+  });
+}
 
 export function useInvestorProfile(userId?: string) {
   const { data: session } = useSession();

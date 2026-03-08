@@ -14,7 +14,7 @@ export async function getInvestors(
   if (params.maxResultCount !== undefined) query.append("MaxResultCount", params.maxResultCount.toString());
   if (params.sorting) query.append("Sorting", params.sorting);
 
-  return apiRequest<PagedResultDto<InvestorDto>>(`/api/investors?${query.toString()}`, {
+  return apiRequest<PagedResultDto<InvestorDto>>(`/api/investors/v1/profiles?${query.toString()}`, {
     accessToken,
   });
 }
@@ -23,7 +23,7 @@ export async function getInvestorById(
   id: string,
   accessToken: string,
 ): Promise<InvestorDto> {
-  return apiRequest<InvestorDto>(`/api/investors/${id}`, {
+  return apiRequest<InvestorDto>(`/api/investors/v1/profiles/${id}`, {
     accessToken,
   });
 }
@@ -33,7 +33,7 @@ export async function setInvestorStatus(
   action: "activate" | "suspend" | "deactivate",
   accessToken: string,
 ): Promise<void> {
-  return apiRequest<void>(`/api/investors/${id}/${action}`, {
+  return apiRequest<void>(`/api/investors/v1/profiles/${id}/${action}`, {
     method: "PATCH",
     accessToken,
   });

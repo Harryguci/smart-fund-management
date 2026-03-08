@@ -4,6 +4,8 @@ import { ApiError, mapApiError } from "@/lib/api/errors";
 import { useInvestorProfile } from "@/features/investor/queries/use-investor-queries";
 import { useSession } from "next-auth/react";
 
+import { CreateProfileForm } from "@/features/investor/components/create-profile-form";
+
 export function ProfileSummaryCard() {
   const { data: session } = useSession();
   const userId = session?.user?.id;
@@ -28,7 +30,7 @@ export function ProfileSummaryCard() {
   }
 
   if (!data) {
-    return <p className="text-sm text-slate-600">No profile data available.</p>;
+    return <CreateProfileForm />;
   }
 
   return (

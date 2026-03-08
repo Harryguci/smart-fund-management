@@ -105,6 +105,11 @@ public class InvestorProfileServiceWebModule : AbpModule
             options.KnownProxies.Clear();
         });
 
+        Configure<Volo.Abp.AspNetCore.ExceptionHandling.AbpExceptionHttpStatusCodeOptions>(options =>
+        {
+            options.Map("InvestorProfileService:InvestorNotFound", System.Net.HttpStatusCode.NotFound);
+        });
+
         ConfigureBundles();
         ConfigureUrls(configuration);
         ConfigureHealthChecks(context);
