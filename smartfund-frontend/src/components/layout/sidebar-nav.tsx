@@ -90,6 +90,7 @@ const ADMIN_NAV: NavGroup[] = [
       { href: "/admin/risk", label: "Risk Limits", icon: ShieldCheck, requiredPermission: "SmartFund.Compliance.Risk" },
       { href: "/admin/audit", label: "Audit Trails", icon: History, requiredPermission: "SmartFund.Compliance.Audit" },
       { href: "/admin/risk/alerts", label: "Risk Alerts", icon: ShieldAlert, requiredPermission: "SmartFund.Compliance.Alerts" },
+      { href: "/admin/iam/roles", label: "Roles & Permissions", icon: ShieldCheck, requiredPermission: "SmartFund.Compliance.Risk" },
     ],
   },
 ];

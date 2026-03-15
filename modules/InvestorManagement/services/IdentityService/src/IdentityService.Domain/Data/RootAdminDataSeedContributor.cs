@@ -1,0 +1,132 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Volo.Abp.Data;
+using Volo.Abp.DependencyInjection;
+using Volo.Abp.Identity;
+using IdentityService.Permissions;
+using Volo.Abp.PermissionManagement;
+using Volo.Abp.Authorization.Permissions;
+
+namespace IdentityService.Data;
+
+public class RootAdminDataSeedContributor : IDataSeedContributor, ITransientDependency
+{
+    private readonly IdentityRoleManager _roleManager;
+    private readonly IdentityUserManager _userManager;
+    private readonly IPermissionDataSeeder _permissionDataSeeder;
+
+    public RootAdminDataSeedContributor(
+        IdentityRoleManager roleManager,
+        IdentityUserManager userManager,
+        IPermissionDataSeeder permissionDataSeeder)
+    {
+        _roleManager = roleManager;
+        _userManager = userManager;
+        _permissionDataSeeder = permissionDataSeeder;
+    }
+
+    public async Task SeedAsync(DataSeedContext context)
+    {
+        var adminUser = await _userManager.FindByNameAsync("admin")
+                        ?? await _userManager.FindByEmailAsync("admin@abp.io");
+
+        if (adminUser == null)
+        {
+            return;
+        }
+
+        var adminRole = await EnsureAdminRoleAsync();
+
+        var roles = await _userManager.GetRolesAsync(adminUser);
+        if (!roles.Contains(adminRole.Name))
+        {
+            await _userManager.AddToRoleAsync(adminUser, adminRole.Name);
+        }
+
+        var allSmartFundPermissions = new[]
+        {
+            IdentityServicePermissions.Investors.Default,
+            IdentityServicePermissions.Investors.View,
+            IdentityServicePermissions.Investors.Ekyc,
+            IdentityServicePermissions.Investors.Accounts,
+
+            IdentityServicePermissions.Portfolio.Default,
+            IdentityServicePermissions.Portfolio.Funds,
+            IdentityServicePermissions.Portfolio.Orders,
+            IdentityServicePermissions.Portfolio.Market,
+
+            IdentityServicePermissions.Accounting.Default,
+            IdentityServicePermissions.Accounting.Nav,
+            IdentityServicePermissions.Accounting.Flows,
+
+            IdentityServicePermissions.AI.Default,
+            IdentityServicePermissions.AI.Rag,
+            IdentityServicePermissions.AI.Sentiment,
+            IdentityServicePermissions.AI.Forecast,
+
+            IdentityServicePermissions.Compliance.Default,
+            IdentityServicePermissions.Compliance.Risk,
+            IdentityServicePermissions.Compliance.Audit,
+            IdentityServicePermissions.Compliance.Alerts
+        };
+
+        var identityManagementPermissions = new[]
+        {
+            "AbpIdentity.Roles",
+            "AbpIdentity.Roles.Create",
+            "AbpIdentity.Roles.Update",
+            "AbpIdentity.Roles.Delete",
+            "AbpIdentity.Roles.ManagePermissions",
+
+            "AbpIdentity.Users",
+            "AbpIdentity.Users.Create",
+            "AbpIdentity.Users.Update",
+            "AbpIdentity.Users.Delete",
+            "AbpIdentity.Users.ManageClaims",
+            "AbpIdentity.Users.ManageRoles",
+            "AbpIdentity.Users.ManagePermissions"
+        };
+
+        var permissionManagementPermissions = new[]
+        {
+            "AbpPermissionManagement.Permissions",
+            "AbpPermissionManagement.Permissions.Manage"
+        };
+
+        var allPermissions = new string[allSmartFundPermissions.Length + identityManagementPermissions.Length + permissionManagementPermissions.Length];
+        allSmartFundPermissions.CopyTo(allPermissions, 0);
+        identityManagementPermissions.CopyTo(allPermissions, allSmartFundPermissions.Length);
+        permissionManagementPermissions.CopyTo(allPermissions, allSmartFundPermissions.Length + identityManagementPermissions.Length);
+
+        await _permissionDataSeeder.SeedAsync(
+            RolePermissionValueProvider.ProviderName,
+            adminRole.Name,
+            allPermissions
+        );
+    }
+
+    private async Task<IdentityRole> EnsureAdminRoleAsync()
+    {
+        var existing = await _roleManager.FindByNameAsync("admin");
+        if (existing != null)
+        {
+            return existing;
+        }
+
+        var role = new IdentityRole(Guid.NewGuid(), "admin")
+        {
+            IsPublic = false,
+            IsStatic = true
+        };
+
+        var result = await _roleManager.CreateAsync(role);
+        if (!result.Succeeded)
+        {
+            throw new Exception($"Failed to create admin role: {string.Join(", ", result.Errors.Select(e => e.Description))}");
+        }
+
+        return role;
+    }
+}
+

@@ -66,7 +66,7 @@ public class IdentityServiceHttpApiHostModule : AbpModule
         {
             builder.AddValidation(options =>
             {
-                options.AddAudiences("IdentityService");
+                options.AddAudiences("SmartFundManagementSystemApplication");
                 options.UseLocalServer();
                 options.UseAspNetCore();
             });

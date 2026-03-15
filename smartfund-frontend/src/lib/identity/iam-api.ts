@@ -1,0 +1,99 @@
+import { apiRequest } from "@/lib/api/http";
+
+export type RoleDto = {
+  id: string;
+  name: string;
+  isDefault?: boolean;
+  isPublic?: boolean;
+};
+
+export type PermissionGrantInfo = {
+  name: string;
+  displayName?: string;
+  parentName?: string;
+  isGranted: boolean;
+};
+
+export type PermissionGroupResult = {
+  name: string;
+  displayName?: string;
+  permissions: PermissionGrantInfo[];
+};
+
+export type GetRolesResponse = {
+  items: RoleDto[];
+  totalCount: number;
+};
+
+export async function getRoles(accessToken?: string): Promise<GetRolesResponse> {
+  return apiRequest<GetRolesResponse>("/api/identity/roles", {
+    accessToken,
+  });
+}
+
+export async function getRole(roleId: string, accessToken?: string): Promise<RoleDto> {
+  return apiRequest<RoleDto>(`/api/identity/roles/${roleId}`, {
+    accessToken,
+  });
+}
+
+export type PermissionGroupResponse = {
+  groups: PermissionGroupResult[];
+};
+
+export async function getRolePermissions(roleId: string, accessToken?: string): Promise<PermissionGroupResponse> {
+  const providerKey = encodeURIComponent(roleId);
+  return apiRequest<PermissionGroupResponse>(`/api/permission-management/permissions?providerName=R&providerKey=${providerKey}`, {
+    accessToken,
+  });
+}
+
+export type UpdateRolePermissionsRequest = {
+  permissions: { name: string; isGranted: boolean }[];
+};
+
+export async function updateRolePermissions(roleId: string, body: UpdateRolePermissionsRequest, accessToken?: string): Promise<void> {
+  const providerKey = encodeURIComponent(roleId);
+  await apiRequest<unknown>(`/api/permission-management/permissions?providerName=R&providerKey=${providerKey}`, {
+    accessToken,
+    method: "PUT",
+    body: JSON.stringify(body),
+  });
+}
+
+export type UserSummaryDto = {
+  id: string;
+  userName: string;
+  email: string;
+};
+
+export type GetUsersResponse = {
+  items: UserSummaryDto[];
+  totalCount: number;
+};
+
+export async function searchUsers(filter: string, accessToken?: string): Promise<GetUsersResponse> {
+  const params = new URLSearchParams();
+  if (filter) params.set("filter", filter);
+  params.set("maxResultCount", "20");
+
+  return apiRequest<GetUsersResponse>(`/api/identity/users?${params.toString()}`, {
+    accessToken,
+  });
+}
+
+export async function getUserRoles(userId: string, accessToken?: string): Promise<string[]> {
+  const response = await apiRequest<{ items: { name: string }[] }>(`/api/identity/users/${userId}/roles`, {
+    accessToken,
+  });
+  return response.items.map((r) => r.name);
+}
+
+export async function updateUserRoles(userId: string, roles: string[], accessToken?: string): Promise<void> {
+  await apiRequest<unknown>(`/api/identity/users/${userId}/roles`, {
+    accessToken,
+    method: "PUT",
+    body: JSON.stringify({ roleNames: roles }),
+  });
+}
+

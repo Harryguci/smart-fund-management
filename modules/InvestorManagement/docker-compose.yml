@@ -177,6 +177,35 @@ services:
     profiles:
       - observability
 
+  # IdentityService - Authentication & Authorization
+  identity-service:
+    build:
+      context: ./services/IdentityService
+      dockerfile: Dockerfile
+    image: sfms/identity-service:dev
+    container_name: sfms-identity-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=sfms_identity;User ID=sfms;Password=changeme_postgres;
+      RabbitMQ__Connections__Default__HostName: sfms-rabbitmq
+      RabbitMQ__Connections__Default__Port: "5672"
+      RabbitMQ__Connections__Default__UserName: sfms
+      RabbitMQ__Connections__Default__Password: changeme_rabbit
+      RabbitMQ__Connections__Default__VirtualHost: sfms
+      RabbitMQ__EventBus__ClientName: IdentityService
+      RabbitMQ__EventBus__ExchangeName: SFMS.InvestorManagement
+      App__SelfUrl: https://localhost:44301
+      AuthServer__Authority: https://localhost:44301
+      AuthServer__RequireHttpsMetadata: "false"
+    ports:
+      - "44301:8080"
+    depends_on:
+      - postgres
+      - redis
+      - rabbitmq
+    networks:
+      - sfms-network
+
 volumes:
   postgres_data:
     driver: local

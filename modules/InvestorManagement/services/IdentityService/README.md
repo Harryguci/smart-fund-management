@@ -16,6 +16,36 @@ The IdentityService provides authentication, authorization, and identity managem
 - RabbitMQ 3.12 (via Docker)
 - Redis 7 (optional, via Docker)
 
+### Option 1: Run with Docker (recommended for local cluster)
+
+From the `modules/InvestorManagement` directory:
+
+```bash
+# Start infra + IdentityService
+docker-compose up -d postgres rabbitmq redis identity-service
+```
+
+Then start the API Gateway (from `modules/InvestorManagement/gateway/ApiGateway`):
+
+```bash
+dotnet run --environment Development
+```
+
+When running this way:
+- Gateway calls IdentityService at `http://identity-service:8080` on the Docker network.
+- IdentityService is exposed on your host at `https://localhost:44301` (mapped by Docker).
+
+Build/publish image manually if needed:
+
+```bash
+cd modules/InvestorManagement/services/IdentityService
+docker build -t sfms/identity-service:dev .
+```
+
+You can then access:
+- **Swagger UI** via the gateway: `https://localhost:5000/swagger`
+- **Identity endpoints** via gateway: `https://localhost:5000/api/identity/...`
+
 ### Start Infrastructure
 ```bash
 cd e:\final_project\SmartFund\modules\InvestorManagement
