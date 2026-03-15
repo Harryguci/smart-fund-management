@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle, XCircle, AlertTriangle, User, MapPin, Landmark, Calendar, Mail, Phone, Hash, ShieldCheck, Clock } from "lucide-react";
 import Link from "next/link";
 import { BankAccountDto } from "@/lib/api/investor-types";
+import { Modal } from "antd";
 
 // Helper to map numeric status to string labels
 const getStatusLabel = (status: any) => {
@@ -25,15 +26,27 @@ export default function AdminInvestorDetailPage() {
   const router = useRouter();
 
   const { data: investor, isLoading, error } = useAdminInvestorDetail(id);
-  const { data: bankAccounts, isLoading: bankLoading } = useAdminInvestorBankAccounts(id);
+   const { data: bankAccounts, isLoading: bankLoading } = useAdminInvestorBankAccounts(id);
   const statusMutation = useAdminInvestorStatusMutation();
+  const [modal, contextHolder] = Modal.useModal();
 
   const handleStatusChange = (status: "activate" | "suspend" | "deactivate") => {
     if (!investor) return;
     const actionText = status === "activate" ? "Activate" : status === "suspend" ? "Suspend" : "Deactivate";
-    if (confirm(`Are you sure you want to ${actionText} this user?`)) {
-      statusMutation.mutate({ id: investor.id, action: status });
-    }
+    
+    modal.confirm({
+      title: `${actionText} Investor`,
+      content: `Are you sure you want to ${actionText.toLowerCase()} this user?`,
+      centered: true,
+      okText: actionText,
+      okButtonProps: { 
+        danger: status === "deactivate",
+        className: status === "activate" ? "bg-emerald-500" : status === "suspend" ? "bg-amber-500" : "bg-rose-500"
+      },
+      onOk: () => {
+        statusMutation.mutate({ id: investor.id, action: status });
+      },
+    });
   };
 
   if (isLoading) {
@@ -75,6 +88,7 @@ export default function AdminInvestorDetailPage() {
 
   return (
     <div className="space-y-6">
+      {contextHolder}
       <Link href={"/admin/investors" as any} className="inline-flex items-center text-xs font-bold text-[var(--mg-text-muted)] uppercase tracking-widest hover:text-white transition-colors group">
         <ArrowLeft className="mr-2 h-3.5 w-3.5 group-hover:-translate-x-1 transition-transform" />
         Back to Investors

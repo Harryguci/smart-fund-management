@@ -10,6 +10,7 @@ import { useState } from "react";
 import { BankAccountDto } from "@/lib/api/investor-types";
 import { Plus, Check, Trash2, Building2 } from "lucide-react";
 import { AddBankAccountModal } from "@/features/investor/components/add-bank-account-modal";
+import { Modal } from "antd";
 
 export function BankAccountsTable() {
   const { data: session } = useSession();
@@ -18,6 +19,7 @@ export function BankAccountsTable() {
   const { data: bankAccounts, isLoading } = useInvestorBankAccounts(userId);
   const setDefaultMutation = useSetBankAccountDefault();
   const deleteMutation = useDeleteBankAccount();
+  const [modal, contextHolder] = Modal.useModal();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -32,13 +34,21 @@ export function BankAccountsTable() {
 
   const handleDelete = (bankAccountId: string) => {
     if (!userId) return;
-    if (confirm("Are you sure you want to delete this bank account?")) {
-      deleteMutation.mutate({ investorId: userId, bankAccountId });
-    }
+    modal.confirm({
+      title: "Delete Bank Account",
+      content: "Are you sure you want to delete this bank account?",
+      centered: true,
+      okText: "Delete",
+      okButtonProps: { danger: true },
+      onOk: () => {
+        deleteMutation.mutate({ investorId: userId, bankAccountId });
+      },
+    });
   };
 
   return (
     <div className="space-y-4">
+      {contextHolder}
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-semibold text-slate-800">Linked Accounts</h3>
         <button

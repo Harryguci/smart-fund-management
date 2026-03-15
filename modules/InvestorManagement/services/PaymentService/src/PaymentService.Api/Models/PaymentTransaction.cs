@@ -1,0 +1,22 @@
+using System;
+using PaymentService.Api.Models.Enums;
+
+namespace PaymentService.Api.Models;
+
+public class PaymentTransaction
+{
+    public Guid TransactionId { get; set; }
+    public Guid InvestorId { get; set; }
+    public Guid? BankAccountId { get; set; }
+    public TransactionType Type { get; set; }
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "VND";
+    public PaymentStatus Status { get; set; }
+    public PaymentMethod Method { get; set; }
+    public PaymentProviderType Provider { get; set; }
+    public string? IdempotencyKey { get; set; }
+    public DateTime InitiatedAt { get; set; }
+    public DateTime? CompletedAt { get; set; }
+    public int RetryCount { get; set; }
+    public string? ExternalTransactionId { get; set; }
+}

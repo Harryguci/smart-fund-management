@@ -1,0 +1,40 @@
+using System.Threading.Tasks;
+using PaymentService.Api.Models;
+
+namespace PaymentService.Api.Interfaces;
+
+public class PaymentInitializationRequest
+{
+    public PaymentTransaction Transaction { get; set; } = null!;
+    // Add additional properties as needed, like ReturnUrl, CancelUrl
+    public string? ReturnUrl { get; set; }
+    public string? CancelUrl { get; set; }
+}
+
+public class PaymentInitializationResponse
+{
+    public bool IsSuccess { get; set; }
+    public string? ErrorMessage { get; set; }
+    public string? CheckoutUrl { get; set; }
+    public string? ExternalReferenceId { get; set; }
+    // Information for bank transfer
+    public object? ProviderData { get; set; }
+}
+
+public class PaymentVerificationResponse
+{
+    public bool IsSuccess { get; set; }
+    public string? ExternalReferenceId { get; set; }
+    public Models.Enums.PaymentStatus Status { get; set; }
+}
+
+public interface IPaymentGateway
+{
+    Models.Enums.PaymentProviderType ProviderType { get; }
+    
+    Task<PaymentInitializationResponse> CreatePaymentAsync(PaymentInitializationRequest request);
+    
+    Task<PaymentVerificationResponse> VerifyPaymentAsync(string transactionId);
+    
+    Task ProcessWebhookAsync(string payload, string signature);
+}
