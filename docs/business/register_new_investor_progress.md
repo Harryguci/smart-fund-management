@@ -1,0 +1,10 @@
+Thủ tục nghiệp vụ đăng ký nhà đầu tư mới do Chuyên viên (Specialist) thực hiện trên Hệ thống Quản lý Quỹ Thông minh (SFMS) và quy trình vận hành quỹ bao gồm các bước cốt lõi sau:  
+**1\. Tiếp nhận yêu cầu và Khởi tạo hồ sơ:**Chuyên viên tiến hành các nghiệp vụ thực hiện mở tài khoản giao dịch chứng chỉ quỹ cho nhà đầu tư mới 1\. Quá trình đăng ký ban đầu này được thao tác, hỗ trợ và lưu trữ trực tiếp thông qua module **Quản lý Nhà đầu tư** của phần mềm SFMS 2\.  
+**2\. Định danh khách hàng điện tử (eKYC):**Đây là bước xác thực bắt buộc để đảm bảo tính pháp lý và bảo mật thông tin. Chuyên viên vận hành sẽ sử dụng quy trình **eKYC** tích hợp sẵn trong hệ thống SFMS để xác minh danh tính nhà đầu tư bằng các phương thức điện tử, giúp quá trình nhận biết khách hàng diễn ra tự động và chính xác 2\.  
+**3\. Phân loại nhà đầu tư theo quy định pháp lý:**Dựa trên hồ sơ đã xác minh, chuyên viên cần phân loại đối tượng nhà đầu tư để cấp quyền tham gia các loại quỹ đầu tư phù hợp với Luật Chứng khoán:
+
+- **Nhà đầu tư phổ thông:** Được quyền chào bán và đăng ký tham gia vào các **Quỹ đại chúng** (loại hình quỹ phát hành chứng chỉ quỹ rộng rãi và có từ 100 nhà đầu tư trở lên) 3\.
+- **Nhà đầu tư chuyên nghiệp:** Được quyền tham gia góp vốn vào **Quỹ thành viên** (loại quỹ mang tính chất nội bộ, chỉ dành cho đối tượng chuyên nghiệp và giới hạn số lượng từ 2 đến 99 nhà đầu tư) 3, 4\.
+
+**4\. Phê duyệt và Thiết lập tài khoản giao dịch:**Sau khi hồ sơ eKYC hợp lệ và nhà đầu tư được phân loại thành công, chuyên viên chính thức hoàn tất nghiệp vụ mở tài khoản trên hệ thống 1\. Phân hệ quản lý tài khoản của SFMS sẽ ghi nhận, duy trì thông tin và trạng thái hoạt động của nhà đầu tư này 2\.  
+**5\. Kích hoạt và Giám sát số dư:**Khi tài khoản được kích hoạt để sẵn sàng giao dịch, chuyên viên sẽ tiếp tục nhiệm vụ theo dõi, kiểm tra và đối chiếu các giao dịch chứng chỉ quỹ phát sinh của nhà đầu tư theo đúng quy trình 1\. Đồng thời, hệ thống SFMS sẽ bắt đầu nhiệm vụ giám sát và theo dõi liên tục số dư chứng chỉ quỹ mà nhà đầu tư đang nắm giữ 2\.
