@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 /* ── Midnight Glass Design Tokens ─────────────────────────────────────────── */
+/* Default to dark; switch with :root[data-theme="light"] */
 :root {
   --mg-bg:            #0B0E14;
   --mg-bg-subtle:     #0D1117;
@@ -31,6 +32,30 @@
   --foreground: var(--mg-text-primary);
 }
 
+:root[data-theme="light"] {
+  --mg-bg:            #F6F8FC;
+  --mg-bg-subtle:     #FFFFFF;
+  --mg-surface:       rgba(255, 255, 255, 0.78);
+  --mg-surface-hover: rgba(255, 255, 255, 0.92);
+  --mg-border:        rgba(15, 23, 42, 0.10);
+  --mg-border-strong: rgba(15, 23, 42, 0.16);
+
+  --mg-accent-start:  #2563EB;
+  --mg-accent-end:    #1D4ED8;
+  --mg-accent-glow:   rgba(37, 99, 235, 0.22);
+
+  --mg-success:       #16A34A;
+  --mg-danger:        #DC2626;
+  --mg-warning:       #D97706;
+
+  --mg-text-primary:  #0F172A;
+  --mg-text-secondary:#334155;
+  --mg-text-muted:    #64748B;
+
+  --background: var(--mg-bg);
+  --foreground: var(--mg-text-primary);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -47,8 +72,8 @@ html {
 }
 
 body {
-  background: var(--mg-bg);
-  color: var(--mg-text-primary);
+  background: var(--background);
+  color: var(--foreground);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   font-size: 14px;
   line-height: 1.6;
@@ -81,7 +106,7 @@ body {
 
 .mg-card:hover {
   border-color: var(--mg-border-strong);
-  box-shadow: 0 0 24px rgba(0,0,0,0.3);
+  box-shadow: 0 0 24px rgba(0,0,0,0.18);
 }
 
 /* Primary gradient button */
@@ -333,6 +358,31 @@ body {
   background: rgba(255, 255, 255, 0.04) !important;
 }
 
+:root[data-theme="light"] .sf-antd-table .ant-table-tbody > tr.ant-table-row:hover > td {
+  background: rgba(15, 23, 42, 0.03) !important;
+}
+
 .sf-antd-table .ant-table-cell::before {
   background-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+:root[data-theme="light"] .sf-antd-table .ant-table-cell::before {
+  background-color: rgba(15, 23, 42, 0.06) !important;
+}
+
+/* Collapse (scoped) */
+.sf-antd-collapse .ant-collapse-item {
+  border-bottom: 1px solid var(--mg-border) !important;
+}
+
+.sf-antd-collapse .ant-collapse-header {
+  padding: 14px 14px !important;
+}
+
+.sf-antd-collapse .ant-collapse-content {
+  background: transparent !important;
+}
+
+.sf-antd-collapse .ant-collapse-content-box {
+  padding: 0 14px 14px !important;
 }

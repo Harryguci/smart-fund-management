@@ -24,6 +24,20 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${inter.variable} antialiased`}>
+        <script
+          // Initialize theme before hydration to avoid flicker.
+          dangerouslySetInnerHTML={{
+            __html: `
+(() => {
+  try {
+    const stored = localStorage.getItem('sf-theme');
+    const systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const theme = stored === 'light' || stored === 'dark' ? stored : (systemDark ? 'dark' : 'light');
+    document.documentElement.dataset.theme = theme;
+  } catch {}
+})();`,
+          }}
+        />
         <AntdRegistry>
           <Providers>{children}</Providers>
         </AntdRegistry>

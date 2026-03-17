@@ -1,11 +1,32 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import type { Route } from "next";
 import { useSession } from "next-auth/react";
 import type { Session } from "next-auth";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  Breadcrumb,
+  Button,
+  Card,
+  Checkbox,
+  Collapse,
+  Divider,
+  Flex,
+  Input,
+  Skeleton,
+  Space,
+  Switch,
+  Table,
+  Tabs,
+  Tag,
+  Typography,
+  message,
+} from "antd";
+import type { TabsProps } from "antd";
+import type { ColumnsType } from "antd/es/table";
+import { CopyOutlined } from "@ant-design/icons";
 import {
   getRole,
   getRolePermissions,
@@ -17,6 +38,12 @@ import {
 import { usePermissions } from "@/lib/auth/permissions";
 
 type TabKey = "overview" | "permissions" | "members";
+
+type PermissionDraftMeta = {
+  grantedCount: number;
+  totalCount: number;
+  changedCount: number;
+};
 
 export default function RoleDetailPage() {
   const params = useParams();
@@ -34,6 +61,10 @@ export default function RoleDetailPage() {
   const [membersPageIndex, setMembersPageIndex] = useState(0);
   const membersPageSize = 10;
 
+  const [permissionSearch, setPermissionSearch] = useState("");
+  const [showGrantedOnly, setShowGrantedOnly] = useState(false);
+  const [showChangedOnly, setShowChangedOnly] = useState(false);
+
   const permissionsQueryKey = ["iam-role-permissions", roleId, accessToken] as const;
 
   const { data: role, isLoading: isLoadingRole, isError: isRoleError } = useQuery({
@@ -41,6 +72,14 @@ export default function RoleDetailPage() {
     queryFn: () => getRole(roleId, accessToken),
     enabled: !!accessToken && !!roleId,
   });
+
+  const [serverPermissionGroups, setServerPermissionGroups] = useState<PermissionGroupResult[] | null>(
+    null,
+  );
+  const [draftPermissionGroups, setDraftPermissionGroups] = useState<PermissionGroupResult[] | null>(
+    null,
+  );
+  const lastServerSignatureRef = useRef<string>("");
 
   const {
     data: permissionGroups,
@@ -54,6 +93,77 @@ export default function RoleDetailPage() {
     },
     enabled: !!accessToken && !!roleId,
   });
+
+  const serverSignature = useMemo(() => {
+    if (!permissionGroups) return "";
+    const parts: string[] = [];
+    for (const g of permissionGroups) {
+      parts.push(g.name);
+      for (const p of g.permissions) parts.push(`${p.name}:${p.isGranted ? 1 : 0}`);
+    }
+    return parts.join("|");
+  }, [permissionGroups]);
+
+  const isDirty = useMemo(() => {
+    if (!serverPermissionGroups || !draftPermissionGroups) return false;
+    const serverMap = new Map<string, boolean>();
+    for (const g of serverPermissionGroups) {
+      for (const p of g.permissions) serverMap.set(`${g.name}::${p.name}`, !!p.isGranted);
+    }
+    for (const g of draftPermissionGroups) {
+      for (const p of g.permissions) {
+        const key = `${g.name}::${p.name}`;
+        if ((serverMap.get(key) ?? false) !== !!p.isGranted) return true;
+      }
+    }
+    return false;
+  }, [serverPermissionGroups, draftPermissionGroups]);
+
+  const changedKeys = useMemo(() => {
+    if (!serverPermissionGroups || !draftPermissionGroups) return new Set<string>();
+    const serverMap = new Map<string, boolean>();
+    for (const g of serverPermissionGroups) {
+      for (const p of g.permissions) serverMap.set(`${g.name}::${p.name}`, !!p.isGranted);
+    }
+    const changed = new Set<string>();
+    for (const g of draftPermissionGroups) {
+      for (const p of g.permissions) {
+        const key = `${g.name}::${p.name}`;
+        if ((serverMap.get(key) ?? false) !== !!p.isGranted) changed.add(key);
+      }
+    }
+    return changed;
+  }, [serverPermissionGroups, draftPermissionGroups]);
+
+  const getGroupMeta = (groupName: string): PermissionDraftMeta => {
+    const draftGroup = draftPermissionGroups?.find((g) => g.name === groupName);
+    const serverGroup = serverPermissionGroups?.find((g) => g.name === groupName);
+    const totalCount = draftGroup?.permissions.length ?? 0;
+    const grantedCount = draftGroup?.permissions.filter((p) => p.isGranted).length ?? 0;
+    let changedCount = 0;
+    if (draftGroup && serverGroup) {
+      const serverPermMap = new Map(serverGroup.permissions.map((p) => [p.name, !!p.isGranted]));
+      for (const p of draftGroup.permissions) {
+        if ((serverPermMap.get(p.name) ?? false) !== !!p.isGranted) changedCount += 1;
+      }
+    }
+    return { grantedCount, totalCount, changedCount };
+  };
+
+  useEffect(() => {
+    if (!permissionGroups) return;
+    setServerPermissionGroups(permissionGroups);
+
+    const serverChanged = serverSignature && serverSignature !== lastServerSignatureRef.current;
+    const safeToResetDraft = !draftPermissionGroups || !isDirty;
+    if (!draftPermissionGroups) {
+      setDraftPermissionGroups(permissionGroups);
+    } else if (serverChanged && safeToResetDraft) {
+      setDraftPermissionGroups(permissionGroups);
+    }
+    lastServerSignatureRef.current = serverSignature;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [permissionGroups, serverSignature]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -126,6 +236,125 @@ export default function RoleDetailPage() {
   const canPrevMembers = membersPageIndex > 0;
   const canNextMembers = membersPageIndex + 1 < membersTotalPages;
 
+  const memberColumns: ColumnsType<RoleMemberDto> = useMemo(
+    () => [
+      {
+        title: "User",
+        dataIndex: "userName",
+        key: "user",
+        render: (_value, record) => (
+          <div className="min-w-0">
+            <div className="font-medium">{record.userName ?? "-"}</div>
+            <div className="text-xs text-muted-foreground">
+              {[record.name, record.surname].filter(Boolean).join(" ") || "-"}
+            </div>
+          </div>
+        ),
+      },
+      {
+        title: "Email",
+        dataIndex: "email",
+        key: "email",
+        render: (value) => <span className="mg-data">{value ?? "-"}</span>,
+      },
+      {
+        title: "Status",
+        dataIndex: "isActive",
+        key: "status",
+        width: 120,
+        render: (value: boolean) => (
+          <Tag color={value ? "green" : "default"}>{value ? "Active" : "Inactive"}</Tag>
+        ),
+      },
+    ],
+    [],
+  );
+
+  const handleTogglePermission = (groupName: string, permName: string) => {
+    if (!draftPermissionGroups) return;
+    setDraftPermissionGroups((prev) => {
+      if (!prev) return prev;
+      return prev.map((g) => {
+        if (g.name !== groupName) return g;
+        return {
+          ...g,
+          permissions: g.permissions.map((p) =>
+            p.name === permName ? { ...p, isGranted: !p.isGranted } : p,
+          ),
+        };
+      });
+    });
+  };
+
+  const handleGrantAllInGroup = (groupName: string, isGranted: boolean) => {
+    if (!draftPermissionGroups) return;
+    setDraftPermissionGroups((prev) => {
+      if (!prev) return prev;
+      return prev.map((g) => {
+        if (g.name !== groupName) return g;
+        return {
+          ...g,
+          permissions: g.permissions.map((p) => ({ ...p, isGranted })),
+        };
+      });
+    });
+  };
+
+  const handleCancelChanges = () => {
+    if (!serverPermissionGroups) return;
+    setDraftPermissionGroups(serverPermissionGroups);
+    message.info("Changes discarded.");
+  };
+
+  const handleSaveChanges = async () => {
+    if (!draftPermissionGroups) return;
+    if (!isDirty) return;
+    try {
+      await permissionsMutation.mutateAsync(draftPermissionGroups);
+      message.success("Permissions updated.");
+    } catch {
+      message.error("Failed to update permissions. Please try again.");
+    }
+  };
+
+  const handleCopyRoleId = async () => {
+    try {
+      await navigator.clipboard.writeText(roleId);
+      message.success("Role ID copied.");
+    } catch {
+      message.error("Could not copy Role ID.");
+    }
+  };
+
+  const permissionSearchText = permissionSearch.trim().toLowerCase();
+  const filteredDraftGroups = useMemo(() => {
+    const groups = draftPermissionGroups ?? [];
+    return groups
+      .map((g) => {
+        const perms = g.permissions.filter((p) => {
+          const label = (p.displayName ?? p.name).toLowerCase();
+          const matchSearch = !permissionSearchText || label.includes(permissionSearchText);
+          const matchGranted = !showGrantedOnly || p.isGranted;
+          const key = `${g.name}::${p.name}`;
+          const matchChanged = !showChangedOnly || changedKeys.has(key);
+          return matchSearch && matchGranted && matchChanged;
+        });
+        return { ...g, permissions: perms };
+      })
+      .filter((g) => g.permissions.length > 0);
+  }, [
+    changedKeys,
+    draftPermissionGroups,
+    permissionSearchText,
+    showChangedOnly,
+    showGrantedOnly,
+  ]);
+
+  const tabsItems: TabsProps["items"] = [
+    { key: "permissions", label: "Permissions" },
+    { key: "members", label: "Members" },
+  ];
+
   if (!hasPermission("SmartFund.Compliance.Risk")) {
     return (
       <div className="p-6 text-sm text-red-500">
@@ -153,214 +382,333 @@ export default function RoleDetailPage() {
     );
   }
 
-  const handleTogglePermission = (groupName: string, permName: string) => {
-    if (!permissionGroups) return;
-    const updated: PermissionGroupResult[] = permissionGroups.map((g) => {
-      if (g.name !== groupName) return g;
-      return {
-        ...g,
-        permissions: g.permissions.map((p) =>
-          p.name === permName ? { ...p, isGranted: !p.isGranted } : p,
-        ),
-      };
-    });
-    permissionsMutation.mutate(updated);
-  };
-
-  const handleGrantAllInGroup = (groupName: string, isGranted: boolean) => {
-    if (!permissionGroups) return;
-    const updated: PermissionGroupResult[] = permissionGroups.map((g) => {
-      if (g.name !== groupName) return g;
-      return {
-        ...g,
-        permissions: g.permissions.map((p) => ({ ...p, isGranted })),
-      };
-    });
-    permissionsMutation.mutate(updated);
-  };
-
   return (
-    <div className="p-6 space-y-4">
-      <button
-        type="button"
-        className="text-xs text-muted-foreground hover:underline"
-        onClick={() => router.push("/admin/iam/roles" as Route)}
-      >
-        ← Back to roles
-      </button>
+    <div className="space-y-4">
+      <div className="sticky top-0 z-20 border-b border-white/10 bg-background/70 backdrop-blur supports-[backdrop-filter]:bg-background/50">
+        <div className="px-6 py-4">
+          <Flex align="center" justify="space-between" gap={16} wrap>
+            <Space direction="vertical" size={4}>
+              <Breadcrumb
+                items={[
+                  {
+                    title: (
+                      <button
+                        type="button"
+                        className="text-xs text-muted-foreground hover:underline"
+                        onClick={() => router.push("/admin/iam/roles" as Route)}
+                      >
+                        Roles
+                      </button>
+                    ),
+                  },
+                  { title: "Role details" },
+                ]}
+              />
+              <div className="flex flex-wrap items-center gap-3">
+                <Typography.Title level={4} style={{ margin: 0 }}>
+                  {role.name}
+                </Typography.Title>
+                {isDirty && <Tag color="gold">Unsaved changes</Tag>}
+                <Space size={6}>
+                  <Tag className="mg-data" color="blue">
+                    {role.id}
+                  </Tag>
+                  <Button
+                    size="small"
+                    icon={<CopyOutlined />}
+                    onClick={handleCopyRoleId}
+                    aria-label="Copy role ID"
+                  />
+                </Space>
+              </div>
+            </Space>
 
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold">{role.name}</h1>
-          <p className="text-xs text-muted-foreground mt-1">Role ID: {role.id}</p>
+            <Space>
+              <Button onClick={() => router.push("/admin/iam/roles" as Route)}>Back</Button>
+              <Button disabled={!isDirty || permissionsMutation.isPending} onClick={handleCancelChanges}>
+                Cancel
+              </Button>
+              <Button
+                type="primary"
+                disabled={!isDirty}
+                loading={permissionsMutation.isPending}
+                onClick={handleSaveChanges}
+              >
+                Save
+              </Button>
+            </Space>
+          </Flex>
         </div>
       </div>
 
-      <div className="flex gap-4 border-b border-border text-sm">
-        <button
-          type="button"
-          onClick={() => setActiveTab("permissions")}
-          className={`pb-2 ${
-            activeTab === "permissions"
-              ? "border-b-2 border-primary text-primary"
-              : "text-muted-foreground"
-          }`}
-        >
-          Permissions
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("members")}
-          className={`pb-2 ${
-            activeTab === "members"
-              ? "border-b-2 border-primary text-primary"
-              : "text-muted-foreground"
-          }`}
-        >
-          Members
-        </button>
+      <div className="px-6">
+        <Tabs activeKey={activeTab} items={tabsItems} onChange={(k) => setActiveTab(k as TabKey)} />
       </div>
 
-      {activeTab === "permissions" && (
-        <div className="space-y-4">
-          {isLoadingPermissions && (
-            <div className="text-sm text-muted-foreground">Loading permissions...</div>
-          )}
-          {isPermissionsError && (
-            <div className="text-sm text-red-500">Failed to load permissions.</div>
-          )}
-          {permissionGroups?.map((group) => (
-            <div key={group.name} className="border rounded-xl p-4 bg-card space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="font-medium">
-                  {group.displayName ?? group.name}
-                </div>
-                <div className="flex gap-2 text-xs">
-                  <button
-                    type="button"
-                    className="px-2 py-1 rounded-md border text-muted-foreground hover:bg-accent"
-                    disabled={permissionsMutation.isPending}
-                    onClick={() => handleGrantAllInGroup(group.name, true)}
-                  >
-                    Grant all
-                  </button>
-                  <button
-                    type="button"
-                    className="px-2 py-1 rounded-md border text-muted-foreground hover:bg-accent"
-                    disabled={permissionsMutation.isPending}
-                    onClick={() => handleGrantAllInGroup(group.name, false)}
-                  >
-                    Revoke all
-                  </button>
-                </div>
-              </div>
-              <div className="grid gap-2 md:grid-cols-2">
-                {group.permissions.map((perm) => (
-                  <label key={perm.name} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      className="h-3 w-3"
-                      checked={perm.isGranted}
-                      disabled={permissionsMutation.isPending}
-                      onChange={() => handleTogglePermission(group.name, perm.name)}
+      <div className="px-6 pb-8">
+        {activeTab === "permissions" && (
+          <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
+            <Card className="mg-card" styles={{ body: { padding: 20 } }}>
+              <Space direction="vertical" size={12} style={{ width: "100%" }}>
+                <Typography.Text type="secondary" className="text-xs font-semibold tracking-wide uppercase">
+                  Permissions
+                </Typography.Text>
+                <Input
+                  allowClear
+                  placeholder="Search permissions…"
+                  value={permissionSearch}
+                  onChange={(e) => setPermissionSearch(e.target.value)}
+                />
+                <Divider className="mg-divider" />
+                <Space direction="vertical" size={10}>
+                  <Checkbox checked={showGrantedOnly} onChange={(e) => setShowGrantedOnly(e.target.checked)}>
+                    Granted only
+                  </Checkbox>
+                  <Checkbox checked={showChangedOnly} onChange={(e) => setShowChangedOnly(e.target.checked)}>
+                    Changed only
+                  </Checkbox>
+                </Space>
+                <Divider className="mg-divider" />
+                <Space direction="vertical" size={6}>
+                  <Typography.Text type="secondary" className="text-xs">
+                    Tip
+                  </Typography.Text>
+                  <Typography.Text type="secondary" className="text-xs">
+                    Changes are staged until you press <b>Save</b>.
+                  </Typography.Text>
+                </Space>
+              </Space>
+            </Card>
+
+            <div className="space-y-4">
+              {isLoadingPermissions && (
+                <Card className="mg-card" styles={{ body: { padding: 20 } }}>
+                  <Skeleton active paragraph={{ rows: 6 }} />
+                </Card>
+              )}
+              {isPermissionsError && (
+                <Card className="mg-card" styles={{ body: { padding: 20 } }}>
+                  <Typography.Text type="danger">Failed to load permissions.</Typography.Text>
+                </Card>
+              )}
+
+              {!isLoadingPermissions && !isPermissionsError && (
+                <Card className="mg-card" styles={{ body: { padding: 0 } }}>
+                  <div className="px-5 pt-5 pb-3">
+                    <Flex align="center" justify="space-between" gap={12} wrap>
+                      <Space direction="vertical" size={2}>
+                        <Typography.Text className="text-sm font-semibold">Permission groups</Typography.Text>
+                        <Typography.Text type="secondary" className="text-xs">
+                          Showing <b>{filteredDraftGroups.length}</b> groups
+                        </Typography.Text>
+                      </Space>
+                      <Space>
+                        <Button disabled={!isDirty || permissionsMutation.isPending} onClick={handleCancelChanges}>
+                          Cancel
+                        </Button>
+                        <Button
+                          type="primary"
+                          disabled={!isDirty}
+                          loading={permissionsMutation.isPending}
+                          onClick={handleSaveChanges}
+                        >
+                          Save changes
+                        </Button>
+                      </Space>
+                    </Flex>
+                  </div>
+                  <Divider className="mg-divider" />
+
+                  <div className="px-2 pb-2">
+                    {filteredDraftGroups.length === 0 ? (
+                      <div className="px-4 py-8 text-center">
+                        <Typography.Text type="secondary">No permissions match your filters.</Typography.Text>
+                        <div className="mt-3">
+                          <Space>
+                            <Button
+                              onClick={() => {
+                                setPermissionSearch("");
+                                setShowGrantedOnly(false);
+                                setShowChangedOnly(false);
+                              }}
+                            >
+                              Reset filters
+                            </Button>
+                          </Space>
+                        </div>
+                      </div>
+                    ) : (
+                    <Collapse
+                      accordion={false}
+                      bordered={false}
+                      className="sf-antd-collapse"
+                      items={filteredDraftGroups.map((group) => {
+                        const meta = getGroupMeta(group.name);
+                        const header = (
+                          <Flex align="center" justify="space-between" gap={12} wrap>
+                            <Space direction="vertical" size={0}>
+                              <Typography.Text className="font-medium">
+                                {group.displayName ?? group.name}
+                              </Typography.Text>
+                              <Space size={8} wrap>
+                                <Tag className="mg-data" color="blue">
+                                  {meta.grantedCount}/{meta.totalCount} granted
+                                </Tag>
+                                {meta.changedCount > 0 && (
+                                  <Tag className="mg-data" color="gold">
+                                    {meta.changedCount} changed
+                                  </Tag>
+                                )}
+                              </Space>
+                            </Space>
+                            <Space>
+                              <Button
+                                size="small"
+                                disabled={permissionsMutation.isPending}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleGrantAllInGroup(group.name, true);
+                                }}
+                              >
+                                Grant all
+                              </Button>
+                              <Button
+                                size="small"
+                                disabled={permissionsMutation.isPending}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleGrantAllInGroup(group.name, false);
+                                }}
+                              >
+                                Revoke all
+                              </Button>
+                            </Space>
+                          </Flex>
+                        );
+
+                        return {
+                          key: group.name,
+                          label: header,
+                          children: (
+                            <div className="grid gap-3 py-2 md:grid-cols-2">
+                              {group.permissions.map((perm) => {
+                                const key = `${group.name}::${perm.name}`;
+                                const isChanged = changedKeys.has(key);
+                                return (
+                                  <div
+                                    key={perm.name}
+                                    className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/0 px-3 py-2"
+                                  >
+                                    <div className="min-w-0">
+                                      <Typography.Text className="block truncate">
+                                        {perm.displayName ?? perm.name}
+                                      </Typography.Text>
+                                      {isChanged && (
+                                        <Typography.Text type="secondary" className="text-xs">
+                                          Staged change
+                                        </Typography.Text>
+                                      )}
+                                    </div>
+                                    <Switch
+                                      checked={perm.isGranted}
+                                      disabled={permissionsMutation.isPending}
+                                      aria-label={`Toggle permission ${perm.displayName ?? perm.name}`}
+                                      onChange={() => handleTogglePermission(group.name, perm.name)}
+                                    />
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ),
+                        };
+                      })}
                     />
-                    <span>{perm.displayName ?? perm.name}</span>
-                  </label>
-                ))}
+                    )}
+                  </div>
+                </Card>
+              )}
+            </div>
+          </div>
+        )}
+
+        {activeTab === "members" && (
+          <Card className="mg-card" styles={{ body: { padding: 20 } }}>
+            <Space direction="vertical" size={14} style={{ width: "100%" }}>
+              <Flex align="center" justify="space-between" gap={12} wrap>
+                <Space direction="vertical" size={0}>
+                  <Typography.Text className="text-sm font-semibold">Members</Typography.Text>
+                  <Typography.Text type="secondary" className="text-xs">
+                    Users assigned to this role
+                  </Typography.Text>
+                </Space>
+                <Input
+                  allowClear
+                  placeholder="Search username/email/name…"
+                  value={membersFilterInput}
+                  onChange={(e) => setMembersFilterInput(e.target.value)}
+                  style={{ maxWidth: 360 }}
+                />
+              </Flex>
+
+              <Divider className="mg-divider" />
+
+              {isMembersError && <Typography.Text type="danger">Failed to load role members.</Typography.Text>}
+
+              <div className="sf-antd-table">
+                <Table<RoleMemberDto>
+                  size="middle"
+                  rowKey={(r) => r.id}
+                  columns={memberColumns}
+                  dataSource={membersItems}
+                  loading={isLoadingMembers}
+                  pagination={
+                    membersTotalCount > 0
+                      ? {
+                          current: membersPageIndex + 1,
+                          pageSize: membersPageSize,
+                          total: membersTotalCount,
+                          showSizeChanger: false,
+                          onChange: (page) => setMembersPageIndex(Math.max(0, page - 1)),
+                          showTotal: (total, range) => `${range[0]}-${range[1]} of ${total}`,
+                        }
+                      : false
+                  }
+                  locale={{
+                    emptyText: isLoadingMembers ? " " : "No members found.",
+                  }}
+                />
               </div>
-            </div>
-          ))}
-        </div>
-      )}
 
-      {activeTab === "members" && (
-        <div className="space-y-4">
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={membersFilterInput}
-              onChange={(e) => setMembersFilterInput(e.target.value)}
-              placeholder="Filter members by username/email/name..."
-              className="flex-1 rounded-md border px-3 py-2 text-sm bg-background"
-            />
-          </div>
-
-          {isLoadingMembers && (
-            <div className="text-sm text-muted-foreground">Loading members...</div>
-          )}
-          {isMembersError && (
-            <div className="text-sm text-red-500">Failed to load role members.</div>
-          )}
-
-          <div className="border rounded-xl bg-card">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b text-left text-muted-foreground">
-                  <th className="px-4 py-2">User</th>
-                  <th className="px-4 py-2">Email</th>
-                  <th className="px-4 py-2">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {!isLoadingMembers && membersItems.length === 0 ? (
-                  <tr className="border-b last:border-0">
-                    <td className="px-4 py-3 text-muted-foreground" colSpan={3}>
-                      No members found.
-                    </td>
-                  </tr>
-                ) : (
-                  membersItems.map((m) => (
-                    <tr key={m.id} className="border-b last:border-0">
-                      <td className="px-4 py-2">
-                        <div className="font-medium">{m.userName ?? "-"}</div>
-                        {(m.name || m.surname) && (
-                          <div className="text-xs text-muted-foreground">
-                            {[m.name, m.surname].filter(Boolean).join(" ")}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-2">{m.email ?? "-"}</td>
-                      <td className="px-4 py-2">{m.isActive ? "Active" : "Inactive"}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <div>
-              {membersTotalCount > 0
-                ? `Showing ${membersPageIndex * membersPageSize + 1}-${Math.min(
-                    (membersPageIndex + 1) * membersPageSize,
-                    membersTotalCount,
-                  )} of ${membersTotalCount}`
-                : "Showing 0 results"}
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                className="px-2 py-1 rounded-md border hover:bg-accent disabled:opacity-50"
-                disabled={!canPrevMembers}
-                onClick={() => setMembersPageIndex((p) => Math.max(0, p - 1))}
-              >
-                Prev
-              </button>
-              <div>
-                Page {membersPageIndex + 1} / {membersTotalPages}
-              </div>
-              <button
-                type="button"
-                className="px-2 py-1 rounded-md border hover:bg-accent disabled:opacity-50"
-                disabled={!canNextMembers}
-                onClick={() => setMembersPageIndex((p) => p + 1)}
-              >
-                Next
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+              {membersTotalCount > 0 && (
+                <Flex align="center" justify="space-between" gap={12} wrap>
+                  <Typography.Text type="secondary" className="text-xs">
+                    Tip: use search to quickly find a user.
+                  </Typography.Text>
+                  <Space>
+                    <Button
+                      size="small"
+                      disabled={!canPrevMembers}
+                      onClick={() => setMembersPageIndex((p) => Math.max(0, p - 1))}
+                    >
+                      Prev
+                    </Button>
+                    <Typography.Text type="secondary" className="text-xs">
+                      Page {membersPageIndex + 1} / {membersTotalPages}
+                    </Typography.Text>
+                    <Button
+                      size="small"
+                      disabled={!canNextMembers}
+                      onClick={() => setMembersPageIndex((p) => p + 1)}
+                    >
+                      Next
+                    </Button>
+                  </Space>
+                </Flex>
+              )}
+            </Space>
+          </Card>
+        )}
+      </div>
     </div>
   );
 }
