@@ -7,7 +7,7 @@ import { z } from "zod";
 import { useSession } from "next-auth/react";
 import { useInitiateDeposit } from "@/features/payment/queries/use-payment-queries";
 import { PaymentProviderType, PaymentMethod, PaymentInitializationResponse } from "@/lib/api/payment-types";
-import { AlertCircle, CheckCircle2, QrCode, CreditCard, Building, Banknote, ArrowRight } from "lucide-react";
+import { AlertCircle, QrCode, CreditCard, Building, Banknote, ArrowRight } from "lucide-react";
 
 // Replace with actual company bank details
 const COMPANY_BANK_ID = "vietcombank"; // VietQR short name or BIN
@@ -17,7 +17,7 @@ const COMPANY_ACCOUNT_NAME = "SMARTFUND GLOBAL";
 const depositSchema = z.object({
   amount: z.number().min(10000, "Minimum deposit is 10,000 VND"),
   provider: z.nativeEnum(PaymentProviderType, {
-    errorMap: (issue, _ctx) => ({ message: "Please select a payment method" }),
+    message: "Please select a payment method",
   }),
 });
 
@@ -25,7 +25,9 @@ type DepositValues = z.infer<typeof depositSchema>;
 
 export function DepositForm() {
   const { data: session } = useSession();
-  const userId = session?.user?.id || (session as any)?.investorId; // fallback logic
+  const userId =
+    session?.user?.id ||
+    (session as { investorId?: string } | null)?.investorId; // fallback logic
   const initiateMutation = useInitiateDeposit();
 
   const [step, setStep] = useState<"FORM" | "QR_CODE">("FORM");
@@ -156,7 +158,10 @@ export function DepositForm() {
       {initiateMutation.isError && (
         <div className="mb-6 rounded-xl border border-rose-500/20 bg-rose-500/5 p-4 text-xs font-bold text-rose-300 flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
           <AlertCircle className="w-4 h-4" />
-          Failed to initiate deposit. {(initiateMutation.error as any)?.message || "Please try again."}
+          Failed to initiate deposit.{" "}
+          {initiateMutation.error instanceof Error
+            ? initiateMutation.error.message
+            : "Please try again."}
         </div>
       )}
 

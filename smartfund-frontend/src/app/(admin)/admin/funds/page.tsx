@@ -123,7 +123,11 @@ export default function AdminFundsPage() {
                       {fund.investorCount ?? 0}
                     </td>
                     <td className="px-6 py-5 text-right align-middle">
-                      <span className={`mg-badge ${fund.status === 'Active' ? 'mg-badge-success' : 'mg-badge-accent'}`}>
+                      <span
+                        className={`mg-badge ${
+                          fund.status === "active" ? "mg-badge-success" : "mg-badge-accent"
+                        }`}
+                      >
                         {fund.status}
                       </span>
                     </td>

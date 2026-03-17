@@ -306,3 +306,33 @@ body {
   color: var(--mg-success);
   border: 1px solid rgba(38,229,165,0.25);
 }
+
+/* ── Ant Design (scoped) ──────────────────────────────────────────────────── */
+.sf-antd-table .ant-table,
+.sf-antd-table .ant-table-container,
+.sf-antd-table .ant-table-content {
+  background: transparent !important;
+}
+
+.sf-antd-table .ant-table-thead > tr > th {
+  background: rgba(255, 255, 255, 0.03) !important;
+  color: var(--mg-text-secondary) !important;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-bottom: 1px solid var(--mg-border) !important;
+}
+
+.sf-antd-table .ant-table-tbody > tr > td {
+  border-bottom: 1px solid var(--mg-border) !important;
+  color: var(--mg-text-primary);
+}
+
+.sf-antd-table .ant-table-tbody > tr.ant-table-row:hover > td {
+  background: rgba(255, 255, 255, 0.04) !important;
+}
+
+.sf-antd-table .ant-table-cell::before {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+}

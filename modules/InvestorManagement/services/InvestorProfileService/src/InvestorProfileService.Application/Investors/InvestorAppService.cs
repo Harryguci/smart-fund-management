@@ -138,6 +138,23 @@ public class InvestorAppService : ApplicationService, IInvestorAppService
         return ObjectMapper.Map<Investor, InvestorDto>(investor);
     }
 
+    public virtual async Task<InvestorDto> LinkUserAsync(Guid id, LinkInvestorUserDto input)
+    {
+        var investor = await _investorRepository.GetAsync(id);
+
+        var existingInvestor = await _investorRepository.FindByUserIdAsync(input.UserId);
+        if (existingInvestor != null && existingInvestor.Id != investor.Id)
+        {
+            throw new BusinessException("InvestorProfileService:UserAlreadyHasProfile")
+                .WithData("UserId", input.UserId);
+        }
+
+        investor.LinkUser(input.UserId);
+        await _investorRepository.UpdateAsync(investor);
+
+        return ObjectMapper.Map<Investor, InvestorDto>(investor);
+    }
+
     public virtual async Task DeleteAsync(Guid id)
     {
         await _investorRepository.DeleteAsync(id);

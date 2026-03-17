@@ -17,6 +17,8 @@ public interface IInvestorAppService : IApplicationService
 
     Task<InvestorDto> UpdateAsync(Guid id, UpdateInvestorDto input);
 
+    Task<InvestorDto> LinkUserAsync(Guid id, LinkInvestorUserDto input);
+
     Task DeleteAsync(Guid id);
 
     Task<InvestorDto> ActivateAsync(Guid id);

@@ -4,6 +4,7 @@ import { useAdminInvestors } from "@/features/admin/queries/use-admin-investors"
 import { useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import Link from "next/link";
+import type { Route } from "next";
 import { Search } from "lucide-react";
 
 export default function AdminInvestorsPage() {
@@ -20,6 +21,14 @@ export default function AdminInvestorsPage() {
       <PageHeader
         title="Investor Profiles"
         description="Manage all signed-up investors on the platform."
+        action={
+          <Link
+            href={"/admin/investors/new" as Route}
+            className="mg-btn-primary py-2.5 px-5 text-sm"
+          >
+            Create investor
+          </Link>
+        }
       />
 
       <div className="flex items-center justify-between bg-white/5 p-4 rounded-2xl border border-white/5">
@@ -90,7 +99,7 @@ export default function AdminInvestorsPage() {
                     </td>
                     <td className="whitespace-nowrap px-6 py-5 text-right text-sm font-medium">
                       <Link
-                        href={`/admin/investors/${investor.id}` as any}
+                        href={`/admin/investors/${investor.id}` as Route}
                         className="text-[var(--mg-accent-start)] hover:text-white transition-colors bg-[var(--mg-accent-start)]/10 hover:bg-[var(--mg-accent-start)] px-3 py-1.5 rounded-lg border border-[var(--mg-accent-start)]/20"
                       >
                         Details

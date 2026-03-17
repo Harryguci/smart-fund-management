@@ -1,6 +1,36 @@
 import { apiRequest } from "@/lib/api/http";
 import { InvestorDto, PagedResultDto } from "./investor-types";
 
+export type AdminCreateInvestorDto = {
+  userId: string;
+  fullName: string;
+  dateOfBirth: string;
+  identityNumber: string;
+  email: string;
+  phone: string;
+  address: {
+    street?: string;
+    city?: string;
+    province?: string;
+    postalCode?: string;
+    country?: string;
+  };
+};
+
+export type AdminUpdateInvestorDto = {
+  fullName: string;
+  dateOfBirth: string;
+  email: string;
+  phone: string;
+  address: {
+    street?: string;
+    city?: string;
+    province?: string;
+    postalCode?: string;
+    country?: string;
+  };
+};
+
 export async function getInvestors(
   params: {
     skipCount?: number;
@@ -24,6 +54,41 @@ export async function getInvestorById(
   accessToken: string,
 ): Promise<InvestorDto> {
   return apiRequest<InvestorDto>(`/api/investors/v1/profiles/${id}`, {
+    accessToken,
+  });
+}
+
+export async function createInvestorProfileAdmin(
+  data: AdminCreateInvestorDto,
+  accessToken: string,
+): Promise<InvestorDto> {
+  return apiRequest<InvestorDto>(`/api/investors/v1/profiles`, {
+    method: "POST",
+    body: JSON.stringify(data),
+    accessToken,
+  });
+}
+
+export async function updateInvestorProfileAdmin(
+  id: string,
+  data: AdminUpdateInvestorDto,
+  accessToken: string,
+): Promise<InvestorDto> {
+  return apiRequest<InvestorDto>(`/api/investors/v1/profiles/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+    accessToken,
+  });
+}
+
+export async function linkInvestorUserAdmin(
+  id: string,
+  userId: string,
+  accessToken: string,
+): Promise<InvestorDto> {
+  return apiRequest<InvestorDto>(`/api/investors/v1/profiles/${id}/link-user`, {
+    method: "PATCH",
+    body: JSON.stringify({ userId }),
     accessToken,
   });
 }

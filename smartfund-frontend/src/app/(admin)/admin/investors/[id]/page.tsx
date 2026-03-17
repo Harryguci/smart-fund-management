@@ -3,7 +3,7 @@
 import { useAdminInvestorDetail, useAdminInvestorStatusMutation, useAdminInvestorBankAccounts } from "@/features/admin/queries/use-admin-investors";
 import { PageHeader } from "@/components/layout/page-header";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, CheckCircle, XCircle, AlertTriangle, User, MapPin, Landmark, Calendar, Mail, Phone, Hash, ShieldCheck, Clock } from "lucide-react";
+import { ArrowLeft, CheckCircle, XCircle, AlertTriangle, User, MapPin, Landmark, Calendar, Mail, Phone, Hash, ShieldCheck, Clock, Pencil } from "lucide-react";
 import Link from "next/link";
 import { BankAccountDto } from "@/lib/api/investor-types";
 import { Modal } from "antd";
@@ -99,6 +99,12 @@ export default function AdminInvestorDetailPage() {
         description={`Investor ID: ${investor.id}`}
         action={
           <div className="flex flex-wrap gap-2">
+            <Link
+              href={`/admin/investors/${investor.id}/edit` as any}
+              className="mg-btn-secondary py-2.5 px-5 flex items-center gap-2 text-sm"
+            >
+              <Pencil size={16} /> Edit
+            </Link>
             {investorStatus !== "Active" && (
               <button
                 onClick={() => handleStatusChange("activate")}

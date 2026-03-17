@@ -122,6 +122,17 @@ export async function searchUsers(filter: string, accessToken?: string): Promise
   });
 }
 
+export async function getIdentityUser(userId: string, accessToken?: string): Promise<IdentityUserDto | null> {
+  try {
+    return await apiRequest<IdentityUserDto>(`/api/identity/users/${encodeURIComponent(userId)}`, {
+      accessToken,
+    });
+  } catch (error: any) {
+    if (error?.status === 404) return null;
+    throw error;
+  }
+}
+
 export async function getUserRoles(userId: string, accessToken?: string): Promise<string[]> {
   const response = await apiRequest<{ items: { name: string }[] }>(`/api/identity/users/${userId}/roles`, {
     accessToken,
@@ -134,6 +145,39 @@ export async function updateUserRoles(userId: string, roles: string[], accessTok
     accessToken,
     method: "PUT",
     body: JSON.stringify({ roleNames: roles }),
+  });
+}
+
+export type CreateIdentityUserInput = {
+  userName: string;
+  name?: string;
+  surname?: string;
+  email: string;
+  phoneNumber?: string;
+  isActive?: boolean;
+  lockoutEnabled?: boolean;
+  password: string;
+  shouldChangePasswordOnNextLogin?: boolean;
+};
+
+export type IdentityUserDto = {
+  id: string;
+  userName: string;
+  name?: string;
+  surname?: string;
+  email: string;
+  phoneNumber?: string;
+  isActive: boolean;
+};
+
+export async function createIdentityUser(
+  input: CreateIdentityUserInput,
+  accessToken?: string,
+): Promise<IdentityUserDto> {
+  return apiRequest<IdentityUserDto>("/api/identity/users", {
+    accessToken,
+    method: "POST",
+    body: JSON.stringify(input),
   });
 }
 

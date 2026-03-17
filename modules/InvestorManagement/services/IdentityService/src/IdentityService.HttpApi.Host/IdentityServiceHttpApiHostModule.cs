@@ -18,6 +18,7 @@ using IdentityService.MultiTenancy;
 using IdentityService.HealthChecks;
 using Microsoft.OpenApi.Models;
 using Volo.Abp;
+using Volo.Abp.Data;
 using Volo.Abp.Studio;
 using Volo.Abp.Account;
 using Volo.Abp.Account.Web;
@@ -40,6 +41,7 @@ using Volo.Abp.Swashbuckle;
 using Volo.Abp.Studio.Client.AspNetCore;
 using Volo.Abp.Security.Claims;
 using Volo.Abp.AspNetCore.Mvc.Libs;
+using Volo.Abp.Threading;
 
 namespace IdentityService;
 
@@ -254,6 +256,19 @@ public class IdentityServiceHttpApiHostModule : AbpModule
     {
         var app = context.GetApplicationBuilder();
         var env = context.GetEnvironment();
+
+        // Seed default roles/permissions (e.g. "Investor") so role assignment endpoints
+        // don't fail on a freshly created or reset database.
+        using (var scope = context.ServiceProvider.CreateScope())
+        {
+            var dataSeeder = scope.ServiceProvider.GetRequiredService<IDataSeeder>();
+            AsyncHelper.RunSync(() =>
+                dataSeeder.SeedAsync(new DataSeedContext()
+                    .WithProperty(IdentityDataSeedContributor.AdminEmailPropertyName, IdentityServiceConsts.AdminEmailDefaultValue)
+                    .WithProperty(IdentityDataSeedContributor.AdminPasswordPropertyName, IdentityServiceConsts.AdminPasswordDefaultValue)
+                )
+            );
+        }
 
         app.UseForwardedHeaders();
 

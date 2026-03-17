@@ -104,13 +104,25 @@ export default function AdminFlowsPage() {
                         </div>
                       </td>
                       <td className="px-6 py-5 whitespace-nowrap">
-                        <span className={`mg-badge ${flow.type === 'Subscription' ? 'mg-badge-success' : 'bg-orange-500/10 text-orange-400 border border-orange-500/20'}`}>
+                        <span
+                          className={`mg-badge ${
+                            flow.type === "subscription"
+                              ? "mg-badge-success"
+                              : "bg-orange-500/10 text-orange-400 border border-orange-500/20"
+                          }`}
+                        >
                           {flow.type}
                         </span>
                       </td>
                       <td className="px-6 py-5 whitespace-nowrap text-right">
-                        <span className={`text-sm font-bold mg-data drop-shadow-[0_0_8px_rgba(255,255,255,0.1)] ${flow.type === 'Subscription' ? 'text-[var(--mg-success)]' : 'text-orange-400'}`}>
-                          {flow.type === 'Redemption' ? '-' : '+'}
+                        <span
+                          className={`text-sm font-bold mg-data drop-shadow-[0_0_8px_rgba(255,255,255,0.1)] ${
+                            flow.type === "subscription"
+                              ? "text-[var(--mg-success)]"
+                              : "text-orange-400"
+                          }`}
+                        >
+                          {flow.type === "redemption" ? "-" : "+"}
                           {flow.amount.toLocaleString(undefined, {
                             style: "currency",
                             currency: flow.currency,

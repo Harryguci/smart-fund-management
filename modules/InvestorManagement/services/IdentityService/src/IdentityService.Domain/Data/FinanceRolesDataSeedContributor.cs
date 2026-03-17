@@ -32,6 +32,7 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
         // Ensure finance roles exist
         var financeSpecialistRole = await EnsureRoleAsync("FinanceSpecialist");
         var backofficeRole = await EnsureRoleAsync("Backoffice");
+        await EnsureRoleAsync("Investor");
 
         // Attach roles to default admin user if present
         var adminUser = await _userManager.FindByNameAsync("admin")

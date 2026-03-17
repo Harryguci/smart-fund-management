@@ -2,6 +2,7 @@
 
 import { useSession } from "next-auth/react";
 import {
+  useInvestorProfile,
   useInvestorBankAccounts,
   useSetBankAccountDefault,
   useDeleteBankAccount,
@@ -16,24 +17,27 @@ export function BankAccountsTable() {
   const { data: session } = useSession();
   const userId = session?.user?.id;
   
-  const { data: bankAccounts, isLoading } = useInvestorBankAccounts(userId);
+  const { data: profile, isLoading: isLoadingProfile } = useInvestorProfile(userId);
+  const investorId = profile?.id;
+
+  const { data: bankAccounts, isLoading: isLoadingAccounts } = useInvestorBankAccounts(investorId);
   const setDefaultMutation = useSetBankAccountDefault();
   const deleteMutation = useDeleteBankAccount();
   const [modal, contextHolder] = Modal.useModal();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  if (isLoading) {
+  if (isLoadingProfile || isLoadingAccounts) {
     return <p className="text-sm text-slate-600">Loading bank accounts...</p>;
   }
 
   const handleSetDefault = (bankAccountId: string) => {
-    if (!userId) return;
-    setDefaultMutation.mutate({ investorId: userId, bankAccountId });
+    if (!investorId) return;
+    setDefaultMutation.mutate({ investorId, bankAccountId });
   };
 
   const handleDelete = (bankAccountId: string) => {
-    if (!userId) return;
+    if (!investorId) return;
     modal.confirm({
       title: "Delete Bank Account",
       content: "Are you sure you want to delete this bank account?",
@@ -41,7 +45,7 @@ export function BankAccountsTable() {
       okText: "Delete",
       okButtonProps: { danger: true },
       onOk: () => {
-        deleteMutation.mutate({ investorId: userId, bankAccountId });
+        deleteMutation.mutate({ investorId, bankAccountId });
       },
     });
   };
@@ -136,11 +140,11 @@ export function BankAccountsTable() {
         </div>
       )}
 
-      {isModalOpen && userId && (
+      {isModalOpen && investorId && (
         <AddBankAccountModal 
           isOpen={isModalOpen} 
           onClose={() => setIsModalOpen(false)} 
-          investorId={userId} 
+          investorId={investorId} 
         />
       )}
     </div>

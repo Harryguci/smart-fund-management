@@ -76,6 +76,16 @@ public class Investor : FullAuditedAggregateRoot<Guid>
         Address = Check.NotNull(address, nameof(address));
     }
 
+    public void LinkUser(Guid newUserId)
+    {
+        if (newUserId == Guid.Empty)
+        {
+            throw new BusinessException("InvestorProfileService:InvalidUserId");
+        }
+
+        UserId = newUserId;
+    }
+
     public void Activate()
     {
         if (Status == InvestorStatus.Active)

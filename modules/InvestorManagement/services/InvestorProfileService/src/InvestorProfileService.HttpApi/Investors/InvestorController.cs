@@ -47,6 +47,12 @@ public class InvestorController : AbpControllerBase, IInvestorAppService
         return _investorAppService.UpdateAsync(id, input);
     }
 
+    [HttpPatch("{id}/link-user")]
+    public virtual Task<InvestorDto> LinkUserAsync(Guid id, LinkInvestorUserDto input)
+    {
+        return _investorAppService.LinkUserAsync(id, input);
+    }
+
     [HttpDelete("{id}")]
     public virtual Task DeleteAsync(Guid id)
     {

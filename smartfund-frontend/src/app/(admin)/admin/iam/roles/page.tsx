@@ -6,12 +6,14 @@ import type { Route } from "next";
 import { useSession } from "next-auth/react";
 import { useQuery } from "@tanstack/react-query";
 import { getRoles, type RoleDto } from "@/lib/identity/iam-api";
+import { Table } from "antd";
+import type { ColumnsType } from "antd/es/table";
 
 export default function RolesPage() {
   const router = useRouter();
   const [selectedRole, setSelectedRole] = useState<RoleDto | null>(null);
   const { data: session } = useSession();
-  const accessToken = (session as any)?.accessToken as string | undefined;
+  const accessToken = (session as { accessToken?: string } | null)?.accessToken;
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["iam-roles", accessToken],
@@ -34,9 +36,29 @@ export default function RolesPage() {
     return <div className="p-6 text-sm text-red-500">Failed to load roles.</div>;
   }
 
+  const columns: ColumnsType<RoleDto> = [
+    {
+      title: "Name",
+      dataIndex: "name",
+      key: "name",
+    },
+    {
+      title: "Default",
+      dataIndex: "isDefault",
+      key: "isDefault",
+      render: (value: boolean) => (value ? "Yes" : "No"),
+    },
+    {
+      title: "Public",
+      dataIndex: "isPublic",
+      key: "isPublic",
+      render: (value: boolean) => (value ? "Yes" : "No"),
+    },
+  ];
+
   return (
     <div className="p-6 space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between border-black">
         <div>
           <h1 className="text-xl font-semibold">Roles &amp; Permissions</h1>
           <p className="text-sm text-muted-foreground">
@@ -45,29 +67,19 @@ export default function RolesPage() {
         </div>
       </div>
 
-      <div className="border rounded-xl bg-card">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b text-left text-muted-foreground">
-              <th className="px-4 py-2">Name</th>
-              <th className="px-4 py-2">Default</th>
-              <th className="px-4 py-2">Public</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.items.map((role) => (
-              <tr
-                key={role.id}
-                className="border-b last:border-0 hover:bg-accent/40 cursor-pointer"
-                onClick={() => setSelectedRole(role)}
-              >
-                <td className="px-4 py-2">{role.name}</td>
-                <td className="px-4 py-2">{role.isDefault ? "Yes" : "No"}</td>
-                <td className="px-4 py-2">{role.isPublic ? "Yes" : "No"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="border rounded-xl bg-card overflow-hidden border-black">
+        <Table<RoleDto>
+          columns={columns}
+          dataSource={data.items}
+          rowKey="id"
+          pagination={false}
+          size="middle"
+          className="sf-antd-table"
+          onRow={(role) => ({
+            onClick: () => setSelectedRole(role),
+          })}
+          rowClassName={() => "cursor-pointer"}
+        />
       </div>
     </div>
   );
