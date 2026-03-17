@@ -72,6 +72,46 @@ export type GetUsersResponse = {
   totalCount: number;
 };
 
+export type PagedResultDto<T> = {
+  items: T[];
+  totalCount: number;
+};
+
+export type RoleMemberDto = {
+  id: string;
+  userName?: string;
+  email?: string;
+  name?: string;
+  surname?: string;
+  isActive: boolean;
+};
+
+export type GetRoleMembersInput = {
+  skipCount: number;
+  maxResultCount: number;
+  filter?: string;
+  sorting?: string;
+};
+
+export async function getRoleMembers(
+  roleId: string,
+  input: GetRoleMembersInput,
+  accessToken?: string,
+): Promise<PagedResultDto<RoleMemberDto>> {
+  const params = new URLSearchParams();
+  params.set("skipCount", String(input.skipCount));
+  params.set("maxResultCount", String(input.maxResultCount));
+  if (input.filter) params.set("filter", input.filter);
+  if (input.sorting) params.set("sorting", input.sorting);
+
+  return apiRequest<PagedResultDto<RoleMemberDto>>(
+    `/api/identity/roles/${encodeURIComponent(roleId)}/users?${params.toString()}`,
+    {
+      accessToken,
+    },
+  );
+}
+
 export async function searchUsers(filter: string, accessToken?: string): Promise<GetUsersResponse> {
   const params = new URLSearchParams();
   if (filter) params.set("filter", filter);

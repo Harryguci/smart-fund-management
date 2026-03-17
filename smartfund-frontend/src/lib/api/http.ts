@@ -52,5 +52,14 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     console.info(`[api] completed ${response.status} (${correlationId})`);
   }
 
-  return (await response.json()) as T;
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  const raw = await response.text();
+  if (!raw) {
+    return undefined as T;
+  }
+
+  return JSON.parse(raw) as T;
 }
