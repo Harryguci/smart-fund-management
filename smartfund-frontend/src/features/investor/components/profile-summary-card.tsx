@@ -6,6 +6,29 @@ import { useSession } from "next-auth/react";
 
 import { CreateProfileForm } from "@/features/investor/components/create-profile-form";
 
+const INVESTOR_STATUS_LABELS: Record<string, string> = {
+  "0": "Pending",
+  "1": "Active",
+  "2": "Suspended",
+  "3": "Inactive",
+  "4": "RequiresKyc",
+  "5": "ComplianceReview",
+  "6": "Rejected",
+  Pending: "Pending",
+  Active: "Active",
+  Suspended: "Suspended",
+  Inactive: "Inactive",
+  RequiresKyc: "RequiresKyc",
+  ComplianceReview: "ComplianceReview",
+  Rejected: "Rejected",
+};
+
+function getInvestorStatusLabel(status: unknown): string {
+  if (status == null) return "Unknown";
+  const key = String(status);
+  return INVESTOR_STATUS_LABELS[key] ?? "Unknown";
+}
+
 export function ProfileSummaryCard() {
   const { data: session } = useSession();
   const userId = session?.user?.id;
@@ -75,13 +98,20 @@ export function ProfileSummaryCard() {
           <div>
             <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">Status</dt>
             <dd className="mt-1">
-              <span className={`mg-badge ${
-                data.status === "Active" ? "mg-badge-success" :
-                data.status === "Pending" ? "mg-badge-accent opacity-80" :
-                "bg-white/5 text-[var(--mg-text-muted)] border border-white/10"
-              }`}>
-                {data.status}
-              </span>
+              {(() => {
+                const label = getInvestorStatusLabel(data.status);
+                const badgeClass =
+                  label === "Active"
+                    ? "mg-badge-success"
+                    : label === "Pending"
+                      ? "mg-badge-accent opacity-80"
+                      : "bg-white/5 text-[var(--mg-text-muted)] border border-white/10";
+                return (
+                  <span className={`mg-badge ${badgeClass}`}>
+                    {label}
+                  </span>
+                );
+              })()}
             </dd>
           </div>
            <div>
