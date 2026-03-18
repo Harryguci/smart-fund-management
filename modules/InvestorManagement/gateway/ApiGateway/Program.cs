@@ -82,11 +82,11 @@ try
         options.AddPolicy("RequireAuthenticated", policy =>
             policy.RequireAuthenticatedUser());
         options.AddPolicy("AdminOnly", policy =>
-            policy.RequireRole("Admin"));
+            policy.RequireRole("Admin", "admin"));
         options.AddPolicy("InvestorOnly", policy =>
             policy.RequireRole("Investor"));
         options.AddPolicy("FinanceAdminOnly", policy =>
-            policy.RequireRole("FinanceSpecialist", "Backoffice", "Admin"));
+            policy.RequireRole("FinanceSpecialist", "Backoffice", "Admin", "admin"));
     });
 
     // Configure Rate Limiting

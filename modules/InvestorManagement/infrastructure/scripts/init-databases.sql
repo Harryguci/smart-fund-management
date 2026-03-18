@@ -236,7 +236,31 @@ COMMENT ON SCHEMA rag IS 'RAG documents, chunks, and vector embeddings';
 ALTER DATABASE sfms_rag SET search_path TO rag, public;
 
 -- ============================================================================
--- 10. Audit Service Database
+-- 10. Trading Service Database
+-- ============================================================================
+\c postgres;
+
+CREATE DATABASE sfms_trading
+    WITH
+    OWNER = sfms
+    ENCODING = 'UTF8'
+    LC_COLLATE = 'en_US.utf8'
+    LC_CTYPE = 'en_US.utf8'
+    TABLESPACE = pg_default
+    CONNECTION LIMIT = -1
+    TEMPLATE = template0;
+
+COMMENT ON DATABASE sfms_trading IS 'Trading Service - OMS-lite orders, executions, positions, portfolios';
+
+\c sfms_trading;
+
+CREATE SCHEMA IF NOT EXISTS trading;
+COMMENT ON SCHEMA trading IS 'Trading OMS tables (portfolios, orders, executions, positions)';
+
+ALTER DATABASE sfms_trading SET search_path TO trading, public;
+
+-- ============================================================================
+-- 11. Audit Service Database
 -- ============================================================================
 \c postgres;
 
@@ -280,6 +304,7 @@ GRANT ALL PRIVILEGES ON DATABASE sfms_market_data TO sfms;
 GRANT ALL PRIVILEGES ON DATABASE sfms_payment TO sfms;
 GRANT ALL PRIVILEGES ON DATABASE sfms_notification TO sfms;
 GRANT ALL PRIVILEGES ON DATABASE sfms_rag TO sfms;
+GRANT ALL PRIVILEGES ON DATABASE sfms_trading TO sfms;
 GRANT ALL PRIVILEGES ON DATABASE sfms_audit TO sfms;
 
 -- ============================================================================
@@ -299,6 +324,7 @@ GRANT CONNECT ON DATABASE sfms_market_data TO sfms_readonly;
 GRANT CONNECT ON DATABASE sfms_payment TO sfms_readonly;
 GRANT CONNECT ON DATABASE sfms_notification TO sfms_readonly;
 GRANT CONNECT ON DATABASE sfms_rag TO sfms_readonly;
+GRANT CONNECT ON DATABASE sfms_trading TO sfms_readonly;
 GRANT CONNECT ON DATABASE sfms_audit TO sfms_readonly;
 
 -- Grant schema usage and select on all tables
@@ -347,6 +373,11 @@ GRANT USAGE ON SCHEMA rag TO sfms_readonly;
 GRANT SELECT ON ALL TABLES IN SCHEMA rag TO sfms_readonly;
 ALTER DEFAULT PRIVILEGES IN SCHEMA rag GRANT SELECT ON TABLES TO sfms_readonly;
 
+\c sfms_trading;
+GRANT USAGE ON SCHEMA trading TO sfms_readonly;
+GRANT SELECT ON ALL TABLES IN SCHEMA trading TO sfms_readonly;
+ALTER DEFAULT PRIVILEGES IN SCHEMA trading GRANT SELECT ON TABLES TO sfms_readonly;
+
 \c sfms_audit;
 GRANT USAGE ON SCHEMA audit TO sfms_readonly;
 GRANT SELECT ON ALL TABLES IN SCHEMA audit TO sfms_readonly;
@@ -360,7 +391,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA audit GRANT SELECT ON TABLES TO sfms_readonly
 
 SELECT
     'Database initialization completed successfully!' AS status,
-    '9 databases created' AS databases,
+    '10 databases created' AS databases,
     'All schemas configured' AS schemas,
     'Permissions granted' AS permissions;
 

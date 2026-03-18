@@ -53,24 +53,27 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
             await EnsureUserInRole(adminUser, backofficeRole);
         }
 
-        // Seed permissions for roles
-        await SeedPermissionsAsync(financeSpecialistRole.Name);
-        await SeedPermissionsAsync(backofficeRole.Name);
+        // Seed permissions for roles (split duties)
+        await SeedFinanceSpecialistPermissionsAsync(financeSpecialistRole.Name);
+        await SeedBackofficePermissionsAsync(backofficeRole.Name);
     }
 
-    private async Task SeedPermissionsAsync(string roleName)
+    private async Task SeedFinanceSpecialistPermissionsAsync(string roleName)
     {
-        // For simplicity, granting all SmartFund permissions to these roles
-        var allPermissions = new[]
+        var permissions = new[]
         {
-            IdentityServicePermissions.Investors.Default,
             IdentityServicePermissions.Investors.View,
-            IdentityServicePermissions.Investors.Ekyc,
-            IdentityServicePermissions.Investors.Accounts,
 
             IdentityServicePermissions.Portfolio.Default,
             IdentityServicePermissions.Portfolio.Funds,
             IdentityServicePermissions.Portfolio.Orders,
+            IdentityServicePermissions.Portfolio.OrdersView,
+            IdentityServicePermissions.Portfolio.OrdersCreate,
+            IdentityServicePermissions.Portfolio.OrdersSubmit,
+            IdentityServicePermissions.Portfolio.Executions,
+            IdentityServicePermissions.Portfolio.ExecutionsRecord,
+            IdentityServicePermissions.Portfolio.Positions,
+            IdentityServicePermissions.Portfolio.PositionsView,
             IdentityServicePermissions.Portfolio.Market,
 
             IdentityServicePermissions.Accounting.Default,
@@ -84,6 +87,41 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
 
             IdentityServicePermissions.Compliance.Default,
             IdentityServicePermissions.Compliance.Risk,
+            IdentityServicePermissions.Compliance.Alerts
+        };
+
+        await _permissionDataSeeder.SeedAsync(
+            RolePermissionValueProvider.ProviderName,
+            roleName,
+            permissions
+        );
+    }
+
+    private async Task SeedBackofficePermissionsAsync(string roleName)
+    {
+        var permissions = new[]
+        {
+            IdentityServicePermissions.Investors.View,
+
+            IdentityServicePermissions.Portfolio.Default,
+            IdentityServicePermissions.Portfolio.Funds,
+            IdentityServicePermissions.Portfolio.Orders,
+            IdentityServicePermissions.Portfolio.OrdersView,
+            IdentityServicePermissions.Portfolio.OrdersApprove,
+            IdentityServicePermissions.Portfolio.OrdersReject,
+            IdentityServicePermissions.Portfolio.OrdersCancel,
+            IdentityServicePermissions.Portfolio.Executions,
+            IdentityServicePermissions.Portfolio.ExecutionsOverride,
+            IdentityServicePermissions.Portfolio.Positions,
+            IdentityServicePermissions.Portfolio.PositionsView,
+            IdentityServicePermissions.Portfolio.Market,
+
+            IdentityServicePermissions.Accounting.Default,
+            IdentityServicePermissions.Accounting.Nav,
+            IdentityServicePermissions.Accounting.Flows,
+
+            IdentityServicePermissions.Compliance.Default,
+            IdentityServicePermissions.Compliance.Risk,
             IdentityServicePermissions.Compliance.Audit,
             IdentityServicePermissions.Compliance.Alerts
         };
@@ -91,7 +129,7 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
         await _permissionDataSeeder.SeedAsync(
             RolePermissionValueProvider.ProviderName,
             roleName,
-            allPermissions
+            permissions
         );
     }
 

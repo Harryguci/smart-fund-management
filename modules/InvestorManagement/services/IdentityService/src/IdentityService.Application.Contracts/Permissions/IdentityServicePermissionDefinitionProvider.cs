@@ -18,7 +18,20 @@ public class IdentityServicePermissionDefinitionProvider : PermissionDefinitionP
 
         var portfolio = smartFundGroup.AddPermission(IdentityServicePermissions.Portfolio.Default, L("Permission:Portfolio"));
         portfolio.AddChild(IdentityServicePermissions.Portfolio.Funds, L("Permission:Portfolio.Funds"));
-        portfolio.AddChild(IdentityServicePermissions.Portfolio.Orders, L("Permission:Portfolio.Orders"));
+        var orders = portfolio.AddChild(IdentityServicePermissions.Portfolio.Orders, L("Permission:Portfolio.Orders"));
+        orders.AddChild(IdentityServicePermissions.Portfolio.OrdersView, L("Permission:Portfolio.Orders.View"));
+        orders.AddChild(IdentityServicePermissions.Portfolio.OrdersCreate, L("Permission:Portfolio.Orders.Create"));
+        orders.AddChild(IdentityServicePermissions.Portfolio.OrdersSubmit, L("Permission:Portfolio.Orders.Submit"));
+        orders.AddChild(IdentityServicePermissions.Portfolio.OrdersApprove, L("Permission:Portfolio.Orders.Approve"));
+        orders.AddChild(IdentityServicePermissions.Portfolio.OrdersReject, L("Permission:Portfolio.Orders.Reject"));
+        orders.AddChild(IdentityServicePermissions.Portfolio.OrdersCancel, L("Permission:Portfolio.Orders.Cancel"));
+
+        var executions = portfolio.AddChild(IdentityServicePermissions.Portfolio.Executions, L("Permission:Portfolio.Executions"));
+        executions.AddChild(IdentityServicePermissions.Portfolio.ExecutionsRecord, L("Permission:Portfolio.Executions.Record"));
+        executions.AddChild(IdentityServicePermissions.Portfolio.ExecutionsOverride, L("Permission:Portfolio.Executions.Override"));
+
+        var positions = portfolio.AddChild(IdentityServicePermissions.Portfolio.Positions, L("Permission:Portfolio.Positions"));
+        positions.AddChild(IdentityServicePermissions.Portfolio.PositionsView, L("Permission:Portfolio.Positions.View"));
         portfolio.AddChild(IdentityServicePermissions.Portfolio.Market, L("Permission:Portfolio.Market"));
 
         var accounting = smartFundGroup.AddPermission(IdentityServicePermissions.Accounting.Default, L("Permission:Accounting"));

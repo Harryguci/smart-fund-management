@@ -142,4 +142,88 @@ export type LiquidityAlertResponse = {
   alerts: LiquidityAlert[];
 };
 
+export type TradingOrderSide = "Buy" | "Sell";
+export type TradingOrderType = "Market" | "Limit";
+export type TradingOrderStatus =
+  | "Draft"
+  | "Submitted"
+  | "Approved"
+  | "Rejected"
+  | "PartiallyExecuted"
+  | "Completed"
+  | "Cancelled";
+
+export type TradingOrder = {
+  orderId: string;
+  portfolioId: string;
+  side: TradingOrderSide;
+  symbol: string;
+  orderType: TradingOrderType;
+  quantity: number;
+  limitPrice?: number | null;
+  status: TradingOrderStatus;
+  notes?: string | null;
+  executedQuantity: number;
+  executedNotional: number;
+  createdBy: string;
+  createdAt: string;
+  submittedBy?: string | null;
+  submittedAt?: string | null;
+  approvedBy?: string | null;
+  approvedAt?: string | null;
+  cancelledBy?: string | null;
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
+  updatedAt: string;
+};
+
+export type TradingOrderHistoryEntry = {
+  id: number;
+  orderId: string;
+  fromStatus?: TradingOrderStatus | null;
+  toStatus: TradingOrderStatus;
+  changedBy: string;
+  changedAt: string;
+  note?: string | null;
+};
+
+export type TradingExecution = {
+  executionId: string;
+  orderId: string;
+  executedQty: number;
+  executedPrice: number;
+  executedAt: string;
+  venue?: string | null;
+  recordedBy: string;
+  createdAt: string;
+};
+
+export type TradingPosition = {
+  portfolioId: string;
+  symbol: string;
+  quantity: number;
+  avgCost: number;
+  updatedAt: string;
+};
+
+export type PortfolioValuationPosition = {
+  symbol: string;
+  quantity: number;
+  price: number;
+  value: number;
+  tsUtc: string;
+  ageSeconds: number;
+  isStale: boolean;
+};
+
+export type PortfolioValuationPreview = {
+  portfolioId: string;
+  currency: string;
+  asOf: string;
+  maxQuoteAgeSeconds: number;
+  positions: PortfolioValuationPosition[];
+  totalValue: number;
+  usedStaleQuotes: boolean;
+};
+
 
