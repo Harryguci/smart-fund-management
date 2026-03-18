@@ -60,3 +60,25 @@ export async function getQuoteHistory(
   return apiRequest<QuoteHistoryResponse>(path, { accessToken });
 }
 
+export type UpsertMarketSymbolRequest = {
+  symbol: string;
+  isActive?: boolean;
+  pollingTier?: string;
+};
+
+export async function upsertMarketSymbol(
+  request: UpsertMarketSymbolRequest,
+  accessToken: string,
+): Promise<{ symbol: string; isActive: boolean; pollingTier: string }> {
+  const path = `/api/market-data/v1/symbols`;
+  return apiRequest<{ symbol: string; isActive: boolean; pollingTier: string }>(path, {
+    accessToken,
+    method: "POST",
+    body: JSON.stringify({
+      symbol: request.symbol,
+      isActive: request.isActive ?? true,
+      pollingTier: request.pollingTier ?? "default",
+    }),
+  });
+}
+

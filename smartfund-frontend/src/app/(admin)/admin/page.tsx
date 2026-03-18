@@ -6,6 +6,7 @@ import { FlowsForecastChart } from "@/features/admin-ops/components/flows-foreca
 import { useFundsSummary, useNetFlowsOverview } from "@/features/admin-ops/queries/use-funds-summary";
 import { useFlowsForecast } from "@/features/admin-ops/queries/use-flows-forecast";
 import { MarketPricePulse } from "@/features/market-data/components/market-price-pulse";
+import { StockBoard } from "@/features/market-data/components/stock-board";
 
 export default function AdminDashboardPage() {
   const netFlowsQuery = useNetFlowsOverview();
@@ -140,6 +141,10 @@ export default function AdminDashboardPage() {
 
         <MarketPricePulse symbols={["AAPL"]} />
         <MarketSentimentPulse tickers={["AAPL"]} />
+
+        <div className="lg:col-span-3">
+          <StockBoard initialSymbols={["AAPL", "MSFT", "SPY"]} />
+        </div>
       </div>
     </section>
   );

@@ -12,6 +12,9 @@ namespace IdentityService.Data;
 
 public class RootAdminDataSeedContributor : IDataSeedContributor, ITransientDependency
 {
+    private const string CanonicalAdminRoleName = "Admin";
+    private const string LegacyAdminRoleName = "admin";
+
     private readonly IdentityRoleManager _roleManager;
     private readonly IdentityUserManager _userManager;
     private readonly IPermissionDataSeeder _permissionDataSeeder;
@@ -108,13 +111,33 @@ public class RootAdminDataSeedContributor : IDataSeedContributor, ITransientDepe
 
     private async Task<IdentityRole> EnsureAdminRoleAsync()
     {
-        var existing = await _roleManager.FindByNameAsync("admin");
-        if (existing != null)
+        // Prefer canonical casing expected by ApiGateway policies.
+        var canonical = await _roleManager.FindByNameAsync(CanonicalAdminRoleName);
+        if (canonical != null)
         {
-            return existing;
+            return canonical;
         }
 
-        var role = new IdentityRole(Guid.NewGuid(), "admin")
+        // If legacy lowercase role exists, keep it for compatibility but also create the canonical one.
+        var legacy = await _roleManager.FindByNameAsync(LegacyAdminRoleName);
+        if (legacy != null)
+        {
+            var newRole = new IdentityRole(Guid.NewGuid(), CanonicalAdminRoleName)
+            {
+                IsPublic = legacy.IsPublic,
+                IsStatic = legacy.IsStatic
+            };
+
+            var migrateResult = await _roleManager.CreateAsync(newRole);
+            if (!migrateResult.Succeeded)
+            {
+                throw new Exception($"Failed to create {CanonicalAdminRoleName} role: {string.Join(", ", migrateResult.Errors.Select(e => e.Description))}");
+            }
+
+            return newRole;
+        }
+
+        var role = new IdentityRole(Guid.NewGuid(), CanonicalAdminRoleName)
         {
             IsPublic = false,
             IsStatic = true
@@ -123,7 +146,7 @@ public class RootAdminDataSeedContributor : IDataSeedContributor, ITransientDepe
         var result = await _roleManager.CreateAsync(role);
         if (!result.Succeeded)
         {
-            throw new Exception($"Failed to create admin role: {string.Join(", ", result.Errors.Select(e => e.Description))}");
+            throw new Exception($"Failed to create {CanonicalAdminRoleName} role: {string.Join(", ", result.Errors.Select(e => e.Description))}");
         }
 
         return role;

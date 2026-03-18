@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ProfileSummaryCard } from "@/features/investor/components/profile-summary-card";
+import { StockBoard } from "@/features/market-data/components/stock-board";
 
 export default function DashboardPage() {
   return (
@@ -15,7 +16,16 @@ export default function DashboardPage() {
           href="/sentiment"
           className="mg-btn-secondary py-2 px-5 text-xs flex items-center gap-2"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <path d="M21 12V3H12" />
             <path d="M21 3 13.5 10.5" />
             <path d="M10.5 13.5 3 21" />
@@ -23,7 +33,10 @@ export default function DashboardPage() {
           Market Sentiment
         </Link>
       </div>
+
       <ProfileSummaryCard />
+
+      <StockBoard />
     </section>
   );
 }
