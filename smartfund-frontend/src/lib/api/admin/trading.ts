@@ -1,5 +1,5 @@
 import { apiRequest } from "@/lib/api/http";
-import type { PortfolioValuationPreview, TradingExecution, TradingOrder, TradingOrderHistoryEntry, TradingPosition } from "@/lib/api/admin/types";
+import type { PortfolioValuationPreview, TradingExecution, TradingOrder, TradingOrderHistoryEntry, TradingPortfolio, TradingPosition } from "@/lib/api/admin/types";
 
 export type TradingOrdersFilters = {
   portfolioId?: string;
@@ -10,6 +10,13 @@ export type TradingOrdersFilters = {
   page?: number;
   pageSize?: number;
 };
+
+export async function getTradingPortfolios(accessToken: string, params: { fundId?: string } = {}): Promise<TradingPortfolio[]> {
+  const query = new URLSearchParams();
+  if (params.fundId) query.set("fundId", params.fundId);
+  const suffix = query.size ? `?${query.toString()}` : "";
+  return apiRequest<TradingPortfolio[]>(`/api/admin/trading/portfolios${suffix}`, { accessToken });
+}
 
 export async function getTradingOrders(accessToken: string, filters: TradingOrdersFilters = {}): Promise<TradingOrder[]> {
   const params = new URLSearchParams();

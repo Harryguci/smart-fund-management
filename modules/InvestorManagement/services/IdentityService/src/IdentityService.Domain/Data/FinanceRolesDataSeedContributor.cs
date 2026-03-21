@@ -32,6 +32,8 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
         // Ensure finance roles exist
         var financeSpecialistRole = await EnsureRoleAsync("FinanceSpecialist");
         var backofficeRole = await EnsureRoleAsync("Backoffice");
+        var adminRole = await EnsureRoleAsync("Admin");
+        var legacyAdminRole = await EnsureRoleAsync("admin");
         await EnsureRoleAsync("Investor");
 
         // Attach roles to default admin user if present
@@ -56,6 +58,8 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
         // Seed permissions for roles (split duties)
         await SeedFinanceSpecialistPermissionsAsync(financeSpecialistRole.Name);
         await SeedBackofficePermissionsAsync(backofficeRole.Name);
+        await SeedAdminPermissionsAsync(adminRole.Name);
+        await SeedAdminPermissionsAsync(legacyAdminRole.Name);
     }
 
     private async Task SeedFinanceSpecialistPermissionsAsync(string roleName)
@@ -119,6 +123,53 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
             IdentityServicePermissions.Accounting.Default,
             IdentityServicePermissions.Accounting.Nav,
             IdentityServicePermissions.Accounting.Flows,
+
+            IdentityServicePermissions.Compliance.Default,
+            IdentityServicePermissions.Compliance.Risk,
+            IdentityServicePermissions.Compliance.Audit,
+            IdentityServicePermissions.Compliance.Alerts
+        };
+
+        await _permissionDataSeeder.SeedAsync(
+            RolePermissionValueProvider.ProviderName,
+            roleName,
+            permissions
+        );
+    }
+
+    private async Task SeedAdminPermissionsAsync(string roleName)
+    {
+        var permissions = new[]
+        {
+            IdentityServicePermissions.Investors.Default,
+            IdentityServicePermissions.Investors.View,
+            IdentityServicePermissions.Investors.Ekyc,
+            IdentityServicePermissions.Investors.Accounts,
+
+            IdentityServicePermissions.Portfolio.Default,
+            IdentityServicePermissions.Portfolio.Funds,
+            IdentityServicePermissions.Portfolio.Orders,
+            IdentityServicePermissions.Portfolio.OrdersView,
+            IdentityServicePermissions.Portfolio.OrdersCreate,
+            IdentityServicePermissions.Portfolio.OrdersSubmit,
+            IdentityServicePermissions.Portfolio.OrdersApprove,
+            IdentityServicePermissions.Portfolio.OrdersReject,
+            IdentityServicePermissions.Portfolio.OrdersCancel,
+            IdentityServicePermissions.Portfolio.Executions,
+            IdentityServicePermissions.Portfolio.ExecutionsRecord,
+            IdentityServicePermissions.Portfolio.ExecutionsOverride,
+            IdentityServicePermissions.Portfolio.Positions,
+            IdentityServicePermissions.Portfolio.PositionsView,
+            IdentityServicePermissions.Portfolio.Market,
+
+            IdentityServicePermissions.Accounting.Default,
+            IdentityServicePermissions.Accounting.Nav,
+            IdentityServicePermissions.Accounting.Flows,
+
+            IdentityServicePermissions.AI.Default,
+            IdentityServicePermissions.AI.Rag,
+            IdentityServicePermissions.AI.Sentiment,
+            IdentityServicePermissions.AI.Forecast,
 
             IdentityServicePermissions.Compliance.Default,
             IdentityServicePermissions.Compliance.Risk,

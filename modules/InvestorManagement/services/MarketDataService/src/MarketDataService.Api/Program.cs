@@ -56,13 +56,35 @@ builder.Services.AddSingleton<PollingStatus>();
 
 // Providers
 builder.Services.AddHttpClient<RestJsonQuoteProvider>();
+builder.Services.AddHttpClient<IAlphaVantageApiClient, AlphaVantageApiClient>();
+builder.Services.AddHttpClient<IMassiveApiClient, MassiveApiClient>();
+builder.Services.AddSingleton<IAlphaVantageGlobalQuoteAdapter, AlphaVantageGlobalQuoteAdapter>();
+builder.Services.AddSingleton<IAlphaVantageBulkQuotesAdapter, AlphaVantageBulkQuotesAdapter>();
+builder.Services.AddTransient<AlphaVantageQuoteProvider>();
+builder.Services.AddSingleton<IMassiveSnapshotAdapter, MassiveSnapshotAdapter>();
+builder.Services.AddSingleton<IMassiveLastTradeAdapter, MassiveLastTradeAdapter>();
+builder.Services.AddSingleton<IMassiveLastQuoteAdapter, MassiveLastQuoteAdapter>();
+builder.Services.AddTransient<MassiveQuoteProvider>();
 builder.Services.AddSingleton<IStockQuoteProvider>(sp =>
 {
     var opts = configuration.GetSection("MarketData:Provider").Get<ProviderOptions>() ?? new ProviderOptions();
-    return string.Equals(opts.Mode, "Rest", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(opts.Mode, "RestJson", StringComparison.OrdinalIgnoreCase)
-        ? sp.GetRequiredService<RestJsonQuoteProvider>()
-        : new MockQuoteProvider();
+    if (string.Equals(opts.Mode, "Massive", StringComparison.OrdinalIgnoreCase))
+    {
+        return sp.GetRequiredService<MassiveQuoteProvider>();
+    }
+
+    if (string.Equals(opts.Mode, "AlphaVantage", StringComparison.OrdinalIgnoreCase))
+    {
+        return sp.GetRequiredService<AlphaVantageQuoteProvider>();
+    }
+
+    if (string.Equals(opts.Mode, "Rest", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(opts.Mode, "RestJson", StringComparison.OrdinalIgnoreCase))
+    {
+        return sp.GetRequiredService<RestJsonQuoteProvider>();
+    }
+
+    return new MockQuoteProvider();
 });
 
 // Background workers

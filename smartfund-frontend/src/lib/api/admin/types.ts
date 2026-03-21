@@ -142,6 +142,16 @@ export type LiquidityAlertResponse = {
   alerts: LiquidityAlert[];
 };
 
+export type TradingPortfolio = {
+  portfolioId: string;
+  fundId: string;
+  name: string;
+  baseCurrency: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type TradingOrderSide = "Buy" | "Sell";
 export type TradingOrderType = "Market" | "Limit";
 export type TradingOrderStatus =

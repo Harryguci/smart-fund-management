@@ -3,6 +3,7 @@ import {
   approveTradingOrder,
   cancelTradingOrder,
   createTradingOrder,
+  getTradingPortfolios,
   getTradingExecutions,
   getTradingOrderHistory,
   getTradingOrders,
@@ -27,6 +28,14 @@ beforeEach(() => {
 });
 
 describe("admin trading APIs", () => {
+  it("calls /api/admin/trading/portfolios with fundId", async () => {
+    apiRequest.mockResolvedValueOnce([]);
+    await getTradingPortfolios(ACCESS_TOKEN, { fundId: "FUND-1" });
+    expect(apiRequest).toHaveBeenCalledWith("/api/admin/trading/portfolios?fundId=FUND-1", {
+      accessToken: ACCESS_TOKEN,
+    });
+  });
+
   it("builds orders query string from filters", async () => {
     apiRequest.mockResolvedValueOnce([]);
     await getTradingOrders(ACCESS_TOKEN, {

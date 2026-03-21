@@ -11,6 +11,9 @@ import { useTradingOrderHistory, useTradingOrders } from "@/features/trading/que
 import { useRecordTradingExecutionMutation, useTradingExecutions } from "@/features/trading/queries/use-trading-executions";
 import { useTradingPositions } from "@/features/trading/queries/use-trading-positions";
 import { useTradingPortfolioValuationPreviewMutation } from "@/features/trading/queries/use-trading-valuation";
+import { useFundsSummary } from "@/features/admin-ops/queries/use-funds-summary";
+import { useTradingPortfolios } from "@/features/trading/queries/use-trading-portfolios";
+import { Select } from "antd";
 
 const STATUS_OPTIONS: TradingOrderStatus[] = [
   "Draft",
@@ -664,12 +667,16 @@ function CreateOrderModal(props: {
   }) => void;
 }) {
   const [portfolioId, setPortfolioId] = React.useState("");
+  const [fundId, setFundId] = React.useState<string | null>(null);
   const [side, setSide] = React.useState<"Buy" | "Sell">("Buy");
   const [symbol, setSymbol] = React.useState("");
   const [orderType, setOrderType] = React.useState<"Market" | "Limit">("Market");
   const [quantity, setQuantity] = React.useState<number>(0);
   const [limitPrice, setLimitPrice] = React.useState<number | "">("");
   const [notes, setNotes] = React.useState<string>("");
+
+  const fundsQuery = useFundsSummary();
+  const portfoliosQuery = useTradingPortfolios(fundId);
 
   const canSubmit =
     portfolioId.trim().length > 0 &&
@@ -700,26 +707,81 @@ function CreateOrderModal(props: {
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
-                Portfolio ID
+                Fund
               </label>
-              <input
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
-                value={portfolioId}
-                onChange={(e) => setPortfolioId(e.target.value)}
-                placeholder="UUID"
-              />
+              <div className="sf-antd-select">
+                <Select
+                  showSearch
+                  placeholder={fundsQuery.isLoading ? "Loading funds..." : "Select fund"}
+                  value={fundId ?? undefined}
+                  onChange={(value) => {
+                    setFundId(value);
+                    setPortfolioId("");
+                  }}
+                  optionFilterProp="label"
+                  filterOption={(input, option) => {
+                    const label = String(option?.label ?? "").toLowerCase();
+                    return label.includes(input.toLowerCase());
+                  }}
+                  options={(fundsQuery.data ?? []).map((f) => ({
+                    value: f.fundId,
+                    label: `${f.fundId} • ${f.name}`,
+                  }))}
+                />
+              </div>
             </div>
+
             <div className="space-y-1.5">
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
-                Symbol
+                Portfolio
               </label>
-              <input
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
-                value={symbol}
-                onChange={(e) => setSymbol(e.target.value)}
-                placeholder="AAPL"
-              />
+              <div className="sf-antd-select">
+                <Select
+                  showSearch
+                  placeholder={!fundId ? "Select fund first" : portfoliosQuery.isLoading ? "Loading portfolios..." : "Select portfolio"}
+                  value={portfolioId || undefined}
+                  disabled={!fundId}
+                  onChange={(value) => setPortfolioId(value)}
+                  optionFilterProp="label"
+                  notFoundContent={
+                    fundId && !portfoliosQuery.isLoading ? (
+                      <span className="text-xs text-[var(--mg-text-muted)]">No portfolios for this fund.</span>
+                    ) : null
+                  }
+                  filterOption={(input, option) => {
+                    const label = String(option?.label ?? "").toLowerCase();
+                    const search = input.toLowerCase();
+                    const extra = String((option as { id?: string } | undefined)?.id ?? "").toLowerCase();
+                    return label.includes(search) || extra.includes(search);
+                  }}
+                  options={(portfoliosQuery.data ?? []).map((p) => ({
+                    value: p.portfolioId,
+                    label: `${p.fundId} • ${p.name}`,
+                    id: p.portfolioId,
+                  }))}
+                  optionRender={(option) => (
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-semibold">{option.label}</span>
+                      <span className="text-[10px] text-[var(--mg-text-muted)] mg-data">
+                        {String((option.data as { id?: string } | undefined)?.id ?? "").slice(0, 8)}
+                      </span>
+                    </div>
+                  )}
+                />
+              </div>
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
+              Symbol
+            </label>
+            <input
+              className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              value={symbol}
+              onChange={(e) => setSymbol(e.target.value)}
+              placeholder="AAPL"
+            />
           </div>
 
           <div className="grid grid-cols-3 gap-3">
