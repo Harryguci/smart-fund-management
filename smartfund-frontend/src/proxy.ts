@@ -25,6 +25,7 @@ export const config = {
     "/profile/:path*",
     "/ekyc/:path*",
     "/balances/:path*",
+    "/deposit/:path*",
     "/admin/:path*",
   ],
 };

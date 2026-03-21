@@ -30,6 +30,7 @@ public class StripePaymentGateway : IPaymentGateway
         return Task.FromResult(new PaymentInitializationResponse
         {
             IsSuccess = true,
+            TransactionId = request.Transaction.TransactionId,
             CheckoutUrl = mockCheckoutUrl,
             ExternalReferenceId = mockSessionId
         });
@@ -48,10 +49,14 @@ public class StripePaymentGateway : IPaymentGateway
         });
     }
 
-    public Task ProcessWebhookAsync(string payload, string signature)
+    public Task<PaymentWebhookResult> ProcessWebhookAsync(string payload, string signature)
     {
         _logger.LogInformation("Processing Stripe webhook");
         // Mock webhook processing logic (verify signature, extract data)
-        return Task.CompletedTask;
+        return Task.FromResult(new PaymentWebhookResult
+        {
+            IsValid = true,
+            Status = PaymentStatus.Completed
+        });
     }
 }

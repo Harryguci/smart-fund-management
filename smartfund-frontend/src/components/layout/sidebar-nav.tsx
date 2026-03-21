@@ -20,6 +20,7 @@ import {
   LogOut,
   X,
   Banknote,
+  CheckCheck,
   Fingerprint,
   Briefcase,
   LineChart,
@@ -74,6 +75,7 @@ const ADMIN_NAV: NavGroup[] = [
     items: [
       { href: "/admin/nav", label: "NAV Calculation", icon: Calculator, requiredPermission: "SmartFund.Accounting.Nav" },
       { href: "/admin/flows", label: "Cash Flows", icon: Banknote, requiredPermission: "SmartFund.Accounting.Flows" },
+      { href: "/admin/payments", label: "Deposit Approvals", icon: CheckCheck, requiredPermission: "SmartFund.Accounting.Flows" },
     ],
   },
   {

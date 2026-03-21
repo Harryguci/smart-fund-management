@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using PaymentService.Api.Interfaces;
 using PaymentService.Api.Models.Enums;
@@ -27,15 +28,57 @@ public class MomoGateway : IPaymentGateway
         return Task.FromResult(new PaymentInitializationResponse
         {
             IsSuccess = true,
+            TransactionId = request.Transaction.TransactionId,
             CheckoutUrl = mockCheckoutUrl,
             ExternalReferenceId = $"MOMO_{Guid.NewGuid().ToString("N").Substring(0, 10).ToUpper()}"
         });
     }
 
-    public Task ProcessWebhookAsync(string payload, string signature)
+    public Task<PaymentWebhookResult> ProcessWebhookAsync(string payload, string signature)
     {
         _logger.LogInformation("Processing Mock Momo Webhook");
-        return Task.CompletedTask;
+        try
+        {
+            using var doc = JsonDocument.Parse(payload);
+            var root = doc.RootElement;
+
+            string? orderId = null;
+            if (root.TryGetProperty("orderId", out var orderIdEl))
+            {
+                orderId = orderIdEl.GetString();
+            }
+            else if (root.TryGetProperty("mock_orderId", out var mockOrderIdEl))
+            {
+                orderId = mockOrderIdEl.GetString();
+            }
+
+            string? resultCode = root.TryGetProperty("resultCode", out var resultCodeEl)
+                ? resultCodeEl.ToString()
+                : "0";
+
+            var status = resultCode == "0" ? PaymentStatus.Completed : PaymentStatus.Failed;
+            Guid? internalTxId = Guid.TryParse(orderId, out var txId) ? txId : null;
+
+            return Task.FromResult(new PaymentWebhookResult
+            {
+                IsValid = true,
+                Status = status,
+                InternalTransactionId = internalTxId,
+                ExternalReferenceId = orderId,
+                ProviderCode = resultCode,
+                ProviderMessage = status == PaymentStatus.Completed ? "Success" : "Failed"
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Momo webhook payload parse failed");
+            return Task.FromResult(new PaymentWebhookResult
+            {
+                IsValid = false,
+                Status = PaymentStatus.Pending,
+                ProviderMessage = "Invalid Momo payload"
+            });
+        }
     }
 
     public Task<PaymentVerificationResponse> VerifyPaymentAsync(string transactionId)

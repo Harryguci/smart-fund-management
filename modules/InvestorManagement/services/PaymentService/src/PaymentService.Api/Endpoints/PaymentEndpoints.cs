@@ -1,4 +1,5 @@
 using System;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -10,17 +11,39 @@ namespace PaymentService.Api.Endpoints;
 
 public static class PaymentEndpoints
 {
+    public sealed class ManualDepositReviewRequest
+    {
+        public string? ReviewNote { get; set; }
+        public string? EvidenceReference { get; set; }
+    }
+
     public static void MapPaymentEndpoints(this IEndpointRouteBuilder app)
     {
+        // Keep service routes under /api/payments because API Gateway already rewrites
+        // /api/payments/v1/* -> /api/payments/* before forwarding.
         var group = app.MapGroup("/api/payments")
             .WithTags("Payments");
 
         group.MapPost("/deposit", async (
             [FromBody] PaymentRequestDto request,
+            HttpContext httpContext,
             [FromServices] IPaymentIntegrationService paymentService) =>
         {
             try
             {
+                if (!httpContext.User.Identity?.IsAuthenticated ?? true)
+                {
+                    return Results.Unauthorized();
+                }
+
+                var userIdClaim =
+                    httpContext.User.FindFirst("sub")?.Value ??
+                    httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                if (!Guid.TryParse(userIdClaim, out var currentUserId) || currentUserId != request.InvestorId)
+                {
+                    return Results.Forbid();
+                }
+
                 var result = await paymentService.InitiateDepositAsync(request);
                 return result.IsSuccess ? Results.Ok(result) : Results.BadRequest(result);
             }
@@ -29,16 +52,80 @@ public static class PaymentEndpoints
                 return Results.Problem(ex.Message);
             }
         })
-        .WithName("InitiateDeposit");
+        .WithName("InitiateDeposit")
+        .RequireAuthorization();
 
         group.MapGet("/{transactionId:guid}", async (
             Guid transactionId,
+            HttpContext httpContext,
             [FromServices] IPaymentIntegrationService paymentService) =>
         {
+            if (!httpContext.User.Identity?.IsAuthenticated ?? true)
+            {
+                return Results.Unauthorized();
+            }
+
             var transaction = await paymentService.GetTransactionStatusAsync(transactionId);
-            return transaction != null ? Results.Ok(transaction) : Results.NotFound();
+            if (transaction is null)
+            {
+                return Results.NotFound();
+            }
+
+            var isAdmin = httpContext.User.IsInRole("admin") || httpContext.User.IsInRole("specialist");
+            if (isAdmin)
+            {
+                return Results.Ok(transaction);
+            }
+
+            var userIdClaim =
+                httpContext.User.FindFirst("sub")?.Value ??
+                httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (!Guid.TryParse(userIdClaim, out var currentUserId) || transaction.InvestorId != currentUserId)
+            {
+                return Results.Forbid();
+            }
+
+            return Results.Ok(transaction);
         })
-        .WithName("GetTransactionStatus");
+        .WithName("GetTransactionStatus")
+        .RequireAuthorization();
+
+        group.MapGet("/my/deposits", async (
+            HttpContext httpContext,
+            [FromQuery] PaymentStatus? status,
+            [FromQuery] DateTime? fromUtc,
+            [FromQuery] DateTime? toUtc,
+            [FromQuery] int? page,
+            [FromQuery] int? pageSize,
+            [FromServices] IPaymentIntegrationService paymentService) =>
+        {
+            if (!httpContext.User.Identity?.IsAuthenticated ?? true)
+            {
+                return Results.Unauthorized();
+            }
+
+            var userIdClaim =
+                httpContext.User.FindFirst("sub")?.Value ??
+                httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (!Guid.TryParse(userIdClaim, out var currentUserId))
+            {
+                return Results.Forbid();
+            }
+
+            var transactions = await paymentService.GetInvestorDepositsAsync(
+                currentUserId,
+                status,
+                fromUtc,
+                toUtc,
+                page ?? 1,
+                pageSize ?? 20);
+
+            return Results.Ok(transactions);
+        })
+        .WithName("GetMyDeposits")
+        .RequireAuthorization();
 
         group.MapPost("/webhook/{provider}", async (
             string provider,
@@ -58,5 +145,79 @@ public static class PaymentEndpoints
             return Results.BadRequest("Invalid provider");
         })
         .WithName("ProcessWebhook");
+
+        var adminGroup = group.MapGroup("/admin")
+            .RequireAuthorization("SpecialistOnly");
+
+        adminGroup.MapGet("/manual-deposits/pending", async (
+            [FromQuery] int? limit,
+            [FromServices] IPaymentIntegrationService paymentService) =>
+        {
+            var pending = await paymentService.GetPendingManualDepositsAsync(limit ?? 50);
+            return Results.Ok(pending);
+        })
+        .WithName("GetPendingManualDeposits");
+
+        adminGroup.MapPost("/manual-deposits/{transactionId:guid}/confirm", async (
+            Guid transactionId,
+            [FromBody] ManualDepositReviewRequest request,
+            HttpContext httpContext,
+            [FromServices] IPaymentIntegrationService paymentService) =>
+        {
+            var specialistIdClaim =
+                httpContext.User.FindFirst("sub")?.Value ??
+                httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (!Guid.TryParse(specialistIdClaim, out var specialistId))
+            {
+                return Results.BadRequest("Unable to resolve specialist identity.");
+            }
+
+            try
+            {
+                var tx = await paymentService.ConfirmManualDepositAsync(
+                    transactionId,
+                    specialistId,
+                    request.ReviewNote,
+                    request.EvidenceReference);
+                return tx is null ? Results.NotFound() : Results.Ok(tx);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        })
+        .WithName("ConfirmManualDeposit");
+
+        adminGroup.MapPost("/manual-deposits/{transactionId:guid}/reject", async (
+            Guid transactionId,
+            [FromBody] ManualDepositReviewRequest request,
+            HttpContext httpContext,
+            [FromServices] IPaymentIntegrationService paymentService) =>
+        {
+            var specialistIdClaim =
+                httpContext.User.FindFirst("sub")?.Value ??
+                httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (!Guid.TryParse(specialistIdClaim, out var specialistId))
+            {
+                return Results.BadRequest("Unable to resolve specialist identity.");
+            }
+
+            try
+            {
+                var tx = await paymentService.RejectManualDepositAsync(
+                    transactionId,
+                    specialistId,
+                    request.ReviewNote,
+                    request.EvidenceReference);
+                return tx is null ? Results.NotFound() : Results.Ok(tx);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        })
+        .WithName("RejectManualDeposit");
     }
 }

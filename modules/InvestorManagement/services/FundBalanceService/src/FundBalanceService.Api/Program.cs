@@ -36,12 +36,14 @@ builder.Services.AddSingleton<Func<NpgsqlConnection>>(_ =>
 
 // Repositories
 builder.Services.AddScoped<IFundReadRepository, DapperFundReadRepository>();
+builder.Services.AddScoped<PaymentCreditRepository>();
 
 // Market data integration (for NAV/valuation previews)
 builder.Services.AddHttpClient<IMarketDataClient, MarketDataClient>();
 
 // Event publisher (NAVCalculated)
 builder.Services.AddSingleton<RabbitMqPublisher>();
+builder.Services.AddHostedService<PaymentConfirmedConsumerService>();
 
 // Health checks
 builder.Services.AddHealthChecks();
@@ -66,6 +68,7 @@ app.MapGet("/", () => Results.Ok(new
 
 // Admin funds endpoints
 app.MapAdminFundsEndpoints();
+app.MapInvestorBalancesEndpoints();
 
 var connectionFactory = app.Services.GetRequiredService<Func<NpgsqlConnection>>();
 await DapperFundReadRepository.InitializeSchemaAsync(connectionFactory);

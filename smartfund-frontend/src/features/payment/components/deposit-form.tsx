@@ -1,18 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useSession } from "next-auth/react";
 import { useInitiateDeposit } from "@/features/payment/queries/use-payment-queries";
-import { PaymentProviderType, PaymentMethod, PaymentInitializationResponse } from "@/lib/api/payment-types";
+import { PaymentProviderType, PaymentMethod, PaymentInitializationResponse, BankTransferProviderData } from "@/lib/api/payment-types";
 import { AlertCircle, QrCode, CreditCard, Building, Banknote, ArrowRight } from "lucide-react";
-
-// Replace with actual company bank details
-const COMPANY_BANK_ID = "vietcombank"; // VietQR short name or BIN
-const COMPANY_ACCOUNT_NO = "1234567890";
-const COMPANY_ACCOUNT_NAME = "SMARTFUND GLOBAL";
 
 const depositSchema = z.object({
   amount: z.number().min(10000, "Minimum deposit is 10,000 VND"),
@@ -23,7 +19,20 @@ const depositSchema = z.object({
 
 type DepositValues = z.infer<typeof depositSchema>;
 
+function isBankTransferProviderData(data: unknown): data is BankTransferProviderData {
+  if (!data || typeof data !== "object") return false;
+  const record = data as Record<string, unknown>;
+  return (
+    typeof record.bankId === "string" &&
+    typeof record.bankName === "string" &&
+    typeof record.accountName === "string" &&
+    typeof record.accountNumber === "string" &&
+    typeof record.transferContent === "string"
+  );
+}
+
 export function DepositForm() {
+  const router = useRouter();
   const { data: session } = useSession();
   const userId =
     session?.user?.id ||
@@ -67,6 +76,11 @@ export function DepositForm() {
             return;
           }
 
+          const transactionId = data.transactionId;
+          if (!transactionId) {
+            return;
+          }
+
           if (data.checkoutUrl) {
             window.location.href = data.checkoutUrl;
           } else {
@@ -80,10 +94,15 @@ export function DepositForm() {
 
   if (step === "QR_CODE" && depositData) {
     const { amount, response } = depositData;
-    const addInfo = encodeURIComponent(`Deposit ${response.externalReferenceId || "SmartFund"}`);
-    const accountName = encodeURIComponent(COMPANY_ACCOUNT_NAME);
+    const providerData = isBankTransferProviderData(response.providerData) ? response.providerData : null;
+    const bankId = providerData?.bankId ?? "bidv";
+    const bankName = providerData?.bankName ?? "BIDV";
+    const accountNumber = providerData?.accountNumber ?? "1234567890";
+    const accountName = encodeURIComponent(providerData?.accountName ?? "SMARTFUND GLOBAL");
+    const transferContent = providerData?.transferContent ?? response.externalReferenceId ?? "SmartFund";
+    const addInfo = encodeURIComponent(transferContent);
     // vietqr endpoint
-    const qrUrl = `https://img.vietqr.io/image/${COMPANY_BANK_ID}-${COMPANY_ACCOUNT_NO}-print.png?amount=${amount}&addInfo=${addInfo}&accountName=${accountName}`;
+    const qrUrl = `https://img.vietqr.io/image/${bankId}-${accountNumber}-print.png?amount=${amount}&addInfo=${addInfo}&accountName=${accountName}`;
 
     return (
       <div className="mg-card max-w-md w-full mx-auto relative overflow-hidden group">
@@ -115,24 +134,30 @@ export function DepositForm() {
               </div>
               <div className="flex justify-between items-center mb-2">
                 <span className="text-xs text-[var(--mg-text-muted)] uppercase tracking-wider font-bold">Bank Name</span>
-                <span className="text-white font-medium text-sm">Vietcombank</span>
+                <span className="text-white font-medium text-sm">{bankName}</span>
               </div>
               <div className="flex justify-between items-center mb-2">
                 <span className="text-xs text-[var(--mg-text-muted)] uppercase tracking-wider font-bold">Account No.</span>
-                <span className="text-white font-mono font-medium text-sm">{COMPANY_ACCOUNT_NO}</span>
+                <span className="text-white font-mono font-medium text-sm">{accountNumber}</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-xs text-[var(--mg-text-muted)] uppercase tracking-wider font-bold">Message</span>
-                <span className="text-white font-medium text-xs bg-white/10 px-2 py-1 rounded">{response.externalReferenceId || "Depends on ID"}</span>
+                <span className="text-white font-medium text-xs bg-white/10 px-2 py-1 rounded">{transferContent}</span>
               </div>
             </div>
           </div>
 
           <button
-            onClick={() => setStep("FORM")}
+            onClick={() => {
+              if (depositData.response.transactionId) {
+                router.push(`/deposit/${depositData.response.transactionId}`);
+                return;
+              }
+              setStep("FORM");
+            }}
             className="mg-btn-secondary w-full py-3 text-sm font-bold mt-4"
           >
-            Start New Deposit
+            Track Deposit Status
           </button>
         </div>
       </div>

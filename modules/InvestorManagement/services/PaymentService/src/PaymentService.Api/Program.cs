@@ -26,7 +26,11 @@ builder.Services
         };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("SpecialistOnly", policy =>
+        policy.RequireRole("admin", "specialist"));
+});
 
 // Database connection factory (PostgreSQL)
 var connectionString = configuration.GetConnectionString("Default");
@@ -54,8 +58,31 @@ builder.Services.AddScoped<PaymentService.Api.Interfaces.IPaymentGateway, Paymen
 builder.Services.AddScoped<PaymentService.Api.Interfaces.IPaymentGateway, PaymentService.Api.Providers.Momo.MomoGateway>(); // Mock Add
 builder.Services.AddScoped<PaymentService.Api.Interfaces.IPaymentGatewayFactory, PaymentService.Api.Providers.PaymentGatewayFactory>();
 builder.Services.AddScoped<PaymentService.Api.Services.IPaymentIntegrationService, PaymentService.Api.Services.PaymentIntegrationService>();
+builder.Services.AddSingleton<PaymentService.Api.Infrastructure.RabbitMqPublisher>();
 
 var app = builder.Build();
+
+// Backward-compatible schema patch for newly introduced review columns.
+// This prevents runtime 500s on insert/update when local DB was created before these fields.
+await using (var connection = new NpgsqlConnection(connectionString))
+{
+    await connection.OpenAsync();
+    await using var command = connection.CreateCommand();
+    command.CommandText = """
+        ALTER TABLE "PaymentTransactions"
+        ADD COLUMN IF NOT EXISTS "ReviewedBy" uuid NULL;
+
+        ALTER TABLE "PaymentTransactions"
+        ADD COLUMN IF NOT EXISTS "ReviewedAt" timestamp with time zone NULL;
+
+        ALTER TABLE "PaymentTransactions"
+        ADD COLUMN IF NOT EXISTS "ReviewNote" character varying(1000) NULL;
+
+        ALTER TABLE "PaymentTransactions"
+        ADD COLUMN IF NOT EXISTS "EvidenceReference" character varying(255) NULL;
+        """;
+    await command.ExecuteNonQueryAsync();
+}
 
 app.UseHttpsRedirection();
 

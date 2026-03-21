@@ -9,10 +9,12 @@ namespace PaymentService.Api.Providers.BankTransfer;
 public class BankTransferGateway : IPaymentGateway
 {
     private readonly ILogger<BankTransferGateway> _logger;
+    private readonly IConfiguration _configuration;
 
-    public BankTransferGateway(ILogger<BankTransferGateway> logger)
+    public BankTransferGateway(ILogger<BankTransferGateway> logger, IConfiguration configuration)
     {
         _logger = logger;
+        _configuration = configuration;
     }
 
     public PaymentProviderType ProviderType => PaymentProviderType.ManualBankTransfer;
@@ -21,13 +23,20 @@ public class BankTransferGateway : IPaymentGateway
     {
         _logger.LogInformation("Initiating Bank Transfer payment for transaction {TransactionId}", request.Transaction.TransactionId);
 
-        // Return virtual account details or instructions for manual transfer
+        var bankSection = _configuration.GetSection("PaymentProviders:BankTransfer");
+        var bankId = bankSection["BankId"] ?? "bidv";
+        var bankName = bankSection["BankName"] ?? "BIDV";
+        var accountName = bankSection["AccountName"] ?? "SMARTFUND GLOBAL";
+        var accountNumber = bankSection["AccountNumber"] ?? "1234567890";
+        var transferContent = $"SF {request.Transaction.TransactionId.ToString().Substring(0, 8).ToUpper()}";
+
         var providerData = new
         {
-            BankName = "Mock Commercial Bank",
-            AccountName = "SmartFund Investment",
-            AccountNumber = $"VA{request.Transaction.InvestorId.ToString().Substring(0, 8).ToUpper()}",
-            TransferContent = $"SF {request.Transaction.TransactionId.ToString().Substring(0, 8).ToUpper()}",
+            BankId = bankId,
+            BankName = bankName,
+            AccountName = accountName,
+            AccountNumber = accountNumber,
+            TransferContent = transferContent,
             Amount = request.Transaction.Amount,
             Currency = request.Transaction.Currency
         };
@@ -35,6 +44,7 @@ public class BankTransferGateway : IPaymentGateway
         return Task.FromResult(new PaymentInitializationResponse
         {
             IsSuccess = true,
+            TransactionId = request.Transaction.TransactionId,
             ProviderData = providerData,
             ExternalReferenceId = null // Manual transfers usually don't have an external ID right away
         });
@@ -52,9 +62,13 @@ public class BankTransferGateway : IPaymentGateway
         });
     }
 
-    public Task ProcessWebhookAsync(string payload, string signature)
+    public Task<PaymentWebhookResult> ProcessWebhookAsync(string payload, string signature)
     {
         _logger.LogInformation("Processing Bank webhook");
-        return Task.CompletedTask;
+        return Task.FromResult(new PaymentWebhookResult
+        {
+            IsValid = true,
+            Status = PaymentStatus.Pending
+        });
     }
 }

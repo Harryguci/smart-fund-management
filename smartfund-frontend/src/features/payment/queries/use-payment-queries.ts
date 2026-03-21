@@ -1,7 +1,14 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
-import { initiateDeposit, getTransactionStatus } from "@/lib/api/payment";
-import { PaymentRequestDto } from "@/lib/api/payment-types";
+import {
+  initiateDeposit,
+  getTransactionStatus,
+  getPendingManualDeposits,
+  confirmManualDeposit,
+  rejectManualDeposit,
+  getMyDeposits,
+} from "@/lib/api/payment";
+import { ManualDepositReviewRequest, MyDepositsQuery, PaymentRequestDto, PaymentStatus } from "@/lib/api/payment-types";
 
 export function useInitiateDeposit() {
   const { data: session } = useSession();
@@ -11,7 +18,7 @@ export function useInitiateDeposit() {
     mutationFn: (data: PaymentRequestDto) =>
       initiateDeposit(data, session?.accessToken as string),
     onSuccess: () => {
-      // We could invalidate past transactions if we had a list endpoint
+      queryClient.invalidateQueries({ queryKey: ["myDeposits"] });
       queryClient.invalidateQueries({ queryKey: ["paymentTransactions"] });
     },
   });
@@ -25,6 +32,73 @@ export function usePaymentTransactionStatus(transactionId?: string, enabled: boo
     queryFn: () => getTransactionStatus(transactionId!, session?.accessToken as string),
     enabled: !!transactionId && !!session?.accessToken && enabled,
     // Automatically refetch every 5 seconds if enabled is true (for polling)
-    refetchInterval: enabled ? 5000 : false,
+    refetchInterval: (query) => {
+      if (!enabled) return false;
+      const status = query.state.data?.status;
+      if (
+        status === PaymentStatus.Completed ||
+        status === PaymentStatus.Failed ||
+        status === PaymentStatus.Cancelled
+      ) {
+        return false;
+      }
+      return 5000;
+    },
+  });
+}
+
+export function usePendingManualDeposits(limit: number = 50) {
+  const { data: session } = useSession();
+
+  return useQuery({
+    queryKey: ["adminPendingManualDeposits", limit],
+    queryFn: () => getPendingManualDeposits(session?.accessToken as string, limit),
+    enabled: !!session?.accessToken,
+    refetchInterval: 10000,
+  });
+}
+
+export function useConfirmManualDeposit() {
+  const { data: session } = useSession();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ transactionId, payload }: { transactionId: string; payload: ManualDepositReviewRequest }) =>
+      confirmManualDeposit(transactionId, payload, session?.accessToken as string),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["adminPendingManualDeposits"] });
+    },
+  });
+}
+
+export function useRejectManualDeposit() {
+  const { data: session } = useSession();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ transactionId, payload }: { transactionId: string; payload: ManualDepositReviewRequest }) =>
+      rejectManualDeposit(transactionId, payload, session?.accessToken as string),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["adminPendingManualDeposits"] });
+    },
+  });
+}
+
+export function useMyDeposits(query: MyDepositsQuery = {}, enabled: boolean = true) {
+  const { data: session } = useSession();
+
+  return useQuery({
+    queryKey: ["myDeposits", query],
+    queryFn: () => getMyDeposits(session?.accessToken as string, query),
+    enabled: !!session?.accessToken && enabled,
+    refetchInterval: (q) => {
+      const hasNonTerminal = (q.state.data ?? []).some(
+        (item) =>
+          item.status !== PaymentStatus.Completed &&
+          item.status !== PaymentStatus.Failed &&
+          item.status !== PaymentStatus.Cancelled
+      );
+      return hasNonTerminal ? 5000 : 15000;
+    },
   });
 }

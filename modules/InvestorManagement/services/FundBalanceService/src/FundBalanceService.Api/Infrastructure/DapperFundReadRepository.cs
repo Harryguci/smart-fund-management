@@ -6,6 +6,12 @@ namespace FundBalanceService.Api.Infrastructure;
 
 internal sealed class DapperFundReadRepository : IFundReadRepository
 {
+    private sealed class WalletAggregateRow
+    {
+        public decimal TotalCredited { get; set; }
+        public DateTime? LastTransactionAtUtc { get; set; }
+    }
+
     private readonly Func<NpgsqlConnection> _connectionFactory;
 
     public DapperFundReadRepository(Func<NpgsqlConnection> connectionFactory)
@@ -41,6 +47,25 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 investor_name VARCHAR(255) NULL,
                 channel VARCHAR(100) NULL,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            );
+
+            CREATE TABLE IF NOT EXISTS fund_balance.investor_wallet_credits (
+                transaction_id UUID PRIMARY KEY,
+                investor_id UUID NOT NULL,
+                amount NUMERIC(19,4) NOT NULL,
+                currency VARCHAR(10) NOT NULL,
+                provider VARCHAR(50) NOT NULL,
+                method VARCHAR(50) NOT NULL,
+                occurred_at_utc TIMESTAMPTZ NOT NULL,
+                credited_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            );
+
+            CREATE TABLE IF NOT EXISTS fund_balance.investor_wallet_balances (
+                investor_id UUID NOT NULL,
+                currency VARCHAR(10) NOT NULL,
+                balance NUMERIC(19,4) NOT NULL DEFAULT 0,
+                updated_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                PRIMARY KEY (investor_id, currency)
             );
             """;
 
@@ -138,6 +163,108 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 cancellationToken: cancellationToken));
 
         return rows.ToList();
+    }
+
+    public async Task<InvestorWalletSummaryDto> GetInvestorWalletSummaryAsync(Guid investorId, CancellationToken cancellationToken)
+    {
+        const string balancesSql = """
+            select
+                currency      as Currency,
+                balance       as Balance,
+                updated_at_utc as UpdatedAtUtc
+            from fund_balance.investor_wallet_balances
+            where investor_id = @investorId
+            order by currency asc
+            """;
+
+        const string aggregateSql = """
+            select
+                coalesce(sum(amount), 0) as TotalCredited,
+                max(credited_at_utc) as LastTransactionAtUtc
+            from fund_balance.investor_wallet_credits
+            where investor_id = @investorId
+            """;
+
+        await using var connection = _connectionFactory();
+
+        var balances = (await connection.QueryAsync<InvestorWalletBalanceItemDto>(
+            new CommandDefinition(balancesSql, new { investorId }, cancellationToken: cancellationToken)))
+            .ToList();
+
+        var aggregate = await connection.QuerySingleAsync<WalletAggregateRow>(
+            new CommandDefinition(aggregateSql, new { investorId }, cancellationToken: cancellationToken));
+
+        return new InvestorWalletSummaryDto
+        {
+            InvestorId = investorId,
+            TotalBalance = balances.Sum(x => x.Balance),
+            TotalCredited = aggregate.TotalCredited,
+            LastTransactionAtUtc = aggregate.LastTransactionAtUtc,
+            Balances = balances
+        };
+    }
+
+    public async Task<InvestorWalletTransactionsResponseDto> GetInvestorWalletTransactionsAsync(
+        Guid investorId,
+        InvestorWalletTransactionsQuery query,
+        CancellationToken cancellationToken)
+    {
+        const string countSql = """
+            select count(*)
+            from fund_balance.investor_wallet_credits
+            where investor_id = @investorId
+              and (@fromDate::timestamptz is null or occurred_at_utc >= @fromDate::timestamptz)
+              and (@toDate::timestamptz is null or occurred_at_utc < (@toDate::timestamptz + interval '1 day'))
+              and (@currency::text is null or currency = @currency::text)
+            """;
+
+        const string rowsSql = """
+            select
+                transaction_id as TransactionId,
+                investor_id as InvestorId,
+                amount as Amount,
+                currency as Currency,
+                provider as Provider,
+                method as Method,
+                occurred_at_utc as OccurredAtUtc,
+                credited_at_utc as CreditedAtUtc
+            from fund_balance.investor_wallet_credits
+            where investor_id = @investorId
+              and (@fromDate::timestamptz is null or occurred_at_utc >= @fromDate::timestamptz)
+              and (@toDate::timestamptz is null or occurred_at_utc < (@toDate::timestamptz + interval '1 day'))
+              and (@currency::text is null or currency = @currency::text)
+            order by credited_at_utc desc, transaction_id desc
+            limit @limit offset @offset
+            """;
+
+        var page = Math.Max(1, query.Page);
+        var pageSize = Math.Clamp(query.PageSize, 1, 100);
+        var offset = (page - 1) * pageSize;
+        var fromDate = query.FromDate?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var toDate = query.ToDate?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var currency = string.IsNullOrWhiteSpace(query.Currency) ? null : query.Currency.Trim().ToUpperInvariant();
+
+        await using var connection = _connectionFactory();
+        var total = await connection.ExecuteScalarAsync<int>(
+            new CommandDefinition(
+                countSql,
+                new { investorId, fromDate, toDate, currency },
+                cancellationToken: cancellationToken));
+
+        var rows = (await connection.QueryAsync<InvestorWalletTransactionDto>(
+            new CommandDefinition(
+                rowsSql,
+                new { investorId, fromDate, toDate, currency, limit = pageSize, offset },
+                cancellationToken: cancellationToken)))
+            .ToList();
+
+        return new InvestorWalletTransactionsResponseDto
+        {
+            Page = page,
+            PageSize = pageSize,
+            Total = total,
+            Items = rows
+        };
     }
 }
 

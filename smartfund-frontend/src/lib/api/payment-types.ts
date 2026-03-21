@@ -35,10 +35,21 @@ export type PaymentRequestDto = {
 
 export type PaymentInitializationResponse = {
   isSuccess: boolean;
+  transactionId: string;
   errorMessage?: string | null;
   checkoutUrl?: string | null;
   externalReferenceId?: string | null;
-  providerData?: any | null;
+  providerData?: unknown | null;
+};
+
+export type BankTransferProviderData = {
+  bankId: string;
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  transferContent: string;
+  amount: number;
+  currency: string;
 };
 
 export type PaymentTransaction = {
@@ -56,4 +67,21 @@ export type PaymentTransaction = {
   completedAt?: string | null;
   retryCount: number;
   externalTransactionId?: string | null;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
+  reviewNote?: string | null;
+  evidenceReference?: string | null;
+};
+
+export type ManualDepositReviewRequest = {
+  reviewNote?: string;
+  evidenceReference?: string;
+};
+
+export type MyDepositsQuery = {
+  status?: PaymentStatus;
+  fromUtc?: string;
+  toUtc?: string;
+  page?: number;
+  pageSize?: number;
 };

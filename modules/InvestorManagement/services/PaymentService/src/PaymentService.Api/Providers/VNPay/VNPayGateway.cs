@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using PaymentService.Api.Interfaces;
 using PaymentService.Api.Models.Enums;
@@ -27,15 +28,57 @@ public class VNPayGateway : IPaymentGateway
         return Task.FromResult(new PaymentInitializationResponse
         {
             IsSuccess = true,
+            TransactionId = request.Transaction.TransactionId,
             CheckoutUrl = mockCheckoutUrl,
             ExternalReferenceId = $"VNPAY_{Guid.NewGuid().ToString("N").Substring(0, 10).ToUpper()}"
         });
     }
 
-    public Task ProcessWebhookAsync(string payload, string signature)
+    public Task<PaymentWebhookResult> ProcessWebhookAsync(string payload, string signature)
     {
         _logger.LogInformation("Processing Mock VNPay Webhook");
-        return Task.CompletedTask;
+        try
+        {
+            using var doc = JsonDocument.Parse(payload);
+            var root = doc.RootElement;
+
+            string? txnRef = null;
+            if (root.TryGetProperty("vnp_TxnRef", out var vnpTxnRef))
+            {
+                txnRef = vnpTxnRef.GetString();
+            }
+            else if (root.TryGetProperty("mock_vnp_TxnRef", out var mockTxnRef))
+            {
+                txnRef = mockTxnRef.GetString();
+            }
+
+            string? responseCode = root.TryGetProperty("vnp_ResponseCode", out var responseCodeEl)
+                ? responseCodeEl.GetString()
+                : "00";
+
+            var status = responseCode == "00" ? PaymentStatus.Completed : PaymentStatus.Failed;
+            Guid? internalTxId = Guid.TryParse(txnRef, out var txId) ? txId : null;
+
+            return Task.FromResult(new PaymentWebhookResult
+            {
+                IsValid = true,
+                Status = status,
+                InternalTransactionId = internalTxId,
+                ExternalReferenceId = txnRef,
+                ProviderCode = responseCode,
+                ProviderMessage = status == PaymentStatus.Completed ? "Success" : "Failed"
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "VNPay webhook payload parse failed");
+            return Task.FromResult(new PaymentWebhookResult
+            {
+                IsValid = false,
+                Status = PaymentStatus.Pending,
+                ProviderMessage = "Invalid VNPay payload"
+            });
+        }
     }
 
     public Task<PaymentVerificationResponse> VerifyPaymentAsync(string transactionId)

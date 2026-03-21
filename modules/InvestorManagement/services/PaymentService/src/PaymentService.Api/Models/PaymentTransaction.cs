@@ -19,4 +19,8 @@ public class PaymentTransaction
     public DateTime? CompletedAt { get; set; }
     public int RetryCount { get; set; }
     public string? ExternalTransactionId { get; set; }
+    public Guid? ReviewedBy { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+    public string? ReviewNote { get; set; }
+    public string? EvidenceReference { get; set; }
 }

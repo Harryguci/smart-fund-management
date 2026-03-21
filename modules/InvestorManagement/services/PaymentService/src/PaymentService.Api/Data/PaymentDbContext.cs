@@ -37,6 +37,12 @@ public class PaymentDbContext : DbContext
 
             entity.Property(e => e.ExternalTransactionId)
                   .HasMaxLength(255);
+
+            entity.Property(e => e.ReviewNote)
+                  .HasMaxLength(1000);
+
+            entity.Property(e => e.EvidenceReference)
+                  .HasMaxLength(255);
         });
     }
 }

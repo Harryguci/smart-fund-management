@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using PaymentService.Api.Models;
 
@@ -14,6 +15,7 @@ public class PaymentInitializationRequest
 public class PaymentInitializationResponse
 {
     public bool IsSuccess { get; set; }
+    public Guid TransactionId { get; set; }
     public string? ErrorMessage { get; set; }
     public string? CheckoutUrl { get; set; }
     public string? ExternalReferenceId { get; set; }
@@ -28,6 +30,17 @@ public class PaymentVerificationResponse
     public Models.Enums.PaymentStatus Status { get; set; }
 }
 
+public class PaymentWebhookResult
+{
+    public bool IsValid { get; set; }
+    public Models.Enums.PaymentStatus Status { get; set; } = Models.Enums.PaymentStatus.Pending;
+    public string? ExternalReferenceId { get; set; }
+    public Guid? InternalTransactionId { get; set; }
+    public DateTime OccurredAtUtc { get; set; } = DateTime.UtcNow;
+    public string? ProviderCode { get; set; }
+    public string? ProviderMessage { get; set; }
+}
+
 public interface IPaymentGateway
 {
     Models.Enums.PaymentProviderType ProviderType { get; }
@@ -36,5 +49,5 @@ public interface IPaymentGateway
     
     Task<PaymentVerificationResponse> VerifyPaymentAsync(string transactionId);
     
-    Task ProcessWebhookAsync(string payload, string signature);
+    Task<PaymentWebhookResult> ProcessWebhookAsync(string payload, string signature);
 }
