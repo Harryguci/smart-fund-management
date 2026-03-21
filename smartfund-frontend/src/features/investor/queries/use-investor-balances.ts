@@ -1,12 +1,19 @@
 "use client";
 
 import { useSession } from "next-auth/react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  createInvestorCertificateIssuance,
+  createInvestorCertificateRedemption,
+  getInvestorCertificateMovements,
+  getInvestorCertificatePosition,
   getInvestorWalletSummary,
   getInvestorWalletTransactions,
 } from "@/lib/api/investor-balances";
 import type {
+  InvestorCertificateIssueRedeemRequest,
+  InvestorCertificateMovement,
+  InvestorCertificatePosition,
   InvestorWalletSummary,
   InvestorWalletTransactionsFilters,
   InvestorWalletTransactionsResponse,
@@ -31,5 +38,53 @@ export function useInvestorWalletTransactions(filters: InvestorWalletTransaction
     queryKey: ["investor", "wallet", "transactions", filters],
     enabled: Boolean(accessToken),
     queryFn: () => getInvestorWalletTransactions(accessToken ?? "", filters),
+  });
+}
+
+export function useInvestorCertificatePosition(fundId: string = "default-fund") {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken as string | undefined;
+
+  return useQuery<InvestorCertificatePosition>({
+    queryKey: ["investor", "certificates", "position", fundId],
+    enabled: Boolean(accessToken),
+    queryFn: () => getInvestorCertificatePosition(accessToken ?? "", fundId),
+  });
+}
+
+export function useInvestorCertificateMovements(options: { fundId?: string; page?: number; pageSize?: number } = {}) {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken as string | undefined;
+
+  return useQuery<InvestorCertificateMovement[]>({
+    queryKey: ["investor", "certificates", "movements", options],
+    enabled: Boolean(accessToken),
+    queryFn: () => getInvestorCertificateMovements(accessToken ?? "", options),
+  });
+}
+
+export function useCreateInvestorCertificateIssuance() {
+  const { data: session } = useSession();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: InvestorCertificateIssueRedeemRequest) =>
+      createInvestorCertificateIssuance((session?.accessToken as string) ?? "", payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["investor", "certificates"] });
+    },
+  });
+}
+
+export function useCreateInvestorCertificateRedemption() {
+  const { data: session } = useSession();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: InvestorCertificateIssueRedeemRequest) =>
+      createInvestorCertificateRedemption((session?.accessToken as string) ?? "", payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["investor", "certificates"] });
+    },
   });
 }

@@ -67,6 +67,64 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 updated_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                 PRIMARY KEY (investor_id, currency)
             );
+
+            CREATE TABLE IF NOT EXISTS fund_balance.investor_certificate_positions (
+                investor_id UUID NOT NULL,
+                fund_id VARCHAR(100) NOT NULL,
+                units_balance NUMERIC(19,6) NOT NULL DEFAULT 0,
+                updated_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                PRIMARY KEY (investor_id, fund_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS fund_balance.certificate_movements (
+                movement_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                investor_id UUID NOT NULL,
+                fund_id VARCHAR(100) NOT NULL,
+                type VARCHAR(30) NOT NULL,
+                units NUMERIC(19,6) NOT NULL,
+                amount NUMERIC(19,4) NOT NULL,
+                currency VARCHAR(10) NOT NULL,
+                reference_id VARCHAR(200) NULL,
+                idempotency_key VARCHAR(100) NOT NULL,
+                occurred_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            );
+
+            CREATE UNIQUE INDEX IF NOT EXISTS ux_certificate_movements_idempotency
+                ON fund_balance.certificate_movements (idempotency_key);
+
+            CREATE INDEX IF NOT EXISTS ix_certificate_positions_investor_fund
+                ON fund_balance.investor_certificate_positions (investor_id, fund_id);
+
+            CREATE INDEX IF NOT EXISTS ix_certificate_movements_investor_fund_occurred
+                ON fund_balance.certificate_movements (investor_id, fund_id, occurred_at_utc DESC);
+
+            CREATE TABLE IF NOT EXISTS fund_balance.certificate_requests (
+                request_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                investor_id UUID NOT NULL,
+                fund_id VARCHAR(100) NOT NULL,
+                type VARCHAR(30) NOT NULL,
+                units NUMERIC(19,6) NOT NULL,
+                amount NUMERIC(19,4) NOT NULL,
+                currency VARCHAR(10) NOT NULL,
+                status VARCHAR(30) NOT NULL,
+                submitted_by UUID NOT NULL,
+                reviewed_by UUID NULL,
+                executed_movement_id UUID NULL,
+                note VARCHAR(1000) NULL,
+                idempotency_key VARCHAR(100) NOT NULL,
+                created_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                reviewed_at_utc TIMESTAMPTZ NULL,
+                executed_at_utc TIMESTAMPTZ NULL
+            );
+
+            CREATE UNIQUE INDEX IF NOT EXISTS ux_certificate_requests_idempotency
+                ON fund_balance.certificate_requests (idempotency_key);
+
+            CREATE INDEX IF NOT EXISTS ix_certificate_requests_status_created
+                ON fund_balance.certificate_requests (status, created_at_utc DESC);
+
+            CREATE INDEX IF NOT EXISTS ix_certificate_requests_investor_fund
+                ON fund_balance.certificate_requests (investor_id, fund_id);
             """;
 
         await using var connection = connectionFactory();
@@ -265,6 +323,609 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             Total = total,
             Items = rows
         };
+    }
+
+    public async Task<InvestorCertificatePositionDto> GetInvestorCertificatePositionAsync(
+        Guid investorId,
+        string fundId,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            select
+                investor_id as InvestorId,
+                fund_id as FundId,
+                units_balance as UnitsBalance,
+                updated_at_utc as UpdatedAtUtc
+            from fund_balance.investor_certificate_positions
+            where investor_id = @investorId and fund_id = @fundId
+            """;
+
+        await using var connection = _connectionFactory();
+        var row = await connection.QuerySingleOrDefaultAsync<InvestorCertificatePositionDto>(
+            new CommandDefinition(sql, new { investorId, fundId }, cancellationToken: cancellationToken));
+
+        return row ?? new InvestorCertificatePositionDto
+        {
+            InvestorId = investorId,
+            FundId = fundId,
+            UnitsBalance = 0m,
+            UpdatedAtUtc = DateTime.UtcNow
+        };
+    }
+
+    public async Task<IReadOnlyList<InvestorCertificateMovementDto>> GetInvestorCertificateMovementsAsync(
+        Guid investorId,
+        string fundId,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            select
+                movement_id as MovementId,
+                investor_id as InvestorId,
+                fund_id as FundId,
+                case
+                    when type = 'Issuance' then 1
+                    when type = 'Redemption' then 2
+                end as Type,
+                units as Units,
+                amount as Amount,
+                currency as Currency,
+                reference_id as ReferenceId,
+                idempotency_key as IdempotencyKey,
+                occurred_at_utc as OccurredAtUtc
+            from fund_balance.certificate_movements
+            where investor_id = @investorId and fund_id = @fundId
+            order by occurred_at_utc desc, movement_id desc
+            limit @limit offset @offset
+            """;
+
+        var normalizedPage = Math.Max(1, page);
+        var normalizedPageSize = Math.Clamp(pageSize, 1, 100);
+        var offset = (normalizedPage - 1) * normalizedPageSize;
+
+        await using var connection = _connectionFactory();
+        var rows = await connection.QueryAsync<InvestorCertificateMovementDto>(
+            new CommandDefinition(
+                sql,
+                new { investorId, fundId, limit = normalizedPageSize, offset },
+                cancellationToken: cancellationToken));
+        return rows.ToList();
+    }
+
+    public async Task<InvestorCertificateMovementDto> PostInvestorCertificateMovementAsync(
+        Guid investorId,
+        string fundId,
+        CertificateMovementType type,
+        decimal units,
+        decimal amount,
+        string currency,
+        string? referenceId,
+        string idempotencyKey,
+        CancellationToken cancellationToken)
+    {
+        const string selectByIdempotencySql = """
+            select
+                movement_id as MovementId,
+                investor_id as InvestorId,
+                fund_id as FundId,
+                case
+                    when type = 'Issuance' then 1
+                    when type = 'Redemption' then 2
+                end as Type,
+                units as Units,
+                amount as Amount,
+                currency as Currency,
+                reference_id as ReferenceId,
+                idempotency_key as IdempotencyKey,
+                occurred_at_utc as OccurredAtUtc
+            from fund_balance.certificate_movements
+            where idempotency_key = @idempotencyKey
+            """;
+
+        const string insertMovementSql = """
+            insert into fund_balance.certificate_movements (
+                investor_id, fund_id, type, units, amount, currency, reference_id, idempotency_key, occurred_at_utc
+            ) values (
+                @investorId, @fundId, @type, @units, @amount, @currency, @referenceId, @idempotencyKey, now()
+            );
+            """;
+
+        const string updatePositionSql = """
+            insert into fund_balance.investor_certificate_positions (investor_id, fund_id, units_balance, updated_at_utc)
+            values (@investorId, @fundId, @deltaUnits, now())
+            on conflict (investor_id, fund_id)
+            do update
+            set units_balance = fund_balance.investor_certificate_positions.units_balance + excluded.units_balance,
+                updated_at_utc = now()
+            returning units_balance;
+            """;
+
+        const string getPositionSql = """
+            select coalesce(units_balance, 0)
+            from fund_balance.investor_certificate_positions
+            where investor_id = @investorId and fund_id = @fundId
+            """;
+
+        await using var connection = _connectionFactory();
+        await connection.OpenAsync(cancellationToken);
+        await using var tx = await connection.BeginTransactionAsync(cancellationToken);
+
+        var existing = await connection.QuerySingleOrDefaultAsync<InvestorCertificateMovementDto>(
+            new CommandDefinition(selectByIdempotencySql, new { idempotencyKey }, tx, cancellationToken: cancellationToken));
+        if (existing is not null)
+        {
+            await tx.CommitAsync(cancellationToken);
+            return existing;
+        }
+
+        var deltaUnits = type == CertificateMovementType.Issuance ? units : -units;
+        if (type == CertificateMovementType.Redemption)
+        {
+            var currentUnits = await connection.ExecuteScalarAsync<decimal?>(
+                new CommandDefinition(getPositionSql, new { investorId, fundId }, tx, cancellationToken: cancellationToken)) ?? 0m;
+            if (currentUnits < units)
+            {
+                throw new InvalidOperationException("Insufficient certificate units for redemption.");
+            }
+        }
+
+        await connection.ExecuteAsync(
+            new CommandDefinition(
+                insertMovementSql,
+                new
+                {
+                    investorId,
+                    fundId,
+                    type = type.ToString(),
+                    units,
+                    amount,
+                    currency,
+                    referenceId,
+                    idempotencyKey
+                },
+                tx,
+                cancellationToken: cancellationToken));
+
+        await connection.ExecuteScalarAsync<decimal>(
+            new CommandDefinition(
+                updatePositionSql,
+                new { investorId, fundId, deltaUnits },
+                tx,
+                cancellationToken: cancellationToken));
+
+        var created = await connection.QuerySingleAsync<InvestorCertificateMovementDto>(
+            new CommandDefinition(selectByIdempotencySql, new { idempotencyKey }, tx, cancellationToken: cancellationToken));
+
+        await tx.CommitAsync(cancellationToken);
+        return created;
+    }
+
+    public async Task<AdminCertificateRequestDto> CreateCertificateRequestAsync(
+        AdminCertificateRequestCreateDto request,
+        Guid submittedBy,
+        CancellationToken cancellationToken)
+    {
+        var idempotencyKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
+            ? Guid.NewGuid().ToString("N")
+            : request.IdempotencyKey.Trim();
+
+        const string selectByIdempotencySql = """
+            select
+                request_id as RequestId,
+                investor_id as InvestorId,
+                fund_id as FundId,
+                case when type = 'Issuance' then 1 when type = 'Redemption' then 2 end as Type,
+                units as Units,
+                amount as Amount,
+                currency as Currency,
+                case
+                    when status = 'Submitted' then 1
+                    when status = 'Approved' then 2
+                    when status = 'Rejected' then 3
+                    when status = 'Executed' then 4
+                end as Status,
+                submitted_by as SubmittedBy,
+                reviewed_by as ReviewedBy,
+                executed_movement_id as ExecutedMovementId,
+                note as Note,
+                idempotency_key as IdempotencyKey,
+                created_at_utc as CreatedAtUtc,
+                reviewed_at_utc as ReviewedAtUtc,
+                executed_at_utc as ExecutedAtUtc
+            from fund_balance.certificate_requests
+            where idempotency_key = @idempotencyKey
+            """;
+
+        const string insertSql = """
+            insert into fund_balance.certificate_requests (
+                investor_id, fund_id, type, units, amount, currency, status, submitted_by, note, idempotency_key
+            ) values (
+                @investorId, @fundId, @type, @units, @amount, @currency, @status, @submittedBy, @note, @idempotencyKey
+            );
+            """;
+
+        await using var connection = _connectionFactory();
+        await connection.OpenAsync(cancellationToken);
+        await using var tx = await connection.BeginTransactionAsync(cancellationToken);
+
+        var existing = await connection.QuerySingleOrDefaultAsync<AdminCertificateRequestDto>(
+            new CommandDefinition(selectByIdempotencySql, new { idempotencyKey }, tx, cancellationToken: cancellationToken));
+        if (existing is not null)
+        {
+            await tx.CommitAsync(cancellationToken);
+            return existing;
+        }
+
+        await connection.ExecuteAsync(
+            new CommandDefinition(
+                insertSql,
+                new
+                {
+                    investorId = request.InvestorId,
+                    fundId = string.IsNullOrWhiteSpace(request.FundId) ? "default-fund" : request.FundId.Trim(),
+                    type = request.Type.ToString(),
+                    units = request.Units,
+                    amount = request.Amount,
+                    currency = string.IsNullOrWhiteSpace(request.Currency) ? "VND" : request.Currency.Trim().ToUpperInvariant(),
+                    status = CertificateRequestStatus.Submitted.ToString(),
+                    submittedBy,
+                    note = request.Note,
+                    idempotencyKey
+                },
+                tx,
+                cancellationToken: cancellationToken));
+
+        var created = await connection.QuerySingleAsync<AdminCertificateRequestDto>(
+            new CommandDefinition(selectByIdempotencySql, new { idempotencyKey }, tx, cancellationToken: cancellationToken));
+
+        await tx.CommitAsync(cancellationToken);
+        return created;
+    }
+
+    public async Task<IReadOnlyList<AdminCertificateRequestDto>> GetCertificateRequestsAsync(
+        AdminCertificateRequestsQuery query,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            select
+                request_id as RequestId,
+                investor_id as InvestorId,
+                fund_id as FundId,
+                case when type = 'Issuance' then 1 when type = 'Redemption' then 2 end as Type,
+                units as Units,
+                amount as Amount,
+                currency as Currency,
+                case
+                    when status = 'Submitted' then 1
+                    when status = 'Approved' then 2
+                    when status = 'Rejected' then 3
+                    when status = 'Executed' then 4
+                end as Status,
+                submitted_by as SubmittedBy,
+                reviewed_by as ReviewedBy,
+                executed_movement_id as ExecutedMovementId,
+                note as Note,
+                idempotency_key as IdempotencyKey,
+                created_at_utc as CreatedAtUtc,
+                reviewed_at_utc as ReviewedAtUtc,
+                executed_at_utc as ExecutedAtUtc
+            from fund_balance.certificate_requests
+            where (@status::text is null or status = @status::text)
+              and (@investorId is null or investor_id = @investorId)
+              and (@fundId::text is null or fund_id = @fundId::text)
+            order by created_at_utc desc, request_id desc
+            limit @limit offset @offset
+            """;
+
+        var page = Math.Max(1, query.Page);
+        var pageSize = Math.Clamp(query.PageSize, 1, 100);
+        var offset = (page - 1) * pageSize;
+
+        await using var connection = _connectionFactory();
+        var rows = await connection.QueryAsync<AdminCertificateRequestDto>(
+            new CommandDefinition(
+                sql,
+                new
+                {
+                    status = query.Status?.ToString(),
+                    investorId = query.InvestorId,
+                    fundId = string.IsNullOrWhiteSpace(query.FundId) ? null : query.FundId.Trim(),
+                    limit = pageSize,
+                    offset
+                },
+                cancellationToken: cancellationToken));
+        return rows.ToList();
+    }
+
+    public async Task<AdminCertificateRequestDto?> GetCertificateRequestByIdAsync(Guid requestId, CancellationToken cancellationToken)
+    {
+        const string sql = """
+            select
+                request_id as RequestId,
+                investor_id as InvestorId,
+                fund_id as FundId,
+                case when type = 'Issuance' then 1 when type = 'Redemption' then 2 end as Type,
+                units as Units,
+                amount as Amount,
+                currency as Currency,
+                case
+                    when status = 'Submitted' then 1
+                    when status = 'Approved' then 2
+                    when status = 'Rejected' then 3
+                    when status = 'Executed' then 4
+                end as Status,
+                submitted_by as SubmittedBy,
+                reviewed_by as ReviewedBy,
+                executed_movement_id as ExecutedMovementId,
+                note as Note,
+                idempotency_key as IdempotencyKey,
+                created_at_utc as CreatedAtUtc,
+                reviewed_at_utc as ReviewedAtUtc,
+                executed_at_utc as ExecutedAtUtc
+            from fund_balance.certificate_requests
+            where request_id = @requestId
+            """;
+        await using var connection = _connectionFactory();
+        return await connection.QuerySingleOrDefaultAsync<AdminCertificateRequestDto>(
+            new CommandDefinition(sql, new { requestId }, cancellationToken: cancellationToken));
+    }
+
+    public async Task<AdminCertificateRequestDto?> ApproveCertificateRequestAsync(
+        Guid requestId,
+        Guid reviewerId,
+        string? note,
+        CancellationToken cancellationToken)
+    {
+        const string markApprovedSql = """
+            update fund_balance.certificate_requests
+            set status = 'Approved',
+                reviewed_by = @reviewerId,
+                reviewed_at_utc = now(),
+                note = coalesce(@note, note)
+            where request_id = @requestId and status = 'Submitted';
+            """;
+
+        const string markExecutedSql = """
+            update fund_balance.certificate_requests
+            set status = 'Executed',
+                executed_movement_id = @movementId,
+                executed_at_utc = now()
+            where request_id = @requestId;
+            """;
+
+        await using var connection = _connectionFactory();
+        await connection.OpenAsync(cancellationToken);
+        await using var tx = await connection.BeginTransactionAsync(cancellationToken);
+
+        var request = await GetCertificateRequestByIdInternalAsync(connection, tx, requestId, cancellationToken);
+        if (request is null)
+        {
+            await tx.RollbackAsync(cancellationToken);
+            return null;
+        }
+
+        if (request.Status == CertificateRequestStatus.Executed || request.Status == CertificateRequestStatus.Rejected)
+        {
+            await tx.CommitAsync(cancellationToken);
+            return request;
+        }
+
+        if (request.Status != CertificateRequestStatus.Submitted)
+        {
+            throw new InvalidOperationException("Only submitted requests can be approved.");
+        }
+
+        await connection.ExecuteAsync(
+            new CommandDefinition(markApprovedSql, new { requestId, reviewerId, note }, tx, cancellationToken: cancellationToken));
+
+        var movement = await PostInvestorCertificateMovementInternalAsync(
+            connection,
+            tx,
+            request.InvestorId,
+            request.FundId,
+            request.Type,
+            request.Units,
+            request.Amount,
+            request.Currency,
+            request.Note,
+            $"approval:{request.RequestId}",
+            cancellationToken);
+
+        await connection.ExecuteAsync(
+            new CommandDefinition(markExecutedSql, new { requestId, movementId = movement.MovementId }, tx, cancellationToken: cancellationToken));
+
+        var updated = await GetCertificateRequestByIdInternalAsync(connection, tx, requestId, cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return updated;
+    }
+
+    public async Task<AdminCertificateRequestDto?> RejectCertificateRequestAsync(
+        Guid requestId,
+        Guid reviewerId,
+        string note,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            update fund_balance.certificate_requests
+            set status = 'Rejected',
+                reviewed_by = @reviewerId,
+                reviewed_at_utc = now(),
+                note = @note
+            where request_id = @requestId and status = 'Submitted';
+            """;
+
+        await using var connection = _connectionFactory();
+        var request = await GetCertificateRequestByIdAsync(requestId, cancellationToken);
+        if (request is null)
+        {
+            return null;
+        }
+
+        if (request.Status is CertificateRequestStatus.Rejected or CertificateRequestStatus.Executed)
+        {
+            return request;
+        }
+
+        await connection.ExecuteAsync(new CommandDefinition(
+            sql,
+            new { requestId, reviewerId, note },
+            cancellationToken: cancellationToken));
+
+        return await GetCertificateRequestByIdAsync(requestId, cancellationToken);
+    }
+
+    public Task<InvestorCertificatePositionDto> GetInvestorCertificatePositionForAdminAsync(
+        Guid investorId,
+        string fundId,
+        CancellationToken cancellationToken)
+        => GetInvestorCertificatePositionAsync(investorId, fundId, cancellationToken);
+
+    public Task<IReadOnlyList<InvestorCertificateMovementDto>> GetInvestorCertificateMovementsForAdminAsync(
+        Guid investorId,
+        string fundId,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+        => GetInvestorCertificateMovementsAsync(investorId, fundId, page, pageSize, cancellationToken);
+
+    private static async Task<AdminCertificateRequestDto?> GetCertificateRequestByIdInternalAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid requestId,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            select
+                request_id as RequestId,
+                investor_id as InvestorId,
+                fund_id as FundId,
+                case when type = 'Issuance' then 1 when type = 'Redemption' then 2 end as Type,
+                units as Units,
+                amount as Amount,
+                currency as Currency,
+                case
+                    when status = 'Submitted' then 1
+                    when status = 'Approved' then 2
+                    when status = 'Rejected' then 3
+                    when status = 'Executed' then 4
+                end as Status,
+                submitted_by as SubmittedBy,
+                reviewed_by as ReviewedBy,
+                executed_movement_id as ExecutedMovementId,
+                note as Note,
+                idempotency_key as IdempotencyKey,
+                created_at_utc as CreatedAtUtc,
+                reviewed_at_utc as ReviewedAtUtc,
+                executed_at_utc as ExecutedAtUtc
+            from fund_balance.certificate_requests
+            where request_id = @requestId
+            """;
+        return await connection.QuerySingleOrDefaultAsync<AdminCertificateRequestDto>(
+            new CommandDefinition(sql, new { requestId }, transaction, cancellationToken: cancellationToken));
+    }
+
+    private static async Task<InvestorCertificateMovementDto> PostInvestorCertificateMovementInternalAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid investorId,
+        string fundId,
+        CertificateMovementType type,
+        decimal units,
+        decimal amount,
+        string currency,
+        string? referenceId,
+        string idempotencyKey,
+        CancellationToken cancellationToken)
+    {
+        const string selectByIdempotencySql = """
+            select
+                movement_id as MovementId,
+                investor_id as InvestorId,
+                fund_id as FundId,
+                case
+                    when type = 'Issuance' then 1
+                    when type = 'Redemption' then 2
+                end as Type,
+                units as Units,
+                amount as Amount,
+                currency as Currency,
+                reference_id as ReferenceId,
+                idempotency_key as IdempotencyKey,
+                occurred_at_utc as OccurredAtUtc
+            from fund_balance.certificate_movements
+            where idempotency_key = @idempotencyKey
+            """;
+
+        const string insertMovementSql = """
+            insert into fund_balance.certificate_movements (
+                investor_id, fund_id, type, units, amount, currency, reference_id, idempotency_key, occurred_at_utc
+            ) values (
+                @investorId, @fundId, @type, @units, @amount, @currency, @referenceId, @idempotencyKey, now()
+            );
+            """;
+
+        const string updatePositionSql = """
+            insert into fund_balance.investor_certificate_positions (investor_id, fund_id, units_balance, updated_at_utc)
+            values (@investorId, @fundId, @deltaUnits, now())
+            on conflict (investor_id, fund_id)
+            do update
+            set units_balance = fund_balance.investor_certificate_positions.units_balance + excluded.units_balance,
+                updated_at_utc = now()
+            returning units_balance;
+            """;
+
+        const string getPositionSql = """
+            select coalesce(units_balance, 0)
+            from fund_balance.investor_certificate_positions
+            where investor_id = @investorId and fund_id = @fundId
+            """;
+
+        var existing = await connection.QuerySingleOrDefaultAsync<InvestorCertificateMovementDto>(
+            new CommandDefinition(selectByIdempotencySql, new { idempotencyKey }, transaction, cancellationToken: cancellationToken));
+        if (existing is not null)
+        {
+            return existing;
+        }
+
+        var deltaUnits = type == CertificateMovementType.Issuance ? units : -units;
+        if (type == CertificateMovementType.Redemption)
+        {
+            var currentUnits = await connection.ExecuteScalarAsync<decimal?>(
+                new CommandDefinition(getPositionSql, new { investorId, fundId }, transaction, cancellationToken: cancellationToken)) ?? 0m;
+            if (currentUnits < units)
+            {
+                throw new InvalidOperationException("Insufficient certificate units for redemption.");
+            }
+        }
+
+        await connection.ExecuteAsync(
+            new CommandDefinition(
+                insertMovementSql,
+                new
+                {
+                    investorId,
+                    fundId,
+                    type = type.ToString(),
+                    units,
+                    amount,
+                    currency,
+                    referenceId,
+                    idempotencyKey
+                },
+                transaction,
+                cancellationToken: cancellationToken));
+
+        await connection.ExecuteScalarAsync<decimal>(
+            new CommandDefinition(
+                updatePositionSql,
+                new { investorId, fundId, deltaUnits },
+                transaction,
+                cancellationToken: cancellationToken));
+
+        return await connection.QuerySingleAsync<InvestorCertificateMovementDto>(
+            new CommandDefinition(selectByIdempotencySql, new { idempotencyKey }, transaction, cancellationToken: cancellationToken));
     }
 }
 

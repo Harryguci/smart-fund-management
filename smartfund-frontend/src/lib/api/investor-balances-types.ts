@@ -37,3 +37,34 @@ export type InvestorWalletTransactionsResponse = {
   total: number;
   items: InvestorWalletTransaction[];
 };
+
+export type CertificateMovementType = "Issuance" | "Redemption";
+
+export type InvestorCertificatePosition = {
+  investorId: string;
+  fundId: string;
+  unitsBalance: number;
+  updatedAtUtc: string;
+};
+
+export type InvestorCertificateMovement = {
+  movementId: string;
+  investorId: string;
+  fundId: string;
+  type: CertificateMovementType;
+  units: number;
+  amount: number;
+  currency: string;
+  referenceId?: string | null;
+  idempotencyKey: string;
+  occurredAtUtc: string;
+};
+
+export type InvestorCertificateIssueRedeemRequest = {
+  units: number;
+  amount: number;
+  currency?: string;
+  referenceId?: string;
+  idempotencyKey?: string;
+  fundId?: string;
+};

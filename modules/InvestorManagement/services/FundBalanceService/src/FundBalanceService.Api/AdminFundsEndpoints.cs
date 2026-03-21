@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using FundBalanceService.Api.Contracts;
 using FundBalanceService.Api.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
@@ -132,6 +133,115 @@ public static class AdminFundsEndpoints
         })
         .WithName("PreviewFundValuation");
 
+        group.MapPost("/certificates/requests", async (
+            HttpContext httpContext,
+            AdminCertificateRequestCreateDto request,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            var operatorId = ResolveUserId(httpContext.User);
+            if (operatorId is null) return Results.Forbid();
+            if (request.Units <= 0 || request.Amount <= 0)
+            {
+                return Results.BadRequest(new { error = "Units and amount must be positive." });
+            }
+
+            var created = await repo.CreateCertificateRequestAsync(request, operatorId.Value, ct);
+            return Results.Ok(created);
+        })
+        .WithName("CreateCertificateRequest");
+
+        group.MapGet("/certificates/requests", async (
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+
+            var q = BindCertificateRequestsQuery(httpContext.Request.Query);
+            var rows = await repo.GetCertificateRequestsAsync(q, ct);
+            return Results.Ok(rows);
+        })
+        .WithName("GetCertificateRequests");
+
+        group.MapPost("/certificates/requests/{requestId:guid}/approve", async (
+            Guid requestId,
+            HttpContext httpContext,
+            AdminCertificateRequestDecisionDto decision,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            var operatorId = ResolveUserId(httpContext.User);
+            if (operatorId is null) return Results.Forbid();
+
+            try
+            {
+                var updated = await repo.ApproveCertificateRequestAsync(requestId, operatorId.Value, decision.Note, ct);
+                return updated is null ? Results.NotFound() : Results.Ok(updated);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        })
+        .WithName("ApproveCertificateRequest");
+
+        group.MapPost("/certificates/requests/{requestId:guid}/reject", async (
+            Guid requestId,
+            HttpContext httpContext,
+            AdminCertificateRequestDecisionDto decision,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            var operatorId = ResolveUserId(httpContext.User);
+            if (operatorId is null) return Results.Forbid();
+            if (string.IsNullOrWhiteSpace(decision.Note))
+            {
+                return Results.BadRequest(new { error = "Rejection note is required." });
+            }
+
+            var updated = await repo.RejectCertificateRequestAsync(requestId, operatorId.Value, decision.Note.Trim(), ct);
+            return updated is null ? Results.NotFound() : Results.Ok(updated);
+        })
+        .WithName("RejectCertificateRequest");
+
+        group.MapGet("/certificates/positions", async (
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            var investorId = Guid.TryParse(httpContext.Request.Query["investorId"], out var parsed) ? parsed : Guid.Empty;
+            if (investorId == Guid.Empty) return Results.BadRequest(new { error = "investorId is required." });
+            var fundId = string.IsNullOrWhiteSpace(httpContext.Request.Query["fundId"])
+                ? "default-fund"
+                : httpContext.Request.Query["fundId"].ToString().Trim();
+            var position = await repo.GetInvestorCertificatePositionForAdminAsync(investorId, fundId, ct);
+            return Results.Ok(position);
+        })
+        .WithName("GetAdminCertificatePosition");
+
+        group.MapGet("/certificates/movements", async (
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            var investorId = Guid.TryParse(httpContext.Request.Query["investorId"], out var parsed) ? parsed : Guid.Empty;
+            if (investorId == Guid.Empty) return Results.BadRequest(new { error = "investorId is required." });
+            var fundId = string.IsNullOrWhiteSpace(httpContext.Request.Query["fundId"])
+                ? "default-fund"
+                : httpContext.Request.Query["fundId"].ToString().Trim();
+            var page = int.TryParse(httpContext.Request.Query["page"], out var parsedPage) ? parsedPage : 1;
+            var pageSize = int.TryParse(httpContext.Request.Query["pageSize"], out var parsedPageSize) ? parsedPageSize : 20;
+            var rows = await repo.GetInvestorCertificateMovementsForAdminAsync(investorId, fundId, page, pageSize, ct);
+            return Results.Ok(rows);
+        })
+        .WithName("GetAdminCertificateMovements");
+
         return routes;
     }
 
@@ -163,5 +273,35 @@ public static class AdminFundsEndpoints
             PageSize = ParseInt(query["pageSize"], 100)
         };
     }
+
+    private static AdminCertificateRequestsQuery BindCertificateRequestsQuery(IQueryCollection query)
+    {
+        int ParseInt(string? value, int defaultValue)
+            => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i) ? i : defaultValue;
+
+        CertificateRequestStatus? status = Enum.TryParse<CertificateRequestStatus>(query["status"], true, out var parsedStatus)
+            ? parsedStatus
+            : null;
+        Guid? investorId = Guid.TryParse(query["investorId"], out var parsedInvestorId) ? parsedInvestorId : null;
+        var fundId = string.IsNullOrWhiteSpace(query["fundId"]) ? null : query["fundId"].ToString().Trim();
+
+        return new AdminCertificateRequestsQuery
+        {
+            Status = status,
+            InvestorId = investorId,
+            FundId = fundId,
+            Page = ParseInt(query["page"], 1),
+            PageSize = ParseInt(query["pageSize"], 20)
+        };
+    }
+
+    private static Guid? ResolveUserId(ClaimsPrincipal user)
+    {
+        var claim = user.FindFirst("sub")?.Value ?? user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        return Guid.TryParse(claim, out var userId) ? userId : null;
+    }
+
+    private static bool IsAdminOrSpecialist(ClaimsPrincipal user)
+        => user.IsInRole("admin") || user.IsInRole("specialist");
 }
 

@@ -32,6 +32,7 @@ import {
   Zap,
   ChevronDown,
   ChevronRight,
+  ScrollText,
   type LucideIcon,
 } from "lucide-react";
 
@@ -76,6 +77,7 @@ const ADMIN_NAV: NavGroup[] = [
       { href: "/admin/nav", label: "NAV Calculation", icon: Calculator, requiredPermission: "SmartFund.Accounting.Nav" },
       { href: "/admin/flows", label: "Cash Flows", icon: Banknote, requiredPermission: "SmartFund.Accounting.Flows" },
       { href: "/admin/payments", label: "Deposit Approvals", icon: CheckCheck, requiredPermission: "SmartFund.Accounting.Flows" },
+      { href: "/admin/funds/certificates", label: "Fund Certificates", icon: ScrollText, requiredPermission: "SmartFund.Accounting.Flows" },
     ],
   },
   {

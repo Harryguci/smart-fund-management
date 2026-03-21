@@ -16,5 +16,63 @@ public interface IFundReadRepository
         Guid investorId,
         InvestorWalletTransactionsQuery query,
         CancellationToken cancellationToken);
+
+    Task<InvestorCertificatePositionDto> GetInvestorCertificatePositionAsync(
+        Guid investorId,
+        string fundId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<InvestorCertificateMovementDto>> GetInvestorCertificateMovementsAsync(
+        Guid investorId,
+        string fundId,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken);
+
+    Task<InvestorCertificateMovementDto> PostInvestorCertificateMovementAsync(
+        Guid investorId,
+        string fundId,
+        CertificateMovementType type,
+        decimal units,
+        decimal amount,
+        string currency,
+        string? referenceId,
+        string idempotencyKey,
+        CancellationToken cancellationToken);
+
+    Task<AdminCertificateRequestDto> CreateCertificateRequestAsync(
+        AdminCertificateRequestCreateDto request,
+        Guid submittedBy,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<AdminCertificateRequestDto>> GetCertificateRequestsAsync(
+        AdminCertificateRequestsQuery query,
+        CancellationToken cancellationToken);
+
+    Task<AdminCertificateRequestDto?> GetCertificateRequestByIdAsync(Guid requestId, CancellationToken cancellationToken);
+
+    Task<AdminCertificateRequestDto?> ApproveCertificateRequestAsync(
+        Guid requestId,
+        Guid reviewerId,
+        string? note,
+        CancellationToken cancellationToken);
+
+    Task<AdminCertificateRequestDto?> RejectCertificateRequestAsync(
+        Guid requestId,
+        Guid reviewerId,
+        string note,
+        CancellationToken cancellationToken);
+
+    Task<InvestorCertificatePositionDto> GetInvestorCertificatePositionForAdminAsync(
+        Guid investorId,
+        string fundId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<InvestorCertificateMovementDto>> GetInvestorCertificateMovementsForAdminAsync(
+        Guid investorId,
+        string fundId,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken);
 }
 

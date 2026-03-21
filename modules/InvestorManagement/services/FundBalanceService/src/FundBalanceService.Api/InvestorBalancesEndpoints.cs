@@ -40,6 +40,109 @@ public static class InvestorBalancesEndpoints
         })
         .WithName("GetInvestorWalletTransactions");
 
+        group.MapPost("/certificates/issuance", async (
+            HttpContext httpContext,
+            InvestorCertificateIssueRedeemRequest request,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            var investorId = ResolveInvestorId(httpContext.User);
+            if (investorId is null) return Results.Forbid();
+            if (request.Units <= 0 || request.Amount <= 0)
+            {
+                return Results.BadRequest(new { error = "Units and amount must be positive." });
+            }
+
+            var idempotencyKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
+                ? Guid.NewGuid().ToString("N")
+                : request.IdempotencyKey.Trim();
+            var fundId = string.IsNullOrWhiteSpace(request.FundId) ? "default-fund" : request.FundId.Trim();
+
+            var movement = await repo.PostInvestorCertificateMovementAsync(
+                investorId.Value,
+                fundId,
+                CertificateMovementType.Issuance,
+                request.Units,
+                request.Amount,
+                string.IsNullOrWhiteSpace(request.Currency) ? "VND" : request.Currency.Trim().ToUpperInvariant(),
+                request.ReferenceId,
+                idempotencyKey,
+                ct);
+            return Results.Ok(movement);
+        })
+        .WithName("IssueInvestorCertificates");
+
+        group.MapPost("/certificates/redemption", async (
+            HttpContext httpContext,
+            InvestorCertificateIssueRedeemRequest request,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            var investorId = ResolveInvestorId(httpContext.User);
+            if (investorId is null) return Results.Forbid();
+            if (request.Units <= 0 || request.Amount <= 0)
+            {
+                return Results.BadRequest(new { error = "Units and amount must be positive." });
+            }
+
+            var idempotencyKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
+                ? Guid.NewGuid().ToString("N")
+                : request.IdempotencyKey.Trim();
+            var fundId = string.IsNullOrWhiteSpace(request.FundId) ? "default-fund" : request.FundId.Trim();
+
+            try
+            {
+                var movement = await repo.PostInvestorCertificateMovementAsync(
+                    investorId.Value,
+                    fundId,
+                    CertificateMovementType.Redemption,
+                    request.Units,
+                    request.Amount,
+                    string.IsNullOrWhiteSpace(request.Currency) ? "VND" : request.Currency.Trim().ToUpperInvariant(),
+                    request.ReferenceId,
+                    idempotencyKey,
+                    ct);
+                return Results.Ok(movement);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        })
+        .WithName("RedeemInvestorCertificates");
+
+        group.MapGet("/certificates/positions/me", async (
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            var investorId = ResolveInvestorId(httpContext.User);
+            if (investorId is null) return Results.Forbid();
+            var fundId = string.IsNullOrWhiteSpace(httpContext.Request.Query["fundId"])
+                ? "default-fund"
+                : httpContext.Request.Query["fundId"].ToString().Trim();
+            var position = await repo.GetInvestorCertificatePositionAsync(investorId.Value, fundId, ct);
+            return Results.Ok(position);
+        })
+        .WithName("GetMyCertificatePosition");
+
+        group.MapGet("/certificates/movements/me", async (
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            var investorId = ResolveInvestorId(httpContext.User);
+            if (investorId is null) return Results.Forbid();
+            var fundId = string.IsNullOrWhiteSpace(httpContext.Request.Query["fundId"])
+                ? "default-fund"
+                : httpContext.Request.Query["fundId"].ToString().Trim();
+            var page = int.TryParse(httpContext.Request.Query["page"], out var parsedPage) ? parsedPage : 1;
+            var pageSize = int.TryParse(httpContext.Request.Query["pageSize"], out var parsedPageSize) ? parsedPageSize : 20;
+            var movements = await repo.GetInvestorCertificateMovementsAsync(investorId.Value, fundId, page, pageSize, ct);
+            return Results.Ok(movements);
+        })
+        .WithName("GetMyCertificateMovements");
+
         return routes;
     }
 
