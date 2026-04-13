@@ -34,7 +34,7 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
         var backofficeRole = await EnsureRoleAsync("Backoffice");
         var adminRole = await EnsureRoleAsync("Admin");
         var legacyAdminRole = await EnsureRoleAsync("admin");
-        await EnsureRoleAsync("Investor");
+        var investorRole = await EnsureRoleAsync("Investor");
 
         // Attach roles to default admin user if present
         var adminUser = await _userManager.FindByNameAsync("admin")
@@ -56,10 +56,26 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
         }
 
         // Seed permissions for roles (split duties)
+        await SeedInvestorPermissionsAsync(investorRole.Name);
         await SeedFinanceSpecialistPermissionsAsync(financeSpecialistRole.Name);
         await SeedBackofficePermissionsAsync(backofficeRole.Name);
         await SeedAdminPermissionsAsync(adminRole.Name);
         await SeedAdminPermissionsAsync(legacyAdminRole.Name);
+    }
+
+    private async Task SeedInvestorPermissionsAsync(string roleName)
+    {
+        var permissions = new[]
+        {
+            IdentityServicePermissions.Notifications.Default,
+            IdentityServicePermissions.Notifications.View
+        };
+
+        await _permissionDataSeeder.SeedAsync(
+            RolePermissionValueProvider.ProviderName,
+            roleName,
+            permissions
+        );
     }
 
     private async Task SeedFinanceSpecialistPermissionsAsync(string roleName)
@@ -79,6 +95,7 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
             IdentityServicePermissions.Portfolio.Positions,
             IdentityServicePermissions.Portfolio.PositionsView,
             IdentityServicePermissions.Portfolio.Market,
+            IdentityServicePermissions.Portfolio.MarketPriceOverride,
 
             IdentityServicePermissions.Accounting.Default,
             IdentityServicePermissions.Accounting.Nav,
@@ -91,7 +108,11 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
 
             IdentityServicePermissions.Compliance.Default,
             IdentityServicePermissions.Compliance.Risk,
-            IdentityServicePermissions.Compliance.Alerts
+            IdentityServicePermissions.Compliance.Alerts,
+
+            IdentityServicePermissions.Notifications.Default,
+            IdentityServicePermissions.Notifications.View,
+            IdentityServicePermissions.Notifications.Admin
         };
 
         await _permissionDataSeeder.SeedAsync(
@@ -127,7 +148,14 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
             IdentityServicePermissions.Compliance.Default,
             IdentityServicePermissions.Compliance.Risk,
             IdentityServicePermissions.Compliance.Audit,
-            IdentityServicePermissions.Compliance.Alerts
+            IdentityServicePermissions.Compliance.Alerts,
+
+            IdentityServicePermissions.Notifications.Default,
+            IdentityServicePermissions.Notifications.View,
+            IdentityServicePermissions.Notifications.Admin,
+
+            IdentityServicePermissions.Staffing.Default,
+            IdentityServicePermissions.Staffing.ApproveSpecialistRegistration
         };
 
         await _permissionDataSeeder.SeedAsync(
@@ -161,6 +189,7 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
             IdentityServicePermissions.Portfolio.Positions,
             IdentityServicePermissions.Portfolio.PositionsView,
             IdentityServicePermissions.Portfolio.Market,
+            IdentityServicePermissions.Portfolio.MarketPriceOverride,
 
             IdentityServicePermissions.Accounting.Default,
             IdentityServicePermissions.Accounting.Nav,
@@ -174,7 +203,14 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
             IdentityServicePermissions.Compliance.Default,
             IdentityServicePermissions.Compliance.Risk,
             IdentityServicePermissions.Compliance.Audit,
-            IdentityServicePermissions.Compliance.Alerts
+            IdentityServicePermissions.Compliance.Alerts,
+
+            IdentityServicePermissions.Notifications.Default,
+            IdentityServicePermissions.Notifications.View,
+            IdentityServicePermissions.Notifications.Admin,
+
+            IdentityServicePermissions.Staffing.Default,
+            IdentityServicePermissions.Staffing.ApproveSpecialistRegistration
         };
 
         await _permissionDataSeeder.SeedAsync(

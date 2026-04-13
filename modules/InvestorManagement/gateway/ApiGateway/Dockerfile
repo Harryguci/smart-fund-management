@@ -1,33 +1,27 @@
-# Build stage
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-# Copy csproj and restore
-COPY ["ApiGateway.csproj", "./"]
-RUN dotnet restore "ApiGateway.csproj"
+# Copy project file and restore
+COPY ApiGateway.csproj ./
+RUN dotnet restore ApiGateway.csproj
 
-# Copy everything else and build
+# Copy the rest and publish
 COPY . .
-RUN dotnet build "ApiGateway.csproj" -c Release -o /app/build
+RUN dotnet publish ApiGateway.csproj -c Release -o /app/publish /p:UseAppHost=false
 
-# Publish stage
-FROM build AS publish
-RUN dotnet publish "ApiGateway.csproj" -c Release -o /app/publish /p:UseAppHost=false
-
-# Runtime stage
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
-EXPOSE 80
-EXPOSE 443
 
-# Copy published files
-COPY --from=publish /app/publish .
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    libgssapi-krb5-2 \
+    && rm -rf /var/lib/apt/lists/*
 
-# Create logs directory
-RUN mkdir -p /app/logs
+ENV ASPNETCORE_ENVIRONMENT=Development
+ENV ASPNETCORE_URLS=http://+:8080
 
-# Run as non-root user
-RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
-USER appuser
+EXPOSE 8080
+
+COPY --from=build /app/publish .
 
 ENTRYPOINT ["dotnet", "ApiGateway.dll"]

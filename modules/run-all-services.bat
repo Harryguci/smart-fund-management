@@ -6,7 +6,7 @@ REM ============================================================================
 REM Prerequisites:
 REM   - .NET 10 SDK
 REM   - Docker Desktop (for Postgres, Redis, RabbitMQ)
-REM   - Python 3.11+ with poetry or uvicorn (for AI services)
+REM   - Python 3.11+ venv at AIIntelligence\.venv (uvicorn in venv for AI services)
 REM
 REM Usage: run-all-services.bat [infra-only] [skip-infra] [help]
 REM
@@ -18,6 +18,7 @@ set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
 set "REPO_ROOT=%SCRIPT_DIR%\.."
 set "IM_MODULE=%SCRIPT_DIR%\InvestorManagement"
 set "AI_MODULE=%SCRIPT_DIR%\AIIntelligence"
+set "AI_VENV_PY=%AI_MODULE%\.venv\Scripts\python.exe"
 
 set "RABBIT=amqp://sfms:changeme_rabbit@localhost:5672/sfms"
 
@@ -83,9 +84,11 @@ timeout /t 3 /nobreak >nul
 
 REM Python AI services
 echo [run-all] Starting Python AI services...
-start "SentimentAnalysisService" cmd /k "set DATABASE_URL=postgresql://sfms:changeme_postgres@localhost:5432/sfms_sentiment && set REDIS_URL=redis://:changeme_redis@localhost:6379/0 && set RABBITMQ_URL=%RABBIT% && cd /d %AI_MODULE%\services\SentimentAnalysisService && python -m uvicorn app.main:app --host 0.0.0.0 --port 8000"
-start "FinancialRAGService" cmd /k "set DATABASE_URL=postgresql://sfms:changeme_postgres@localhost:5432/sfms_rag && cd /d %AI_MODULE%\services\FinancialRAGService && python -m uvicorn app.main:app --host 0.0.0.0 --port 8001"
-start "PredictiveAnalyticsService" cmd /k "set FUND_BALANCE_SERVICE_URL=http://localhost:5191 && cd /d %AI_MODULE%\services\PredictiveAnalyticsService && python -m uvicorn app.main:app --host 0.0.0.0 --port 8002"
+REM Bare %AI_VENV_PY%: nested quotes inside cmd /k can misparse and invoke global python on venv python.exe.
+REM Use set ""KEY=val"" so CMD does not append the space before && to the value.
+start "SentimentAnalysisService" cmd /k "set ""DATABASE_URL=postgresql://sfms:changeme_postgres@localhost:5432/sfms_sentiment"" && set ""REDIS_URL=redis://:changeme_redis@localhost:6379/0"" && set ""RABBITMQ_URL=%RABBIT%"" && cd /d %AI_MODULE%\services\SentimentAnalysisService && %AI_VENV_PY% -m uvicorn app.main:app --host 0.0.0.0 --port 8000"
+start "FinancialRAGService" cmd /k "set ""DATABASE_URL=postgresql://sfms:changeme_postgres@localhost:5432/sfms_rag"" && cd /d %AI_MODULE%\services\FinancialRAGService && %AI_VENV_PY% -m uvicorn app.main:app --host 0.0.0.0 --port 8001"
+start "PredictiveAnalyticsService" cmd /k "set ""FUND_BALANCE_SERVICE_URL=http://localhost:5191"" && cd /d %AI_MODULE%\services\PredictiveAnalyticsService && %AI_VENV_PY% -m uvicorn app.main:app --host 0.0.0.0 --port 8002"
 
 timeout /t 3 /nobreak >nul
 

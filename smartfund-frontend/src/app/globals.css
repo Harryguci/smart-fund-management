@@ -1,56 +1,84 @@
 @import "tailwindcss";
 
-/* ── Midnight Glass Design Tokens ─────────────────────────────────────────── */
-/* Default to dark; switch with :root[data-theme="light"] */
+/* ── Admin Guideline Tokens ───────────────────────────────────────────────── */
+/* Dark default, overridden by :root[data-theme="light"] */
 :root {
-  --mg-bg:            #0B0E14;
-  --mg-bg-subtle:     #0D1117;
-  --mg-surface:       rgba(22, 27, 38, 0.6);
-  --mg-surface-hover: rgba(22, 27, 38, 0.85);
-  --mg-border:        rgba(255, 255, 255, 0.08);
-  --mg-border-strong: rgba(255, 255, 255, 0.15);
+  /* Surfaces */
+  --mg-bg: #0f141c;
+  --mg-bg-subtle: #141b24;
+  --mg-bg-elevated: #1a2230;
+  --mg-surface: rgba(21, 28, 38, 0.88);
+  --mg-surface-hover: rgba(26, 34, 47, 0.96);
+  --mg-sidebar-bg: rgba(13, 18, 26, 0.94);
+  --mg-topbar-bg: rgba(15, 20, 28, 0.88);
+  --mg-overlay: rgba(6, 10, 16, 0.64);
 
-  --mg-accent-start:  #3D8BFF;
-  --mg-accent-end:    #0055FF;
-  --mg-accent-glow:   rgba(61, 139, 255, 0.35);
+  /* Borders */
+  --mg-border: rgba(201, 211, 228, 0.14);
+  --mg-border-strong: rgba(201, 211, 228, 0.22);
+  --mg-border-ghost: rgba(201, 211, 228, 0.1);
 
-  --mg-success:       #26E5A5;
-  --mg-danger:        #FF4D4F;
-  --mg-warning:       #FAAD14;
+  /* Accent + Semantic */
+  --mg-accent-start: #93afd6;
+  --mg-accent-end: #7f98bc;
+  --mg-accent-glow: rgba(147, 175, 214, 0.28);
+  --mg-success: #96dea1;
+  --mg-danger: #ff8b88;
+  --mg-warning: #f4be6d;
+  --mg-info: #90c8ff;
 
-  --mg-text-primary:  #FFFFFF;
-  --mg-text-secondary:#8A92A6;
-  --mg-text-muted:    #4B5264;
+  /* Text */
+  --mg-text-primary: #f2f6ff;
+  --mg-text-secondary: #c9d3e4;
+  --mg-text-muted: #95a1b4;
+  --mg-text-inverse: #0b1420;
 
-  --mg-radius-card:   24px;
-  --mg-radius-btn:    12px;
-  --mg-blur:          20px;
-  --mg-sidebar-width: 256px;
-  --mg-topbar-height: 64px;
+  /* Geometry + Effects */
+  --mg-radius-card: 18px;
+  --mg-radius-btn: 10px;
+  --mg-radius-pill: 999px;
+  --mg-blur: 16px;
+  --mg-sidebar-width: 280px;
+  --mg-topbar-height: 68px;
+  --mg-content-max-width: 1560px;
+  --mg-shadow-soft: 0 12px 36px rgba(7, 10, 16, 0.28);
+  --mg-shadow-float: 0 18px 44px rgba(7, 10, 16, 0.34);
+  --mg-focus-ring: 0 0 0 2px rgba(147, 175, 214, 0.42);
 
   --background: var(--mg-bg);
   --foreground: var(--mg-text-primary);
 }
 
 :root[data-theme="light"] {
-  --mg-bg:            #F6F8FC;
-  --mg-bg-subtle:     #FFFFFF;
-  --mg-surface:       rgba(255, 255, 255, 0.78);
-  --mg-surface-hover: rgba(255, 255, 255, 0.92);
-  --mg-border:        rgba(15, 23, 42, 0.10);
-  --mg-border-strong: rgba(15, 23, 42, 0.16);
+  --mg-bg: #f8f9fa;
+  --mg-bg-subtle: #f3f4f5;
+  --mg-bg-elevated: #ffffff;
+  --mg-surface: rgba(255, 255, 255, 0.9);
+  --mg-surface-hover: rgba(255, 255, 255, 0.98);
+  --mg-sidebar-bg: rgba(243, 244, 245, 0.92);
+  --mg-topbar-bg: rgba(248, 249, 250, 0.9);
+  --mg-overlay: rgba(20, 27, 39, 0.2);
 
-  --mg-accent-start:  #2563EB;
-  --mg-accent-end:    #1D4ED8;
-  --mg-accent-glow:   rgba(37, 99, 235, 0.22);
+  --mg-border: rgba(68, 71, 76, 0.2);
+  --mg-border-strong: rgba(68, 71, 76, 0.32);
+  --mg-border-ghost: rgba(68, 71, 76, 0.14);
 
-  --mg-success:       #16A34A;
-  --mg-danger:        #DC2626;
-  --mg-warning:       #D97706;
+  --mg-accent-start: #0f1c2c;
+  --mg-accent-end: #3a4859;
+  --mg-accent-glow: rgba(15, 28, 44, 0.18);
+  --mg-success: #0c5216;
+  --mg-danger: #ba1a1a;
+  --mg-warning: #a66312;
+  --mg-info: #2d5f96;
 
-  --mg-text-primary:  #0F172A;
-  --mg-text-secondary:#334155;
-  --mg-text-muted:    #64748B;
+  --mg-text-primary: #191c1d;
+  --mg-text-secondary: #44474c;
+  --mg-text-muted: #74777d;
+  --mg-text-inverse: #ffffff;
+
+  --mg-shadow-soft: 0 10px 28px rgba(22, 26, 32, 0.08);
+  --mg-shadow-float: 0 16px 36px rgba(22, 26, 32, 0.12);
+  --mg-focus-ring: 0 0 0 2px rgba(15, 28, 44, 0.18);
 
   --background: var(--mg-bg);
   --foreground: var(--mg-text-primary);
@@ -91,28 +119,29 @@ body {
 }
 ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.22); }
 
-/* ── Midnight Glass Utilities ─────────────────────────────────────────────── */
+/* ── Admin Guideline Utilities ────────────────────────────────────────────── */
 
 /* Glass card */
 .mg-card {
   background: var(--mg-surface);
   backdrop-filter: blur(var(--mg-blur));
   -webkit-backdrop-filter: blur(var(--mg-blur));
-  border: 1px solid var(--mg-border);
+  border: 1px solid var(--mg-border-ghost);
   border-radius: var(--mg-radius-card);
   padding: 24px;
-  transition: border-color 200ms, box-shadow 200ms;
+  box-shadow: var(--mg-shadow-soft);
+  transition: border-color 200ms, box-shadow 200ms, background-color 200ms;
 }
 
 .mg-card:hover {
   border-color: var(--mg-border-strong);
-  box-shadow: 0 0 24px rgba(0,0,0,0.18);
+  background: var(--mg-surface-hover);
 }
 
 /* Primary gradient button */
 .mg-btn-primary {
   background: linear-gradient(135deg, var(--mg-accent-start), var(--mg-accent-end));
-  color: #fff;
+  color: var(--mg-text-inverse);
   border: none;
   border-radius: var(--mg-radius-btn);
   font-weight: 600;
@@ -124,7 +153,7 @@ body {
 }
 
 .mg-btn-primary:hover {
-  opacity: 0.88;
+  opacity: 0.94;
   transform: translateY(-1px);
   box-shadow: 0 4px 20px var(--mg-accent-glow);
 }
@@ -133,7 +162,7 @@ body {
 
 /* Secondary outline button */
 .mg-btn-secondary {
-  background: transparent;
+  background: color-mix(in srgb, var(--mg-surface) 72%, transparent);
   color: var(--mg-text-secondary);
   border: 1px solid var(--mg-border-strong);
   border-radius: var(--mg-radius-btn);
@@ -147,7 +176,7 @@ body {
 .mg-btn-secondary:hover {
   color: var(--mg-text-primary);
   border-color: var(--mg-accent-start);
-  background: rgba(61, 139, 255, 0.08);
+  background: color-mix(in srgb, var(--mg-accent-start) 12%, transparent);
 }
 
 /* Tabular numbers for financial data */
@@ -175,7 +204,7 @@ body {
 /* Divider */
 .mg-divider {
   border: none;
-  border-top: 1px solid var(--mg-border);
+  border-top: 1px solid var(--mg-border-ghost);
   margin: 16px 0;
 }
 
@@ -183,17 +212,17 @@ body {
 .mg-layout {
   display: flex;
   min-height: 100vh;
-  background: var(--mg-bg);
+  background: linear-gradient(180deg, var(--mg-bg) 0%, var(--mg-bg-subtle) 100%);
 }
 
 .mg-sidebar {
   width: var(--mg-sidebar-width);
   min-height: 100vh;
   flex-shrink: 0;
-  background: rgba(13,17,23,0.9);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border-right: 1px solid var(--mg-border);
+  background: var(--mg-sidebar-bg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-right: 1px solid var(--mg-border-ghost);
   display: flex;
   flex-direction: column;
   position: fixed;
@@ -235,7 +264,7 @@ body {
 .mg-sidebar-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.4);
+  background: var(--mg-overlay);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   z-index: 35;
@@ -251,10 +280,10 @@ body {
 
 .mg-topbar {
   height: var(--mg-topbar-height);
-  background: rgba(11,14,20,0.8);
+  background: var(--mg-topbar-bg);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border-bottom: 1px solid var(--mg-border);
+  border-bottom: 1px solid var(--mg-border-ghost);
   display: flex;
   align-items: center;
   padding: 0 24px;
@@ -266,7 +295,9 @@ body {
 
 .mg-content {
   flex: 1;
-  padding: 28px 32px;
+  padding: 26px 28px 30px;
+  width: min(100%, var(--mg-content-max-width));
+  margin: 0 auto;
 }
 
 /* Nav item */
@@ -275,12 +306,13 @@ body {
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
-  border-radius: 12px;
+  border-radius: 10px;
   font-size: 14px;
   font-weight: 500;
   color: var(--mg-text-secondary);
   text-decoration: none;
-  transition: color 200ms, background 200ms;
+  border: 1px solid transparent;
+  transition: color 200ms, background 200ms, border-color 200ms;
   margin: 2px 8px;
   position: relative;
   cursor: pointer;
@@ -288,12 +320,14 @@ body {
 
 .mg-nav-item:hover {
   color: var(--mg-text-primary);
-  background: rgba(255,255,255,0.05);
+  background: color-mix(in srgb, var(--mg-accent-start) 10%, transparent);
+  border-color: var(--mg-border-ghost);
 }
 
 .mg-nav-item.active {
   color: var(--mg-accent-start);
-  background: rgba(61,139,255,0.1);
+  background: color-mix(in srgb, var(--mg-accent-start) 15%, transparent);
+  border-color: color-mix(in srgb, var(--mg-accent-start) 26%, transparent);
 }
 
 .mg-nav-item.active::before {
@@ -308,12 +342,20 @@ body {
   border-radius: 0 2px 2px 0;
 }
 
+.mg-nav-notification-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--mg-danger);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--mg-danger) 40%, transparent);
+}
+
 /* Badge */
 .mg-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
-  border-radius: 100px;
+  padding: 3px 10px;
+  border-radius: var(--mg-radius-pill);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -321,15 +363,48 @@ body {
 }
 
 .mg-badge-accent {
-  background: rgba(61,139,255,0.15);
+  background: color-mix(in srgb, var(--mg-accent-start) 14%, transparent);
   color: var(--mg-accent-start);
-  border: 1px solid rgba(61,139,255,0.25);
+  border: 1px solid color-mix(in srgb, var(--mg-accent-start) 24%, transparent);
 }
 
 .mg-badge-success {
-  background: rgba(38,229,165,0.12);
+  background: color-mix(in srgb, var(--mg-success) 14%, transparent);
   color: var(--mg-success);
-  border: 1px solid rgba(38,229,165,0.25);
+  border: 1px solid color-mix(in srgb, var(--mg-success) 26%, transparent);
+}
+
+/* Reusable primitives for admin pages */
+.mg-panel {
+  background: var(--mg-surface);
+  border: 1px solid var(--mg-border-ghost);
+  border-radius: var(--mg-radius-card);
+  box-shadow: var(--mg-shadow-soft);
+}
+
+.mg-section-title {
+  color: var(--mg-text-primary);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.mg-kpi {
+  font-feature-settings: "tnum";
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.mg-status-success {
+  color: var(--mg-success);
+}
+
+.mg-status-warning {
+  color: var(--mg-warning);
+}
+
+.mg-status-danger {
+  color: var(--mg-danger);
 }
 
 /* ── Ant Design (scoped) ──────────────────────────────────────────────────── */

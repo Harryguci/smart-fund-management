@@ -1,6 +1,7 @@
 using MarketDataService.Api;
 using MarketDataService.Api.Infrastructure;
 using MarketDataService.Api.Providers;
+using MarketDataService.Api.Services;
 using MarketDataService.Api.Workers;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -42,10 +43,16 @@ builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>
     return ConnectionMultiplexer.Connect(redis);
 });
 
+// Options (also used by hosted workers via IOptionsMonitor)
+builder.Services.Configure<MarketDataOptions>(configuration.GetSection("MarketData"));
+builder.Services.Configure<EodDataOptions>(configuration.GetSection("EodData"));
+
 // Repositories & cache
 builder.Services.AddScoped<IQuoteRepository, DapperQuoteRepository>();
 builder.Services.AddScoped<ISymbolRepository, DapperSymbolRepository>();
 builder.Services.AddScoped<IAlertRepository, DapperAlertRepository>();
+builder.Services.AddScoped<IPriceOverrideRepository, DapperPriceOverrideRepository>();
+builder.Services.AddScoped<IEodBarRepository, DapperEodBarRepository>();
 builder.Services.AddSingleton<IQuoteCache, RedisQuoteCache>();
 
 // RabbitMQ publisher
@@ -58,6 +65,13 @@ builder.Services.AddSingleton<PollingStatus>();
 builder.Services.AddHttpClient<RestJsonQuoteProvider>();
 builder.Services.AddHttpClient<IAlphaVantageApiClient, AlphaVantageApiClient>();
 builder.Services.AddHttpClient<IMassiveApiClient, MassiveApiClient>();
+
+var eodReqTimeout = configuration.GetSection("EodData").GetValue<int?>("RequestTimeoutSeconds") ?? 60;
+builder.Services.AddHttpClient<EodDataSoapClient>(http =>
+{
+    http.Timeout = TimeSpan.FromSeconds(Math.Clamp(eodReqTimeout, 10, 600));
+});
+builder.Services.AddScoped<IEodHistoricalSyncService, EodHistoricalSyncService>();
 builder.Services.AddSingleton<IAlphaVantageGlobalQuoteAdapter, AlphaVantageGlobalQuoteAdapter>();
 builder.Services.AddSingleton<IAlphaVantageBulkQuotesAdapter, AlphaVantageBulkQuotesAdapter>();
 builder.Services.AddTransient<AlphaVantageQuoteProvider>();
@@ -125,6 +139,7 @@ using (var scope = app.Services.CreateScope())
 
 // API endpoints
 app.MapMarketDataEndpoints();
+app.MapEodDataEndpoints();
 
 app.Run();
 

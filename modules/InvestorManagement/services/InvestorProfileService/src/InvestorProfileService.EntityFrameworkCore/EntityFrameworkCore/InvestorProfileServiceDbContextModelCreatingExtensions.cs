@@ -77,5 +77,20 @@ public static class InvestorProfileServiceDbContextModelCreatingExtensions
             b.HasIndex(x => new { x.InvestorId, x.IsDefault });
             b.HasIndex(x => x.Status);
         });
+
+        builder.Entity<InvestorIdentityDocument>(b =>
+        {
+            b.ToTable(InvestorProfileServiceConsts.DbTablePrefix + "InvestorIdentityDocuments",
+                InvestorProfileServiceConsts.DbSchema);
+
+            b.ConfigureByConvention();
+
+            b.Property(x => x.InvestorId).IsRequired();
+            b.Property(x => x.OriginalFileName).IsRequired().HasMaxLength(256);
+            b.Property(x => x.ContentType).IsRequired().HasMaxLength(128);
+            b.Property(x => x.StorageRelativePath).IsRequired().HasMaxLength(512);
+
+            b.HasIndex(x => x.InvestorId);
+        });
     }
 }

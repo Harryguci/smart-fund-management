@@ -302,7 +302,8 @@ public class PaymentIntegrationService : IPaymentIntegrationService
             Currency = transaction.Currency,
             Provider = transaction.Provider,
             Method = transaction.Method,
-            OccurredAtUtc = completedAt
+            OccurredAtUtc = completedAt,
+            Purpose = "WalletTopUp"
         };
         return _publisher.PublishAsync("payments.deposit.confirmed", evt, CancellationToken.None).AsTask();
     }

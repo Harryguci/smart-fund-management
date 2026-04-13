@@ -1,0 +1,98 @@
+"use client";
+
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
+import { getBenchmarkConfig, getLatestQuotes, getQuoteHistory } from "@/lib/api/market-data";
+import { MiniQuoteSparkline } from "@/features/market-intelligence/components/mini-quote-sparkline";
+
+export function BenchmarkStrip() {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken as string | undefined;
+
+  const benchmarksQuery = useQuery({
+    queryKey: ["market-data", "benchmarks"],
+    queryFn: () => getBenchmarkConfig(accessToken!),
+    enabled: Boolean(accessToken),
+    staleTime: 60_000 * 30,
+  });
+
+  const symbols = (benchmarksQuery.data ?? []).map((b) => b.symbol).filter(Boolean);
+
+  const quotesQuery = useQuery({
+    queryKey: ["market-data", "quotes-batch", "benchmarks", symbols.join(",")],
+    queryFn: () => getLatestQuotes(symbols, accessToken!),
+    enabled: Boolean(accessToken) && symbols.length > 0,
+    refetchInterval: 15_000,
+  });
+
+  const historyQueries = useQueries({
+    queries: (benchmarksQuery.data ?? []).map((b) => ({
+      queryKey: ["market-data", "history", b.symbol, 40],
+      queryFn: () => getQuoteHistory(b.symbol, accessToken!, { limit: 40 }),
+      enabled: Boolean(accessToken) && Boolean(b.symbol),
+      staleTime: 60_000,
+    })),
+  });
+
+  if (benchmarksQuery.isLoading) {
+    return (
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="mg-card h-28 animate-pulse bg-white/[0.03]" />
+        ))}
+      </div>
+    );
+  }
+
+  if (benchmarksQuery.error || !benchmarksQuery.data?.length) {
+    return (
+      <p className="text-sm text-rose-400">
+        Could not load benchmark configuration. Check MarketDataService appsettings Benchmarks.
+      </p>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+      {benchmarksQuery.data.map((bench, index) => {
+        const quote = quotesQuery.data?.find((q) => q.symbol === bench.symbol);
+        const hist = historyQueries[index]?.data?.points ?? [];
+        const pct = quote?.changePercent;
+        const pctLabel =
+          pct === undefined || pct === null ? "—" : `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`;
+        const up = (pct ?? 0) >= 0;
+
+        return (
+          <div key={bench.key} className="mg-card flex flex-col justify-between gap-2 min-h-[120px]">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[9px] font-bold text-[var(--mg-text-muted)] uppercase tracking-[0.12em]">
+                  {bench.displayName}
+                </p>
+                <p className="text-lg font-black text-white mg-data tracking-tight mt-0.5">
+                  {quote
+                    ? quote.lastPrice.toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })
+                    : "—"}
+                </p>
+              </div>
+              <span
+                className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                  up ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"
+                }`}
+              >
+                {pctLabel}
+              </span>
+            </div>
+            <div className="flex items-end justify-between gap-2">
+              <span className="text-[10px] text-[var(--mg-text-muted)] font-mono">{bench.symbol}</span>
+              <MiniQuoteSparkline points={hist} />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

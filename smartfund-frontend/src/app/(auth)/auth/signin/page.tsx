@@ -11,7 +11,9 @@ function SignInForm() {
   const searchParams = useSearchParams();
   const { status } = useSession();
   const redirectedRef = useRef(false);
-  const isRegistered = searchParams.get("registered") === "true";
+  const registered = searchParams.get("registered");
+  const isRegistered = registered === "true";
+  const isSpecialistPending = registered === "specialist-pending";
 
   useEffect(() => {
     if (typeof window !== "undefined" && sessionStorage.getItem("abp_logout_in_progress")) {
@@ -31,6 +33,12 @@ function SignInForm() {
         {isRegistered && (
           <div className="mb-6 rounded-md bg-green-50 p-4 text-sm text-green-800 border border-green-200">
             Account created successfully. You can now sign in!
+          </div>
+        )}
+        {isSpecialistPending && (
+          <div className="mb-6 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            Your specialist application was received. Your account stays inactive until an administrator
+            approves it; sign-in may not work until then.
           </div>
         )}
         <h1 className="text-2xl font-semibold">Sign in to SFMS</h1>

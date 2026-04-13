@@ -1,7 +1,14 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using MassTransit;
+using Npgsql;
+using NotificationService.Api.Auth;
 using NotificationService.Api.Consumers;
+using NotificationService.Api.Contracts;
+using NotificationService.Api.Infrastructure;
+using NotificationService.Api.Options;
+using NotificationService.Api.Services;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -26,6 +33,14 @@ builder.Services
     });
 builder.Services.AddAuthorization();
 
+var connectionString = configuration.GetConnectionString("Default");
+builder.Services.AddSingleton<Func<NpgsqlConnection>>(_ =>
+    () => new NpgsqlConnection(connectionString));
+builder.Services.AddScoped<INotificationRepository, DapperNotificationRepository>();
+builder.Services.AddScoped<INotificationIngestionService, NotificationIngestionService>();
+builder.Services.Configure<BroadcastOptions>(configuration.GetSection(BroadcastOptions.SectionName));
+builder.Services.AddScoped<INotificationBroadcastService, NotificationBroadcastService>();
+
 // MassTransit + RabbitMQ consumer for market alerts (SFMS.MarketData)
 var rabbitHost = configuration["RabbitMQ:Host"] ?? "localhost";
 var rabbitVHost = configuration["RabbitMQ:VirtualHost"] ?? "/";
@@ -36,6 +51,8 @@ builder.Services.AddMassTransit(x =>
 {
     x.AddConsumer<MarketAlertTriggeredConsumer>();
     x.AddConsumer<SentimentShiftDetectedConsumer>();
+    x.AddConsumer<PaymentDepositConfirmedConsumer>();
+    x.AddConsumer<CertificateRequestStatusChangedConsumer>();
 
     x.UsingRabbitMq((context, cfg) =>
     {
@@ -80,6 +97,42 @@ builder.Services.AddMassTransit(x =>
 
             e.ConfigureConsumer<SentimentShiftDetectedConsumer>(context);
         });
+
+        cfg.ReceiveEndpoint("notification-payment-confirmed", e =>
+        {
+            e.ConfigureConsumeTopology = false;
+            e.DefaultContentType = new System.Net.Mime.ContentType("application/json");
+            e.UseRawJsonDeserializer();
+
+            if (e is IRabbitMqReceiveEndpointConfigurator rabbit)
+            {
+                rabbit.Bind("SFMS.Payments", x =>
+                {
+                    x.RoutingKey = "payments.deposit.confirmed";
+                    x.ExchangeType = "topic";
+                });
+            }
+
+            e.ConfigureConsumer<PaymentDepositConfirmedConsumer>(context);
+        });
+
+        cfg.ReceiveEndpoint("notification-certificate-status", e =>
+        {
+            e.ConfigureConsumeTopology = false;
+            e.DefaultContentType = new System.Net.Mime.ContentType("application/json");
+            e.UseRawJsonDeserializer();
+
+            if (e is IRabbitMqReceiveEndpointConfigurator rabbit)
+            {
+                rabbit.Bind("SFMS.FundBalance", x =>
+                {
+                    x.RoutingKey = "fund.certificate.request.status.changed.#";
+                    x.ExchangeType = "topic";
+                });
+            }
+
+            e.ConfigureConsumer<CertificateRequestStatusChangedConsumer>(context);
+        });
     });
 });
 
@@ -87,7 +140,39 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
-app.UseHttpsRedirection();
+if (!string.IsNullOrWhiteSpace(connectionString))
+{
+    await using var conn = new NpgsqlConnection(connectionString);
+    await conn.OpenAsync();
+    await using var command = conn.CreateCommand();
+    command.CommandText = """
+        create table if not exists notifications (
+            id uuid primary key,
+            recipient_type varchar(16) not null,
+            recipient_key varchar(128) not null,
+            title varchar(200) not null,
+            body text not null,
+            category varchar(64) not null,
+            severity varchar(32) not null,
+            source_event varchar(128) not null,
+            source_correlation_id varchar(256) not null,
+            created_at timestamptz not null,
+            read_at timestamptz null
+        );
+
+        create unique index if not exists ux_notifications_dedupe
+            on notifications (source_event, source_correlation_id, recipient_type, recipient_key);
+
+        create index if not exists ix_notifications_recipient_created
+            on notifications (recipient_type, recipient_key, created_at desc);
+        """;
+    await command.ExecuteNonQueryAsync();
+}
+
+// Do not use UseHttpsRedirection: the browser talks only to the API Gateway (CORS + TLS).
+// The gateway may call this service over HTTP (e.g. http://localhost:5201 in Development).
+// A redirect to this app's HTTPS port would send the browser off the gateway and break CORS.
+
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -100,5 +185,116 @@ app.MapGet("/", () => Results.Ok(new
     Status = "Running"
 }));
 
+var notifications = app.MapGroup("/api/notifications")
+    .WithTags("Notifications")
+    .RequireAuthorization();
+
+notifications.MapGet("/me", async (
+    HttpContext httpContext,
+    INotificationRepository repository,
+    bool unreadOnly = false,
+    int limit = 30,
+    int offset = 0,
+    CancellationToken ct = default) =>
+{
+    var userId = ResolveUserId(httpContext.User);
+    var roleKeys = ResolveRoles(httpContext.User);
+    if (userId is null)
+    {
+        return Results.Forbid();
+    }
+
+    var rows = await repository.GetForUserAsync(userId.Value, roleKeys, unreadOnly, limit, offset, ct);
+    return Results.Ok(new NotificationsListResponse(rows.Select(NotificationDtoMapper.ToDto).ToArray(), Math.Clamp(limit, 1, 200), Math.Max(0, offset)));
+});
+
+notifications.MapGet("/me/unread-count", async (
+    HttpContext httpContext,
+    INotificationRepository repository,
+    CancellationToken ct) =>
+{
+    var userId = ResolveUserId(httpContext.User);
+    if (userId is null)
+    {
+        return Results.Forbid();
+    }
+
+    var roles = ResolveRoles(httpContext.User);
+    var count = await repository.GetUnreadCountAsync(userId.Value, roles, ct);
+    return Results.Ok(new NotificationUnreadCountResponse(count));
+});
+
+notifications.MapPost("/{id:guid}/read", async (
+    Guid id,
+    HttpContext httpContext,
+    INotificationRepository repository,
+    CancellationToken ct) =>
+{
+    var userId = ResolveUserId(httpContext.User);
+    if (userId is null)
+    {
+        return Results.Forbid();
+    }
+
+    var roles = ResolveRoles(httpContext.User);
+    var updated = await repository.MarkReadAsync(id, userId.Value, roles, ct);
+    return updated ? Results.NoContent() : Results.NotFound();
+});
+
+notifications.MapPost("/me/read-all", async (
+    HttpContext httpContext,
+    INotificationRepository repository,
+    CancellationToken ct) =>
+{
+    var userId = ResolveUserId(httpContext.User);
+    if (userId is null)
+    {
+        return Results.Forbid();
+    }
+
+    var roles = ResolveRoles(httpContext.User);
+    var updated = await repository.MarkAllReadAsync(userId.Value, roles, ct);
+    return Results.Ok(new { updated });
+});
+
+notifications.MapPost("/admin/broadcast", async (
+    HttpContext httpContext,
+    NotificationBroadcastRequest body,
+    INotificationBroadcastService broadcastService,
+    CancellationToken ct) =>
+{
+    var perm = NotificationBroadcastService.NotificationsAdminPermission;
+
+    if (!PermissionClaims.UserCanPostNotificationBroadcast(httpContext.User, perm))
+    {
+        return Results.Forbid();
+    }
+
+    var operatorSub = httpContext.User.FindFirst("sub")?.Value
+        ?? httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    if (string.IsNullOrWhiteSpace(operatorSub))
+    {
+        return Results.Forbid();
+    }
+
+    try
+    {
+        var result = await broadcastService.BroadcastAsync(body, operatorSub, ct);
+        return Results.Ok(result);
+    }
+    catch (BroadcastValidationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
 app.Run();
 
+static Guid? ResolveUserId(ClaimsPrincipal user)
+{
+    var raw = user.FindFirst("sub")?.Value ?? user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    return Guid.TryParse(raw, out var id) ? id : null;
+}
+
+static IReadOnlyCollection<string> ResolveRoles(ClaimsPrincipal user) =>
+    JwtRoleClaims.GetNormalizedRoleKeys(user);

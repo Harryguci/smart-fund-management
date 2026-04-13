@@ -15,6 +15,9 @@ import {
   Divider,
   Flex,
   Input,
+  List,
+  Modal,
+  Popconfirm,
   Skeleton,
   Space,
   Switch,
@@ -32,8 +35,12 @@ import {
   getRolePermissions,
   updateRolePermissions,
   getRoleMembers,
+  getUserRoles,
+  searchUsers,
+  updateUserRoles,
   type PermissionGroupResult,
   type RoleMemberDto,
+  type UserSummaryDto,
 } from "@/lib/identity/iam-api";
 import { usePermissions } from "@/lib/auth/permissions";
 
@@ -60,6 +67,10 @@ export default function RoleDetailPage() {
   const [membersFilter, setMembersFilter] = useState("");
   const [membersPageIndex, setMembersPageIndex] = useState(0);
   const membersPageSize = 10;
+
+  const [addMemberOpen, setAddMemberOpen] = useState(false);
+  const [addMemberSearchInput, setAddMemberSearchInput] = useState("");
+  const [addMemberSearch, setAddMemberSearch] = useState("");
 
   const [permissionSearch, setPermissionSearch] = useState("");
   const [showGrantedOnly, setShowGrantedOnly] = useState(false);
@@ -174,6 +185,11 @@ export default function RoleDetailPage() {
     return () => clearTimeout(t);
   }, [membersFilterInput]);
 
+  useEffect(() => {
+    const t = setTimeout(() => setAddMemberSearch(addMemberSearchInput.trim()), 300);
+    return () => clearTimeout(t);
+  }, [addMemberSearchInput]);
+
   const membersQueryKey = [
     "iam-role-members",
     roleId,
@@ -230,6 +246,59 @@ export default function RoleDetailPage() {
     },
   });
 
+  const addMemberUsersQuery = useQuery({
+    queryKey: ["iam-role-add-member-search", addMemberSearch, accessToken],
+    queryFn: () => searchUsers(addMemberSearch, accessToken),
+    enabled: !!accessToken && addMemberOpen && addMemberSearch.length >= 2,
+  });
+
+  const addMemberMutation = useMutation({
+    mutationFn: async (user: UserSummaryDto) => {
+      const name = role?.name;
+      if (!name) throw new Error("Role not loaded");
+      const current = await getUserRoles(user.id, accessToken);
+      if (current.includes(name)) return { skipped: true as const };
+      await updateUserRoles(user.id, [...current, name], accessToken);
+      return { skipped: false as const };
+    },
+    onSuccess: (res) => {
+      void queryClient.invalidateQueries({ queryKey: ["iam-role-members", roleId] });
+      if (res.skipped) message.info("User already has this role.");
+      else {
+        message.success("Member added to role.");
+        setAddMemberOpen(false);
+        setAddMemberSearchInput("");
+        setAddMemberSearch("");
+      }
+    },
+    onError: () => {
+      message.error("Failed to add member.");
+    },
+  });
+
+  const removeMemberMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      const name = role?.name;
+      if (!name) throw new Error("Role not loaded");
+      const current = await getUserRoles(userId, accessToken);
+      if (!current.includes(name)) return { skipped: true as const };
+      await updateUserRoles(
+        userId,
+        current.filter((r) => r !== name),
+        accessToken,
+      );
+      return { skipped: false as const };
+    },
+    onSuccess: (res) => {
+      void queryClient.invalidateQueries({ queryKey: ["iam-role-members", roleId] });
+      if (res.skipped) message.info("User was not in this role.");
+      else message.success("Removed from role.");
+    },
+    onError: () => {
+      message.error("Failed to remove member.");
+    },
+  });
+
   const membersTotalCount = roleMembers?.totalCount ?? 0;
   const membersItems: RoleMemberDto[] = roleMembers?.items ?? [];
   const membersTotalPages = Math.max(1, Math.ceil(membersTotalCount / membersPageSize));
@@ -266,8 +335,26 @@ export default function RoleDetailPage() {
           <Tag color={value ? "green" : "default"}>{value ? "Active" : "Inactive"}</Tag>
         ),
       },
+      {
+        title: "",
+        key: "actions",
+        width: 100,
+        align: "right",
+        render: (_value, record) => (
+          <Popconfirm
+            title="Remove this user from the role?"
+            okText="Remove"
+            okButtonProps={{ danger: true }}
+            onConfirm={() => removeMemberMutation.mutate(record.id)}
+          >
+            <Button type="link" danger size="small" disabled={removeMemberMutation.isPending}>
+              Remove
+            </Button>
+          </Popconfirm>
+        ),
+      },
     ],
-    [],
+    [removeMemberMutation],
   );
 
   const handleTogglePermission = (groupName: string, permName: string) => {
@@ -641,13 +728,25 @@ export default function RoleDetailPage() {
                     Users assigned to this role
                   </Typography.Text>
                 </Space>
-                <Input
-                  allowClear
-                  placeholder="Search username/email/name…"
-                  value={membersFilterInput}
-                  onChange={(e) => setMembersFilterInput(e.target.value)}
-                  style={{ maxWidth: 360 }}
-                />
+                <Space wrap align="center">
+                  <Button
+                    type="primary"
+                    onClick={() => {
+                      setAddMemberOpen(true);
+                      setAddMemberSearchInput("");
+                      setAddMemberSearch("");
+                    }}
+                  >
+                    Add member
+                  </Button>
+                  <Input
+                    allowClear
+                    placeholder="Search username/email/name…"
+                    value={membersFilterInput}
+                    onChange={(e) => setMembersFilterInput(e.target.value)}
+                    style={{ maxWidth: 360 }}
+                  />
+                </Space>
               </Flex>
 
               <Divider className="mg-divider" />
@@ -709,6 +808,57 @@ export default function RoleDetailPage() {
           </Card>
         )}
       </div>
+
+      <Modal
+        title={`Add member — ${role.name}`}
+        open={addMemberOpen}
+        onCancel={() => {
+          setAddMemberOpen(false);
+          setAddMemberSearchInput("");
+          setAddMemberSearch("");
+        }}
+        footer={null}
+        destroyOnClose
+      >
+        <Typography.Text type="secondary" className="text-xs block mb-3">
+          Search by username, email, or name (at least 2 characters).
+        </Typography.Text>
+        <Input
+          allowClear
+          placeholder="Search users…"
+          value={addMemberSearchInput}
+          onChange={(e) => setAddMemberSearchInput(e.target.value)}
+          className="mb-3"
+        />
+        {addMemberSearch.length > 0 && addMemberSearch.length < 2 && (
+          <Typography.Text type="secondary" className="text-xs">
+            Type at least 2 characters to search.
+          </Typography.Text>
+        )}
+        <List
+          className="mt-2 max-h-[min(360px,50vh)] overflow-y-auto"
+          loading={addMemberUsersQuery.isFetching}
+          dataSource={addMemberUsersQuery.data?.items ?? []}
+          locale={{ emptyText: addMemberSearch.length >= 2 ? "No users found." : " " }}
+          renderItem={(u) => (
+            <List.Item
+              actions={[
+                <Button
+                  key="add"
+                  type="primary"
+                  size="small"
+                  loading={addMemberMutation.isPending}
+                  onClick={() => addMemberMutation.mutate(u)}
+                >
+                  Add
+                </Button>,
+              ]}
+            >
+              <List.Item.Meta title={<span className="mg-data">{u.userName}</span>} description={u.email} />
+            </List.Item>
+          )}
+        />
+      </Modal>
     </div>
   );
 }

@@ -69,6 +69,7 @@ public class RootAdminDataSeedContributor : IDataSeedContributor, ITransientDepe
             IdentityServicePermissions.Portfolio.Positions,
             IdentityServicePermissions.Portfolio.PositionsView,
             IdentityServicePermissions.Portfolio.Market,
+            IdentityServicePermissions.Portfolio.MarketPriceOverride,
 
             IdentityServicePermissions.Accounting.Default,
             IdentityServicePermissions.Accounting.Nav,
@@ -82,7 +83,11 @@ public class RootAdminDataSeedContributor : IDataSeedContributor, ITransientDepe
             IdentityServicePermissions.Compliance.Default,
             IdentityServicePermissions.Compliance.Risk,
             IdentityServicePermissions.Compliance.Audit,
-            IdentityServicePermissions.Compliance.Alerts
+            IdentityServicePermissions.Compliance.Alerts,
+
+            IdentityServicePermissions.Notifications.Default,
+            IdentityServicePermissions.Notifications.View,
+            IdentityServicePermissions.Notifications.Admin
         };
 
         var identityManagementPermissions = new[]

@@ -31,6 +31,8 @@ public static class IdentityServicePermissions
         public const string Positions = Default + ".Positions";
         public const string PositionsView = Positions + ".View";
         public const string Market = Default + ".Market";
+
+        public const string MarketPriceOverride = Market + ".PriceOverride";
     }
 
     public static class Accounting
@@ -54,5 +56,22 @@ public static class IdentityServicePermissions
         public const string Risk = Default + ".Risk";
         public const string Audit = Default + ".Audit";
         public const string Alerts = Default + ".Alerts";
+    }
+
+    /// <summary>Staff onboarding and specialist access control.</summary>
+    public static class Staffing
+    {
+        public const string Default = GroupName + ".Staffing";
+        public const string ApproveSpecialistRegistration = Default + ".ApproveSpecialistRegistration";
+    }
+
+    /// <summary>In-app notifications: investor inbox vs admin/specialist operational feed.</summary>
+    public static class Notifications
+    {
+        public const string Default = GroupName + ".Notifications";
+        /// <summary>View and mark own notifications (investor portal).</summary>
+        public const string View = Default + ".View";
+        /// <summary>View operational/role-targeted notifications in admin console.</summary>
+        public const string Admin = Default + ".Admin";
     }
 }

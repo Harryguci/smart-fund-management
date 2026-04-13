@@ -35,9 +35,10 @@ public class EfCoreInvestorRepository :
         string email,
         CancellationToken cancellationToken = default)
     {
+        var normalized = email.Trim().ToLowerInvariant();
         var dbSet = await GetDbSetAsync();
         return await dbSet
-            .Where(x => x.Email == email)
+            .Where(x => x.Email.ToLower() == normalized)
             .FirstOrDefaultAsync(cancellationToken);
     }
 
@@ -56,8 +57,9 @@ public class EfCoreInvestorRepository :
         Guid? excludeInvestorId = null,
         CancellationToken cancellationToken = default)
     {
+        var normalized = email.Trim().ToLowerInvariant();
         var dbSet = await GetDbSetAsync();
-        var query = dbSet.Where(x => x.Email == email);
+        var query = dbSet.Where(x => x.Email.ToLower() == normalized);
 
         if (excludeInvestorId.HasValue)
         {

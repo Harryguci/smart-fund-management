@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     # URL of FundBalanceService for fetching flows (e.g. http://host.docker.internal:44303)
     FUND_BALANCE_SERVICE_URL: Optional[str] = None
 
+    # MarketDataService base URL for EOD benchmark context (e.g. http://localhost:5200 or gateway /api/market-data)
+    MARKET_DATA_SERVICE_URL: Optional[str] = None
+    MARKET_DATA_EOD_BENCHMARK_SYMBOL: str = "SPY"
+    MARKET_DATA_EOD_BENCHMARK_EXCHANGE: Optional[str] = "NYSE"
+
     # RabbitMQ (optional, for publishing prediction.forecast_updated)
     RABBITMQ_URL: Optional[str] = None
     RABBITMQ_EXCHANGE: str = "SFMS.AIIntelligence"

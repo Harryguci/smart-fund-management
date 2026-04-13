@@ -6,14 +6,33 @@ import {
   useAdminCertificatePosition,
   useAdminCertificateRequests,
   useApproveAdminCertificateRequest,
+  useCertificateLedgerReconciliation,
   useCreateAdminCertificateRequest,
+  useFundCertificateCapTable,
   useRejectAdminCertificateRequest,
 } from "@/features/admin-ops/queries/use-fund-certificates";
 import { useAdminInvestors } from "@/features/admin/queries/use-admin-investors";
 import { ApiError, mapApiError } from "@/lib/api/errors";
-import type { AdminCertificateRequestStatus } from "@/lib/api/admin/certificates";
+import type { AdminCertificateRequestStatus, FundCapTableResponse } from "@/lib/api/admin/certificates";
 
 const GUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function downloadCapTableCsv(data: FundCapTableResponse) {
+  const lines = [
+    "investorId,unitsBalance,totalFundUnitsOutstanding,ownershipPercentage,updatedAtUtc",
+    ...data.items.map(
+      (r) =>
+        `${r.investorId},${r.unitsBalance},${r.totalFundUnitsOutstanding},${r.ownershipPercentage},${r.updatedAtUtc}`
+    ),
+  ];
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `cap-table-${data.fundId}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 function toPositiveNumber(value: string): number {
   const parsed = Number(value);
@@ -40,6 +59,7 @@ export default function AdminFundCertificatesPage() {
   const [units, setUnits] = useState("10");
   const [amount, setAmount] = useState("1000000");
   const [note, setNote] = useState("");
+  const [createReferenceId, setCreateReferenceId] = useState("");
   const [statusFilter, setStatusFilter] = useState<AdminCertificateRequestStatus | "">("");
   const [selectedInvestorId, setSelectedInvestorId] = useState("");
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
@@ -63,6 +83,8 @@ export default function AdminFundCertificatesPage() {
   const investorsQuery = useAdminInvestors({ skipCount: 0, maxResultCount: 200, sorting: "fullName ASC" });
   const positionQuery = useAdminCertificatePosition(selectedInvestorId || undefined, fundId);
   const movementsQuery = useAdminCertificateMovements(selectedInvestorId || undefined, fundId, 1, 20);
+  const capTableQuery = useFundCertificateCapTable(fundId, 1, 200);
+  const ledgerReconciliationQuery = useCertificateLedgerReconciliation(undefined);
 
   const createMutation = useCreateAdminCertificateRequest();
   const approveMutation = useApproveAdminCertificateRequest();
@@ -159,11 +181,124 @@ export default function AdminFundCertificatesPage() {
           <p className="text-3xl font-bold text-white">
             {positionQuery.data ? positionQuery.data.unitsBalance.toLocaleString("en-US") : "--"}
           </p>
+          {positionQuery.data && (
+            <div className="grid grid-cols-2 gap-2 text-xs text-[var(--mg-text-secondary)]">
+              <span>Total fund units</span>
+              <span className="text-right text-white font-semibold">
+                {positionQuery.data.totalFundUnitsOutstanding.toLocaleString("en-US")}
+              </span>
+              <span>Ownership</span>
+              <span className="text-right text-white font-semibold">
+                {positionQuery.data.ownershipPercentage.toLocaleString("en-US", { maximumFractionDigits: 4 })}%
+              </span>
+            </div>
+          )}
           {positionQuery.error && <p className="text-xs text-rose-400">{getCertificatesErrorMessage(positionQuery.error)}</p>}
           {positionQuery.data && (
             <p className="text-xs text-[var(--mg-text-secondary)]">Updated: {new Date(positionQuery.data.updatedAtUtc).toLocaleString()}</p>
           )}
         </div>
+      </div>
+
+      <div className="mg-card space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-white">Cap table</h3>
+            <p className="text-xs text-[var(--mg-text-muted)]">
+              Holders for fund <span className="text-white">{fundId.trim() || "default-fund"}</span> (uses Fund ID field above).
+            </p>
+          </div>
+          <button
+            type="button"
+            className="mg-btn-secondary px-3 py-1.5 text-xs"
+            disabled={!capTableQuery.data?.items.length}
+            onClick={() => capTableQuery.data && downloadCapTableCsv(capTableQuery.data)}
+          >
+            Export CSV
+          </button>
+        </div>
+        {capTableQuery.isLoading && <p className="text-sm text-[var(--mg-text-muted)]">Loading cap table…</p>}
+        {capTableQuery.error && <p className="text-xs text-rose-400">{getCertificatesErrorMessage(capTableQuery.error)}</p>}
+        {capTableQuery.data && (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead>
+                <tr className="text-left text-[var(--mg-text-muted)] border-b border-white/10">
+                  <th className="py-2 pr-4">Investor</th>
+                  <th className="py-2 pr-4">Units</th>
+                  <th className="py-2 pr-4">Total fund</th>
+                  <th className="py-2 pr-4">Ownership %</th>
+                  <th className="py-2 pr-4">Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {capTableQuery.data.items.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="py-6 text-center text-[var(--mg-text-muted)]">
+                      No holders with positive units.
+                    </td>
+                  </tr>
+                )}
+                {capTableQuery.data.items.map((row) => (
+                  <tr key={row.investorId} className="border-b border-white/5">
+                    <td className="py-2 pr-4 font-mono text-xs text-white">{row.investorId}</td>
+                    <td className="py-2 pr-4 text-white">{row.unitsBalance.toLocaleString("en-US")}</td>
+                    <td className="py-2 pr-4 text-white">{row.totalFundUnitsOutstanding.toLocaleString("en-US")}</td>
+                    <td className="py-2 pr-4 text-white">
+                      {row.ownershipPercentage.toLocaleString("en-US", { maximumFractionDigits: 4 })}%
+                    </td>
+                    <td className="py-2 pr-4 text-[var(--mg-text-secondary)]">{new Date(row.updatedAtUtc).toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <div className="mg-card space-y-3">
+        <h3 className="text-sm font-semibold text-white">Ledger reconciliation</h3>
+        <p className="text-xs text-[var(--mg-text-muted)]">
+          Sum of position rows vs net issuance/redemption movements per fund.
+        </p>
+        {ledgerReconciliationQuery.isLoading && <p className="text-sm text-[var(--mg-text-muted)]">Loading…</p>}
+        {ledgerReconciliationQuery.error && (
+          <p className="text-xs text-rose-400">{getCertificatesErrorMessage(ledgerReconciliationQuery.error)}</p>
+        )}
+        {ledgerReconciliationQuery.data && (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead>
+                <tr className="text-left text-[var(--mg-text-muted)] border-b border-white/10">
+                  <th className="py-2 pr-4">Fund</th>
+                  <th className="py-2 pr-4">Positions Σ</th>
+                  <th className="py-2 pr-4">Movements net</th>
+                  <th className="py-2 pr-4">OK</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ledgerReconciliationQuery.data.map((row) => (
+                  <tr key={row.fundId} className="border-b border-white/5">
+                    <td className="py-2 pr-4 font-mono text-xs text-white">{row.fundId}</td>
+                    <td className="py-2 pr-4 text-white">{row.positionsSumUnits.toLocaleString("en-US")}</td>
+                    <td className="py-2 pr-4 text-white">{row.movementsNetUnits.toLocaleString("en-US")}</td>
+                    <td className="py-2 pr-4">
+                      <span
+                        className={
+                          row.isConsistent
+                            ? "text-emerald-300 font-semibold"
+                            : "text-rose-300 font-semibold"
+                        }
+                      >
+                        {row.isConsistent ? "Yes" : "No"}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       <div className="mg-card space-y-4">
@@ -202,6 +337,7 @@ export default function AdminFundCertificatesPage() {
                 <th className="py-2 pr-4">Type</th>
                 <th className="py-2 pr-4">Units</th>
                 <th className="py-2 pr-4">Amount</th>
+                <th className="py-2 pr-4">Reference</th>
                 <th className="py-2 pr-4">Status</th>
                 <th className="py-2 pr-4">Created</th>
                 <th className="py-2 pr-4">Reviewed</th>
@@ -213,21 +349,21 @@ export default function AdminFundCertificatesPage() {
             <tbody>
               {requestsQuery.isLoading && (
                 <tr>
-                  <td colSpan={11} className="py-6 text-center text-[var(--mg-text-muted)]">
+                  <td colSpan={12} className="py-6 text-center text-[var(--mg-text-muted)]">
                     Loading requests...
                   </td>
                 </tr>
               )}
               {requestsQuery.error && !requestsQuery.isLoading && (
                 <tr>
-                  <td colSpan={11} className="py-6 text-center text-rose-400">
+                  <td colSpan={12} className="py-6 text-center text-rose-400">
                     {currentQueueError}
                   </td>
                 </tr>
               )}
               {!requestsQuery.isLoading && !requestsQuery.error && (requestsQuery.data?.length ?? 0) === 0 && (
                 <tr>
-                  <td colSpan={11} className="py-6 text-center text-[var(--mg-text-muted)]">
+                  <td colSpan={12} className="py-6 text-center text-[var(--mg-text-muted)]">
                     No requests found.
                   </td>
                 </tr>
@@ -245,6 +381,7 @@ export default function AdminFundCertificatesPage() {
                   <td className="py-3 pr-4 text-white">
                     {new Intl.NumberFormat("vi-VN", { style: "currency", currency: r.currency }).format(r.amount)}
                   </td>
+                  <td className="py-3 pr-4 font-mono text-xs text-[var(--mg-text-secondary)]">{r.referenceId || "-"}</td>
                   <td className="py-3 pr-4">
                     <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusClasses[r.status]}`}>
                       {r.status}
@@ -478,6 +615,15 @@ export default function AdminFundCertificatesPage() {
                   className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
                 />
               </label>
+              <label className="flex flex-col gap-1 md:col-span-2">
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Reference id (e.g. payment)</span>
+                <input
+                  value={createReferenceId}
+                  onChange={(e) => setCreateReferenceId(e.target.value)}
+                  placeholder="Optional external reference"
+                  className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
+                />
+              </label>
             </div>
             {formTouched && !isCreateFormValid && (
               <p className="text-xs text-rose-400">
@@ -505,6 +651,7 @@ export default function AdminFundCertificatesPage() {
                       amount: createAmount,
                       currency: "VND",
                       note: note.trim() || undefined,
+                      referenceId: createReferenceId.trim() || undefined,
                       idempotencyKey: crypto.randomUUID(),
                     },
                     {

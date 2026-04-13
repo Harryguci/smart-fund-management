@@ -1,5 +1,8 @@
 using Dapper;
+using FundBalanceService.Api;
 using FundBalanceService.Api.Contracts;
+using FundBalanceService.Api.Options;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace FundBalanceService.Api.Infrastructure;
@@ -12,11 +15,24 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         public DateTime? LastTransactionAtUtc { get; set; }
     }
 
-    private readonly Func<NpgsqlConnection> _connectionFactory;
+    private sealed class CertificatePositionRow
+    {
+        public Guid InvestorId { get; set; }
+        public string FundId { get; set; } = "";
+        public decimal UnitsBalance { get; set; }
+        public DateTime UpdatedAtUtc { get; set; }
+        public decimal TotalFundUnits { get; set; }
+    }
 
-    public DapperFundReadRepository(Func<NpgsqlConnection> connectionFactory)
+    private readonly Func<NpgsqlConnection> _connectionFactory;
+    private readonly CertificateLedgerOptions _ledgerOptions;
+
+    public DapperFundReadRepository(
+        Func<NpgsqlConnection> connectionFactory,
+        IOptions<CertificateLedgerOptions> ledgerOptions)
     {
         _connectionFactory = connectionFactory;
+        _ledgerOptions = ledgerOptions.Value;
     }
 
     public static async Task InitializeSchemaAsync(Func<NpgsqlConnection> connectionFactory)
@@ -125,6 +141,9 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
 
             CREATE INDEX IF NOT EXISTS ix_certificate_requests_investor_fund
                 ON fund_balance.certificate_requests (investor_id, fund_id);
+
+            ALTER TABLE fund_balance.certificate_requests
+                ADD COLUMN IF NOT EXISTS reference_id VARCHAR(200) NULL;
             """;
 
         await using var connection = connectionFactory();
@@ -331,25 +350,198 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         CancellationToken cancellationToken)
     {
         const string sql = """
-            select
-                investor_id as InvestorId,
-                fund_id as FundId,
-                units_balance as UnitsBalance,
-                updated_at_utc as UpdatedAtUtc
-            from fund_balance.investor_certificate_positions
-            where investor_id = @investorId and fund_id = @fundId
+            WITH fund_tot AS (
+                SELECT COALESCE(SUM(units_balance), 0) AS total_units
+                FROM fund_balance.investor_certificate_positions
+                WHERE fund_id = @fundId
+            )
+            SELECT
+                @investorId AS "InvestorId",
+                @fundId AS "FundId",
+                COALESCE(p.units_balance, 0) AS "UnitsBalance",
+                COALESCE(p.updated_at_utc, NOW() AT TIME ZONE 'utc') AS "UpdatedAtUtc",
+                ft.total_units AS "TotalFundUnits"
+            FROM fund_tot ft
+            LEFT JOIN fund_balance.investor_certificate_positions p
+                ON p.investor_id = @investorId AND p.fund_id = @fundId
             """;
 
         await using var connection = _connectionFactory();
-        var row = await connection.QuerySingleOrDefaultAsync<InvestorCertificatePositionDto>(
+        var row = await connection.QuerySingleAsync<CertificatePositionRow>(
             new CommandDefinition(sql, new { investorId, fundId }, cancellationToken: cancellationToken));
 
-        return row ?? new InvestorCertificatePositionDto
+        return ToPositionDto(row);
+    }
+
+    public async Task<IReadOnlyList<InvestorCertificatePositionDto>> GetInvestorCertificatePositionsAllFundsAsync(
+        Guid investorId,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            SELECT
+                p.investor_id AS "InvestorId",
+                p.fund_id AS "FundId",
+                p.units_balance AS "UnitsBalance",
+                p.updated_at_utc AS "UpdatedAtUtc",
+                ft.total_units AS "TotalFundUnits"
+            FROM fund_balance.investor_certificate_positions p
+            INNER JOIN (
+                SELECT fund_id, COALESCE(SUM(units_balance), 0) AS total_units
+                FROM fund_balance.investor_certificate_positions
+                GROUP BY fund_id
+            ) ft ON ft.fund_id = p.fund_id
+            WHERE p.investor_id = @investorId
+            ORDER BY p.fund_id
+            """;
+
+        await using var connection = _connectionFactory();
+        var rows = await connection.QueryAsync<CertificatePositionRow>(
+            new CommandDefinition(sql, new { investorId }, cancellationToken: cancellationToken));
+        return rows.Select(ToPositionDto).ToList();
+    }
+
+    public async Task<FundCapTableResponseDto> GetFundCertificateCapTableAsync(
+        FundCapTableQuery query,
+        CancellationToken cancellationToken)
+    {
+        var fundId = string.IsNullOrWhiteSpace(query.FundId) ? "default-fund" : query.FundId.Trim();
+        var page = Math.Max(1, query.Page);
+        var pageSize = Math.Clamp(query.PageSize, 1, 500);
+        var offset = (page - 1) * pageSize;
+
+        const string countSql = """
+            SELECT COUNT(*)::int
+            FROM fund_balance.investor_certificate_positions
+            WHERE fund_id = @fundId AND units_balance > 0
+            """;
+
+        const string rowsSql = """
+            WITH ft AS (
+                SELECT COALESCE(SUM(units_balance), 0) AS total_units
+                FROM fund_balance.investor_certificate_positions
+                WHERE fund_id = @fundId
+            )
+            SELECT
+                p.investor_id AS "InvestorId",
+                p.units_balance AS "UnitsBalance",
+                p.updated_at_utc AS "UpdatedAtUtc",
+                ft.total_units AS "TotalFundUnits"
+            FROM fund_balance.investor_certificate_positions p
+            CROSS JOIN ft
+            WHERE p.fund_id = @fundId AND p.units_balance > 0
+            ORDER BY p.units_balance DESC, p.investor_id
+            LIMIT @limit OFFSET @offset
+            """;
+
+        await using var connection = _connectionFactory();
+        var total = await connection.ExecuteScalarAsync<int>(
+            new CommandDefinition(countSql, new { fundId }, cancellationToken: cancellationToken));
+
+        var rows = (await connection.QueryAsync<CertificateCapRow>(
+            new CommandDefinition(rowsSql, new { fundId, limit = pageSize, offset }, cancellationToken: cancellationToken)))
+            .ToList();
+
+        var items = rows.Select(r => new FundCapTableEntryDto
         {
-            InvestorId = investorId,
+            InvestorId = r.InvestorId,
+            UnitsBalance = r.UnitsBalance,
+            TotalFundUnitsOutstanding = r.TotalFundUnits,
+            OwnershipPercentage = CertificateOwnershipMath.ComputeOwnershipPercentage(r.UnitsBalance, r.TotalFundUnits),
+            UpdatedAtUtc = r.UpdatedAtUtc
+        }).ToList();
+
+        return new FundCapTableResponseDto
+        {
             FundId = fundId,
-            UnitsBalance = 0m,
-            UpdatedAtUtc = DateTime.UtcNow
+            Page = page,
+            PageSize = pageSize,
+            Total = total,
+            Items = items
+        };
+    }
+
+    private sealed class CertificateCapRow
+    {
+        public Guid InvestorId { get; set; }
+        public decimal UnitsBalance { get; set; }
+        public DateTime UpdatedAtUtc { get; set; }
+        public decimal TotalFundUnits { get; set; }
+    }
+
+    public async Task<IReadOnlyList<CertificateLedgerReconciliationRowDto>> GetCertificateLedgerReconciliationAsync(
+        string? fundId,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            WITH funds AS (
+                SELECT DISTINCT fund_id FROM fund_balance.investor_certificate_positions
+                UNION
+                SELECT DISTINCT fund_id FROM fund_balance.certificate_movements
+            ),
+            agg AS (
+                SELECT
+                    f.fund_id,
+                    (
+                        SELECT COALESCE(SUM(units_balance), 0)
+                        FROM fund_balance.investor_certificate_positions i
+                        WHERE i.fund_id = f.fund_id
+                    ) AS position_sum,
+                    (
+                        SELECT COALESCE(SUM(
+                            CASE
+                                WHEN type = 'Issuance' THEN units
+                                WHEN type = 'Redemption' THEN -units
+                                ELSE 0
+                            END
+                        ), 0)
+                        FROM fund_balance.certificate_movements m
+                        WHERE m.fund_id = f.fund_id
+                    ) AS movement_net
+                FROM funds f
+            )
+            SELECT
+                fund_id AS "FundId",
+                position_sum AS "PositionsSumUnits",
+                movement_net AS "MovementsNetUnits"
+            FROM agg
+            WHERE (@fundId::text IS NULL OR fund_id = @fundId::text)
+            ORDER BY fund_id
+            """;
+
+        var fid = string.IsNullOrWhiteSpace(fundId) ? null : fundId.Trim();
+        await using var connection = _connectionFactory();
+        var rows = await connection.QueryAsync<ReconciliationRow>(
+            new CommandDefinition(sql, new { fundId = fid }, cancellationToken: cancellationToken));
+
+        return rows
+            .Select(r => new CertificateLedgerReconciliationRowDto
+            {
+                FundId = r.FundId,
+                PositionsSumUnits = r.PositionsSumUnits,
+                MovementsNetUnits = r.MovementsNetUnits,
+                IsConsistent = r.PositionsSumUnits == r.MovementsNetUnits
+            })
+            .ToList();
+    }
+
+    private sealed class ReconciliationRow
+    {
+        public string FundId { get; set; } = "";
+        public decimal PositionsSumUnits { get; set; }
+        public decimal MovementsNetUnits { get; set; }
+    }
+
+    private static InvestorCertificatePositionDto ToPositionDto(CertificatePositionRow row)
+    {
+        var total = row.TotalFundUnits;
+        return new InvestorCertificatePositionDto
+        {
+            InvestorId = row.InvestorId,
+            FundId = row.FundId,
+            UnitsBalance = row.UnitsBalance,
+            TotalFundUnitsOutstanding = total,
+            OwnershipPercentage = CertificateOwnershipMath.ComputeOwnershipPercentage(row.UnitsBalance, total),
+            UpdatedAtUtc = row.UpdatedAtUtc
         };
     }
 
@@ -530,6 +722,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 reviewed_by as ReviewedBy,
                 executed_movement_id as ExecutedMovementId,
                 note as Note,
+                reference_id as ReferenceId,
                 idempotency_key as IdempotencyKey,
                 created_at_utc as CreatedAtUtc,
                 reviewed_at_utc as ReviewedAtUtc,
@@ -540,9 +733,9 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
 
         const string insertSql = """
             insert into fund_balance.certificate_requests (
-                investor_id, fund_id, type, units, amount, currency, status, submitted_by, note, idempotency_key
+                investor_id, fund_id, type, units, amount, currency, status, submitted_by, note, reference_id, idempotency_key
             ) values (
-                @investorId, @fundId, @type, @units, @amount, @currency, @status, @submittedBy, @note, @idempotencyKey
+                @investorId, @fundId, @type, @units, @amount, @currency, @status, @submittedBy, @note, @referenceId, @idempotencyKey
             );
             """;
 
@@ -572,6 +765,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                     status = CertificateRequestStatus.Submitted.ToString(),
                     submittedBy,
                     note = request.Note,
+                    referenceId = string.IsNullOrWhiteSpace(request.ReferenceId) ? null : request.ReferenceId.Trim(),
                     idempotencyKey
                 },
                 tx,
@@ -582,6 +776,26 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
 
         await tx.CommitAsync(cancellationToken);
         return created;
+    }
+
+    public Task<AdminCertificateRequestDto> CreateInvestorCertificateRequestAsync(
+        InvestorCertificateRequestSubmitDto request,
+        Guid investorId,
+        CancellationToken cancellationToken)
+    {
+        var adminDto = new AdminCertificateRequestCreateDto
+        {
+            InvestorId = investorId,
+            FundId = request.FundId,
+            Type = request.Type,
+            Units = request.Units,
+            Amount = request.Amount,
+            Currency = request.Currency,
+            Note = request.Note,
+            ReferenceId = request.ReferenceId,
+            IdempotencyKey = request.IdempotencyKey
+        };
+        return CreateCertificateRequestAsync(adminDto, investorId, cancellationToken);
     }
 
     public async Task<IReadOnlyList<AdminCertificateRequestDto>> GetCertificateRequestsAsync(
@@ -607,6 +821,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 reviewed_by as ReviewedBy,
                 executed_movement_id as ExecutedMovementId,
                 note as Note,
+                reference_id as ReferenceId,
                 idempotency_key as IdempotencyKey,
                 created_at_utc as CreatedAtUtc,
                 reviewed_at_utc as ReviewedAtUtc,
@@ -660,6 +875,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 reviewed_by as ReviewedBy,
                 executed_movement_id as ExecutedMovementId,
                 note as Note,
+                reference_id as ReferenceId,
                 idempotency_key as IdempotencyKey,
                 created_at_utc as CreatedAtUtc,
                 reviewed_at_utc as ReviewedAtUtc,
@@ -720,6 +936,30 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         await connection.ExecuteAsync(
             new CommandDefinition(markApprovedSql, new { requestId, reviewerId, note }, tx, cancellationToken: cancellationToken));
 
+        if (_ledgerOptions.RequireWalletBalanceOnIssuanceApprove && request.Type == CertificateMovementType.Issuance)
+        {
+            const string walletSql = """
+                select coalesce(balance, 0)
+                from fund_balance.investor_wallet_balances
+                where investor_id = @investorId and upper(currency) = upper(@currency)
+                """;
+            var walletBalance = await connection.ExecuteScalarAsync<decimal?>(
+                new CommandDefinition(
+                    walletSql,
+                    new { investorId = request.InvestorId, currency = request.Currency },
+                    tx,
+                    cancellationToken: cancellationToken)) ?? 0m;
+            if (walletBalance < request.Amount)
+            {
+                throw new InvalidOperationException(
+                    "Insufficient wallet balance to approve this issuance request for the stated amount and currency.");
+            }
+        }
+
+        var movementReference = string.IsNullOrWhiteSpace(request.ReferenceId)
+            ? request.Note
+            : request.ReferenceId.Trim();
+
         var movement = await PostInvestorCertificateMovementInternalAsync(
             connection,
             tx,
@@ -729,7 +969,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             request.Units,
             request.Amount,
             request.Currency,
-            request.Note,
+            movementReference,
             $"approval:{request.RequestId}",
             cancellationToken);
 
@@ -815,6 +1055,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 reviewed_by as ReviewedBy,
                 executed_movement_id as ExecutedMovementId,
                 note as Note,
+                reference_id as ReferenceId,
                 idempotency_key as IdempotencyKey,
                 created_at_utc as CreatedAtUtc,
                 reviewed_at_utc as ReviewedAtUtc,

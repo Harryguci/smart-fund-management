@@ -1,0 +1,92 @@
+sfms-identity-db-migrator  | [15:55:54 INF] Started database migrations...
+sfms-identity-db-migrator  | [15:55:54 INF] Migrating schema for host database...
+sfms-identity-db-migrator  | [15:55:54 WRN] None of the specified endpoints were reachable
+sfms-identity-db-migrator  | RabbitMQ.Client.Exceptions.BrokerUnreachableException: None of the specified endpoints were reachable
+sfms-identity-db-migrator  |  ---> System.AggregateException: One or more errors occurred. (Connection failed, host 127.0.0.1:5672)
+sfms-identity-db-migrator  |  ---> RabbitMQ.Client.Exceptions.ConnectFailureException: Connection failed, host 127.0.0.1:5672
+sfms-identity-db-migrator  |  ---> System.Net.Sockets.SocketException (111): Connection refused
+sfms-identity-db-migrator  |    at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)
+sfms-identity-db-migrator  |    at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+sfms-identity-db-migrator  |    at System.Threading.Tasks.ValueTask.ValueTaskSourceAsTask.<>c.<.cctor>b__4_0(Object state)
+sfms-identity-db-migrator  | --- End of stack trace from previous location ---
+sfms-identity-db-migrator  |    at RabbitMQ.Client.Impl.SocketFactory.ConnectUsingAddressFamilyAsync(IPEndPoint endpoint, Func`2 socketFactory, AddressFamily family, TimeSpan connectionTimeout, CancellationToken cancellationToken)
+sfms-identity-db-migrator  |    --- End of inner exception stack trace ---
+sfms-identity-db-migrator  |    at RabbitMQ.Client.Impl.SocketFactory.ConnectUsingAddressFamilyAsync(IPEndPoint endpoint, Func`2 socketFactory, AddressFamily family, TimeSpan connectionTimeout, CancellationToken cancellationToken)
+sfms-identity-db-migrator  |    at RabbitMQ.Client.Impl.SocketFactory.OpenAsync(AmqpTcpEndpoint amqpTcpEndpoint, Func`2 socketFactory, TimeSpan connectionTimeout, CancellationToken cancellationToken)
+sfms-identity-db-migrator  |    at RabbitMQ.Client.Impl.SocketFrameHandler.CreateAsync(AmqpTcpEndpoint amqpTcpEndpoint, Func`2 socketFactory, TimeSpan connectionTimeout, CancellationToken cancellationToken)
+sfms-identity-db-migrator  |    at RabbitMQ.Client.ConnectionFactory.CreateFrameHandlerAsync(AmqpTcpEndpoint endpoint, CancellationToken cancellationToken)
+sfms-identity-db-migrator  |    at RabbitMQ.Client.EndpointResolverExtensions.SelectOneAsync[T](IEndpointResolver resolver, Func`3 selector, CancellationToken cancellationToken)
+sfms-identity-db-migrator  |    --- End of inner exception stack trace ---
+sfms-identity-db-migrator  |    at RabbitMQ.Client.EndpointResolverExtensions.SelectOneAsync[T](IEndpointResolver resolver, Func`3 selector, CancellationToken cancellationToken)
+sfms-identity-db-migrator  |    at RabbitMQ.Client.ConnectionFactory.CreateConnectionAsync(IEndpointResolver endpointResolver, String clientProvidedName, CancellationToken cancellationToken)
+sfms-identity-db-migrator  |    --- End of inner exception stack trace ---
+sfms-identity-db-migrator  |    at RabbitMQ.Client.ConnectionFactory.CreateConnectionAsync(IEndpointResolver endpointResolver, String clientProvidedName, CancellationToken cancellationToken)
+sfms-identity-db-migrator  |    at Volo.Abp.RabbitMQ.ConnectionPool.GetConnectionAsync(String connectionName, ConnectionFactory connectionFactory)
+sfms-identity-db-migrator  |    at Volo.Abp.RabbitMQ.ConnectionPool.GetAsync(String connectionName)
+sfms-identity-db-migrator  |    at Volo.Abp.RabbitMQ.RabbitMqMessageConsumer.TryCreateChannelAsync()
+sfms-identity-db-migrator  | [15:55:58 INF] Executing host database seed...
+sfms-identity-db-migrator  | Unhandled exception. Autofac.Core.DependencyResolutionException: An exception was thrown while activating Volo.Abp.PermissionManagement.PermissionDataSeedContributor -> Volo.Abp.Authorization.Permissions.PermissionDefinitionManager -> Volo.Abp.PermissionManagement.DynamicPermissionDefinitionStore -> Volo.Abp.PermissionManagement.PermissionDefinitionSerializer -> Volo.Abp.Localization.LocalizableStringSerializer.
+sfms-identity-db-migrator  |  ---> Autofac.Core.DependencyResolutionException: An exception was thrown while invoking the constructor 'Void .ctor(Microsoft.Extensions.Options.IOptions`1[Volo.Abp.Localization.AbpLocalizationOptions])' on type 'LocalizableStringSerializer'.
+sfms-identity-db-migrator  |  ---> System.Globalization.CultureNotFoundException: Only the invariant culture is supported in globalization-invariant mode. See https://aka.ms/GlobalizationInvariantMode for more information. (Parameter 'name')
+sfms-identity-db-migrator  | en is an invalid culture identifier.
+sfms-identity-db-migrator  |    at System.Globalization.CultureInfo..ctor(String name, Boolean useUserOverride)
+sfms-identity-db-migrator  |    at Volo.Abp.Localization.LanguageInfo.ChangeCultureInternal(String cultureName, String uiCultureName, String displayName)
+sfms-identity-db-migrator  |    at Volo.Abp.Localization.LanguageInfo..ctor(String cultureName, String uiCultureName, String displayName)
+sfms-identity-db-migrator  |    at IdentityService.IdentityServiceDomainSharedModule.<>c.<ConfigureServices>b__1_1(AbpLocalizationOptions options) in /src/src/IdentityService.Domain.Shared/IdentityServiceDomainSharedModule.cs:line 54
+sfms-identity-db-migrator  |    at Microsoft.Extensions.Options.ConfigureNamedOptions`1.Configure(String name, TOptions options)
+sfms-identity-db-migrator  |    at Microsoft.Extensions.Options.OptionsFactory`1.Create(String name)
+sfms-identity-db-migrator  |    at Microsoft.Extensions.Options.UnnamedOptionsManager`1.get_Value()
+sfms-identity-db-migrator  |    at lambda_method82(Closure, Object[])
+sfms-identity-db-migrator  |    at Autofac.Core.Activators.Reflection.BoundConstructor.Instantiate()
+sfms-identity-db-migrator  |    --- End of inner exception stack trace ---
+sfms-identity-db-migrator  |    at Autofac.Core.Activators.Reflection.BoundConstructor.Instantiate()
+sfms-identity-db-migrator  |    at Autofac.Core.Activators.Reflection.ReflectionActivator.<>c__DisplayClass14_0.<UseSingleConstructorActivation>b__0(ResolveRequestContext context, Action`1 next)
+sfms-identity-db-migrator  |    at Autofac.Core.Resolving.Middleware.DelegateMiddleware.Execute(ResolveRequestContext context, Action`1 next)
+sfms-identity-db-migrator  |    at Autofac.Core.Resolving.Pipeline.ResolvePipelineBuilder.<>c__DisplayClass14_0.<BuildPipeline>b__1(ResolveRequestContext context)
+sfms-identity-db-migrator  |    at Autofac.Core.Resolving.Middleware.DisposalTrackingMiddleware.Execute(ResolveRequestContext context, Action`1 next)
+sfms-identity-db-migrator  |    at Autofac.Core.Resolving.Pipeline.ResolvePipelineBuilder.<>c__DisplayClass14_0.<BuildPipeline>b__1(ResolveRequestContext context)
+sfms-identity-db-migrator  |    at Autofac.Builder.RegistrationBuilder`3.<>c__DisplayClass41_0.<PropertiesAutowired>b__0(ResolveRequestContext context, Action`1 next)
+sfms-identity-db-migrator  |    at Autofac.Core.Resolving.Middleware.DelegateMiddleware.Execute(ResolveRequestContext context, Action`1 next)
+sfms-identity-db-migrator  |    at Autofac.Core.Resolving.Pipeline.ResolvePipelineBuilder.<>c__DisplayClass14_0.<BuildPipeline>b__1(ResolveRequestContext context)
+sfms-identity-db-migrator  |    at Autofac.Extensions.DependencyInjection.KeyedServiceMiddleware.Execute(ResolveRequestContext context, Action`1 next)
+sfms-identity-db-migrator  |    at Autofac.Core.Resolving.Pipeline.ResolvePipelineBuilder.<>c__DisplayClass14_0.<BuildPipeline>b__1(ResolveRequestContext context)
+sfms-identity-db-migrator  |    at Autofac.Core.Resolving.Middleware.ActivatorErrorHandlingMiddleware.Execute(ResolveRequestContext context, Action`1 next)
+sfms-identity-db-migrator  |    --- End of inner exception stack trace ---
+sfms-identity-db-migrator  |    at Autofac.Core.Resolving.Middleware.ActivatorErrorHandlingMiddleware.Execute(ResolveRequestContext context, Action`1 next)
+sfms-identity-db-migrator  |    at Autofac.Core.Resolving.Pipeline.ResolvePipelineBuilder.<>c__DisplayClass14_0.<BuildPipeline>b__1(ResolveRequestContext context)
+sfms-identity-db-migrator  |    at Autofac.Core.Pipeline.ResolvePipeline.Invoke(ResolveRequestContext context)
+sfms-identity-db-migrator  |    at Autofac.Core.Resolving.Middleware.RegistrationPipelineInvokeMiddleware.Execute(ResolveRequestContext context, Action`1 next)
+sfms-identity-db-migrator  |    at Autofac.Core.Resolving.Pipeline.ResolvePipelineBuilder.<>c__DisplayClass14_0.<BuildPipeline>b__1(ResolveRequestContext context)
+sfms-identity-db-migrator  |    at Autofac.Core.Resolving.Middleware.SharingMiddleware.Execute(ResolveRequestContext context, Action`1 next)
+sfms-identity-db-migrator  |    at Autofac.Core.Resolving.Pipeline.ResolvePipelineBuilder.<>c__DisplayClass14_0.<BuildPipeline>b__1(ResolveRequestContext context)
+sfms-identity-db-migrator  |    at Autofac.Core.Resolving.Pipeline.ResolvePipelineBuilder.<>c__DisplayClass14_0.<BuildPipeline>b__1(ResolveRequestContext context)
+sfms-identity-db-migrator  |    at Autofac.Core.Resolving.Middleware.CircularDependencyDetectorMiddleware.Execute(ResolveRequestContext context, Action`1 next)
+sfms-identity-db-migrator  |    at Autofac.Core.Resolving.Pipeline.ResolvePipelineBuilder.<>c__DisplayClass14_0.<BuildPipeline>b__1(ResolveRequestContext context)
+sfms-identity-db-migrator  |    at Autofac.Core.Pipeline.ResolvePipeline.Invoke(ResolveRequestContext context)
+sfms-identity-db-migrator  |    at Autofac.Core.Resolving.ResolveOperation.GetOrCreateInstance(ISharingLifetimeScope currentOperationScope, ResolveRequest& request)
+sfms-identity-db-migrator  |    at Autofac.Core.Resolving.ResolveOperation.ExecuteOperation(ResolveRequest& request)
+sfms-identity-db-migrator  |    at Autofac.Core.Resolving.ResolveOperation.Execute(ResolveRequest& request)
+sfms-identity-db-migrator  |    at Autofac.Core.Lifetime.LifetimeScope.ResolveComponent(ResolveRequest& request)
+sfms-identity-db-migrator  |    at Autofac.Core.Lifetime.LifetimeScope.Autofac.IComponentContext.ResolveComponent(ResolveRequest& request)
+sfms-identity-db-migrator  |    at Autofac.ResolutionExtensions.TryResolveService(IComponentContext context, Service service, IEnumerable`1 parameters, Object& instance)
+sfms-identity-db-migrator  |    at Autofac.ResolutionExtensions.ResolveService(IComponentContext context, Service service, IEnumerable`1 parameters)
+sfms-identity-db-migrator  |    at Autofac.ResolutionExtensions.Resolve(IComponentContext context, Type serviceType, IEnumerable`1 parameters)
+sfms-identity-db-migrator  |    at Autofac.ResolutionExtensions.Resolve(IComponentContext context, Type serviceType)
+sfms-identity-db-migrator  |    at Autofac.Extensions.DependencyInjection.AutofacServiceProvider.GetRequiredService(Type serviceType)
+sfms-identity-db-migrator  |    at Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService(IServiceProvider provider, Type serviceType)
+sfms-identity-db-migrator  |    at Volo.Abp.Data.DataSeeder.SeedAsync(DataSeedContext context)
+sfms-identity-db-migrator  |    at Castle.DynamicProxy.AsyncInterceptorBase.ProceedAsynchronous(IInvocation invocation, IInvocationProceedInfo proceedInfo)
+sfms-identity-db-migrator  |    at Volo.Abp.Castle.DynamicProxy.CastleAbpMethodInvocationAdapter.ProceedAsync()
+sfms-identity-db-migrator  |    at Volo.Abp.Uow.UnitOfWorkInterceptor.InterceptAsync(IAbpMethodInvocation invocation)
+sfms-identity-db-migrator  |    at Volo.Abp.Castle.DynamicProxy.CastleAsyncAbpInterceptorAdapter`1.InterceptAsync(IInvocation invocation, IInvocationProceedInfo proceedInfo, Func`3 proceed)
+sfms-identity-db-migrator  |    at IdentityService.Data.IdentityServiceDbMigrationService.SeedDataAsync(Tenant tenant) in /src/src/IdentityService.Domain/Data/IdentityServiceDbMigrationService.cs:line 108
+sfms-identity-db-migrator  |    at IdentityService.Data.IdentityServiceDbMigrationService.MigrateAsync() in /src/src/IdentityService.Domain/Data/IdentityServiceDbMigrationService.cs:line 54
+sfms-identity-db-migrator  |    at IdentityService.DbMigrator.DbMigratorHostedService.StartAsync(CancellationToken cancellationToken) in /src/src/IdentityService.DbMigrator/DbMigratorHostedService.cs:line 36
+sfms-identity-db-migrator  |    at Microsoft.Extensions.Hosting.Internal.Host.<StartAsync>b__14_1(IHostedService service, CancellationToken token)
+sfms-identity-db-migrator  |    at Microsoft.Extensions.Hosting.Internal.Host.ForeachService[T](IEnumerable`1 services, CancellationToken token, Boolean concurrent, Boolean abortOnFirstException, List`1 exceptions, Func`3 operation)
+sfms-identity-db-migrator  |    at Microsoft.Extensions.Hosting.Internal.Host.<StartAsync>g__LogAndRethrow|14_3(<>c__DisplayClass14_0&)
+sfms-identity-db-migrator  |    at Microsoft.Extensions.Hosting.Internal.Host.StartAsync(CancellationToken cancellationToken)
+sfms-identity-db-migrator  |    at Microsoft.Extensions.Hosting.HostingAbstractionsHostExtensions.RunAsync(IHost host, CancellationToken token)
+sfms-identity-db-migrator  |    at Microsoft.Extensions.Hosting.HostingAbstractionsHostExtensions.RunAsync(IHost host, CancellationToken token)
+sfms-identity-db-migrator  |    at IdentityService.DbMigrator.Program.Main(String[] args) in /src/src/IdentityService.DbMigrator/Program.cs:line 28
+sfms-identity-db-migrator  |    at IdentityService.DbMigrator.Program.<Main>(String[] args)

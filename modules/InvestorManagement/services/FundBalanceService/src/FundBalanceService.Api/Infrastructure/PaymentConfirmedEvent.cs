@@ -31,4 +31,8 @@ internal sealed class PaymentConfirmedEvent
     public PaymentMethod Method { get; set; }
 
     public DateTime OccurredAtUtc { get; set; }
+
+    public string? FundId { get; set; }
+
+    public string? Purpose { get; set; }
 }

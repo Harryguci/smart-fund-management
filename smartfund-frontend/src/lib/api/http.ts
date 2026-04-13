@@ -33,10 +33,14 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
     try {
       const errorPayload = (await response.json()) as {
-        error?: { code?: string; message?: string };
+        error?: string | { code?: string; message?: string };
       };
-      apiCode = errorPayload.error?.code;
-      apiMessage = errorPayload.error?.message;
+      if (typeof errorPayload.error === "string") {
+        apiMessage = errorPayload.error;
+      } else if (errorPayload.error && typeof errorPayload.error === "object") {
+        apiCode = errorPayload.error.code;
+        apiMessage = errorPayload.error.message;
+      }
     } catch {
       // Ignore response parsing errors and keep default message.
     }

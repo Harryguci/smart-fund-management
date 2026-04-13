@@ -2,14 +2,15 @@
 
 import { useMemo, useState } from "react";
 import {
-  useCreateInvestorCertificateIssuance,
-  useCreateInvestorCertificateRedemption,
   useInvestorCertificateMovements,
   useInvestorCertificatePosition,
+  useInvestorCertificatePositionsAllFunds,
   useInvestorWalletSummary,
   useInvestorWalletTransactions,
+  useSubmitInvestorCertificateRequest,
 } from "@/features/investor/queries/use-investor-balances";
 import { useMyDeposits } from "@/features/payment/queries/use-payment-queries";
+import type { CertificateMovementType } from "@/lib/api/investor-balances-types";
 import { PaymentStatus } from "@/lib/api/payment-types";
 import Link from "next/link";
 
@@ -35,12 +36,22 @@ export default function BalancesPage() {
   const summaryQuery = useInvestorWalletSummary();
   const transactionsQuery = useInvestorWalletTransactions(filters);
   const depositsQuery = useMyDeposits({ page: 1, pageSize: 8 });
-  const certificatePositionQuery = useInvestorCertificatePosition("default-fund");
-  const certificateMovementsQuery = useInvestorCertificateMovements({ fundId: "default-fund", page: 1, pageSize: 8 });
-  const issueMutation = useCreateInvestorCertificateIssuance();
-  const redeemMutation = useCreateInvestorCertificateRedemption();
+  const [certificateFundId, setCertificateFundId] = useState("default-fund");
+  const positionsAllQuery = useInvestorCertificatePositionsAllFunds();
+  const fundOptions = useMemo(() => {
+    const ids = new Set<string>(["default-fund"]);
+    positionsAllQuery.data?.forEach((p) => ids.add(p.fundId));
+    return Array.from(ids).sort();
+  }, [positionsAllQuery.data]);
+
+  const certificatePositionQuery = useInvestorCertificatePosition(certificateFundId);
+  const certificateMovementsQuery = useInvestorCertificateMovements({ fundId: certificateFundId, page: 1, pageSize: 8 });
+  const submitRequestMutation = useSubmitInvestorCertificateRequest();
+  const [requestType, setRequestType] = useState<CertificateMovementType>("Issuance");
   const [certificateUnits, setCertificateUnits] = useState("10");
   const [certificateAmount, setCertificateAmount] = useState("1000000");
+  const [referenceId, setReferenceId] = useState("");
+  const [requestNote, setRequestNote] = useState("");
   const totalPages = Math.max(1, Math.ceil((transactionsQuery.data?.total ?? 0) / DEFAULT_PAGE_SIZE));
 
   const statusClasses: Record<PaymentStatus, string> = {
@@ -94,68 +105,126 @@ export default function BalancesPage() {
       </div>
 
       <div className="mg-card">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
           <div>
             <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Fund certificates</p>
-            <p className="mt-1 text-sm text-[var(--mg-text-secondary)]">Internal ownership ledger for your fund units.</p>
+            <p className="mt-1 text-sm text-[var(--mg-text-secondary)]">
+              Internal registry (not exchange-listed). Your ownership share updates after admin approves a request.
+            </p>
           </div>
-          <div className="text-right">
-            <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Current units</p>
+          <div className="flex flex-col gap-2 md:items-end">
+            <label className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Fund</label>
+            <select
+              value={certificateFundId}
+              onChange={(e) => setCertificateFundId(e.target.value)}
+              className="h-10 min-w-[200px] rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
+            >
+              {fundOptions.map((id) => (
+                <option key={id} value={id}>
+                  {id}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="mt-6 grid gap-4 sm:grid-cols-3">
+          <div>
+            <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Your units</p>
             <p className="mt-1 text-xl font-bold text-white">
               {certificatePositionQuery.data ? certificatePositionQuery.data.unitsBalance.toLocaleString("en-US") : "--"}
             </p>
           </div>
+          <div>
+            <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Total fund units</p>
+            <p className="mt-1 text-xl font-bold text-white">
+              {certificatePositionQuery.data
+                ? certificatePositionQuery.data.totalFundUnitsOutstanding.toLocaleString("en-US")
+                : "--"}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Your ownership</p>
+            <p className="mt-1 text-xl font-bold text-white">
+              {certificatePositionQuery.data
+                ? `${certificatePositionQuery.data.ownershipPercentage.toLocaleString("en-US", { maximumFractionDigits: 4 })}%`
+                : "--"}
+            </p>
+          </div>
         </div>
 
-        <div className="mt-4 grid gap-3 md:grid-cols-5">
-          <input
-            value={certificateUnits}
-            onChange={(e) => setCertificateUnits(e.target.value)}
-            type="number"
-            min="0"
-            step="0.000001"
-            placeholder="Units"
-            className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
-          />
-          <input
-            value={certificateAmount}
-            onChange={(e) => setCertificateAmount(e.target.value)}
-            type="number"
-            min="0"
-            step="1"
-            placeholder="Amount (VND)"
-            className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
-          />
-          <button
-            className="mg-btn-secondary py-2 text-sm"
-            disabled={issueMutation.isPending}
-            onClick={() =>
-              issueMutation.mutate({
-                units: Number(certificateUnits),
-                amount: Number(certificateAmount),
-                currency: "VND",
-                idempotencyKey: crypto.randomUUID(),
-                fundId: "default-fund",
-              })
-            }
-          >
-            {issueMutation.isPending ? "Issuing..." : "Issue"}
-          </button>
-          <button
-            className="mg-btn-secondary py-2 text-sm"
-            disabled={redeemMutation.isPending}
-            onClick={() =>
-              redeemMutation.mutate({
-                units: Number(certificateUnits),
-                amount: Number(certificateAmount),
-                currency: "VND",
-                idempotencyKey: crypto.randomUUID(),
-                fundId: "default-fund",
-              })
-            }
-          >
-            {redeemMutation.isPending ? "Redeeming..." : "Redeem"}
-          </button>
+        <div className="mt-6 border-t border-white/10 pt-6">
+          <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Request subscription or redemption</p>
+          <p className="mt-1 text-sm text-[var(--mg-text-secondary)]">
+            Submitted to operations for review. Link a payment reference when subscribing from a completed deposit.
+          </p>
+          <div className="mt-4 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            <select
+              value={requestType}
+              onChange={(e) => setRequestType(e.target.value as CertificateMovementType)}
+              className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
+            >
+              <option value="Issuance">Issuance (subscribe)</option>
+              <option value="Redemption">Redemption</option>
+            </select>
+            <input
+              value={certificateUnits}
+              onChange={(e) => setCertificateUnits(e.target.value)}
+              type="number"
+              min="0"
+              step="0.000001"
+              placeholder="Units"
+              className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
+            />
+            <input
+              value={certificateAmount}
+              onChange={(e) => setCertificateAmount(e.target.value)}
+              type="number"
+              min="0"
+              step="1"
+              placeholder="Amount (VND)"
+              className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
+            />
+            <input
+              value={referenceId}
+              onChange={(e) => setReferenceId(e.target.value)}
+              placeholder="Payment / reference id (optional)"
+              className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white md:col-span-2"
+            />
+            <input
+              value={requestNote}
+              onChange={(e) => setRequestNote(e.target.value)}
+              placeholder="Note to reviewer (optional)"
+              className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white md:col-span-2"
+            />
+            <button
+              type="button"
+              className="mg-btn-primary h-10 text-sm"
+              disabled={submitRequestMutation.isPending}
+              onClick={() =>
+                submitRequestMutation.mutate({
+                  type: requestType,
+                  fundId: certificateFundId,
+                  units: Number(certificateUnits),
+                  amount: Number(certificateAmount),
+                  currency: "VND",
+                  referenceId: referenceId.trim() || undefined,
+                  note: requestNote.trim() || undefined,
+                  idempotencyKey: crypto.randomUUID(),
+                })
+              }
+            >
+              {submitRequestMutation.isPending ? "Submitting..." : "Submit request"}
+            </button>
+          </div>
+          {submitRequestMutation.isSuccess && (
+            <p className="mt-3 text-sm text-emerald-400">
+              Request recorded (status: {submitRequestMutation.data.status}). An administrator will review it.
+            </p>
+          )}
+          {submitRequestMutation.isError && (
+            <p className="mt-3 text-sm text-rose-400">Could not submit request. Check inputs and try again.</p>
+          )}
         </div>
 
         <div className="mt-6 overflow-x-auto">

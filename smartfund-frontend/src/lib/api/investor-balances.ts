@@ -1,12 +1,52 @@
 import { apiRequest } from "@/lib/api/http";
 import type {
+  CertificateMovementType,
   InvestorCertificateIssueRedeemRequest,
   InvestorCertificateMovement,
   InvestorCertificatePosition,
+  InvestorCertificateRequestRecord,
+  InvestorCertificateRequestSubmit,
   InvestorWalletSummary,
   InvestorWalletTransactionsFilters,
   InvestorWalletTransactionsResponse,
 } from "@/lib/api/investor-balances-types";
+
+function normalizeMovementType(value: unknown): CertificateMovementType {
+  if (value === 1 || value === "1" || value === "Issuance" || value === "issuance") return "Issuance";
+  if (value === 2 || value === "2" || value === "Redemption" || value === "redemption") return "Redemption";
+  return "Issuance";
+}
+
+function normalizeMovement(item: InvestorCertificateMovement): InvestorCertificateMovement {
+  return {
+    ...item,
+    type: normalizeMovementType((item as unknown as { type: unknown }).type),
+  };
+}
+
+function normalizePosition(item: InvestorCertificatePosition): InvestorCertificatePosition {
+  return {
+    ...item,
+    totalFundUnitsOutstanding: item.totalFundUnitsOutstanding ?? 0,
+    ownershipPercentage: item.ownershipPercentage ?? 0,
+  };
+}
+
+function normalizeRequestStatus(value: unknown): InvestorCertificateRequestRecord["status"] {
+  if (value === 1 || value === "1" || value === "Submitted" || value === "submitted") return "Submitted";
+  if (value === 2 || value === "2" || value === "Approved" || value === "approved") return "Approved";
+  if (value === 3 || value === "3" || value === "Rejected" || value === "rejected") return "Rejected";
+  if (value === 4 || value === "4" || value === "Executed" || value === "executed") return "Executed";
+  return "Submitted";
+}
+
+function normalizeCertificateRequest(item: InvestorCertificateRequestRecord): InvestorCertificateRequestRecord {
+  return {
+    ...item,
+    type: normalizeMovementType((item as unknown as { type: unknown }).type),
+    status: normalizeRequestStatus((item as unknown as { status: unknown }).status),
+  };
+}
 
 export async function getInvestorWalletSummary(accessToken: string): Promise<InvestorWalletSummary> {
   return apiRequest<InvestorWalletSummary>("/api/fund-balance/v1/balances/summary", {
@@ -41,10 +81,22 @@ export async function getInvestorCertificatePosition(
   fundId: string = "default-fund"
 ): Promise<InvestorCertificatePosition> {
   const query = new URLSearchParams({ fundId }).toString();
-  return apiRequest<InvestorCertificatePosition>(`/api/fund-balance/v1/certificates/positions/me?${query}`, {
+  const response = await apiRequest<InvestorCertificatePosition>(`/api/fund-balance/v1/certificates/positions/me?${query}`, {
     method: "GET",
     accessToken,
   });
+  return normalizePosition(response);
+}
+
+export async function getInvestorCertificatePositionsAllFunds(accessToken: string): Promise<InvestorCertificatePosition[]> {
+  const response = await apiRequest<InvestorCertificatePosition[]>(
+    "/api/fund-balance/v1/certificates/positions/me/all",
+    {
+      method: "GET",
+      accessToken,
+    }
+  );
+  return response.map(normalizePosition);
 }
 
 export async function getInvestorCertificateMovements(
@@ -56,30 +108,49 @@ export async function getInvestorCertificateMovements(
   if (options.page) search.set("page", String(options.page));
   if (options.pageSize) search.set("pageSize", String(options.pageSize));
   const query = search.toString();
-  return apiRequest<InvestorCertificateMovement[]>(`/api/fund-balance/v1/certificates/movements/me?${query}`, {
+  const response = await apiRequest<InvestorCertificateMovement[]>(`/api/fund-balance/v1/certificates/movements/me?${query}`, {
     method: "GET",
     accessToken,
   });
+  return response.map(normalizeMovement);
+}
+
+export async function submitInvestorCertificateRequest(
+  accessToken: string,
+  payload: InvestorCertificateRequestSubmit
+): Promise<InvestorCertificateRequestRecord> {
+  const { type, ...rest } = payload;
+  const response = await apiRequest<InvestorCertificateRequestRecord>("/api/fund-balance/v1/certificates/requests", {
+    method: "POST",
+    accessToken,
+    body: JSON.stringify({
+      ...rest,
+      type: type === "Redemption" ? 2 : 1,
+    }),
+  });
+  return normalizeCertificateRequest(response);
 }
 
 export async function createInvestorCertificateIssuance(
   accessToken: string,
   payload: InvestorCertificateIssueRedeemRequest
 ): Promise<InvestorCertificateMovement> {
-  return apiRequest<InvestorCertificateMovement>("/api/fund-balance/v1/certificates/issuance", {
+  const response = await apiRequest<InvestorCertificateMovement>("/api/fund-balance/v1/certificates/issuance", {
     method: "POST",
     accessToken,
     body: JSON.stringify(payload),
   });
+  return normalizeMovement(response);
 }
 
 export async function createInvestorCertificateRedemption(
   accessToken: string,
   payload: InvestorCertificateIssueRedeemRequest
 ): Promise<InvestorCertificateMovement> {
-  return apiRequest<InvestorCertificateMovement>("/api/fund-balance/v1/certificates/redemption", {
+  const response = await apiRequest<InvestorCertificateMovement>("/api/fund-balance/v1/certificates/redemption", {
     method: "POST",
     accessToken,
     body: JSON.stringify(payload),
   });
+  return normalizeMovement(response);
 }

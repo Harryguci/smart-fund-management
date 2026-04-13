@@ -14,12 +14,14 @@ from app.core.config import settings
 from app.core.security import UserContext, require_finance_admin
 from app.integrations.rabbitmq import publish_forecast_updated
 from app.schemas.flows import (
+    EodBenchmarkContext,
     FlowsForecastPoint,
     FlowsForecastResponse,
     LiquidityAlertItem,
     LiquidityAlertResponse,
 )
 from app.services.flows_client import aggregate_net_flow_by_day, fetch_flows
+from app.services.market_data_client import avg_daily_close_return_pct, fetch_eod_bars
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +68,26 @@ async def get_flows_forecast(
     raw = await fetch_flows(fundId, token, from_date=from_d, to_date=to_d)
     by_day = aggregate_net_flow_by_day(raw)
 
+    eod_benchmark: EodBenchmarkContext | None = None
+    if settings.MARKET_DATA_SERVICE_URL and settings.MARKET_DATA_SERVICE_URL.strip():
+        bench_sym = (settings.MARKET_DATA_EOD_BENCHMARK_SYMBOL or "SPY").strip().upper()
+        bench_ex = (settings.MARKET_DATA_EOD_BENCHMARK_EXCHANGE or "").strip().upper() or None
+        eod_raw = await fetch_eod_bars(
+            bench_sym,
+            token,
+            exchange=bench_ex,
+            from_date=from_d,
+            to_date=to_d,
+            limit=500,
+        )
+        if eod_raw:
+            eod_benchmark = EodBenchmarkContext(
+                symbol=bench_sym,
+                exchange=bench_ex,
+                barCount=len(eod_raw),
+                avgDailyReturnPct=avg_daily_close_return_pct(eod_raw),
+            )
+
     if not by_day:
         # No history: return horizon_days points with zero
         points = []
@@ -80,7 +102,12 @@ async def get_flows_forecast(
                     p90=0.0,
                 )
             )
-        resp = FlowsForecastResponse(fundId=fundId, horizonDays=horizonDays, points=points)
+        resp = FlowsForecastResponse(
+            fundId=fundId,
+            horizonDays=horizonDays,
+            points=points,
+            eodBenchmark=eod_benchmark,
+        )
         asyncio.create_task(
             publish_forecast_updated(fundId, horizonDays, len(points))
         )
@@ -106,7 +133,12 @@ async def get_flows_forecast(
                 p90=round(mean_flow + p90_offset, 2),
             )
         )
-    resp = FlowsForecastResponse(fundId=fundId, horizonDays=horizonDays, points=points)
+    resp = FlowsForecastResponse(
+        fundId=fundId,
+        horizonDays=horizonDays,
+        points=points,
+        eodBenchmark=eod_benchmark,
+    )
     asyncio.create_task(
         publish_forecast_updated(fundId, horizonDays, len(points))
     )

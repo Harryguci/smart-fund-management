@@ -30,6 +30,7 @@ public class InvestorProfileServiceDbContext :
 
     public DbSet<Investor> Investors { get; set; }
     public DbSet<BankAccount> BankAccounts { get; set; }
+    public DbSet<InvestorIdentityDocument> InvestorIdentityDocuments { get; set; }
 
 
     #region Entities from the modules

@@ -1,5 +1,8 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using FundBalanceService.Api;
 using FundBalanceService.Api.Infrastructure;
+using FundBalanceService.Api.Options;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
@@ -28,6 +31,14 @@ builder.Services
     });
 
 builder.Services.AddAuthorization();
+
+builder.Services.Configure<CertificateLedgerOptions>(
+    configuration.GetSection(CertificateLedgerOptions.SectionName));
+
+builder.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+});
 
 // Database connection factory (PostgreSQL)
 var connectionString = configuration.GetConnectionString("Default");

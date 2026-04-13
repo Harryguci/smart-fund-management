@@ -56,6 +56,13 @@ public sealed class InvestorCertificatePositionDto
     public Guid InvestorId { get; set; }
     public string FundId { get; set; } = "default-fund";
     public decimal UnitsBalance { get; set; }
+
+    /// <summary>Sum of certificate units across all investors for this fund.</summary>
+    public decimal TotalFundUnitsOutstanding { get; set; }
+
+    /// <summary>Share of fund units held by this investor, percent 0–100.</summary>
+    public decimal OwnershipPercentage { get; set; }
+
     public DateTime UpdatedAtUtc { get; set; }
 }
 
@@ -83,6 +90,52 @@ public sealed class InvestorCertificateIssueRedeemRequest
     public string? FundId { get; set; }
 }
 
+/// <summary>Investor-submitted certificate request (pending admin/specialist approval).</summary>
+public sealed class InvestorCertificateRequestSubmitDto
+{
+    public CertificateMovementType Type { get; set; }
+    public string FundId { get; set; } = "default-fund";
+    public decimal Units { get; set; }
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "VND";
+    public string? ReferenceId { get; set; }
+    public string? IdempotencyKey { get; set; }
+    public string? Note { get; set; }
+}
+
+public sealed class FundCapTableQuery
+{
+    public string FundId { get; set; } = "default-fund";
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 50;
+}
+
+public sealed class FundCapTableEntryDto
+{
+    public Guid InvestorId { get; set; }
+    public decimal UnitsBalance { get; set; }
+    public decimal TotalFundUnitsOutstanding { get; set; }
+    public decimal OwnershipPercentage { get; set; }
+    public DateTime UpdatedAtUtc { get; set; }
+}
+
+public sealed class FundCapTableResponseDto
+{
+    public string FundId { get; set; } = "default-fund";
+    public int Page { get; set; }
+    public int PageSize { get; set; }
+    public int Total { get; set; }
+    public IReadOnlyList<FundCapTableEntryDto> Items { get; set; } = [];
+}
+
+public sealed class CertificateLedgerReconciliationRowDto
+{
+    public string FundId { get; set; } = "";
+    public decimal PositionsSumUnits { get; set; }
+    public decimal MovementsNetUnits { get; set; }
+    public bool IsConsistent { get; set; }
+}
+
 public enum CertificateRequestStatus
 {
     Submitted = 1,
@@ -100,6 +153,7 @@ public sealed class AdminCertificateRequestCreateDto
     public decimal Amount { get; set; }
     public string Currency { get; set; } = "VND";
     public string? Note { get; set; }
+    public string? ReferenceId { get; set; }
     public string? IdempotencyKey { get; set; }
 }
 
@@ -117,6 +171,7 @@ public sealed class AdminCertificateRequestDto
     public Guid? ReviewedBy { get; set; }
     public Guid? ExecutedMovementId { get; set; }
     public string? Note { get; set; }
+    public string? ReferenceId { get; set; }
     public string IdempotencyKey { get; set; } = string.Empty;
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? ReviewedAtUtc { get; set; }

@@ -1,6 +1,7 @@
 using MassTransit;
 using Microsoft.Extensions.Logging;
 using NotificationService.Api.Contracts;
+using NotificationService.Api.Services;
 
 namespace NotificationService.Api.Consumers;
 
@@ -11,13 +12,18 @@ namespace NotificationService.Api.Consumers;
 public sealed class SentimentShiftDetectedConsumer : IConsumer<SentimentShiftDetectedEvent>
 {
     private readonly ILogger<SentimentShiftDetectedConsumer> _logger;
+    private readonly INotificationIngestionService _ingestion;
+    private static readonly string[] FinanceRoles = ["FinanceSpecialist", "Backoffice", "Admin"];
 
-    public SentimentShiftDetectedConsumer(ILogger<SentimentShiftDetectedConsumer> logger)
+    public SentimentShiftDetectedConsumer(
+        ILogger<SentimentShiftDetectedConsumer> logger,
+        INotificationIngestionService ingestion)
     {
         _logger = logger;
+        _ingestion = ingestion;
     }
 
-    public Task Consume(ConsumeContext<SentimentShiftDetectedEvent> context)
+    public async Task Consume(ConsumeContext<SentimentShiftDetectedEvent> context)
     {
         var msg = context.Message;
         var ticker = msg.Ticker ?? "unknown";
@@ -39,13 +45,22 @@ public sealed class SentimentShiftDetectedConsumer : IConsumer<SentimentShiftDet
 
         _logger.LogInformation(
             "Sentiment alert prepared for finance admins: Subject={Subject}. " +
-            "TODO: resolve recipients from IdentityService, send via email/SMS based on preferences.",
+            "Persisting as in-app notification.",
             subject);
 
-        // TODO: enqueue to notification channel (email/SMS/push) once sending is implemented.
-        // Recipients: finance admins (FinanceSpecialist, Backoffice, Admin roles).
-        // Template: use subject/body above or load from template store.
-        return Task.CompletedTask;
+        var detectedAt = ParseDetectedAt(msg.DetectedAt);
+        var correlationId = $"{ticker}:{detectedAt:O}:{msg.ShiftType}";
+
+        await _ingestion.StoreForRolesAsync(
+            FinanceRoles,
+            title: subject,
+            body: body,
+            category: "Sentiment",
+            severity: severity,
+            sourceEvent: msg.EventType ?? "sentiment.shift_detected",
+            sourceCorrelationId: correlationId,
+            createdAt: detectedAt,
+            context.CancellationToken);
     }
 
     private static string BuildAlertBody(SentimentShiftDetectedEvent msg)
@@ -58,5 +73,15 @@ Severity: {msg.Severity}
 Detected at: {msg.DetectedAt}
 
 Review the admin dashboard for details.";
+    }
+
+    private static DateTimeOffset ParseDetectedAt(string? detectedAt)
+    {
+        if (DateTimeOffset.TryParse(detectedAt, out var parsed))
+        {
+            return parsed;
+        }
+
+        return DateTimeOffset.UtcNow;
     }
 }

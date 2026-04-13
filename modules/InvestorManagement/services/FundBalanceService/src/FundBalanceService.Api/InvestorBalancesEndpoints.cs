@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Security.Claims;
 using FundBalanceService.Api.Contracts;
 using FundBalanceService.Api.Infrastructure;
+using FundBalanceService.Api.Options;
+using Microsoft.Extensions.Options;
 
 namespace FundBalanceService.Api;
 
@@ -76,8 +78,16 @@ public static class InvestorBalancesEndpoints
             HttpContext httpContext,
             InvestorCertificateIssueRedeemRequest request,
             IFundReadRepository repo,
+            IOptions<CertificateLedgerOptions> ledgerOptions,
             CancellationToken ct) =>
         {
+            if (!ledgerOptions.Value.AllowInvestorDirectIssuanceRedemption)
+            {
+                return Results.Json(
+                    new { error = "Direct certificate redemption is disabled. Submit a certificate request for admin approval." },
+                    statusCode: StatusCodes.Status403Forbidden);
+            }
+
             var investorId = ResolveInvestorId(httpContext.User);
             if (investorId is null) return Results.Forbid();
             if (request.Units <= 0 || request.Amount <= 0)
@@ -125,6 +135,51 @@ public static class InvestorBalancesEndpoints
             return Results.Ok(position);
         })
         .WithName("GetMyCertificatePosition");
+
+        group.MapGet("/certificates/positions/me/all", async (
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            var investorId = ResolveInvestorId(httpContext.User);
+            if (investorId is null) return Results.Forbid();
+            var positions = await repo.GetInvestorCertificatePositionsAllFundsAsync(investorId.Value, ct);
+            return Results.Ok(positions);
+        })
+        .WithName("GetMyCertificatePositionsAllFunds");
+
+        group.MapPost("/certificates/requests", async (
+            HttpContext httpContext,
+            InvestorCertificateRequestSubmitDto request,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            var investorId = ResolveInvestorId(httpContext.User);
+            if (investorId is null) return Results.Forbid();
+            if (request.Units <= 0 || request.Amount <= 0)
+            {
+                return Results.BadRequest(new { error = "Units and amount must be positive." });
+            }
+
+            var idempotencyKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
+                ? Guid.NewGuid().ToString("N")
+                : request.IdempotencyKey.Trim();
+            var submit = new InvestorCertificateRequestSubmitDto
+            {
+                Type = request.Type,
+                FundId = string.IsNullOrWhiteSpace(request.FundId) ? "default-fund" : request.FundId.Trim(),
+                Units = request.Units,
+                Amount = request.Amount,
+                Currency = string.IsNullOrWhiteSpace(request.Currency) ? "VND" : request.Currency.Trim().ToUpperInvariant(),
+                ReferenceId = request.ReferenceId,
+                IdempotencyKey = idempotencyKey,
+                Note = request.Note
+            };
+
+            var created = await repo.CreateInvestorCertificateRequestAsync(submit, investorId.Value, ct);
+            return Results.Ok(created);
+        })
+        .WithName("SubmitInvestorCertificateRequest");
 
         group.MapGet("/certificates/movements/me", async (
             HttpContext httpContext,

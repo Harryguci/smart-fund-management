@@ -1,7 +1,8 @@
 using System.Globalization;
+using System.Security.Claims;
+using MarketDataService.Api.Auth;
 using MarketDataService.Api.Contracts;
 using MarketDataService.Api.Infrastructure;
-using Microsoft.AspNetCore.Authorization;
 
 namespace MarketDataService.Api;
 
@@ -17,16 +18,14 @@ public static class MarketDataEndpoints
             string symbol,
             IQuoteCache cache,
             IQuoteRepository repo,
+            IPriceOverrideRepository overrides,
             CancellationToken ct) =>
         {
             var normalized = NormalizeSymbol(symbol);
             if (string.IsNullOrWhiteSpace(normalized)) return Results.BadRequest(new { error = "symbol is required" });
 
-            var cached = await cache.GetLatestAsync(normalized, ct);
-            if (cached is not null) return Results.Ok(ToQuoteDto(cached));
-
-            var latest = await repo.GetLatestQuoteAsync(normalized, ct);
-            return latest is null ? Results.NotFound() : Results.Ok(ToQuoteDto(latest));
+            var list = await BuildEnrichedQuotesAsync([normalized], cache, repo, overrides, ct);
+            return list.Count == 0 ? Results.NotFound() : Results.Ok(list[0]);
         })
         .WithName("GetLatestQuote");
 
@@ -48,6 +47,7 @@ public static class MarketDataEndpoints
             HttpContext httpContext,
             IQuoteCache cache,
             IQuoteRepository repo,
+            IPriceOverrideRepository overrides,
             CancellationToken ct) =>
         {
             var symbolsRaw = httpContext.Request.Query["symbols"].ToString();
@@ -63,23 +63,26 @@ public static class MarketDataEndpoints
                 .Take(200)
                 .ToList();
 
-            var results = new List<QuoteDto>(symbols.Count);
-            foreach (var s in symbols)
-            {
-                var cached = await cache.GetLatestAsync(s, ct);
-                if (cached is not null)
-                {
-                    results.Add(ToQuoteDto(cached));
-                    continue;
-                }
-
-                var latest = await repo.GetLatestQuoteAsync(s, ct);
-                if (latest is not null) results.Add(ToQuoteDto(latest));
-            }
-
+            var results = await BuildEnrichedQuotesAsync(symbols, cache, repo, overrides, ct);
             return Results.Ok(results);
         })
         .WithName("GetLatestQuotesBatch");
+
+        group.MapGet("/benchmarks", (IConfiguration config) =>
+        {
+            var opts = config.GetSection("MarketData").Get<MarketDataOptions>() ?? new MarketDataOptions();
+            var list = opts.Benchmarks
+                .Select(b => new BenchmarkConfigDto
+                {
+                    Key = (b.Key ?? string.Empty).Trim(),
+                    Symbol = NormalizeSymbol(b.Symbol),
+                    DisplayName = string.IsNullOrWhiteSpace(b.DisplayName) ? b.Symbol.Trim() : b.DisplayName.Trim()
+                })
+                .Where(b => !string.IsNullOrWhiteSpace(b.Symbol))
+                .ToList();
+            return Results.Ok(list);
+        })
+        .WithName("GetBenchmarks");
 
         group.MapGet("/history/{symbol}", async (
             string symbol,
@@ -150,6 +153,109 @@ public static class MarketDataEndpoints
             return Results.NoContent();
         })
         .WithName("DeleteSymbol");
+
+        group.MapPost("/overrides", async (
+            UpsertPriceOverrideRequest req,
+            HttpContext httpContext,
+            IQuoteRepository repo,
+            IPriceOverrideRepository overrides,
+            RabbitMqPublisher publisher,
+            IConfiguration config,
+            CancellationToken ct) =>
+        {
+            if (!PermissionClaims.UserHasPermission(httpContext.User, "SmartFund.Portfolio.Market.PriceOverride"))
+            {
+                return Results.Forbid();
+            }
+
+            var symbol = NormalizeSymbol(req.Symbol);
+            if (string.IsNullOrWhiteSpace(symbol)) return Results.BadRequest(new { error = "symbol is required" });
+
+            var opts = config.GetSection("MarketData").Get<MarketDataOptions>() ?? new MarketDataOptions();
+            var refQuote = await repo.GetLatestQuoteAsync(symbol, ct);
+            if (refQuote is null)
+            {
+                return Results.BadRequest(new { error = "No reference quote in database for symbol; cannot validate override." });
+            }
+
+            var maxPct = opts.PriceOverride.MaxDeviationPercent;
+            if (maxPct > 0 && refQuote.LastPrice > 0)
+            {
+                var dev = Math.Abs(req.OverridePrice - refQuote.LastPrice) / refQuote.LastPrice;
+                if (dev > maxPct)
+                {
+                    return Results.BadRequest(new
+                    {
+                        error = $"Override exceeds maximum deviation of {maxPct:P2} from latest stored quote.",
+                        referencePrice = refQuote.LastPrice,
+                        requested = req.OverridePrice
+                    });
+                }
+            }
+
+            var sub = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                      ?? httpContext.User.FindFirstValue("sub");
+
+            await overrides.UpsertAsync(symbol, req.OverridePrice, req.Reason, sub, ct);
+
+            var evt = new MarketPriceOverrideAppliedEvent
+            {
+                Symbol = symbol,
+                OverridePrice = req.OverridePrice,
+                ReferencePrice = refQuote.LastPrice,
+                Reason = req.Reason,
+                UserSub = sub,
+                AtUtc = DateTimeOffset.UtcNow
+            };
+            await publisher.PublishAsync($"market.price.override.{symbol}", evt, ct);
+
+            var row = await overrides.GetRowAsync(symbol, ct);
+            return Results.Ok(new PriceOverrideDto
+            {
+                Symbol = symbol,
+                OverridePrice = row?.OverridePrice ?? req.OverridePrice,
+                Reason = row?.Reason,
+                UpdatedAtUtc = row?.UpdatedAtUtc ?? DateTimeOffset.UtcNow
+            });
+        })
+        .WithName("UpsertPriceOverride");
+
+        group.MapDelete("/overrides/{symbol}", async (
+            string symbol,
+            HttpContext httpContext,
+            IPriceOverrideRepository overrides,
+            RabbitMqPublisher publisher,
+            CancellationToken ct) =>
+        {
+            if (!PermissionClaims.UserHasPermission(httpContext.User, "SmartFund.Portfolio.Market.PriceOverride"))
+            {
+                return Results.Forbid();
+            }
+
+            var normalized = NormalizeSymbol(symbol);
+            if (string.IsNullOrWhiteSpace(normalized)) return Results.BadRequest(new { error = "symbol is required" });
+
+            var existing = await overrides.GetRowAsync(normalized, ct);
+            if (existing is null)
+            {
+                return Results.NoContent();
+            }
+
+            await overrides.DeleteAsync(normalized, ct);
+
+            var sub = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                      ?? httpContext.User.FindFirstValue("sub");
+            var removed = new MarketPriceOverrideRemovedEvent
+            {
+                Symbol = normalized,
+                UserSub = sub,
+                AtUtc = DateTimeOffset.UtcNow
+            };
+            await publisher.PublishAsync($"market.price.override.removed.{normalized}", removed, ct);
+
+            return Results.NoContent();
+        })
+        .WithName("DeletePriceOverride");
 
         group.MapGet("/alerts/rules", async (HttpContext httpContext, IAlertRepository repo, CancellationToken ct) =>
         {
@@ -272,19 +378,42 @@ public static class MarketDataEndpoints
         return routes;
     }
 
-    private static QuoteDto ToQuoteDto(NormalizedQuote q) => new()
+    private static async Task<IReadOnlyList<QuoteDto>> BuildEnrichedQuotesAsync(
+        IReadOnlyList<string> symbols,
+        IQuoteCache cache,
+        IQuoteRepository repo,
+        IPriceOverrideRepository overrides,
+        CancellationToken ct)
     {
-        Symbol = q.Symbol,
-        Currency = q.Currency,
-        LastPrice = q.LastPrice,
-        Bid = q.Bid,
-        Ask = q.Ask,
-        Volume = q.Volume,
-        TsUtc = q.TsUtc,
-        ProviderTsUtc = q.ProviderTsUtc,
-        Provider = q.Provider,
-        Sequence = q.Sequence
-    };
+        var resolved = new List<(string Sym, NormalizedQuote Latest)>();
+        foreach (var s in symbols)
+        {
+            var cached = await cache.GetLatestAsync(s, ct);
+            var latest = cached ?? await repo.GetLatestQuoteAsync(s, ct);
+            if (latest is not null)
+            {
+                resolved.Add((s, latest));
+            }
+        }
+
+        if (resolved.Count == 0)
+        {
+            return Array.Empty<QuoteDto>();
+        }
+
+        var priorKeys = resolved.Select(r => (r.Sym, r.Latest.TsUtc)).ToList();
+        var priors = await repo.GetPriorQuotesBeforeAsync(priorKeys, ct);
+
+        var symList = resolved.Select(r => r.Sym).ToList();
+        var ovMap = await overrides.GetOverridePricesForSymbolsAsync(symList, ct);
+
+        return resolved.Select(r =>
+        {
+            priors.TryGetValue(r.Sym, out var prior);
+            var op = ovMap.TryGetValue(r.Sym, out var p) ? p : (decimal?)null;
+            return QuoteDtoMapper.Map(r.Latest, prior, op);
+        }).ToList();
+    }
 
     private static string NormalizeSymbol(string symbol) =>
         (symbol ?? string.Empty).Trim().ToUpperInvariant();
@@ -303,4 +432,3 @@ public static class MarketDataEndpoints
         return int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i) ? i : defaultValue;
     }
 }
-

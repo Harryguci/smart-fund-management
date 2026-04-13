@@ -61,6 +61,9 @@ public class InvestorAppService : ApplicationService, IInvestorAppService
 
     public virtual async Task<InvestorDto> CreateAsync(CreateInvestorDto input)
     {
+        var normalizedEmail = NormalizeEmail(input.Email);
+        var normalizedIdentity = input.IdentityNumber.Trim();
+
         // Check if user already has an investor profile
         var existingInvestor = await _investorRepository.FindByUserIdAsync(input.UserId);
         if (existingInvestor != null)
@@ -70,19 +73,19 @@ public class InvestorAppService : ApplicationService, IInvestorAppService
         }
 
         // Check if email is unique
-        var isEmailUnique = await _investorRepository.IsEmailUniqueAsync(input.Email);
+        var isEmailUnique = await _investorRepository.IsEmailUniqueAsync(normalizedEmail);
         if (!isEmailUnique)
         {
             throw new BusinessException("InvestorProfileService:EmailAlreadyExists")
-                .WithData("Email", input.Email);
+                .WithData("Email", normalizedEmail);
         }
 
         // Check if identity number is unique
-        var isIdentityNumberUnique = await _investorRepository.IsIdentityNumberUniqueAsync(input.IdentityNumber);
+        var isIdentityNumberUnique = await _investorRepository.IsIdentityNumberUniqueAsync(normalizedIdentity);
         if (!isIdentityNumberUnique)
         {
             throw new BusinessException("InvestorProfileService:IdentityNumberAlreadyExists")
-                .WithData("IdentityNumber", input.IdentityNumber);
+                .WithData("IdentityNumber", normalizedIdentity);
         }
 
         var address = new Address(
@@ -98,8 +101,8 @@ public class InvestorAppService : ApplicationService, IInvestorAppService
             input.UserId,
             input.FullName,
             input.DateOfBirth,
-            input.IdentityNumber,
-            input.Email,
+            normalizedIdentity,
+            normalizedEmail,
             input.Phone,
             address
         );
@@ -112,17 +115,18 @@ public class InvestorAppService : ApplicationService, IInvestorAppService
     public virtual async Task<InvestorDto> UpdateAsync(Guid id, UpdateInvestorDto input)
     {
         var investor = await _investorRepository.GetAsync(id);
+        var normalizedEmail = NormalizeEmail(input.Email);
 
         // Check if email is unique (excluding current investor)
-        var isEmailUnique = await _investorRepository.IsEmailUniqueAsync(input.Email, id);
+        var isEmailUnique = await _investorRepository.IsEmailUniqueAsync(normalizedEmail, id);
         if (!isEmailUnique)
         {
             throw new BusinessException("InvestorProfileService:EmailAlreadyExists")
-                .WithData("Email", input.Email);
+                .WithData("Email", normalizedEmail);
         }
 
         investor.SetPersonalInfo(input.FullName, input.DateOfBirth, investor.IdentityNumber);
-        investor.SetContactInfo(input.Email, input.Phone);
+        investor.SetContactInfo(normalizedEmail, input.Phone);
 
         var address = new Address(
             input.Address.Street,
@@ -254,4 +258,6 @@ public class InvestorAppService : ApplicationService, IInvestorAppService
 
         await _investorRepository.UpdateAsync(investor);
     }
+
+    private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 }

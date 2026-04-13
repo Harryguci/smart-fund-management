@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useSession } from "next-auth/react";
 import { useCreateInvestorProfile } from "./../queries/use-investor-queries";
 import { CreateInvestorDto } from "@/lib/api/investor";
+import { ApiError, mapApiError } from "@/lib/api/errors";
 import { FileText, User, Mail, Calendar, Hash, Phone, MapPin, Globe, Save } from "lucide-react";
 
 export function CreateProfileForm() {
@@ -210,8 +211,12 @@ export function CreateProfileForm() {
 
         {createProfile.isError && (
           <div className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-4 text-sm text-rose-300 flex items-center gap-3">
-             <AlertCircle className="w-5 h-5 flex-shrink-0" />
-             <span>Failed to process profile creation. Please verify your data and try again.</span>
+            <AlertCircle className="w-5 h-5 flex-shrink-0" />
+            <span>
+              {createProfile.error instanceof ApiError
+                ? mapApiError(createProfile.error.status, createProfile.error.code)
+                : "Failed to process profile creation. Please verify your data and try again."}
+            </span>
           </div>
         )}
 

@@ -1,8 +1,10 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { Menu } from "lucide-react";
+import { Bell, CircleHelp, Menu, Moon, Plus, Search, Sun } from "lucide-react";
+import { useMarkAllNotificationsRead, useMyUnreadNotificationCount } from "@/features/investor/queries/use-notifications";
 
 type TopBarProps = {
   pageTitle?: string;
@@ -37,6 +39,7 @@ function deriveTitle(pathname: string): string {
     ekyc: "eKYC Verification",
     balances: "Balances",
     sentiment: "Market Sentiment",
+    notifications: "Notifications",
     "bank-accounts": "Bank Accounts",
   };
 
@@ -45,10 +48,17 @@ function deriveTitle(pathname: string): string {
 
 export function TopBar({ pageTitle, userRole, onMenuClick }: TopBarProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const title = pageTitle ?? deriveTitle(pathname);
   const { data: session } = useSession();
+  const unread = useMyUnreadNotificationCount();
+  const markAllRead = useMarkAllNotificationsRead();
+  const [themeMode, setThemeMode] = useState<"light" | "dark">(() => {
+    if (typeof document === "undefined") return "dark";
+    return document.documentElement.dataset.theme === "light" ? "light" : "dark";
+  });
 
-  const userName = session?.user?.name || "User";
+  const userName = session?.user?.name || session?.user.email?.split("@")[0] || "User";
   const userInitials = userName
     .split(" ")
     .map((n) => n[0])
@@ -56,33 +66,112 @@ export function TopBar({ pageTitle, userRole, onMenuClick }: TopBarProps) {
     .toUpperCase()
     .slice(0, 2) || "U";
 
+  const toggleTheme = () => {
+    const nextTheme = themeMode === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = nextTheme;
+    localStorage.setItem("sf-theme", nextTheme);
+    setThemeMode(nextTheme);
+  };
+
+  const unreadCount = unread.data?.unreadCount ?? 0;
+  const notificationsHref = pathname.startsWith("/admin") ? "/admin/notifications" : "/notifications";
+
   return (
     <header className="mg-topbar">
       <div className="flex items-center gap-4">
         <button
           onClick={onMenuClick}
-          className="lg:hidden p-2 -ml-2 text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
+          className="lg:hidden p-2 -ml-2 text-[var(--mg-text-secondary)] hover:text-[var(--mg-text-primary)] hover:bg-[var(--mg-border-ghost)] rounded-lg transition-colors cursor-pointer"
           aria-label="Open menu"
         >
           <Menu className="w-5 h-5" />
         </button>
-        <h2 className="text-[16px] font-semibold text-[var(--mg-text-primary)] tracking-tight m-0">
+        <h2 className="text-[17px] font-semibold text-[var(--mg-text-primary)] tracking-[-0.01em] m-0">
           {title}
         </h2>
       </div>
 
+      <div className="hidden xl:flex items-center gap-2 min-w-[360px] max-w-[440px] w-full mx-6">
+        <Search size={14} className="text-[var(--mg-text-muted)]" />
+        <input
+          type="text"
+          placeholder="Search funds, assets, or specialists..."
+          className="w-full bg-transparent text-[13px] text-[var(--mg-text-secondary)] placeholder:text-[var(--mg-text-muted)] outline-none"
+          aria-label="Search"
+        />
+      </div>
+
       <div className="flex items-center gap-4">
+        <div className="hidden md:flex items-center border border-[var(--mg-border-ghost)] rounded-[10px] p-1">
+          {["Performance", "AUM", "Alerts"].map((tab, idx) => (
+            <button
+              key={tab}
+              type="button"
+              className={`px-3 py-1.5 text-xs rounded-[7px] transition-colors ${
+                idx === 0
+                  ? "bg-[var(--mg-surface-hover)] text-[var(--mg-text-primary)]"
+                  : "text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)]"
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          className="hidden md:inline-flex relative p-2 rounded-lg text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)] hover:bg-[var(--mg-border-ghost)] transition-colors"
+          aria-label="Notifications"
+          onClick={() => router.push(notificationsHref as never)}
+          title={unreadCount > 0 ? `${unreadCount} unread notifications` : "Notifications"}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            markAllRead.mutate();
+          }}
+        >
+          <Bell size={16} />
+          {unreadCount > 0 && (
+            <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-[var(--mg-danger)] text-[10px] leading-4 text-[var(--mg-text-inverse)]">
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          className="hidden md:inline-flex p-2 rounded-lg text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)] hover:bg-[var(--mg-border-ghost)] transition-colors"
+          aria-label="Help"
+        >
+          <CircleHelp size={16} />
+        </button>
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className="inline-flex p-2 rounded-lg text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)] hover:bg-[var(--mg-border-ghost)] transition-colors"
+          aria-label={`Switch to ${themeMode === "dark" ? "light" : "dark"} mode`}
+          title={`Switch to ${themeMode === "dark" ? "light" : "dark"} mode`}
+        >
+          {themeMode === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+        </button>
+
+        <button
+          type="button"
+          className="hidden sm:inline-flex items-center gap-2 px-3 py-2 rounded-[10px] bg-[var(--mg-accent-start)] text-[var(--mg-text-inverse)] text-xs font-semibold hover:opacity-95 transition-opacity"
+        >
+          <Plus size={14} />
+          New Fund
+        </button>
+
         {userRole && (
           <span className={`mg-badge ${userRole === 'admin' ? 'mg-badge-accent' : 'mg-badge-success'}`}>
             {userRole}
           </span>
         )}
 
-        <div className="flex items-center gap-3 pl-3 border-l border-white/10">
-          <span className="hidden sm:inline text-xs font-medium text-[var(--mg-text-secondary)]">
+        <div className="flex items-center gap-3 pl-3 border-l border-[var(--mg-border-ghost)]">
+          <span className="hidden sm:inline text-xs font-medium text-[var(--mg-text-secondary)] tracking-[0.01em]">
             {userName}
           </span>
-          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[var(--mg-accent-start)] to-[var(--mg-accent-end)] flex items-center justify-center text-[13px] font-bold text-white shadow-[0_2px_12px_var(--mg-accent-glow)] border-2 border-white/15 cursor-default select-none">
+          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[var(--mg-accent-start)] to-[var(--mg-accent-end)] flex items-center justify-center text-[13px] font-bold text-[var(--mg-text-inverse)] shadow-[0_4px_14px_var(--mg-accent-glow)] border border-[var(--mg-border-strong)] cursor-default select-none">
             {userInitials}
           </div>
         </div>

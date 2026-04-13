@@ -7,13 +7,16 @@ import {
   createInvestorCertificateRedemption,
   getInvestorCertificateMovements,
   getInvestorCertificatePosition,
+  getInvestorCertificatePositionsAllFunds,
   getInvestorWalletSummary,
   getInvestorWalletTransactions,
+  submitInvestorCertificateRequest,
 } from "@/lib/api/investor-balances";
 import type {
   InvestorCertificateIssueRedeemRequest,
   InvestorCertificateMovement,
   InvestorCertificatePosition,
+  InvestorCertificateRequestSubmit,
   InvestorWalletSummary,
   InvestorWalletTransactionsFilters,
   InvestorWalletTransactionsResponse,
@@ -52,6 +55,17 @@ export function useInvestorCertificatePosition(fundId: string = "default-fund") 
   });
 }
 
+export function useInvestorCertificatePositionsAllFunds() {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken as string | undefined;
+
+  return useQuery<InvestorCertificatePosition[]>({
+    queryKey: ["investor", "certificates", "positions", "all"],
+    enabled: Boolean(accessToken),
+    queryFn: () => getInvestorCertificatePositionsAllFunds(accessToken ?? ""),
+  });
+}
+
 export function useInvestorCertificateMovements(options: { fundId?: string; page?: number; pageSize?: number } = {}) {
   const { data: session } = useSession();
   const accessToken = session?.accessToken as string | undefined;
@@ -83,6 +97,19 @@ export function useCreateInvestorCertificateRedemption() {
   return useMutation({
     mutationFn: (payload: InvestorCertificateIssueRedeemRequest) =>
       createInvestorCertificateRedemption((session?.accessToken as string) ?? "", payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["investor", "certificates"] });
+    },
+  });
+}
+
+export function useSubmitInvestorCertificateRequest() {
+  const { data: session } = useSession();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: InvestorCertificateRequestSubmit) =>
+      submitInvestorCertificateRequest((session?.accessToken as string) ?? "", payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["investor", "certificates"] });
     },

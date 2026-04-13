@@ -6,11 +6,30 @@ internal sealed class MarketDataOptions
 
     public string[] Symbols { get; init; } = Array.Empty<string>();
 
+    public BenchmarkEntry[] Benchmarks { get; init; } = Array.Empty<BenchmarkEntry>();
+
+    public PriceOverrideOptions PriceOverride { get; init; } = new();
+
     public int PollingIntervalSeconds { get; init; } = 5;
 
     public int MaxQuoteAgeSeconds { get; init; } = 10;
 
     public int MaxHistoryRows { get; init; } = 5000;
+}
+
+internal sealed class BenchmarkEntry
+{
+    public string Key { get; init; } = "";
+
+    public string Symbol { get; init; } = "";
+
+    public string DisplayName { get; init; } = "";
+}
+
+internal sealed class PriceOverrideOptions
+{
+    /// <summary>Maximum absolute percent deviation from the latest stored quote (e.g. 0.02 = 2%).</summary>
+    public decimal MaxDeviationPercent { get; init; } = 0.02m;
 }
 
 internal sealed class ProviderOptions

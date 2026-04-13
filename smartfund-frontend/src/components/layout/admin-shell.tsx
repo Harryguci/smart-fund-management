@@ -23,7 +23,9 @@ export function AdminShell({ children }: AdminShellProps) {
           userRole="admin" 
           onMenuClick={() => setIsSidebarOpen(true)} 
         />
-        <main className="mg-content">{children}</main>
+        <main className="mg-content">
+          <div className="space-y-6">{children}</div>
+        </main>
       </div>
     </div>
   );

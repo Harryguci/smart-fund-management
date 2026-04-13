@@ -22,6 +22,18 @@ public interface IFundReadRepository
         string fundId,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<InvestorCertificatePositionDto>> GetInvestorCertificatePositionsAllFundsAsync(
+        Guid investorId,
+        CancellationToken cancellationToken);
+
+    Task<FundCapTableResponseDto> GetFundCertificateCapTableAsync(
+        FundCapTableQuery query,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<CertificateLedgerReconciliationRowDto>> GetCertificateLedgerReconciliationAsync(
+        string? fundId,
+        CancellationToken cancellationToken);
+
     Task<IReadOnlyList<InvestorCertificateMovementDto>> GetInvestorCertificateMovementsAsync(
         Guid investorId,
         string fundId,
@@ -43,6 +55,11 @@ public interface IFundReadRepository
     Task<AdminCertificateRequestDto> CreateCertificateRequestAsync(
         AdminCertificateRequestCreateDto request,
         Guid submittedBy,
+        CancellationToken cancellationToken);
+
+    Task<AdminCertificateRequestDto> CreateInvestorCertificateRequestAsync(
+        InvestorCertificateRequestSubmitDto request,
+        Guid investorId,
         CancellationToken cancellationToken);
 
     Task<IReadOnlyList<AdminCertificateRequestDto>> GetCertificateRequestsAsync(

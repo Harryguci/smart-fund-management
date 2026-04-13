@@ -14,6 +14,7 @@ This is a layered startup solution based on [Domain Driven Design (DDD)](https:/
 The solution comes with a default configuration that works out of the box. However, you may consider to change the following configuration before running your solution:
 
 * Check the `ConnectionStrings` in `appsettings.json` files under the `InvestorProfileService.Web` and `InvestorProfileService.DbMigrator` projects and change it if you need.
+* For orchestrated **public investor registration**, IdentityService calls internal endpoints under `/api/internal/investors/...` with header `X-Internal-Api-Key`. Set `Registration:InternalApiKey` in this service and the same value in IdentityService `Registration:InternalApiKey` (see IdentityService README).
 
 ### Before running the application
 

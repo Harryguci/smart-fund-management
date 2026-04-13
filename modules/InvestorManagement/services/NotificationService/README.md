@@ -23,16 +23,27 @@ This service handles all notification delivery including email, SMS, push notifi
 
 ## API Endpoints
 
-### REST APIs
+### In-app notifications (implemented)
+
+| Method | Path | Auth |
+|--------|------|------|
+| GET | `/api/notifications/me` | JWT (user inbox) |
+| GET | `/api/notifications/me/unread-count` | JWT |
+| POST | `/api/notifications/{id}/read` | JWT |
+| POST | `/api/notifications/me/read-all` | JWT |
+| POST | `/api/notifications/admin/broadcast` | JWT + permission `SmartFund.Notifications.Admin` |
+
+**Admin broadcast** (`POST /api/notifications/admin/broadcast`): JSON body with `target` = `all` | `roles` | `user`, plus `title`, `body`, `category`, `severity`. For `roles`, send `roleNames[]`. For `user`, send `userId`. For `all`, recipients come from config `Broadcast:AllUserRoles` (default `Investor`).
+
+**Read semantics**: Rows with `recipient_type = Role` are shared for that role: if any user with that role marks the notification read, `read_at` is set for the single row and everyone in that role sees it as read. User-targeted rows (`recipient_type = User`) have per-user read state.
+
+### Planned / other channels (not all implemented here)
+
 ```
 POST /api/notifications/email
 POST /api/notifications/sms
 POST /api/notifications/push
-POST /api/notifications/in-app
-GET  /api/notifications/{investorId}
-GET  /api/notifications/{notificationId}/status
-PUT  /api/notifications/{investorId}/preferences
-POST /api/notifications/batch
+...
 ```
 
 ### gRPC Services

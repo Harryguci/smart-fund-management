@@ -147,8 +147,8 @@ try
         await next();
     });
 
-    // HTTPS Redirection
-    app.UseHttpsRedirection();
+    // HTTPS Redirection - Disabled in container
+    // app.UseHttpsRedirection();
 
     // CORS
     app.UseCors("DefaultCorsPolicy");

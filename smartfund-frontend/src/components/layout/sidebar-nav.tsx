@@ -1,17 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { usePermissions } from "@/lib/auth/permissions";
+import { canAccessAdminConsole } from "@/lib/auth/portal-roles";
 import type { Route } from "next";
 import {
   LayoutDashboard,
-  TrendingUp,
   ArrowLeftRight,
+  CirclePlus,
+  Cog,
   ShieldAlert,
-  ClipboardList,
   Users,
   User,
   BadgeCheck,
@@ -27,14 +28,16 @@ import {
   Calculator,
   ShieldCheck,
   History,
-  Sparkles,
   Search,
   Zap,
   ChevronDown,
   ChevronRight,
   ScrollText,
+  Bell,
+  Megaphone,
   type LucideIcon,
 } from "lucide-react";
+import { useMyUnreadNotificationCount } from "@/features/investor/queries/use-notifications";
 
 type NavItem = {
   href: string;
@@ -61,6 +64,12 @@ const ADMIN_NAV: NavGroup[] = [
       { href: "/admin/investors", label: "Investors", icon: Users, requiredPermission: "SmartFund.Investors.View" },
       { href: "/admin/investors/ekyc", label: "eKYC Processing", icon: Fingerprint, requiredPermission: "SmartFund.Investors.Ekyc" },
       { href: "/admin/investors/accounts", label: "Account Management", icon: User, requiredPermission: "SmartFund.Investors.Accounts" },
+      {
+        href: "/admin/iam/specialists",
+        label: "Specialist applications",
+        icon: BadgeCheck,
+        requiredPermission: "SmartFund.Staffing.ApproveSpecialistRegistration",
+      },
     ],
   },
   {
@@ -94,7 +103,19 @@ const ADMIN_NAV: NavGroup[] = [
       { href: "/admin/risk", label: "Risk Limits", icon: ShieldCheck, requiredPermission: "SmartFund.Compliance.Risk" },
       { href: "/admin/audit", label: "Audit Trails", icon: History, requiredPermission: "SmartFund.Compliance.Audit" },
       { href: "/admin/risk/alerts", label: "Risk Alerts", icon: ShieldAlert, requiredPermission: "SmartFund.Compliance.Alerts" },
-      { href: "/admin/iam/roles", label: "Roles & Permissions", icon: ShieldCheck, requiredPermission: "SmartFund.Compliance.Risk" },
+      {
+        href: "/admin/notifications",
+        label: "Notifications",
+        icon: Bell,
+        requiredPermission: "SmartFund.Notifications.Admin",
+      },
+      {
+        href: "/admin/notifications/broadcast",
+        label: "Broadcast",
+        icon: Megaphone,
+        requiredPermission: "SmartFund.Notifications.Admin",
+      },
+      // { href: "/admin/iam/roles", label: "Roles & Permissions", icon: ShieldCheck, requiredPermission: "SmartFund.Compliance.Risk" },
     ],
   },
 ];
@@ -106,6 +127,7 @@ const INVESTOR_NAV: NavItem[] = [
   { href: "/ekyc", label: "eKYC", icon: BadgeCheck },
   { href: "/balances", label: "Balances", icon: Wallet },
   { href: "/sentiment", label: "Sentiment", icon: BrainCircuit },
+  { href: "/notifications", label: "Notifications", icon: Bell, requiredPermission: "SmartFund.Notifications.View" },
 ];
 
 type SidebarNavProps = {
@@ -116,15 +138,28 @@ type SidebarNavProps = {
 
 export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
   const pathname = usePathname();
-
-  const items = role === "admin" ? ADMIN_NAV : INVESTOR_NAV;
+  const { data: session } = useSession();
+  
   const brandTitle = "SmartFund";
   const brandSubtitle = role === "admin" ? "Admin Console" : "Investor Portal";
   const switchPortalLabel =
     role === "admin" ? "Investor Portal" : "Admin Console";
   const switchPortalHref: Route = role === "admin" ? "/dashboard" : "/admin";
 
-  const { hasPermission, isLoading: isLoadingPermissions } = usePermissions();
+  const { hasPermission } = usePermissions();
+  const unread = useMyUnreadNotificationCount();
+  const sessionRoles = (session?.user as { roles?: string[] } | undefined)?.roles;
+  const showPortalSwitch =
+    role === "admin" || canAccessAdminConsole(sessionRoles);
+
+  const userName = session?.user?.name || session?.user.email || "N/A";
+  const userTitle = role === "admin" ? "Senior Fund Manager" : "Investor";
+  const userInitials = userName
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2) || "SV";
 
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
 
@@ -135,8 +170,8 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
     return pathname.startsWith(href);
   };
 
-  // Expand groups that contain an active item
-  useState(() => {
+  // Expand groups that contain an active item.
+  useEffect(() => {
     if (role === "admin") {
       const initialExpanded: Record<string, boolean> = {};
       ADMIN_NAV.forEach((group) => {
@@ -146,7 +181,9 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
       });
       setExpandedGroups(initialExpanded);
     }
-  });
+    // Only re-expand when route/role changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, role]);
 
   const toggleGroup = (label: string) => {
     setExpandedGroups((prev: Record<string, boolean>) => ({
@@ -163,16 +200,16 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
       />
 
       <aside className={`mg-sidebar ${isOpen ? "open" : ""}`}>
-        <div className="p-6 flex items-center justify-between">
+        <div className="px-5 pt-5 pb-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-[12px] bg-gradient-to-br from-[var(--mg-accent-start)] to-[var(--mg-accent-end)] flex items-center justify-center text-white font-bold text-lg shadow-[0_4px_16px_var(--mg-accent-glow)] flex-shrink-0">
+            <div className="w-10 h-10 rounded-[10px] bg-gradient-to-br from-[var(--mg-accent-start)] to-[var(--mg-accent-end)] flex items-center justify-center text-[var(--mg-text-inverse)] font-bold text-[15px] shadow-[0_6px_18px_var(--mg-accent-glow)] flex-shrink-0">
               SF
             </div>
             <div>
-              <div className="text-white font-bold leading-none tracking-tight text-[15px]">
+              <div className="text-[var(--mg-text-primary)] font-bold leading-none tracking-tight text-[15px]">
                 {brandTitle}
               </div>
-              <div className="text-[11px] text-[var(--mg-text-muted)] mt-1 font-semibold uppercase tracking-wider">
+              <div className="text-[10px] text-[var(--mg-text-muted)] mt-1 font-semibold uppercase tracking-[0.12em]">
                 {brandSubtitle}
               </div>
             </div>
@@ -180,16 +217,16 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
 
           <button
             onClick={onClose}
-            className="lg:hidden p-2 text-[var(--mg-text-secondary)] hover:text-white transition-colors cursor-pointer focus:outline-none"
+            className="lg:hidden p-2 rounded-lg text-[var(--mg-text-secondary)] hover:text-[var(--mg-text-primary)] hover:bg-[var(--mg-border-ghost)] transition-colors cursor-pointer focus:outline-none"
             aria-label="Close menu"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <hr className="mg-divider mx-4 mt-0 mb-4 opacity-50" />
+        <hr className="mg-divider mx-4 mt-0 mb-3 opacity-80" />
 
-        <nav className="flex-1 px-2 space-y-2 overflow-y-auto custom-scrollbar overflow-x-hidden">
+        <nav className="flex-1 px-2 pb-4 space-y-2 overflow-y-auto custom-scrollbar overflow-x-hidden">
           {role === "admin" ? (
             (ADMIN_NAV as NavGroup[]).map((group, idx) => {
               const filteredItems = group.items.filter(item => 
@@ -198,7 +235,6 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
 
               if (filteredItems.length === 0) return null;
 
-              const isGroupExpandable = !!group.label;
               const isExpanded = !group.label || expandedGroups[group.label];
               
               return (
@@ -206,9 +242,9 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
                   {group.label && (
                     <button
                       onClick={() => toggleGroup(group.label!)}
-                      className="w-full flex items-center justify-between px-4 py-2 text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-[0.1em] hover:text-[var(--mg-text-secondary)] transition-colors group/header"
+                      className="w-full flex items-center justify-between px-4 py-2 text-[10px] font-semibold text-[var(--mg-text-muted)] uppercase tracking-[0.12em] hover:text-[var(--mg-text-secondary)] transition-colors group/header"
                     >
-                      <span className="border-b border-transparent group-hover/header:border-white/10 pb-0.5 transition-all">
+                      <span className="border-b border-transparent group-hover/header:border-[var(--mg-border-ghost)] pb-0.5 transition-all">
                         {group.label}
                       </span>
                       {isExpanded ? (
@@ -236,9 +272,12 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
                           <Icon
                             size={18}
                             strokeWidth={active ? 2.5 : 2}
-                            className={`transition-all duration-200 ${active ? "scale-110 drop-shadow-[0_0_8px_var(--mg-accent-glow)]" : ""}`}
+                            className={`transition-all duration-200 ${active ? "scale-[1.06] drop-shadow-[0_0_8px_var(--mg-accent-glow)]" : ""}`}
                           />
                           <span className="flex-1 truncate">{item.label}</span>
+                          {item.href.endsWith("/notifications") && (unread.data?.unreadCount ?? 0) > 0 && (
+                            <span className="mg-nav-notification-dot" />
+                          )}
                         </Link>
                       );
                     })}
@@ -248,50 +287,84 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
             })
           ) : (
             <div className="space-y-1">
-              {(INVESTOR_NAV as NavItem[]).map((item) => {
-                const Icon = item.icon;
-                const active = isActive(item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href as Route}
-                    className={`mg-nav-item ${active ? "active text-[var(--mg-accent-start)]" : "text-[var(--mg-text-secondary)]"}`}
-                    onClick={onClose}
-                  >
-                    <Icon
-                      size={18}
-                      strokeWidth={active ? 2.5 : 2}
-                      className={`transition-all duration-200 ${active ? "scale-110 drop-shadow-[0_0_8px_var(--mg-accent-glow)]" : ""}`}
-                    />
-                    <span className="flex-1">{item.label}</span>
-                  </Link>
-                );
-              })}
+              {(INVESTOR_NAV as NavItem[])
+                .filter((item) => !item.requiredPermission || hasPermission(item.requiredPermission))
+                .map((item) => {
+                  const Icon = item.icon;
+                  const active = isActive(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href as Route}
+                      className={`mg-nav-item ${active ? "active text-[var(--mg-accent-start)]" : "text-[var(--mg-text-secondary)]"}`}
+                      onClick={onClose}
+                    >
+                      <Icon
+                        size={18}
+                        strokeWidth={active ? 2.5 : 2}
+                        className={`transition-all duration-200 ${active ? "scale-110 drop-shadow-[0_0_8px_var(--mg-accent-glow)]" : ""}`}
+                      />
+                      <span className="flex-1">{item.label}</span>
+                      {item.href === "/notifications" && (unread.data?.unreadCount ?? 0) > 0 && (
+                        <span className="mg-nav-notification-dot" />
+                      )}
+                    </Link>
+                  );
+                })}
             </div>
           )}
         </nav>
 
-        <div className="p-4 mt-auto border-t border-white/5 space-y-1">
+        <div className="p-4 mt-auto border-t border-[var(--mg-border-ghost)] space-y-2">
+          <button
+            type="button"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[10px] bg-[var(--mg-accent-start)] text-[var(--mg-text-inverse)] text-sm font-semibold hover:opacity-95 transition-opacity"
+          >
+            <CirclePlus size={16} />
+            New Transaction
+          </button>
+
           <Link
-            href={switchPortalHref}
-            className="flex items-center gap-3 px-4 py-2 text-sm text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)] hover:bg-white/5 rounded-xl transition-all group"
+            href={"/admin/iam/roles" as Route}
+            className="flex items-center gap-3 px-4 py-2 text-sm text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)] hover:bg-[var(--mg-border-ghost)] rounded-xl transition-all"
             onClick={onClose}
           >
-            <ArrowLeftRight
-              size={15}
-              className="group-hover:rotate-180 transition-transform duration-500"
-            />
-            <span>{switchPortalLabel}</span>
+            <Cog size={15} />
+            <span>Settings</span>
           </Link>
+
+          {showPortalSwitch && (
+            <Link
+              href={switchPortalHref}
+              className="flex items-center gap-3 px-4 py-2 text-sm text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)] hover:bg-[var(--mg-border-ghost)] rounded-xl transition-all group"
+              onClick={onClose}
+            >
+              <ArrowLeftRight
+                size={15}
+                className="group-hover:rotate-180 transition-transform duration-500"
+              />
+              <span>{switchPortalLabel}</span>
+            </Link>
+          )}
 
           <Link
             href={"/auth/signout" as Route}
-            className="flex items-center gap-3 px-4 py-2 text-sm text-[var(--mg-text-muted)] hover:text-red-500 hover:bg-red-500/10 rounded-xl transition-all"
+            className="flex items-center gap-3 px-4 py-2 text-sm text-[var(--mg-text-muted)] hover:text-[var(--mg-danger)] hover:bg-red-500/10 rounded-xl transition-all"
             onClick={onClose}
           >
             <LogOut size={15} />
             <span>Sign out</span>
           </Link>
+
+          <div className="mt-2 px-3 py-2 rounded-xl border border-[var(--mg-border-ghost)] bg-[var(--mg-surface)] flex items-center gap-3">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[var(--mg-accent-start)] to-[var(--mg-accent-end)] flex items-center justify-center text-[11px] font-bold text-[var(--mg-text-inverse)]">
+              {userInitials}
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[var(--mg-text-primary)] truncate m-0">{userName}</p>
+              <p className="text-[10px] uppercase tracking-[0.08em] text-[var(--mg-text-muted)] truncate m-0">{userTitle}</p>
+            </div>
+          </div>
         </div>
       </aside>
     </>

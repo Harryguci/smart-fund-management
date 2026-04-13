@@ -14,11 +14,11 @@ import {
   MapPin,
   Globe,
   Building,
-  Mail,
   Save,
   AlertCircle,
   CheckCircle2,
 } from "lucide-react";
+import { ApiError, mapApiError } from "@/lib/api/errors";
 
 const updateProfileSchema = z.object({
   phone: z.string().min(8, "Phone number is too short"),
@@ -119,7 +119,9 @@ export function EditProfileForm() {
       {updateMutation.isError && (
         <div className="mb-6 rounded-xl border border-rose-500/20 bg-rose-500/5 p-4 text-xs font-bold text-rose-300 flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
           <AlertCircle className="w-4 h-4" />
-          Failed to update profile. Please try again.
+          {updateMutation.error instanceof ApiError
+            ? mapApiError(updateMutation.error.status, updateMutation.error.code)
+            : "Failed to update profile. Please try again."}
         </div>
       )}
 

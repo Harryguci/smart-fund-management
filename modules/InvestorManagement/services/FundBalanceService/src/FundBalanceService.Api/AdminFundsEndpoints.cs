@@ -170,6 +170,7 @@ public static class AdminFundsEndpoints
             HttpContext httpContext,
             AdminCertificateRequestDecisionDto decision,
             IFundReadRepository repo,
+            RabbitMqPublisher publisher,
             CancellationToken ct) =>
         {
             if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
@@ -179,6 +180,22 @@ public static class AdminFundsEndpoints
             try
             {
                 var updated = await repo.ApproveCertificateRequestAsync(requestId, operatorId.Value, decision.Note, ct);
+                if (updated is not null)
+                {
+                    await publisher.PublishAsync(
+                        $"fund.certificate.request.status.changed.{requestId:N}",
+                        new CertificateRequestStatusChangedEvent
+                        {
+                            RequestId = updated.RequestId,
+                            InvestorId = updated.InvestorId,
+                            FundId = updated.FundId,
+                            Status = "Approved",
+                            ReviewedBy = operatorId.Value,
+                            Note = decision.Note,
+                            OccurredAtUtc = DateTime.UtcNow
+                        },
+                        ct);
+                }
                 return updated is null ? Results.NotFound() : Results.Ok(updated);
             }
             catch (InvalidOperationException ex)
@@ -193,6 +210,7 @@ public static class AdminFundsEndpoints
             HttpContext httpContext,
             AdminCertificateRequestDecisionDto decision,
             IFundReadRepository repo,
+            RabbitMqPublisher publisher,
             CancellationToken ct) =>
         {
             if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
@@ -204,6 +222,22 @@ public static class AdminFundsEndpoints
             }
 
             var updated = await repo.RejectCertificateRequestAsync(requestId, operatorId.Value, decision.Note.Trim(), ct);
+            if (updated is not null)
+            {
+                await publisher.PublishAsync(
+                    $"fund.certificate.request.status.changed.{requestId:N}",
+                    new CertificateRequestStatusChangedEvent
+                    {
+                        RequestId = updated.RequestId,
+                        InvestorId = updated.InvestorId,
+                        FundId = updated.FundId,
+                        Status = "Rejected",
+                        ReviewedBy = operatorId.Value,
+                        Note = decision.Note,
+                        OccurredAtUtc = DateTime.UtcNow
+                    },
+                    ct);
+            }
             return updated is null ? Results.NotFound() : Results.Ok(updated);
         })
         .WithName("RejectCertificateRequest");
@@ -241,6 +275,41 @@ public static class AdminFundsEndpoints
             return Results.Ok(rows);
         })
         .WithName("GetAdminCertificateMovements");
+
+        group.MapGet("/certificates/cap-table", async (
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            var fundId = string.IsNullOrWhiteSpace(httpContext.Request.Query["fundId"])
+                ? "default-fund"
+                : httpContext.Request.Query["fundId"].ToString().Trim();
+            var page = int.TryParse(httpContext.Request.Query["page"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var p)
+                ? p
+                : 1;
+            var pageSize = int.TryParse(httpContext.Request.Query["pageSize"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var ps)
+                ? ps
+                : 50;
+            var result = await repo.GetFundCertificateCapTableAsync(
+                new FundCapTableQuery { FundId = fundId, Page = page, PageSize = pageSize },
+                ct);
+            return Results.Ok(result);
+        })
+        .WithName("GetFundCertificateCapTable");
+
+        group.MapGet("/certificates/ledger-reconciliation", async (
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            var raw = httpContext.Request.Query["fundId"].ToString();
+            var fundId = string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
+            var rows = await repo.GetCertificateLedgerReconciliationAsync(fundId, ct);
+            return Results.Ok(rows);
+        })
+        .WithName("GetCertificateLedgerReconciliation");
 
         return routes;
     }

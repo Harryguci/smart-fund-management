@@ -44,6 +44,8 @@ export type InvestorCertificatePosition = {
   investorId: string;
   fundId: string;
   unitsBalance: number;
+  totalFundUnitsOutstanding: number;
+  ownershipPercentage: number;
   updatedAtUtc: string;
 };
 
@@ -67,4 +69,35 @@ export type InvestorCertificateIssueRedeemRequest = {
   referenceId?: string;
   idempotencyKey?: string;
   fundId?: string;
+};
+
+export type InvestorCertificateRequestSubmit = {
+  type: CertificateMovementType;
+  fundId?: string;
+  units: number;
+  amount: number;
+  currency?: string;
+  referenceId?: string;
+  idempotencyKey?: string;
+  note?: string;
+};
+
+export type InvestorCertificateRequestRecord = {
+  requestId: string;
+  investorId: string;
+  fundId: string;
+  type: CertificateMovementType;
+  units: number;
+  amount: number;
+  currency: string;
+  status: "Submitted" | "Approved" | "Rejected" | "Executed";
+  submittedBy: string;
+  reviewedBy?: string | null;
+  executedMovementId?: string | null;
+  note?: string | null;
+  referenceId?: string | null;
+  idempotencyKey: string;
+  createdAtUtc: string;
+  reviewedAtUtc?: string | null;
+  executedAtUtc?: string | null;
 };

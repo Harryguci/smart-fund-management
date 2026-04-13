@@ -12,6 +12,7 @@ using InvestorProfileService.MultiTenancy;
 using InvestorProfileService.Permissions;
 using InvestorProfileService.Web.Menus;
 using InvestorProfileService.Web.HealthChecks;
+using InvestorProfileService.Web.Registration;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -93,6 +94,8 @@ public class InvestorProfileServiceWebModule : AbpModule
             Microsoft.IdentityModel.Logging.IdentityModelEventSource.LogCompleteSecurityArtifact = true;
         }
 
+        context.Services.AddScoped<InternalRegistrationApiKeyFilter>();
+
         Configure<AbpMvcLibsOptions>(options =>
         {
             options.CheckLibs = false;
@@ -108,6 +111,10 @@ public class InvestorProfileServiceWebModule : AbpModule
         Configure<Volo.Abp.AspNetCore.ExceptionHandling.AbpExceptionHttpStatusCodeOptions>(options =>
         {
             options.Map("InvestorProfileService:InvestorNotFound", System.Net.HttpStatusCode.NotFound);
+            // Conflict-style business rules (default ABP mapping is 403, which reads as "forbidden" to clients)
+            options.Map("InvestorProfileService:EmailAlreadyExists", System.Net.HttpStatusCode.Conflict);
+            options.Map("InvestorProfileService:IdentityNumberAlreadyExists", System.Net.HttpStatusCode.Conflict);
+            options.Map("InvestorProfileService:UserAlreadyHasProfile", System.Net.HttpStatusCode.Conflict);
         });
 
         ConfigureBundles();
@@ -219,7 +226,7 @@ public class InvestorProfileServiceWebModule : AbpModule
         {
             options.FileSets.AddEmbedded<InvestorProfileServiceWebModule>();
 
-            if (hostingEnvironment.IsDevelopment())
+            if (hostingEnvironment.IsDevelopment() && Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") != "true")
             {
                 options.FileSets.ReplaceEmbeddedByPhysical<InvestorProfileServiceDomainSharedModule>(Path.Combine(hostingEnvironment.ContentRootPath, string.Format("..{0}InvestorProfileService.Domain.Shared", Path.DirectorySeparatorChar)));
                 options.FileSets.ReplaceEmbeddedByPhysical<InvestorProfileServiceDomainModule>(Path.Combine(hostingEnvironment.ContentRootPath, string.Format("..{0}InvestorProfileService.Domain", Path.DirectorySeparatorChar)));

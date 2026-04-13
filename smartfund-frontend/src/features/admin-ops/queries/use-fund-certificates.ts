@@ -7,7 +7,9 @@ import {
   createCertificateRequest,
   getAdminCertificateMovements,
   getAdminCertificatePosition,
+  getCertificateLedgerReconciliation,
   getCertificateRequests,
+  getFundCertificateCapTable,
   rejectCertificateRequest,
   type AdminCertificateCreateRequestPayload,
   type AdminCertificateDecisionPayload,
@@ -87,5 +89,27 @@ export function useAdminCertificateMovements(investorId?: string, fundId: string
     queryKey: ["admin", "funds", "certificates", "movements", investorId, fundId, page, pageSize],
     enabled: Boolean(accessToken && investorId),
     queryFn: () => getAdminCertificateMovements(accessToken ?? "", investorId!, { fundId, page, pageSize }),
+  });
+}
+
+export function useFundCertificateCapTable(fundId: string = "default-fund", page: number = 1, pageSize: number = 200) {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken as string | undefined;
+
+  return useQuery({
+    queryKey: ["admin", "funds", "certificates", "cap-table", fundId, page, pageSize],
+    enabled: Boolean(accessToken && fundId.trim().length > 0),
+    queryFn: () => getFundCertificateCapTable(accessToken ?? "", { fundId: fundId.trim(), page, pageSize }),
+  });
+}
+
+export function useCertificateLedgerReconciliation(fundId?: string) {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken as string | undefined;
+
+  return useQuery({
+    queryKey: ["admin", "funds", "certificates", "ledger-reconciliation", fundId ?? "ALL"],
+    enabled: Boolean(accessToken),
+    queryFn: () => getCertificateLedgerReconciliation(accessToken ?? "", fundId),
   });
 }

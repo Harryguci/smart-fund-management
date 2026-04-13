@@ -47,6 +47,11 @@ pnpm dev
 - `pnpm build` - build production bundle
 - `pnpm start` - run production server
 
+## Registration
+
+- `/auth/register` — split **Investor** vs **Specialist** self-service flows. Investors submit account + profile fields + an identity document as multipart to `POST /api/public/registration/investor` via the gateway. Specialists submit a pending application to `POST /api/public/registration/specialist` and are told to wait for admin approval.
+- Admin users with `SmartFund.Staffing.ApproveSpecialistRegistration` can open **Admin → Specialist applications** (`/admin/iam/specialists`) to approve or reject pending specialist registrations.
+
 ## Core Routes
 
 - `/auth/signin` - user sign-in page

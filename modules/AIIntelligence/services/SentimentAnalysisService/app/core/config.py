@@ -1,7 +1,9 @@
 """Application configuration settings."""
 
-from pydantic_settings import BaseSettings
 from typing import Optional
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
@@ -61,6 +63,22 @@ class Settings(BaseSettings):
     # Celery (optional for Phase 1)
     CELERY_BROKER_URL: Optional[str] = None
     CELERY_RESULT_BACKEND: Optional[str] = None
+
+    @field_validator(
+        "DATABASE_URL",
+        "REDIS_URL",
+        "RABBITMQ_URL",
+        "CELERY_BROKER_URL",
+        "CELERY_RESULT_BACKEND",
+        "AUTH_SERVER_URL",
+        mode="before",
+    )
+    @classmethod
+    def strip_optional_url_strings(cls, v: Optional[str]) -> Optional[str]:
+        if v is None or not isinstance(v, str):
+            return v
+        s = v.strip()
+        return s if s else None
 
     class Config:
         """Pydantic config."""

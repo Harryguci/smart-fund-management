@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Volo.Abp;
 using Volo.Abp.EntityFrameworkCore;
 using Volo.Abp.EntityFrameworkCore.Sqlite;
@@ -10,6 +11,7 @@ using Volo.Abp.FeatureManagement;
 using Volo.Abp.Modularity;
 using Volo.Abp.PermissionManagement;
 using Volo.Abp.Uow;
+using Volo.Abp.EventBus.Distributed;
 
 namespace IdentityService.EntityFrameworkCore;
 
@@ -38,6 +40,10 @@ public class IdentityServiceEntityFrameworkCoreTestModule : AbpModule
 
         ConfigureInMemorySqlite(context.Services);
 
+        // Use in-process distributed events so tests do not require RabbitMQ.
+        context.Services.RemoveAll<IDistributedEventBus>();
+        context.Services.AddSingleton<LocalDistributedEventBus>();
+        context.Services.AddSingleton<IDistributedEventBus>(sp => sp.GetRequiredService<LocalDistributedEventBus>());
     }
 
     private void ConfigureInMemorySqlite(IServiceCollection services)

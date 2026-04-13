@@ -9,6 +9,10 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: AdminLayoutProps) {
   await requireFinanceSession();
-  return <AdminShell>{children}</AdminShell>;
+  return (
+    <div className="min-h-screen bg-[var(--mg-bg)]">
+      <AdminShell>{children}</AdminShell>
+    </div>
+  );
 }
 

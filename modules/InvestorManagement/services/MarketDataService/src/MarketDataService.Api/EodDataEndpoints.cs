@@ -1,0 +1,103 @@
+using System.Globalization;
+using MarketDataService.Api.Contracts;
+using MarketDataService.Api.Infrastructure;
+using MarketDataService.Api.Services;
+using Microsoft.Extensions.Options;
+
+namespace MarketDataService.Api;
+
+public static class EodDataEndpoints
+{
+    public static IEndpointRouteBuilder MapEodDataEndpoints(this IEndpointRouteBuilder routes)
+    {
+        var group = routes.MapGroup("/api/v1/eod")
+            .WithTags("EodData")
+            .RequireAuthorization();
+
+        group.MapGet("/bars/{symbol}", async (
+            string symbol,
+            HttpContext httpContext,
+            IEodBarRepository repo,
+            IOptionsMonitor<EodDataOptions> eodOpt,
+            CancellationToken ct) =>
+        {
+            var normalized = (symbol ?? "").Trim().ToUpperInvariant();
+            if (string.IsNullOrEmpty(normalized))
+            {
+                return Results.BadRequest(new { error = "symbol is required" });
+            }
+
+            var exchange = httpContext.Request.Query["exchange"].ToString();
+            exchange = string.IsNullOrWhiteSpace(exchange) ? null : exchange.Trim().ToUpperInvariant();
+
+            var from = ParseDateOnly(httpContext.Request.Query["from"]);
+            var to = ParseDateOnly(httpContext.Request.Query["to"]);
+            var opts = eodOpt.CurrentValue;
+            var limit = ParseInt(httpContext.Request.Query["limit"], opts.MaxReadRows);
+            limit = Math.Clamp(limit, 1, 100_000);
+
+            var rows = await repo.GetBarsAsync(normalized, exchange, from, to, limit, ct);
+            var ascending = rows.OrderBy(r => r.BarDate).ToList();
+
+            var bars = ascending.Select(r => new EodBarPointDto
+            {
+                BarDate = r.BarDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                Open = r.Open,
+                High = r.High,
+                Low = r.Low,
+                Close = r.Close,
+                Volume = r.Volume,
+                Currency = r.Currency,
+                Provider = r.Provider
+            }).ToList();
+
+            return Results.Ok(new EodBarsResponseDto
+            {
+                Symbol = normalized,
+                Exchange = exchange,
+                Bars = bars
+            });
+        })
+        .WithName("GetEodBars");
+
+        group.MapPost("/sync", async (
+            IEodHistoricalSyncService sync,
+            CancellationToken ct) =>
+        {
+            var result = await sync.SyncAllAsync(ct);
+            if (result.SymbolCount == 0 && result.BarsUpserted == 0 && result.Message is not null)
+            {
+                return Results.BadRequest(new EodSyncResponseDto
+                {
+                    SymbolCount = 0,
+                    BarsUpserted = 0,
+                    Message = result.Message
+                });
+            }
+
+            return Results.Ok(new EodSyncResponseDto
+            {
+                SymbolCount = result.SymbolCount,
+                BarsUpserted = result.BarsUpserted,
+                Message = result.Message
+            });
+        })
+        .WithName("SyncEodBars");
+
+        return routes;
+    }
+
+    private static DateTime? ParseDateOnly(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        return DateOnly.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+            ? d.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).Date
+            : null;
+    }
+
+    private static int ParseInt(string? raw, int defaultValue)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return defaultValue;
+        return int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i) ? i : defaultValue;
+    }
+}

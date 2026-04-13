@@ -79,8 +79,10 @@ internal sealed class PaymentCreditRepository
             cancellationToken: ct));
 
         _logger.LogInformation(
-            "Applied wallet credit for transaction {TransactionId} investor {InvestorId}",
+            "Applied wallet credit for transaction {TransactionId} investor {InvestorId} purpose {Purpose} fundId {FundId}",
             evt.TransactionId,
-            evt.InvestorId);
+            evt.InvestorId,
+            evt.Purpose,
+            evt.FundId);
     }
 }

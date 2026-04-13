@@ -1,11 +1,14 @@
-﻿using Volo.Abp.PermissionManagement;
-using Volo.Abp.SettingManagement;
+﻿using System.Net.Http;
+using IdentityService.Registration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Volo.Abp.Account;
+using Volo.Abp.FeatureManagement;
 using Volo.Abp.Identity;
 using Volo.Abp.Mapperly;
-using Volo.Abp.FeatureManagement;
 using Volo.Abp.Modularity;
-using Microsoft.Extensions.DependencyInjection;
+using Volo.Abp.PermissionManagement;
+using Volo.Abp.SettingManagement;
 using Volo.Abp.TenantManagement;
 
 namespace IdentityService;
@@ -22,5 +25,21 @@ namespace IdentityService;
     )]
 public class IdentityServiceApplicationModule : AbpModule
 {
+    public override void ConfigureServices(ServiceConfigurationContext context)
+    {
+        context.Services.AddHttpClient(InvestorPortalRegistrationAppService.InvestorProfileHttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(serviceProvider =>
+            {
+                var env = serviceProvider.GetRequiredService<IHostEnvironment>();
+                if (!env.IsDevelopment())
+                {
+                    return new HttpClientHandler();
+                }
 
+                return new HttpClientHandler
+                {
+                    ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
+                };
+            });
+    }
 }

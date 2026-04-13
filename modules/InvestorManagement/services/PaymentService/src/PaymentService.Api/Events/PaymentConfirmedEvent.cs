@@ -12,4 +12,10 @@ public sealed class PaymentConfirmedEvent
     public PaymentProviderType Provider { get; set; }
     public PaymentMethod Method { get; set; }
     public DateTime OccurredAtUtc { get; set; }
+
+    /// <summary>Optional fund context for downstream subscription flows (internal registry).</summary>
+    public string? FundId { get; set; }
+
+    /// <summary>Optional purpose label, e.g. WalletTopUp or SubscriptionIntent.</summary>
+    public string? Purpose { get; set; }
 }

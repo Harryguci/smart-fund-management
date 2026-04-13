@@ -9,11 +9,16 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\InvestorProfileService.Domain\InvestorProfileService.Domain.csproj" />
     <ProjectReference Include="..\InvestorProfileService.Application.Contracts\InvestorProfileService.Application.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Volo.Abp.BlobStoring" Version="10.0.1" />
     <PackageReference Include="Volo.Abp.PermissionManagement.Application" Version="10.0.1" />
     <PackageReference Include="Volo.Abp.FeatureManagement.Application" Version="10.0.1" />
     <PackageReference Include="Volo.Abp.SettingManagement.Application" Version="10.0.1" />

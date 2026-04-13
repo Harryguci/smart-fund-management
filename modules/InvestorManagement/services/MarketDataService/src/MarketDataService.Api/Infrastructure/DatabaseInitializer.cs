@@ -62,6 +62,34 @@ internal static class DatabaseInitializer
             );
 
             create index if not exists ix_market_alert_events_rule_time on market_data.market_alert_events(rule_id, triggered_at desc);
+
+            create table if not exists market_data.price_overrides (
+                symbol text primary key,
+                override_price numeric(18,6) not null,
+                reason text null,
+                created_by_sub text null,
+                updated_at timestamptz not null default now()
+            );
+
+            create table if not exists market_data.eod_bars (
+                id bigserial primary key,
+                provider text not null default 'eoddata',
+                exchange text not null,
+                symbol text not null,
+                bar_date date not null,
+                open_price numeric(18,6) not null,
+                high_price numeric(18,6) not null,
+                low_price numeric(18,6) not null,
+                close_price numeric(18,6) not null,
+                volume bigint null,
+                currency text null,
+                source_ts_utc timestamptz null,
+                ingested_at timestamptz not null default now(),
+                unique (provider, exchange, symbol, bar_date)
+            );
+
+            create index if not exists ix_eod_bars_symbol_date on market_data.eod_bars(symbol, bar_date desc);
+            create index if not exists ix_eod_bars_ex_sym on market_data.eod_bars(exchange, symbol, bar_date desc);
             """;
 
         await connection.ExecuteAsync(new CommandDefinition(sql, cancellationToken: ct));

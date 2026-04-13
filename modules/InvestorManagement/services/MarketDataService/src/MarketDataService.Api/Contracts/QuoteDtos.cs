@@ -33,6 +33,19 @@ public sealed record QuoteDto
 
     [JsonPropertyName("sequence")]
     public long? Sequence { get; init; }
+
+    /// <summary>Prior stored quote price used for change (strictly before latest timestamp).</summary>
+    [JsonPropertyName("previousLastPrice")]
+    public decimal? PreviousLastPrice { get; init; }
+
+    [JsonPropertyName("change")]
+    public decimal? Change { get; init; }
+
+    [JsonPropertyName("changePercent")]
+    public decimal? ChangePercent { get; init; }
+
+    [JsonPropertyName("isPriceOverridden")]
+    public bool IsPriceOverridden { get; init; }
 }
 
 public sealed record QuoteHistoryPointDto

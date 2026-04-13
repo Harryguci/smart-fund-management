@@ -12,5 +12,10 @@ internal interface IQuoteRepository
         DateTimeOffset? toUtc,
         int limit,
         CancellationToken ct);
+
+    /// <summary>For each pair, returns the latest quote strictly before BeforeUtc, or null if none.</summary>
+    Task<IReadOnlyDictionary<string, NormalizedQuote?>> GetPriorQuotesBeforeAsync(
+        IReadOnlyList<(string Symbol, DateTimeOffset BeforeUtc)> keys,
+        CancellationToken ct);
 }
 

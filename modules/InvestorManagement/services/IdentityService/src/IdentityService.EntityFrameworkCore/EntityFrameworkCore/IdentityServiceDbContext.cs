@@ -14,6 +14,7 @@ using Volo.Abp.SettingManagement.EntityFrameworkCore;
 using Volo.Abp.OpenIddict.EntityFrameworkCore;
 using Volo.Abp.TenantManagement;
 using Volo.Abp.TenantManagement.EntityFrameworkCore;
+using IdentityService.Staffing;
 
 namespace IdentityService.EntityFrameworkCore;
 
@@ -27,6 +28,7 @@ public class IdentityServiceDbContext :
 {
     /* Add DbSet properties for your Aggregate Roots / Entities here. */
 
+    public DbSet<SpecialistRegistrationRequest> SpecialistRegistrationRequests { get; set; }
 
     #region Entities from the modules
 
@@ -81,11 +83,16 @@ public class IdentityServiceDbContext :
         
         /* Configure your own tables/entities inside here */
 
-        //builder.Entity<YourEntity>(b =>
-        //{
-        //    b.ToTable(IdentityServiceConsts.DbTablePrefix + "YourEntities", IdentityServiceConsts.DbSchema);
-        //    b.ConfigureByConvention(); //auto configure for the base class props
-        //    //...
-        //});
+        builder.Entity<SpecialistRegistrationRequest>(b =>
+        {
+            b.ToTable(IdentityServiceConsts.DbTablePrefix + "SpecialistRegistrationRequests", IdentityServiceConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.UserId).IsRequired();
+            b.Property(x => x.Department).IsRequired().HasMaxLength(256);
+            b.Property(x => x.Reason).IsRequired().HasMaxLength(2000);
+            b.Property(x => x.Status).IsRequired();
+            b.HasIndex(x => x.UserId);
+            b.HasIndex(x => x.Status);
+        });
     }
 }

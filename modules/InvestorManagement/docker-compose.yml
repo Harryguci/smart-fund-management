@@ -1,5 +1,3 @@
-version: '3.8'
-
 name: sfms-investor-management
 
 services:
@@ -50,7 +48,7 @@ services:
       RABBITMQ_DEFAULT_PASS: changeme_rabbit
       RABBITMQ_DEFAULT_VHOST: sfms
     ports:
-      - "5672:5672"   # AMQP port
+      - "5672:5672" # AMQP port
       - "15672:15672" # Management UI
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
@@ -70,7 +68,7 @@ services:
     environment:
       PGADMIN_DEFAULT_EMAIL: admin@sfms.local
       PGADMIN_DEFAULT_PASSWORD: admin
-      PGADMIN_CONFIG_SERVER_MODE: 'False'
+      PGADMIN_CONFIG_SERVER_MODE: "False"
     ports:
       - "5050:80"
     volumes:
@@ -129,8 +127,8 @@ services:
       - "14250:14250"
       - "14268:14268"
       - "14269:14269"
-      - "4317:4317"   # OTLP gRPC
-      - "4318:4318"   # OTLP HTTP
+      - "4317:4317" # OTLP gRPC
+      - "4318:4318" # OTLP HTTP
       - "9411:9411"
     networks:
       - sfms-network
@@ -142,10 +140,10 @@ services:
     image: prom/prometheus:latest
     container_name: sfms-prometheus
     command:
-      - '--config.file=/etc/prometheus/prometheus.yml'
-      - '--storage.tsdb.path=/prometheus'
-      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
-      - '--web.console.templates=/usr/share/prometheus/consoles'
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.console.libraries=/usr/share/prometheus/console_libraries"
+      - "--web.console.templates=/usr/share/prometheus/consoles"
     ports:
       - "9090:9090"
     volumes:
@@ -177,6 +175,72 @@ services:
     profiles:
       - observability
 
+  # IDENTITY DB MIGRATOR
+  identity-db-migrator:
+    build:
+      context: ./services/IdentityService
+      dockerfile: ./src/IdentityService.DbMigrator/Dockerfile
+    container_name: sfms-identity-db-migrator
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=sfms_identity;User ID=sfms;Password=changeme_postgres;
+      Redis__Configuration: sfms-redis:6379,password=changeme_redis
+      RabbitMQ__Connections__Default__HostName: sfms-rabbitmq
+      RabbitMQ__Connections__Default__Port: "5672"
+      RabbitMQ__Connections__Default__UserName: sfms
+      RabbitMQ__Connections__Default__Password: changeme_rabbit
+      RabbitMQ__Connections__Default__VirtualHost: sfms
+    depends_on:
+      - postgres
+      - redis
+      - rabbitmq
+    networks:
+      - sfms-network
+
+  # INVESTOR PROFILE DB MIGRATOR
+  investor-profile-db-migrator:
+    build:
+      context: ./services/InvestorProfileService
+      dockerfile: ./src/InvestorProfileService.DbMigrator/Dockerfile
+    container_name: sfms-investor-profile-db-migrator
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=sfms_investor_profile;User ID=sfms;Password=changeme_postgres;
+      Redis__Configuration: sfms-redis:6379,password=changeme_redis
+      RabbitMQ__Connections__Default__HostName: sfms-rabbitmq
+      RabbitMQ__Connections__Default__Port: "5672"
+      RabbitMQ__Connections__Default__UserName: sfms
+      RabbitMQ__Connections__Default__Password: changeme_rabbit
+      RabbitMQ__Connections__Default__VirtualHost: sfms
+    depends_on:
+      - postgres
+      - redis
+      - rabbitmq
+    networks:
+      - sfms-network
+
+  # EKYC DB MIGRATOR
+  ekyc-db-migrator:
+    build:
+      context: ./services/EkycService
+      dockerfile: ./src/EkycService.DbMigrator/Dockerfile
+    container_name: sfms-ekyc-db-migrator
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=sfms_ekyc;User ID=sfms;Password=changeme_postgres;
+      Redis__Configuration: sfms-redis:6379,password=changeme_redis
+      RabbitMQ__Connections__Default__HostName: sfms-rabbitmq
+      RabbitMQ__Connections__Default__Port: "5672"
+      RabbitMQ__Connections__Default__UserName: sfms
+      RabbitMQ__Connections__Default__Password: changeme_rabbit
+      RabbitMQ__Connections__Default__VirtualHost: sfms
+    depends_on:
+      - postgres
+      - redis
+      - rabbitmq
+    networks:
+      - sfms-network
+
   # IdentityService - Authentication & Authorization
   identity-service:
     build:
@@ -194,15 +258,275 @@ services:
       RabbitMQ__Connections__Default__VirtualHost: sfms
       RabbitMQ__EventBus__ClientName: IdentityService
       RabbitMQ__EventBus__ExchangeName: SFMS.InvestorManagement
-      App__SelfUrl: https://localhost:44301
-      AuthServer__Authority: https://localhost:44301
+      App__SelfUrl: http://sfms-api-gateway:8080
+      # HealthChecks.UI calls HttpClient; relative /health-status resolves to [::]:8080 and fails DNS.
+      App__HealthUiCheckUrl: http://127.0.0.1:8080/health-status
+      AuthServer__Authority: http://sfms-api-gateway:8080
       AuthServer__RequireHttpsMetadata: "false"
+      Redis__Configuration: sfms-redis:6379,password=changeme_redis
     ports:
       - "44301:8080"
     depends_on:
       - postgres
       - redis
       - rabbitmq
+      - identity-db-migrator
+    networks:
+      - sfms-network
+
+  # InvestorProfileService - Investor Profile Management
+  investor-profile-service:
+    build:
+      context: ./services/InvestorProfileService
+      dockerfile: Dockerfile
+    image: sfms/investor-profile-service:dev
+    container_name: sfms-investor-profile-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=sfms_investor_profile;User ID=sfms;Password=changeme_postgres;
+      RabbitMQ__Connections__Default__HostName: sfms-rabbitmq
+      RabbitMQ__Connections__Default__Port: "5672"
+      RabbitMQ__Connections__Default__UserName: sfms
+      RabbitMQ__Connections__Default__Password: changeme_rabbit
+      Redis__Configuration: sfms-redis:6379,password=changeme_redis
+    ports:
+      - "5002:8080"
+    depends_on:
+      - postgres
+      - redis
+      - rabbitmq
+      - investor-profile-db-migrator
+    networks:
+      - sfms-network
+
+  # EkycService - eKYC Verification
+  ekyc-service:
+    build:
+      context: ./services/EkycService
+      dockerfile: Dockerfile
+    image: sfms/ekyc-service:dev
+    container_name: sfms-ekyc-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=sfms_ekyc;User ID=sfms;Password=changeme_postgres;
+      RabbitMQ__Connections__Default__HostName: sfms-rabbitmq
+      RabbitMQ__Connections__Default__Port: "5672"
+      RabbitMQ__Connections__Default__UserName: sfms
+      RabbitMQ__Connections__Default__Password: changeme_rabbit
+      Redis__Configuration: sfms-redis:6379,password=changeme_redis
+    ports:
+      - "5003:8080"
+    depends_on:
+      - postgres
+      - rabbitmq
+      - redis
+      - ekyc-db-migrator
+    networks:
+      - sfms-network
+
+  # ComplianceService - AML/PEP Screening
+  compliance-service:
+    build:
+      context: ./services/ComplianceService
+      dockerfile: Dockerfile
+    image: sfms/compliance-service:dev
+    container_name: sfms-compliance-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=sfms_compliance;User ID=sfms;Password=changeme_postgres;
+      RabbitMQ__Connections__Default__HostName: sfms-rabbitmq
+      RabbitMQ__Connections__Default__Port: "5672"
+      RabbitMQ__Connections__Default__UserName: sfms
+      RabbitMQ__Connections__Default__Password: changeme_rabbit
+      Redis__Configuration: sfms-redis:6379,password=changeme_redis
+    ports:
+      - "5004:8080"
+    depends_on:
+      - postgres
+      - rabbitmq
+      - redis
+    networks:
+      - sfms-network
+
+  # AuditService - Audit & Logging
+  audit-service:
+    build:
+      context: ./services/AuditService
+      dockerfile: Dockerfile
+    image: sfms/audit-service:dev
+    container_name: sfms-audit-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=sfms_audit;User ID=sfms;Password=changeme_postgres;
+      RabbitMQ__Connections__Default__HostName: sfms-rabbitmq
+      RabbitMQ__Connections__Default__Port: "5672"
+      RabbitMQ__Connections__Default__UserName: sfms
+      RabbitMQ__Connections__Default__Password: changeme_rabbit
+      Redis__Configuration: sfms-redis:6379,password=changeme_redis
+    ports:
+      - "5005:8080"
+    depends_on:
+      - postgres
+      - rabbitmq
+      - redis
+    networks:
+      - sfms-network
+
+  # FundBalanceService - High-Performance Balance Queries
+  fund-balance-service:
+    build:
+      context: ./services/FundBalanceService
+      dockerfile: Dockerfile
+    image: sfms/fund-balance-service:dev
+    container_name: sfms-fund-balance-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=sfms_fund_balance;User ID=sfms;Password=changeme_postgres;
+      RabbitMQ__Connections__Default__HostName: sfms-rabbitmq
+      RabbitMQ__Connections__Default__Port: "5672"
+      RabbitMQ__Connections__Default__UserName: sfms
+      RabbitMQ__Connections__Default__Password: changeme_rabbit
+      Redis__Configuration: sfms-redis:6379,password=changeme_redis
+    ports:
+      - "5006:8080"
+    depends_on:
+      - postgres
+      - rabbitmq
+      - redis
+    networks:
+      - sfms-network
+
+  # PaymentService - Payment Processing
+  payment-service:
+    build:
+      context: ./services/PaymentService
+      dockerfile: Dockerfile
+    image: sfms/payment-service:dev
+    container_name: sfms-payment-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=sfms_payment;User ID=sfms;Password=changeme_postgres;
+      RabbitMQ__Connections__Default__HostName: sfms-rabbitmq
+      RabbitMQ__Connections__Default__Port: "5672"
+      RabbitMQ__Connections__Default__UserName: sfms
+      RabbitMQ__Connections__Default__Password: changeme_rabbit
+      Redis__Configuration: sfms-redis:6379,password=changeme_redis
+    ports:
+      - "5007:8080"
+    depends_on:
+      - postgres
+      - rabbitmq
+      - redis
+    networks:
+      - sfms-network
+
+  # NotificationService - Multi-Channel Notifications
+  notification-service:
+    build:
+      context: ./services/NotificationService
+      dockerfile: Dockerfile
+    image: sfms/notification-service:dev
+    container_name: sfms-notification-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=sfms_notification;User ID=sfms;Password=changeme_postgres;
+      RabbitMQ__Connections__Default__HostName: sfms-rabbitmq
+      RabbitMQ__Connections__Default__Port: "5672"
+      RabbitMQ__Connections__Default__UserName: sfms
+      RabbitMQ__Connections__Default__Password: changeme_rabbit
+      Redis__Configuration: sfms-redis:6379,password=changeme_redis
+    ports:
+      - "5008:8080"
+    depends_on:
+      - postgres
+      - rabbitmq
+      - redis
+    networks:
+      - sfms-network
+
+  # TradingService - OMS-lite
+  trading-service:
+    build:
+      context: ./services/TradingService
+      dockerfile: Dockerfile
+    image: sfms/trading-service:dev
+    container_name: sfms-trading-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=sfms_trading;User ID=sfms;Password=changeme_postgres;
+      RabbitMQ__Connections__Default__HostName: sfms-rabbitmq
+      RabbitMQ__Connections__Default__Port: "5672"
+      RabbitMQ__Connections__Default__UserName: sfms
+      RabbitMQ__Connections__Default__Password: changeme_rabbit
+      Redis__Configuration: sfms-redis:6379,password=changeme_redis
+    ports:
+      - "5010:8080"
+    depends_on:
+      - postgres
+      - rabbitmq
+      - redis
+    networks:
+      - sfms-network
+
+  # MarketDataService - Real-time Quotes
+  market-data-service:
+    build:
+      context: ./services/MarketDataService
+      dockerfile: Dockerfile
+    image: sfms/market-data-service:dev
+    container_name: sfms-market-data-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=sfms_market_data;User ID=sfms;Password=changeme_postgres;
+      RabbitMQ__Connections__Default__HostName: sfms-rabbitmq
+      RabbitMQ__Connections__Default__Port: "5672"
+      RabbitMQ__Connections__Default__UserName: sfms
+      RabbitMQ__Connections__Default__Password: changeme_rabbit
+      Redis__ConnectionString: sfms-redis:6379,password=changeme_redis
+    ports:
+      - "5009:8080"
+    depends_on:
+      - postgres
+      - rabbitmq
+      - redis
+    networks:
+      - sfms-network
+
+  # ApiGateway - YARP Gateway
+  api-gateway:
+    build:
+      context: ./gateway/ApiGateway
+      dockerfile: Dockerfile
+    image: sfms/api-gateway:dev
+    container_name: sfms-api-gateway
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ReverseProxy__Clusters__identity-cluster__Destinations__primary__Address: http://sfms-identity-service:8080
+      ReverseProxy__Clusters__investor-profile-cluster__Destinations__primary__Address: http://sfms-investor-profile-service:8080
+      ReverseProxy__Clusters__ekyc-cluster__Destinations__primary__Address: http://sfms-ekyc-service:8080
+      ReverseProxy__Clusters__compliance-cluster__Destinations__primary__Address: http://sfms-compliance-service:8080
+      ReverseProxy__Clusters__audit-cluster__Destinations__primary__Address: http://sfms-audit-service:8080
+      ReverseProxy__Clusters__fund-balance-cluster__Destinations__primary__Address: http://sfms-fund-balance-service:8080
+      ReverseProxy__Clusters__payment-cluster__Destinations__primary__Address: http://sfms-payment-service:8080
+      ReverseProxy__Clusters__notification-cluster__Destinations__primary__Address: http://sfms-notification-service:8080
+      ReverseProxy__Clusters__trading-cluster__Destinations__primary__Address: http://sfms-trading-service:8080
+      ReverseProxy__Clusters__market-data-cluster__Destinations__primary__Address: http://sfms-market-data-service:8080
+      Authentication__JwtBearer__Authority: http://sfms-api-gateway:8080
+      Authentication__JwtBearer__RequireHttpsMetadata: "false"
+      ASPNETCORE_URLS: http://+:8080
+    ports:
+      - "5000:8080"
+    depends_on:
+      - identity-service
+      - investor-profile-service
+      - ekyc-service
+      - compliance-service
+      - audit-service
+      - fund-balance-service
+      - payment-service
+      - notification-service
+      - trading-service
+      - market-data-service
     networks:
       - sfms-network
 

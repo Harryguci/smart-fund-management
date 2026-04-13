@@ -16,6 +16,9 @@ public class IdentityServicePermissionDefinitionProvider : PermissionDefinitionP
         investors.AddChild(IdentityServicePermissions.Investors.Ekyc, L("Permission:Investors.Ekyc"));
         investors.AddChild(IdentityServicePermissions.Investors.Accounts, L("Permission:Investors.Accounts"));
 
+        var staffing = smartFundGroup.AddPermission(IdentityServicePermissions.Staffing.Default, L("Permission:Staffing"));
+        staffing.AddChild(IdentityServicePermissions.Staffing.ApproveSpecialistRegistration, L("Permission:Staffing.ApproveSpecialistRegistration"));
+
         var portfolio = smartFundGroup.AddPermission(IdentityServicePermissions.Portfolio.Default, L("Permission:Portfolio"));
         portfolio.AddChild(IdentityServicePermissions.Portfolio.Funds, L("Permission:Portfolio.Funds"));
         var orders = portfolio.AddChild(IdentityServicePermissions.Portfolio.Orders, L("Permission:Portfolio.Orders"));
@@ -32,7 +35,8 @@ public class IdentityServicePermissionDefinitionProvider : PermissionDefinitionP
 
         var positions = portfolio.AddChild(IdentityServicePermissions.Portfolio.Positions, L("Permission:Portfolio.Positions"));
         positions.AddChild(IdentityServicePermissions.Portfolio.PositionsView, L("Permission:Portfolio.Positions.View"));
-        portfolio.AddChild(IdentityServicePermissions.Portfolio.Market, L("Permission:Portfolio.Market"));
+        var market = portfolio.AddChild(IdentityServicePermissions.Portfolio.Market, L("Permission:Portfolio.Market"));
+        market.AddChild(IdentityServicePermissions.Portfolio.MarketPriceOverride, L("Permission:Portfolio.Market.PriceOverride"));
 
         var accounting = smartFundGroup.AddPermission(IdentityServicePermissions.Accounting.Default, L("Permission:Accounting"));
         accounting.AddChild(IdentityServicePermissions.Accounting.Nav, L("Permission:Accounting.Nav"));
@@ -47,6 +51,10 @@ public class IdentityServicePermissionDefinitionProvider : PermissionDefinitionP
         compliance.AddChild(IdentityServicePermissions.Compliance.Risk, L("Permission:Compliance.Risk"));
         compliance.AddChild(IdentityServicePermissions.Compliance.Audit, L("Permission:Compliance.Audit"));
         compliance.AddChild(IdentityServicePermissions.Compliance.Alerts, L("Permission:Compliance.Alerts"));
+
+        var notifications = smartFundGroup.AddPermission(IdentityServicePermissions.Notifications.Default, L("Permission:Notifications"));
+        notifications.AddChild(IdentityServicePermissions.Notifications.View, L("Permission:Notifications.View"));
+        notifications.AddChild(IdentityServicePermissions.Notifications.Admin, L("Permission:Notifications.Admin"));
     }
 
     private static LocalizableString L(string name)

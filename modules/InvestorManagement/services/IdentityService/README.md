@@ -77,6 +77,17 @@ dotnet run
 
 ---
 
+## Public registration (split flows)
+
+Anonymous registration is exposed through the API gateway under `/api/public/registration/*` (rate-limited).
+
+- **Investors** — `POST /api/public/registration/investor` (multipart): form field `metadata` (JSON matching `RegisterInvestorPublicDto`) and required file field `document`. Creates the user with the **Investor** role, calls InvestorProfileService internal APIs to create the profile and store the identity document, and rolls back the user if downstream steps fail. Requires matching `Registration:InternalApiKey` and `RemoteServices:InvestorProfile:BaseUrl` on IdentityService, and the same key on InvestorProfileService.
+- **Specialists** — `POST /api/public/registration/specialist` (JSON body `RegisterSpecialistPublicDto`). Creates an **inactive** user and a pending `SpecialistRegistrationRequest`; the **FinanceSpecialist** role is assigned only after an admin approves via `POST /api/identity/admin/specialist-registrations/{id}/approve` (permission `SmartFund.Staffing.ApproveSpecialistRegistration`).
+
+Legacy `POST /api/account/register` may remain for backward compatibility; the investor portal UI uses the new flows.
+
+---
+
 ## Technology Stack
 
 | Component | Technology | Version |

@@ -11,6 +11,23 @@ export type MarketQuote = {
   providerTsUtc?: string | null;
   provider: string;
   sequence?: number | null;
+  previousLastPrice?: number | null;
+  change?: number | null;
+  changePercent?: number | null;
+  isPriceOverridden?: boolean;
+};
+
+export type BenchmarkConfig = {
+  key: string;
+  symbol: string;
+  displayName: string;
+};
+
+export type MarketSymbolConfig = {
+  symbol: string;
+  isActive: boolean;
+  pollingTier: string;
+  createdAt: string;
 };
 
 export type QuoteHistoryPoint = {
@@ -60,6 +77,14 @@ export async function getQuoteHistory(
   return apiRequest<QuoteHistoryResponse>(path, { accessToken });
 }
 
+export async function getBenchmarkConfig(accessToken: string): Promise<BenchmarkConfig[]> {
+  return apiRequest<BenchmarkConfig[]>("/api/market-data/v1/benchmarks", { accessToken });
+}
+
+export async function listMarketSymbols(accessToken: string): Promise<MarketSymbolConfig[]> {
+  return apiRequest<MarketSymbolConfig[]>("/api/market-data/v1/symbols", { accessToken });
+}
+
 export type UpsertMarketSymbolRequest = {
   symbol: string;
   isActive?: boolean;
@@ -82,3 +107,30 @@ export async function upsertMarketSymbol(
   });
 }
 
+export type UpsertPriceOverrideRequest = {
+  symbol: string;
+  overridePrice: number;
+  reason?: string;
+};
+
+export async function upsertPriceOverride(
+  request: UpsertPriceOverrideRequest,
+  accessToken: string,
+): Promise<{ symbol: string; overridePrice: number; reason?: string | null; updatedAtUtc: string }> {
+  return apiRequest(`/api/market-data/v1/overrides`, {
+    accessToken,
+    method: "POST",
+    body: JSON.stringify({
+      symbol: request.symbol,
+      overridePrice: request.overridePrice,
+      reason: request.reason ?? null,
+    }),
+  });
+}
+
+export async function deletePriceOverride(symbol: string, accessToken: string): Promise<void> {
+  await apiRequest<void>(`/api/market-data/v1/overrides/${encodeURIComponent(symbol)}`, {
+    accessToken,
+    method: "DELETE",
+  });
+}
