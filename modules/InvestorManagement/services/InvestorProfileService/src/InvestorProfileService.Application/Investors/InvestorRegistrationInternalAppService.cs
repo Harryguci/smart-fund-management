@@ -10,6 +10,7 @@ using Volo.Abp.Data;
 using Volo.Abp.DependencyInjection;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
+using Volo.Abp.EventBus.Distributed;
 using Volo.Abp.Uow;
 using Volo.Abp.Validation;
 
@@ -25,19 +26,22 @@ public class InvestorRegistrationInternalAppService : InvestorProfileServiceAppS
     private readonly IBlobContainer<InvestorIdentityDocumentContainer> _documentBlobContainer;
     private readonly IDataFilter _dataFilter;
     private readonly InvestorRegistrationStorageOptions _storageOptions;
+    private readonly IDistributedEventBus _distributedEventBus;
 
     public InvestorRegistrationInternalAppService(
         IInvestorRepository investorRepository,
         IRepository<InvestorIdentityDocument, Guid> documentRepository,
         IBlobContainer<InvestorIdentityDocumentContainer> documentBlobContainer,
         IDataFilter dataFilter,
-        IOptions<InvestorRegistrationStorageOptions> storageOptions)
+        IOptions<InvestorRegistrationStorageOptions> storageOptions,
+        IDistributedEventBus distributedEventBus)
     {
         _investorRepository = investorRepository;
         _documentRepository = documentRepository;
         _documentBlobContainer = documentBlobContainer;
         _dataFilter = dataFilter;
         _storageOptions = storageOptions.Value;
+        _distributedEventBus = distributedEventBus;
     }
 
     public virtual async Task<InvestorDto> CreateProfileForRegistrationAsync(CreateInvestorDto input)
@@ -103,6 +107,18 @@ public class InvestorRegistrationInternalAppService : InvestorProfileServiceAppS
                 throw mapped;
             }
         }
+
+        await _distributedEventBus.PublishAsync(new InvestorRegisteredIntegrationEvent
+        {
+            InvestorId = investor.Id,
+            UserId = investor.UserId,
+            FullName = investor.FullName,
+            Email = investor.Email,
+            PhoneNumber = investor.Phone,
+            OccurredAtUtc = DateTime.UtcNow,
+            CorrelationId = investor.Id.ToString("N"),
+            ActionContext = "pending_review"
+        });
 
         return ObjectMapper.Map<Investor, InvestorDto>(investor);
     }

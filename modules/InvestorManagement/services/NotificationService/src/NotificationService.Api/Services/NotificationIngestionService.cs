@@ -4,6 +4,7 @@ namespace NotificationService.Api.Services;
 
 public interface INotificationIngestionService
 {
+    Task StoreAsync(NotificationCreateModel model, CancellationToken ct);
     Task StoreForUserAsync(Guid userId, string title, string body, string category, string severity, string sourceEvent, string sourceCorrelationId, DateTimeOffset createdAt, CancellationToken ct);
     Task StoreForRolesAsync(IEnumerable<string> roles, string title, string body, string category, string severity, string sourceEvent, string sourceCorrelationId, DateTimeOffset createdAt, CancellationToken ct);
 }
@@ -28,10 +29,11 @@ public sealed class NotificationIngestionService : INotificationIngestionService
         DateTimeOffset createdAt,
         CancellationToken ct)
     {
-        return _repository.UpsertAsync(new NotificationCreateModel
+        return StoreAsync(new NotificationCreateModel
         {
             RecipientType = NotificationRecipientType.User,
             RecipientKey = userId.ToString(),
+            Channel = NotificationChannel.InApp,
             Title = title,
             Body = body,
             Category = category,
@@ -58,10 +60,11 @@ public sealed class NotificationIngestionService : INotificationIngestionService
                      .Select(r => r.Trim().ToLowerInvariant())
                      .Distinct())
         {
-            await _repository.UpsertAsync(new NotificationCreateModel
+            await StoreAsync(new NotificationCreateModel
             {
                 RecipientType = NotificationRecipientType.Role,
                 RecipientKey = role,
+                Channel = NotificationChannel.InApp,
                 Title = title,
                 Body = body,
                 Category = category,
@@ -72,4 +75,7 @@ public sealed class NotificationIngestionService : INotificationIngestionService
             }, ct);
         }
     }
+
+    public Task StoreAsync(NotificationCreateModel model, CancellationToken ct) =>
+        _repository.UpsertAsync(model, ct);
 }

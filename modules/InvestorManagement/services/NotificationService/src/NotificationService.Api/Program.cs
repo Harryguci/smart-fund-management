@@ -38,7 +38,16 @@ builder.Services.AddSingleton<Func<NpgsqlConnection>>(_ =>
     () => new NpgsqlConnection(connectionString));
 builder.Services.AddScoped<INotificationRepository, DapperNotificationRepository>();
 builder.Services.AddScoped<INotificationIngestionService, NotificationIngestionService>();
+builder.Services.AddScoped<INotificationOrchestrator, NotificationOrchestrator>();
+builder.Services.AddSingleton<ITemplateRenderService, TemplateRenderService>();
+builder.Services.AddSingleton<INotificationPreferenceService, NotificationPreferenceService>();
+builder.Services.AddSingleton<INotificationRateLimitService, NotificationRateLimitService>();
+builder.Services.AddSingleton<IChannelSender, MockEmailSender>();
+builder.Services.AddSingleton<IChannelSender, MockSmsSender>();
+builder.Services.AddSingleton<IChannelSender, MockPushSender>();
+builder.Services.AddHostedService<NotificationDeliveryWorker>();
 builder.Services.Configure<BroadcastOptions>(configuration.GetSection(BroadcastOptions.SectionName));
+builder.Services.Configure<NotificationTargetOptions>(configuration.GetSection(NotificationTargetOptions.SectionName));
 builder.Services.AddScoped<INotificationBroadcastService, NotificationBroadcastService>();
 
 // MassTransit + RabbitMQ consumer for market alerts (SFMS.MarketData)
@@ -53,6 +62,7 @@ builder.Services.AddMassTransit(x =>
     x.AddConsumer<SentimentShiftDetectedConsumer>();
     x.AddConsumer<PaymentDepositConfirmedConsumer>();
     x.AddConsumer<CertificateRequestStatusChangedConsumer>();
+    x.AddConsumer<InvestorRegisteredConsumer>();
 
     x.UsingRabbitMq((context, cfg) =>
     {
@@ -133,6 +143,24 @@ builder.Services.AddMassTransit(x =>
 
             e.ConfigureConsumer<CertificateRequestStatusChangedConsumer>(context);
         });
+
+        cfg.ReceiveEndpoint("notification-investor-registered", e =>
+        {
+            e.ConfigureConsumeTopology = false;
+            e.DefaultContentType = new System.Net.Mime.ContentType("application/json");
+            e.UseRawJsonDeserializer();
+
+            if (e is IRabbitMqReceiveEndpointConfigurator rabbit)
+            {
+                rabbit.Bind("SFMS.InvestorManagement", x =>
+                {
+                    x.RoutingKey = "investor.registered";
+                    x.ExchangeType = "direct";
+                });
+            }
+
+            e.ConfigureConsumer<InvestorRegisteredConsumer>(context);
+        });
     });
 });
 
@@ -146,25 +174,80 @@ if (!string.IsNullOrWhiteSpace(connectionString))
     await conn.OpenAsync();
     await using var command = conn.CreateCommand();
     command.CommandText = """
+        create extension if not exists pgcrypto;
+
         create table if not exists notifications (
             id uuid primary key,
             recipient_type varchar(16) not null,
             recipient_key varchar(128) not null,
+            channel varchar(16) not null default 'inapp',
             title varchar(200) not null,
             body text not null,
             category varchar(64) not null,
             severity varchar(32) not null,
             source_event varchar(128) not null,
             source_correlation_id varchar(256) not null,
+            template_key varchar(128) null,
+            variables_json jsonb null,
             created_at timestamptz not null,
             read_at timestamptz null
         );
 
         create unique index if not exists ux_notifications_dedupe
-            on notifications (source_event, source_correlation_id, recipient_type, recipient_key);
+            on notifications (source_event, source_correlation_id, recipient_type, recipient_key, channel);
 
         create index if not exists ix_notifications_recipient_created
-            on notifications (recipient_type, recipient_key, created_at desc);
+            on notifications (recipient_type, recipient_key, channel, created_at desc);
+
+        create table if not exists notification_deliveries (
+            id uuid primary key,
+            notification_id uuid not null references notifications(id) on delete cascade,
+            channel varchar(16) not null,
+            status varchar(32) not null,
+            attempt_count int not null default 0,
+            next_attempt_at timestamptz not null,
+            provider_message_id varchar(256) null,
+            last_error text null,
+            updated_at timestamptz not null
+        );
+
+        create index if not exists ix_notification_deliveries_pending
+            on notification_deliveries (status, next_attempt_at asc);
+
+        create table if not exists notification_delivery_logs (
+            id uuid primary key,
+            delivery_id uuid not null references notification_deliveries(id) on delete cascade,
+            event_name varchar(32) not null,
+            metadata_json jsonb null,
+            created_at timestamptz not null
+        );
+
+        create table if not exists notification_templates (
+            id uuid primary key,
+            template_key varchar(128) not null,
+            channel varchar(16) not null,
+            title_template varchar(200) not null,
+            body_template text not null,
+            is_active bool not null default true,
+            version int not null default 1,
+            created_at timestamptz not null
+        );
+
+        create unique index if not exists ux_notification_templates_key_ver
+            on notification_templates (template_key, channel, version);
+
+        create table if not exists notification_preferences (
+            id uuid primary key,
+            recipient_type varchar(16) not null,
+            recipient_key varchar(128) not null,
+            channel varchar(16) not null,
+            category varchar(64) not null,
+            is_enabled bool not null default true,
+            updated_at timestamptz not null
+        );
+
+        create unique index if not exists ux_notification_preferences_target
+            on notification_preferences (recipient_type, recipient_key, channel, category);
         """;
     await command.ExecuteNonQueryAsync();
 }
@@ -178,6 +261,12 @@ app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "Healthy" }));
 app.MapGet("/health-status", () => Results.Ok(new { status = "Healthy" }));
+app.MapGet("/metrics/notifications", () => Results.Ok(new
+{
+    service = "NotificationService",
+    pipeline = "worker",
+    channels = new[] { "inapp", "email", "sms", "push" }
+}));
 
 app.MapGet("/", () => Results.Ok(new
 {
@@ -288,6 +377,38 @@ notifications.MapPost("/admin/broadcast", async (
     }
 });
 
+var internalNotifications = app.MapGroup("/api/internal/notifications")
+    .WithTags("InternalNotifications")
+    .RequireAuthorization();
+
+internalNotifications.MapPost("/send", async (
+    HttpContext httpContext,
+    SendNotificationCommand command,
+    INotificationOrchestrator orchestrator,
+    CancellationToken ct) =>
+{
+    if (!IsInternalServiceRequest(httpContext.User))
+    {
+        return Results.Forbid();
+    }
+    var result = await orchestrator.EnqueueAsync(command, ct);
+    return Results.Ok(result);
+});
+
+internalNotifications.MapPost("/send-otp", async (
+    HttpContext httpContext,
+    SendOtpDeliveryCommand command,
+    INotificationOrchestrator orchestrator,
+    CancellationToken ct) =>
+{
+    if (!IsInternalServiceRequest(httpContext.User))
+    {
+        return Results.Forbid();
+    }
+    var result = await orchestrator.EnqueueOtpDeliveryAsync(command, ct);
+    return Results.Ok(result);
+});
+
 app.Run();
 
 static Guid? ResolveUserId(ClaimsPrincipal user)
@@ -298,3 +419,14 @@ static Guid? ResolveUserId(ClaimsPrincipal user)
 
 static IReadOnlyCollection<string> ResolveRoles(ClaimsPrincipal user) =>
     JwtRoleClaims.GetNormalizedRoleKeys(user);
+
+static bool IsInternalServiceRequest(ClaimsPrincipal user)
+{
+    if (user.Identity?.IsAuthenticated != true)
+    {
+        return false;
+    }
+
+    var hasClientId = user.Claims.Any(c => c.Type.Equals("client_id", StringComparison.OrdinalIgnoreCase));
+    return hasClientId || PermissionClaims.HasFinanceStaffRole(user);
+}

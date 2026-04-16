@@ -6,3 +6,321 @@
     --lpx-logo: url('/images/logo/leptonxlite/logo-dark-thumbnail.png');
     background-position: left;
 }
+
+/* SmartFund login page */
+:root {
+    --sf-bg: #0b1220;
+    --sf-surface: rgba(255, 255, 255, 0.06);
+    --sf-surface-2: rgba(255, 255, 255, 0.10);
+    --sf-border: rgba(255, 255, 255, 0.14);
+    --sf-text: rgba(255, 255, 255, 0.92);
+    --sf-muted: rgba(255, 255, 255, 0.68);
+    --sf-primary: #3b82f6;
+    --sf-primary-2: #60a5fa;
+    --sf-danger: #ef4444;
+    --sf-radius: 16px;
+    --sf-shadow: 0 18px 70px rgba(0, 0, 0, 0.42);
+}
+
+.sf-login-page {
+    min-height: 100vh;
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    padding: 28px 16px;
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+    margin-right: calc(50% - 50vw);
+    background:
+        radial-gradient(1200px 600px at 15% 10%, rgba(59, 130, 246, 0.35), transparent 60%),
+        radial-gradient(900px 550px at 80% 25%, rgba(96, 165, 250, 0.18), transparent 55%),
+        radial-gradient(800px 600px at 50% 95%, rgba(16, 185, 129, 0.10), transparent 55%),
+        var(--sf-bg);
+    color: var(--sf-text);
+}
+
+/* Ensure no dark side gutters from parent layout wrappers. */
+html,
+body {
+    background-color: var(--sf-bg);
+}
+
+.sf-login-shell {
+    width: min(1080px, 100%);
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 18px;
+    align-items: stretch;
+}
+
+.sf-login-card {
+    border-radius: var(--sf-radius);
+    border: 1px solid var(--sf-border);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.04));
+    box-shadow: var(--sf-shadow);
+    overflow: hidden;
+}
+
+.sf-login-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 18px 10px 18px;
+}
+
+.sf-login-logo {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+}
+
+.sf-login-title .sf-login-app {
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    line-height: 1.15;
+}
+
+.sf-login-title .sf-login-subtitle {
+    color: var(--sf-muted);
+    font-size: 12px;
+    line-height: 1.2;
+    margin-top: 2px;
+}
+
+.sf-login-body {
+    padding: 8px 18px 18px 18px;
+}
+
+.sf-login-heading {
+    font-size: 22px;
+    margin: 4px 0 6px 0;
+}
+
+.sf-login-links {
+    margin-bottom: 10px;
+}
+
+.sf-login-link {
+    color: var(--sf-primary-2);
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 13px;
+}
+.sf-login-link:hover {
+    text-decoration: underline;
+}
+
+.sf-login-alert {
+    margin: 8px 0 10px 0;
+}
+
+.sf-login-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.sf-form-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+}
+
+.sf-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.sf-label {
+    color: var(--sf-muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.sf-input {
+    width: 100%;
+    border-radius: 12px;
+    border: 1px solid var(--sf-border);
+    background: rgba(0, 0, 0, 0.22);
+    color: var(--sf-text);
+    padding: 11px 12px;
+    outline: none;
+}
+.sf-input:focus {
+    border-color: rgba(96, 165, 250, 0.55);
+    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.18);
+}
+
+.sf-validation {
+    color: rgba(239, 68, 68, 0.9);
+    font-size: 12px;
+}
+
+.sf-password {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+.sf-password .sf-input {
+    padding-right: 68px;
+}
+.sf-password-toggle {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: 1px solid var(--sf-border);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--sf-text);
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-weight: 700;
+    font-size: 12px;
+}
+.sf-password-toggle:hover {
+    background: rgba(255, 255, 255, 0.10);
+}
+
+.sf-login-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.sf-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--sf-muted);
+    font-size: 13px;
+    user-select: none;
+}
+.sf-checkbox input {
+    accent-color: var(--sf-primary);
+}
+
+.sf-login-submit {
+    width: 100%;
+    border: none;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-weight: 800;
+    color: white;
+    background: linear-gradient(135deg, var(--sf-primary), #2563eb);
+    box-shadow: 0 10px 30px rgba(37, 99, 235, 0.35);
+}
+.sf-login-submit:hover {
+    filter: brightness(1.03);
+}
+
+.sf-tenant-advanced {
+    margin-top: 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 10px;
+}
+.sf-tenant-toggle {
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: transparent;
+    color: var(--sf-muted);
+    border-radius: 12px;
+    padding: 8px 10px;
+    font-weight: 700;
+    font-size: 12px;
+}
+.sf-tenant-toggle:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--sf-text);
+}
+.sf-tenant-slot {
+    display: none;
+    margin-top: 10px;
+}
+.sf-tenant-slot.is-open {
+    display: block;
+}
+
+.sf-login-aside {
+    display: none;
+    border-radius: var(--sf-radius);
+    border: 1px solid var(--sf-border);
+    background: rgba(255, 255, 255, 0.05);
+    box-shadow: var(--sf-shadow);
+    overflow: hidden;
+}
+.sf-aside-inner {
+    padding: 22px;
+}
+.sf-aside-kicker {
+    color: var(--sf-primary-2);
+    font-weight: 800;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+}
+.sf-aside-headline {
+    margin-top: 8px;
+    font-size: 22px;
+    font-weight: 900;
+    line-height: 1.25;
+}
+.sf-aside-copy {
+    margin-top: 10px;
+    color: var(--sf-muted);
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+@media (min-width: 992px) {
+    .sf-login-shell {
+        grid-template-columns: 420px 1fr;
+        gap: 22px;
+    }
+    .sf-login-aside {
+        display: block;
+    }
+    .sf-login-card {
+        align-self: center;
+    }
+}
+
+/* De-emphasize default ABP tenant switch on SmartFund login. */
+.sf-login-page .tenant-switch,
+.sf-login-page .abp-tenant-switch,
+.sf-login-page [data-tenant-switch],
+.sf-login-page #TenantSwitch,
+.sf-login-page .lpx-tenant-switch,
+.sf-login-page .abp-account-layout .lpx-tenant-switch {
+    display: none !important;
+}
+
+/* Keep ABP top alerts from shifting login layout on failed signin. */
+.sf-login-route .alert {
+    position: fixed;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(980px, calc(100vw - 32px));
+    z-index: 1200;
+    margin: 0;
+}
+
+.sf-login-route .alert.alert-danger {
+    color: #fff6f8;
+    background: rgba(127, 29, 29, 0.94);
+    border: 1px solid rgba(254, 202, 202, 0.35);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+
+.sf-login-route .alert.alert-danger .alert-heading,
+.sf-login-route .alert.alert-danger p,
+.sf-login-route .alert.alert-danger span {
+    color: inherit;
+}
+
+.sf-login-route .alert.alert-danger .btn-close,
+.sf-login-route .alert.alert-danger .close {
+    filter: invert(1) contrast(1.3);
+    opacity: 0.9;
+}

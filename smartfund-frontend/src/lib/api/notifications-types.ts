@@ -5,6 +5,10 @@ export type NotificationItem = {
   category: string;
   severity: string;
   sourceEvent: string;
+  targetType?: "investor";
+  targetId?: string;
+  actionContext?: string;
+  deepLink?: string;
   createdAt: string;
   readAt?: string | null;
 };

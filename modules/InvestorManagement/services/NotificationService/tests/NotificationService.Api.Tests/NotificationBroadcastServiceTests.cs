@@ -126,6 +126,9 @@ public sealed class NotificationBroadcastServiceTests
         public string? LastSourceEvent { get; private set; }
         public Guid? UserId { get; private set; }
 
+        public Task StoreAsync(NotificationService.Api.Infrastructure.NotificationCreateModel model, CancellationToken ct)
+            => Task.CompletedTask;
+
         public Task StoreForUserAsync(
             Guid userId,
             string title,

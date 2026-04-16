@@ -1,6 +1,7 @@
 using MassTransit;
 using Microsoft.Extensions.Logging;
 using NotificationService.Api.Contracts;
+using NotificationService.Api.Infrastructure;
 using NotificationService.Api.Services;
 
 namespace NotificationService.Api.Consumers;
@@ -12,15 +13,15 @@ namespace NotificationService.Api.Consumers;
 public sealed class SentimentShiftDetectedConsumer : IConsumer<SentimentShiftDetectedEvent>
 {
     private readonly ILogger<SentimentShiftDetectedConsumer> _logger;
-    private readonly INotificationIngestionService _ingestion;
+    private readonly INotificationOrchestrator _orchestrator;
     private static readonly string[] FinanceRoles = ["FinanceSpecialist", "Backoffice", "Admin"];
 
     public SentimentShiftDetectedConsumer(
         ILogger<SentimentShiftDetectedConsumer> logger,
-        INotificationIngestionService ingestion)
+        INotificationOrchestrator orchestrator)
     {
         _logger = logger;
-        _ingestion = ingestion;
+        _orchestrator = orchestrator;
     }
 
     public async Task Consume(ConsumeContext<SentimentShiftDetectedEvent> context)
@@ -51,16 +52,21 @@ public sealed class SentimentShiftDetectedConsumer : IConsumer<SentimentShiftDet
         var detectedAt = ParseDetectedAt(msg.DetectedAt);
         var correlationId = $"{ticker}:{detectedAt:O}:{msg.ShiftType}";
 
-        await _ingestion.StoreForRolesAsync(
-            FinanceRoles,
-            title: subject,
-            body: body,
-            category: "Sentiment",
-            severity: severity,
-            sourceEvent: msg.EventType ?? "sentiment.shift_detected",
-            sourceCorrelationId: correlationId,
-            createdAt: detectedAt,
-            context.CancellationToken);
+        foreach (var role in FinanceRoles)
+        {
+            await _orchestrator.EnqueueAsync(new SendNotificationCommand
+            {
+                RecipientType = NotificationRecipientType.Role,
+                RecipientKey = role,
+                Channels = [NotificationChannel.InApp, NotificationChannel.Email],
+                Title = subject,
+                Body = body,
+                Category = "Sentiment",
+                Severity = severity,
+                SourceEvent = msg.EventType ?? "sentiment.shift_detected",
+                SourceCorrelationId = correlationId
+            }, context.CancellationToken);
+        }
     }
 
     private static string BuildAlertBody(SentimentShiftDetectedEvent msg)

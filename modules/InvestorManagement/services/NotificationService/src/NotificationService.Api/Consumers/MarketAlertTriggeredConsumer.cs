@@ -1,5 +1,6 @@
 using MassTransit;
 using NotificationService.Api.Contracts;
+using NotificationService.Api.Infrastructure;
 using NotificationService.Api.Services;
 
 namespace NotificationService.Api.Consumers;
@@ -7,15 +8,15 @@ namespace NotificationService.Api.Consumers;
 public sealed class MarketAlertTriggeredConsumer : IConsumer<MarketAlertTriggeredEvent>
 {
     private readonly ILogger<MarketAlertTriggeredConsumer> _logger;
-    private readonly INotificationIngestionService _ingestion;
+    private readonly INotificationOrchestrator _orchestrator;
     private static readonly string[] FinanceRoles = ["FinanceSpecialist", "Backoffice", "Admin"];
 
     public MarketAlertTriggeredConsumer(
         ILogger<MarketAlertTriggeredConsumer> logger,
-        INotificationIngestionService ingestion)
+        INotificationOrchestrator orchestrator)
     {
         _logger = logger;
-        _ingestion = ingestion;
+        _orchestrator = orchestrator;
     }
 
     public async Task Consume(ConsumeContext<MarketAlertTriggeredEvent> context)
@@ -34,16 +35,21 @@ public sealed class MarketAlertTriggeredConsumer : IConsumer<MarketAlertTriggere
         var body = $"{msg.Symbol} met condition '{msg.Condition}' at {msg.TriggerPrice}. Severity: {msg.Severity}.";
         var correlationId = $"{msg.RuleId}:{msg.TriggeredAt:O}";
 
-        await _ingestion.StoreForRolesAsync(
-            FinanceRoles,
-            title,
-            body,
-            category: "MarketAlert",
-            severity: msg.Severity,
-            sourceEvent: msg.EventType,
-            sourceCorrelationId: correlationId,
-            createdAt: msg.TriggeredAt,
-            context.CancellationToken);
+        foreach (var role in FinanceRoles)
+        {
+            await _orchestrator.EnqueueAsync(new SendNotificationCommand
+            {
+                RecipientType = NotificationRecipientType.Role,
+                RecipientKey = role,
+                Channels = [NotificationChannel.InApp, NotificationChannel.Email],
+                Title = title,
+                Body = body,
+                Category = "MarketAlert",
+                Severity = msg.Severity,
+                SourceEvent = msg.EventType,
+                SourceCorrelationId = correlationId
+            }, context.CancellationToken);
+        }
     }
 }
 

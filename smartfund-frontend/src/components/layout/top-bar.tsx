@@ -4,7 +4,9 @@ import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { Bell, CircleHelp, Menu, Moon, Plus, Search, Sun } from "lucide-react";
-import { useMarkAllNotificationsRead, useMyUnreadNotificationCount } from "@/features/investor/queries/use-notifications";
+import { Popover } from "antd";
+import { useMarkAllNotificationsRead, useMarkNotificationRead, useMyNotifications, useMyUnreadNotificationCount } from "@/features/investor/queries/use-notifications";
+import { NotificationPopoverContent } from "@/components/layout/notification-popover-content";
 
 type TopBarProps = {
   pageTitle?: string;
@@ -52,7 +54,10 @@ export function TopBar({ pageTitle, userRole, onMenuClick }: TopBarProps) {
   const title = pageTitle ?? deriveTitle(pathname);
   const { data: session } = useSession();
   const unread = useMyUnreadNotificationCount();
+  const notifications = useMyNotifications({ unreadOnly: false, limit: 8, offset: 0 });
   const markAllRead = useMarkAllNotificationsRead();
+  const markRead = useMarkNotificationRead();
+  const [notificationOpen, setNotificationOpen] = useState(false);
   const [themeMode, setThemeMode] = useState<"light" | "dark">(() => {
     if (typeof document === "undefined") return "dark";
     return document.documentElement.dataset.theme === "light" ? "light" : "dark";
@@ -75,6 +80,21 @@ export function TopBar({ pageTitle, userRole, onMenuClick }: TopBarProps) {
 
   const unreadCount = unread.data?.unreadCount ?? 0;
   const notificationsHref = pathname.startsWith("/admin") ? "/admin/notifications" : "/notifications";
+  const notificationItems = notifications.data?.items ?? [];
+
+  const handleNotificationItemClick = async (id: string, isUnread: boolean, to: string | null) => {
+    if (isUnread) {
+      try {
+        await markRead.mutateAsync(id);
+      } catch {
+        // best effort
+      }
+    }
+    setNotificationOpen(false);
+    if (to) {
+      router.push(to as never);
+    }
+  };
 
   return (
     <header className="mg-topbar">
@@ -120,14 +140,10 @@ export function TopBar({ pageTitle, userRole, onMenuClick }: TopBarProps) {
 
         <button
           type="button"
-          className="hidden md:inline-flex relative p-2 rounded-lg text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)] hover:bg-[var(--mg-border-ghost)] transition-colors"
+          className="md:hidden inline-flex relative p-2 rounded-lg text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)] hover:bg-[var(--mg-border-ghost)] transition-colors cursor-pointer"
           aria-label="Notifications"
           onClick={() => router.push(notificationsHref as never)}
           title={unreadCount > 0 ? `${unreadCount} unread notifications` : "Notifications"}
-          onContextMenu={(event) => {
-            event.preventDefault();
-            markAllRead.mutate();
-          }}
         >
           <Bell size={16} />
           {unreadCount > 0 && (
@@ -136,6 +152,40 @@ export function TopBar({ pageTitle, userRole, onMenuClick }: TopBarProps) {
             </span>
           )}
         </button>
+
+        <Popover
+          trigger="click"
+          placement="bottomRight"
+          content={
+            <NotificationPopoverContent
+              items={notificationItems}
+              unreadCount={unreadCount}
+              isMarkingAll={markAllRead.isPending}
+              onMarkAllRead={() => markAllRead.mutate()}
+              onItemClick={handleNotificationItemClick}
+              onViewAll={() => {
+                setNotificationOpen(false);
+                router.push(notificationsHref as never);
+              }}
+            />
+          }
+          open={notificationOpen}
+          onOpenChange={setNotificationOpen}
+        >
+          <button
+            type="button"
+            className="hidden md:inline-flex relative p-2 rounded-lg text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)] hover:bg-[var(--mg-border-ghost)] transition-colors cursor-pointer"
+            aria-label="Notifications"
+            title={unreadCount > 0 ? `${unreadCount} unread notifications` : "Notifications"}
+          >
+            <Bell size={16} />
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-[var(--mg-danger)] text-[10px] leading-4 text-[var(--mg-text-inverse)]">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            )}
+          </button>
+        </Popover>
         <button
           type="button"
           className="hidden md:inline-flex p-2 rounded-lg text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)] hover:bg-[var(--mg-border-ghost)] transition-colors"

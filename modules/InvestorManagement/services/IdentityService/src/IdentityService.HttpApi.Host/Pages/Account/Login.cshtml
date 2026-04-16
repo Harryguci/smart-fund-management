@@ -1,0 +1,106 @@
+@page
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Volo.Abp.Account.Localization
+@using Volo.Abp.AspNetCore.Mvc.UI.Theming
+@using Volo.Abp.Ui.Branding
+@model Volo.Abp.Account.Web.Pages.Account.LoginModel
+@inject IHtmlLocalizer<AccountResource> L
+@inject IBrandingProvider BrandingProvider
+@inject ITheme Theme
+@{
+    // Keep ABP theme assets/layout, only override the page markup.
+    // The exact layout method varies by theme, so we keep the default layout behavior here.
+    ViewData["Title"] = L["Login"].Value;
+    Layout = Theme.GetEmptyLayout();
+}
+
+<div class="sf-login-page">
+    <div class="sf-login-shell">
+        <div class="sf-login-card">
+            <div class="sf-login-brand">
+                @if (!BrandingProvider.LogoUrl.IsNullOrWhiteSpace())
+                {
+                    <img class="sf-login-logo" src="@BrandingProvider.LogoUrl" alt="@BrandingProvider.AppName" />
+                }
+                <div class="sf-login-title">
+                    <div class="sf-login-app">@BrandingProvider.AppName</div>
+                    <div class="sf-login-subtitle">Smart Fund Management System</div>
+                </div>
+            </div>
+
+            <div class="sf-login-body">
+                <h2 class="sf-login-heading">@L["Login"]</h2>
+
+                <div class="sf-login-links">
+                    <a class="sf-login-link" asp-page="/Account/Register">@L["Register"]</a>
+                </div>
+
+                @if (!ViewContext.ViewData.ModelState.IsValid)
+                {
+                    <abp-alert alert-type="Danger" dismissible="false" class="sf-login-alert" asp-validation-summary="All"></abp-alert>
+                }
+
+                <form method="post" class="sf-login-form">
+                    <input type="hidden" asp-for="ReturnUrl" />
+                    <input type="hidden" asp-for="ReturnUrlHash" />
+
+                    <div class="sf-form-grid">
+                        <div class="sf-field">
+                            <label class="sf-label" asp-for="LoginInput.UserNameOrEmailAddress"></label>
+                            <input class="sf-input" asp-for="LoginInput.UserNameOrEmailAddress" autocomplete="username" />
+                            <span class="sf-validation" asp-validation-for="LoginInput.UserNameOrEmailAddress"></span>
+                        </div>
+
+                        <div class="sf-field">
+                            <label class="sf-label" asp-for="LoginInput.Password"></label>
+                            <div class="sf-password">
+                                <input class="sf-input" asp-for="LoginInput.Password" autocomplete="current-password" />
+                                <button class="sf-password-toggle" type="button" data-sf-toggle-password>
+                                    <span class="sf-password-toggle-text">Show</span>
+                                </button>
+                            </div>
+                            <span class="sf-validation" asp-validation-for="LoginInput.Password"></span>
+                        </div>
+                    </div>
+
+                    <div class="sf-login-row">
+                        <label class="sf-checkbox">
+                            <input asp-for="LoginInput.RememberMe" />
+                            <span>@L["RememberMe"]</span>
+                        </label>
+
+                        <a class="sf-login-link" asp-page="/Account/ForgotPassword">@L["ForgotPassword"]</a>
+                    </div>
+
+                    <button type="submit" class="sf-login-submit">
+                        @L["Login"]
+                    </button>
+
+                    <div class="sf-tenant-advanced">
+                        <button type="button" class="sf-tenant-toggle" data-sf-toggle-tenant>
+                            Tenant
+                        </button>
+                        <div class="sf-tenant-slot" data-sf-tenant-slot>
+                            @* ABP renders the tenant switch UI via layout/components; we keep it available but visually tucked away. *@
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="sf-login-aside">
+            <div class="sf-aside-inner">
+                <div class="sf-aside-kicker">Secure access</div>
+                <div class="sf-aside-headline">Manage investors, identity, and funds in one place.</div>
+                <div class="sf-aside-copy">
+                    Sign in to continue. If you don’t have an account yet, use the Register link.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.body.classList.add("sf-login-route");
+</script>
+

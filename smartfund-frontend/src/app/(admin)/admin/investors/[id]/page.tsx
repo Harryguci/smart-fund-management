@@ -2,7 +2,7 @@
 
 import { useAdminInvestorDetail, useAdminInvestorStatusMutation, useAdminInvestorBankAccounts } from "@/features/admin/queries/use-admin-investors";
 import { PageHeader } from "@/components/layout/page-header";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, CheckCircle, XCircle, AlertTriangle, User, MapPin, Landmark, Calendar, Mail, Phone, Hash, ShieldCheck, Clock, Pencil } from "lucide-react";
 import Link from "next/link";
 import { BankAccountDto } from "@/lib/api/investor-types";
@@ -24,6 +24,9 @@ export default function AdminInvestorDetailPage() {
   const params = useParams();
   const id = params.id as string;
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const fromNotification = searchParams.get("fromNotification") === "1";
+  const actionContext = searchParams.get("actionContext");
 
   const { data: investor, isLoading, error } = useAdminInvestorDetail(id);
    const { data: bankAccounts, isLoading: bankLoading } = useAdminInvestorBankAccounts(id);
@@ -89,7 +92,12 @@ export default function AdminInvestorDetailPage() {
   return (
     <div className="space-y-6">
       {contextHolder}
-      <Link href={"/admin/investors" as any} className="inline-flex items-center text-xs font-bold text-[var(--mg-text-muted)] uppercase tracking-widest hover:text-white transition-colors group">
+      {fromNotification && (
+        <div className="mg-card border border-[var(--mg-accent-start)]/30 bg-[var(--mg-accent-start)]/10 text-[var(--mg-text-primary)]">
+          Opened from notification. Review this investor and continue with the {actionContext ?? "pending_review"} flow.
+        </div>
+      )}
+      <Link href={"/admin/investors" as any} className="inline-flex items-center text-xs font-bold text-[var(--mg-text-muted)] uppercase tracking-widest hover:text-[var(--mg-text-primary)] transition-colors group">
         <ArrowLeft className="mr-2 h-3.5 w-3.5 group-hover:-translate-x-1 transition-transform" />
         Back to Investors
       </Link>
@@ -142,7 +150,7 @@ export default function AdminInvestorDetailPage() {
             <div className="w-10 h-10 rounded-xl bg-[var(--mg-accent-start)]/10 border border-[var(--mg-accent-start)]/20 flex items-center justify-center text-[var(--mg-accent-start)] shadow-[0_0_12px_rgba(var(--mg-accent-glow),0.2)]">
               <User className="w-5 h-5" />
             </div>
-            <h3 className="text-xl font-bold text-white tracking-tight">Profile Information</h3>
+            <h3 className="text-xl font-bold text-[var(--mg-text-primary)] tracking-tight">Profile Information</h3>
           </div>
           
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
@@ -166,28 +174,28 @@ export default function AdminInvestorDetailPage() {
               <dt className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5">
                 <Mail className="w-3 h-3" /> Email Address
               </dt>
-              <dd className="text-sm font-medium text-white truncate">{investor.email}</dd>
+              <dd className="text-sm font-medium text-[var(--mg-text-primary)] truncate">{investor.email}</dd>
             </div>
             
             <div className="space-y-1.5">
               <dt className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5">
                 <Phone className="w-3 h-3" /> Phone Number
               </dt>
-              <dd className="text-sm font-medium text-white">{investor.phone}</dd>
+              <dd className="text-sm font-medium text-[var(--mg-text-primary)]">{investor.phone}</dd>
             </div>
             
             <div className="space-y-1.5">
               <dt className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5">
                 <Hash className="w-3 h-3" /> Identity Number
               </dt>
-              <dd className="text-sm font-bold text-white mg-data tracking-wide">{investor.identityNumber}</dd>
+              <dd className="text-sm font-bold text-[var(--mg-text-primary)] mg-data tracking-wide">{investor.identityNumber}</dd>
             </div>
             
             <div className="space-y-1.5">
               <dt className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5">
                 <Calendar className="w-3 h-3" /> Date of Birth
               </dt>
-              <dd className="text-sm font-medium text-white">
+              <dd className="text-sm font-medium text-[var(--mg-text-primary)]">
                 {new Date(investor.dateOfBirth).toLocaleDateString()}
               </dd>
             </div>
@@ -196,7 +204,7 @@ export default function AdminInvestorDetailPage() {
               <dt className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5">
                 <Clock className="w-3 h-3" /> Member Since
               </dt>
-              <dd className="text-sm font-medium text-white">
+              <dd className="text-sm font-medium text-[var(--mg-text-primary)]">
                 {new Date(investor.creationTime).toLocaleDateString()}
               </dd>
             </div>
@@ -208,33 +216,33 @@ export default function AdminInvestorDetailPage() {
             <div className="w-10 h-10 rounded-xl bg-[var(--mg-accent-start)]/10 border border-[var(--mg-accent-start)]/20 flex items-center justify-center text-[var(--mg-accent-start)] shadow-[0_0_12px_rgba(var(--mg-accent-glow),0.2)]">
               <MapPin className="w-5 h-5" />
             </div>
-            <h3 className="text-xl font-bold text-white tracking-tight">Residential Address</h3>
+            <h3 className="text-xl font-bold text-[var(--mg-text-primary)] tracking-tight">Residential Address</h3>
           </div>
           
           {investor.address ? (
             <address className="not-italic space-y-4">
               <div className="space-y-1">
                 <div className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">Street</div>
-                <div className="text-sm font-medium text-white leading-relaxed">{investor.address.street || "No street provided"}</div>
+                <div className="text-sm font-medium text-[var(--mg-text-primary)] leading-relaxed">{investor.address.street || "No street provided"}</div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <div className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">City</div>
-                  <div className="text-sm font-medium text-white">{investor.address.city || "—"}</div>
+                  <div className="text-sm font-medium text-[var(--mg-text-primary)]">{investor.address.city || "—"}</div>
                 </div>
                 <div className="space-y-1">
                   <div className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">Province</div>
-                  <div className="text-sm font-medium text-white">{investor.address.province || "—"}</div>
+                  <div className="text-sm font-medium text-[var(--mg-text-primary)]">{investor.address.province || "—"}</div>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <div className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">Postal Code</div>
-                  <div className="text-sm font-bold text-white mg-data">{investor.address.postalCode || "—"}</div>
+                  <div className="text-sm font-bold text-[var(--mg-text-primary)] mg-data">{investor.address.postalCode || "—"}</div>
                 </div>
                 <div className="space-y-1">
                   <div className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">Country</div>
-                  <div className="text-sm font-bold text-white tracking-tight">{investor.address.country || "—"}</div>
+                  <div className="text-sm font-bold text-[var(--mg-text-primary)] tracking-tight">{investor.address.country || "—"}</div>
                 </div>
               </div>
             </address>
@@ -253,7 +261,7 @@ export default function AdminInvestorDetailPage() {
               <div className="w-8 h-8 rounded-lg bg-[var(--mg-accent-start)]/10 border border-[var(--mg-accent-start)]/20 flex items-center justify-center text-[var(--mg-accent-start)]">
                 <Landmark className="w-4 h-4" />
               </div>
-              <h3 className="text-lg font-bold text-white tracking-tight">Linked Bank Accounts</h3>
+              <h3 className="text-lg font-bold text-[var(--mg-text-primary)] tracking-tight">Linked Bank Accounts</h3>
            </div>
            {bankAccounts && bankAccounts.length > 0 && (
              <span className="mg-badge bg-white/5 text-[var(--mg-text-muted)] border-white/10">{bankAccounts.length} Total</span>
@@ -277,11 +285,11 @@ export default function AdminInvestorDetailPage() {
              {bankAccounts.map((account: BankAccountDto) => (
                 <div key={account.id} className="px-8 py-6 flex items-center justify-between hover:bg-white/[0.01] transition-colors">
                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-xl bg-black/40 border border-white/5 flex items-center justify-center text-white/60">
+                      <div className="w-12 h-12 rounded-xl bg-black/40 border border-white/5 flex items-center justify-center text-[var(--mg-text-muted)]">
                          <Landmark className="w-6 h-6" />
                       </div>
                       <div>
-                         <div className="flex items-center gap-2 font-bold text-white text-base">
+                         <div className="flex items-center gap-2 font-bold text-[var(--mg-text-primary)] text-base">
                             {account.bankName}
                             {account.isDefault && (
                                <span className="mg-badge-success text-[10px] py-0 px-2 h-5 flex items-center shadow-[0_0_8px_rgba(16,115,129,0.3)]">
@@ -290,9 +298,9 @@ export default function AdminInvestorDetailPage() {
                             )}
                          </div>
                          <div className="flex items-center gap-3 mt-1 text-xs text-[var(--mg-text-muted)] font-medium uppercase tracking-wider">
-                            <span>Acct: <span className="text-white mg-data tracking-widest ml-1">****{account.accountNumber.slice(-4)}</span></span>
+                            <span>Acct: <span className="text-[var(--mg-text-primary)] mg-data tracking-widest ml-1">****{account.accountNumber.slice(-4)}</span></span>
                             <span className="w-1 h-1 rounded-full bg-white/20" />
-                            <span>Holder: <span className="text-white/80">{account.accountHolderName}</span></span>
+                            <span>Holder: <span className="text-[var(--mg-text-primary)]/80">{account.accountHolderName}</span></span>
                          </div>
                       </div>
                    </div>
