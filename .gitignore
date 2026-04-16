@@ -341,3 +341,4 @@ build/
 modules/AIIntelligence/app/api/v1/endpoints/sentiment.py
 smartfund-frontend/.typecheck-output.txt
 modules/AIIntelligence/services/FinancialRAGService/app/api/__pycache__/*
+.aider*
