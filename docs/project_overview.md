@@ -17,11 +17,10 @@ Monitors investment portfolios (stocks, bonds), manages buy/sell orders, and int
 ### NAV Calculation & Accounting
 Automates the daily calculation of Net Asset Value (**NAV**) and manages fund revenues and expenditures.
 
-
 ### AI Intelligence
 **Financial RAG:** Uses Retrieval-Augmented Generation to answer queries based on PDF financial reports.
 
-**Sentiment Analysis:** Analyzes market sentiment derived from financial news.
+**Sentiment Analysis:** Analyzes market sentiment derived from financial news using FinBERT models.
 
 **Predictive Analytics:** Forecasts cash flows (subscriptions and redemptions) to assist in liquidity management.
 
@@ -31,19 +30,41 @@ Automates the daily calculation of Net Asset Value (**NAV**) and manages fund re
 
 The system utilizes a modern, scalable tech stack designed for high-performance financial processing:
 
-**Frontend:** Built with **React.js** or **Next.js** using the **Ant Design Pro** library for a professional dashboard experience.
-* 
-**Backend Core:** Powered by **.NET 10.0 (C#)** for core business logic, financial calculations, and transaction management.
-* 
-**AI Services:** Developed using **Python (FastAPI)** to deploy machine learning models, Natural Language Processing (NLP), and RAG systems.
+**Frontend:** Built with **Next.js 16 (React 19)** using **Tailwind CSS** and **Radix UI** for a professional dashboard experience.
+
+**Backend Core:** Powered by **.NET 10.0 (C#)** with **ABP Framework** for core business logic, financial calculations, and transaction management.
+
+**AI Services:** Developed using **Python 3.11+ (FastAPI)** to deploy machine learning models, Natural Language Processing (NLP), and RAG systems.
 
 ### Database & Storage
 
-**PostgreSQL** for relational data.
-**pgvector** for storing vector data used by the RAG system.
-**Redis** for caching real-time market data.
-**Infrastructure:** Designed using **Microservices** or **Modular Monolith** architecture, with inter-service communication handled via **gRPC** or **RabbitMQ**.
+**PostgreSQL** for relational data with **pgvector** extension for storing vector embeddings used by the RAG system.
 
+**Redis** for caching real-time market data and session management.
+
+**Infrastructure:** Designed using a **hybrid modular monolith/microservices** architecture, with inter-service communication handled via **RabbitMQ** and REST APIs.
+
+## Current Development Status
+
+### ✅ Operational Services
+- Investor Management Microservices (Identity, Profile, eKYC, Compliance, Audit)
+- Market Data Service with real-time integration
+- Trading Service for order execution
+- Sentiment Analysis Service (Active)
+- Predictive Analytics Service (Active)
+- Modern Public Website with AI Feature Highlights
+
+### 🚧 In Development
+- Financial RAG Service implementation
+- Enhanced compliance monitoring dashboard
+- Real-time trading analytics
+- Advanced portfolio risk modeling
+
+### 📋 Planned Features
+- Mobile application (React Native)
+- Blockchain integration for transaction transparency
+- Multi-language and internationalization support
+- Advanced AI-driven investment recommendations
 
 ## Expected Outcomes
 
@@ -55,4 +76,4 @@ The system utilizes a modern, scalable tech stack designed for high-performance 
 
 * Robust security for financial data and strict adherence to industry-standard business processes.
 
-* A highly scalable system architecture.
+* A highly scalable system architecture supporting both individual and institutional investors.

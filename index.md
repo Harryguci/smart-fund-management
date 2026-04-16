@@ -1,26 +1,26 @@
 # Smart Fund Management System (SFMS) - Project Index
 
-**Last Updated:** February 11, 2026
+**Last Updated:** April 17, 2026
 **Status:** Active Development
 
 ---
 
 ## 1. Project Overview
 
-SFMS is a hybrid modular monolith/microservices solution for fund management. It leverages **ABP Framework (.NET 10)** for the backend and **Next.js 16 (Turborepo)** for the frontend.
+SFMS is a hybrid modular monolith/microservices solution for fund management. It leverages **ABP Framework (.NET 10)** for the backend and **Next.js 16** for the frontend.
 
 ### Key Goals
 - **Investor Management**: eKYC, Profiling, Balances.
 - **Portfolio Management**: NAV Calculation, Trading, Accounting.
-- **Compliance & AI**: Automated risk limits, RAG-based financial analysis.
+- **Compliance & AI**: Automated risk limits, RAG-based financial analysis, Predictive Analytics.
 
 ---
 
 ## 2. Architecture Map
 
-The codebase is split into three main areas:
+The codebase is split into four main areas:
 
-### A. Core Platform (Modolith)
+### A. Core Platform (Modular Monolith)
 **Location:** `src/`
 **Stack:** ABP Framework, .NET 10
 The foundational layer containing shared modules, the main HttpApi Host, and core domain logic that hasn't been split into microservices yet.
@@ -30,38 +30,41 @@ The foundational layer containing shared modules, the main HttpApi Host, and cor
 ### B. Investor Management Module (Microservices)
 **Location:** `modules/InvestorManagement/services/`
 A specialized module broken down into microservices.
-- **IdentityService** (ABP)
-- **InvestorProfileService** (ABP)
-- **EkycService** (ABP)
-- **ComplianceService** (ABP)
-- **AuditService** (ABP)
-- **FundBalanceService** (Minimal API)
-- **PaymentService** (Minimal API)
-- **NotificationService** (Minimal API)
+- **IdentityService** (ABP) - User authentication and authorization
+- **InvestorProfileService** (ABP) - Investor profile management
+- **EkycService** (ABP) - Electronic Know Your Customer verification
+- **ComplianceService** (ABP) - Regulatory compliance monitoring
+- **AuditService** (ABP) - Activity logging and auditing
+- **FundBalanceService** (Minimal API) - Fund balance tracking
+- **PaymentService** (Minimal API) - Payment processing
+- **NotificationService** (Minimal API) - Email and push notifications
+- **MarketDataService** (Minimal API) - Real-time market data integration
+- **TradingService** (Minimal API) - Buy/sell order execution
 
-### C. AI Intelligence Module (Microservices) 🆕
+### C. AI Intelligence Module (Microservices) 🚀
 **Location:** `modules/AIIntelligence/services/`
 **Stack:** Python 3.11, FastAPI, ML/NLP libraries
 AI-powered analytics and insights for intelligent fund management.
-- **SentimentAnalysisService** (FastAPI) - 🚧 In Development
+- **SentimentAnalysisService** (FastAPI) - ✅ **Active**
   - Analyzes market sentiment from financial news
   - Uses FinBERT (financial BERT model)
   - Real-time and historical sentiment tracking
-- **FinancialRAGService** (FastAPI) - 📋 Planned
-  - Retrieval-Augmented Generation for financial reports
-  - Answer queries from PDF documents
-- **PredictiveAnalyticsService** (FastAPI) - 📋 Planned
+- **PredictiveAnalyticsService** (FastAPI) - ✅ **Active**
   - Forecasts cash flows and liquidity
   - Time-series predictions for subscriptions/redemptions
+  - Provides flow forecasts via API endpoints
+- **FinancialRAGService** (FastAPI) - 📋 **Planned**
+  - Retrieval-Augmented Generation for financial reports
+  - Answer queries from PDF documents using vector search
 
-### D. Frontend (Monorepo)
-**Location:** `smartfund-frontend/` (Previously `nextapp/`)
-**Stack:** Next.js 16, React 19, Tailwind 4, Turborepo
-- **Apps**:
-    - `investor-portal`: For end-user investors.
-    - `compliance-dashboard`: For admins and compliance officers.
-    - `portfolio-management`: For fund managers.
-- **Packages**: `ui-components`, `api-client`, `auth`, `types`.
+### D. Frontend (Single Application)
+**Location:** `smartfund-frontend/`
+**Stack:** Next.js 16, React 19, Tailwind CSS, TypeScript
+- **Structure**: Single application with role-based routing
+- **Public Pages**: Marketing and authentication pages
+- **Investor Dashboard**: Portfolio management for individual investors
+- **Admin Portal**: Administration, compliance, and fund management
+- **Authentication**: NextAuth.js with OAuth2/OIDC integration
 
 ---
 
@@ -69,13 +72,14 @@ AI-powered analytics and insights for intelligent fund management.
 
 | Path | Description |
 |------|-------------|
-| `src/` | Core ABP Backend (Monolith Host). |
+| `src/` | Core ABP Backend (Modular Monolith Host). |
 | `modules/InvestorManagement/` | Microservices for Investor Domain. |
-| `modules/AIIntelligence/` | 🆕 **AI Services** (Sentiment, RAG, Predictive Analytics). |
-| `smartfund-frontend/` | Frontend Monorepo (Turborepo). |
-| `nextapp/` | **[DEPRECATED]** Legacy Frontend (Reference only). |
+| `modules/AIIntelligence/` | **AI Services** (Sentiment Analysis, Predictive Analytics). |
+| `smartfund-frontend/` | Frontend Application (Next.js 16). |
 | `docs/` | Project documentation. |
 | `.claude/rules/` | Agent behavior rules and coding standards. |
+
+**Note:** The `nextapp/` directory has been fully deprecated and removed. All frontend code is now in `smartfund-frontend/`.
 
 ---
 
@@ -85,38 +89,100 @@ AI-powered analytics and insights for intelligent fund management.
 - **Framework**: ABP Framework 10.0
 - **Language**: C# (.NET 10)
 - **Database**: PostgreSQL (Service-per-DB pattern)
-- **Messaging**: RabbitMQ
-- **API Spec**: OpenAPI (Swagger)
+- **Messaging**: RabbitMQ for inter-service communication
+- **API Spec**: OpenAPI (Swagger) with automatic documentation
 
-### AI Services (Python) 🆕
+### AI Services (Python)
 - **Framework**: FastAPI
 - **Language**: Python 3.11+
-- **ML/NLP**: Transformers, PyTorch, scikit-learn
-- **Database**: PostgreSQL + pgvector
-- **Cache**: Redis
-- **Task Queue**: Celery
+- **ML/NLP**: Transformers, PyTorch, scikit-learn, pandas
+- **Database**: PostgreSQL + pgvector for vector embeddings
+- **Cache**: Redis for real-time data caching
+- **Task Queue**: Celery for background processing
 
 ### Frontend
 - **Framework**: Next.js 16 (App Router)
 - **Language**: TypeScript 5
-- **Styling**: Tailwind CSS 4, Radix UI
-- **State**: React Query
-- **Build**: Turborepo, pnpm
+- **Styling**: Tailwind CSS 4, custom CSS variables
+- **State Management**: React Query (TanStack Query) for server state
+- **UI Components**: Radix UI primitives, Lucide React icons
+- **Authentication**: NextAuth.js with custom session management
+
+### Infrastructure
+- **Containerization**: Docker for service packaging
+- **Orchestration**: Docker Compose for local development
+- **Database**: PostgreSQL with pgvector extension
+- **Cache**: Redis for session and market data caching
+- **Message Broker**: RabbitMQ for event-driven architecture
 
 ---
 
 ## 5. Key Documentation Links
 
 ### General
-- [Project Overview](docs/project_overview.txt) - High-level project description
-- [Frontend Architecture](docs/micro-frontend_architecture_plan.md) - Monorepo structure
+- [Project Overview](docs/project_overview.md) - High-level project description and goals
+- [Frontend Architecture](docs/micro-frontend_architecture_plan.md) - Application structure and routing
 
 ### Backend Development
 - [Service Development Guide](.claude/rules/SERVICE_DEVELOPMENT_GUIDE.md) - **READ BEFORE BACKEND WORK**
-- [Authentication & Data Flow](docs/AUTHENTICATION_DATA_FLOW.md) - OAuth2/OIDC flow
+- [Authentication & Data Flow](docs/AUTHENTICATION_DATA_FLOW.md) - OAuth2/OIDC flow and security
 
-### AI Intelligence Module 🆕
-- [Sentiment Analysis - Architecture](docs/SENTIMENT_ANALYSIS_MODULE_ARCHITECTURE.md) - Complete technical specification (70+ pages)
+### AI Intelligence Module
+- [Sentiment Analysis - Architecture](docs/SENTIMENT_ANALYSIS_MODULE_ARCHITECTURE.md) - Complete technical specification
 - [Sentiment Analysis - Summary](docs/SENTIMENT_ANALYSIS_SUMMARY.md) - Executive summary
-- [AIIntelligence Module README](modules/AIIntelligence/README.md) - Module overview
-- [Sentiment Analysis - Quick Start](modules/AIIntelligence/QUICKSTART.md) - Implementation guide
+- [AIIntelligence Module README](modules/AIIntelligence/README.md) - Module overview and setup
+- [Predictive Analytics API](modules/AIIntelligence/services/PredictiveAnalyticsService/) - Flow forecasting endpoints
+
+### Frontend Development
+- [Frontend README](smartfund-frontend/README.md) - Setup and development guide
+- [API Client Documentation](smartfund-frontend/src/lib/api/README.md) - API integration patterns
+
+---
+
+## 6. Development Status
+
+### ✅ Completed
+- Investor management microservices
+- Core ABP platform
+- Public marketing website with AI feature highlights
+- Sentiment Analysis Service
+- Predictive Analytics Service
+- Frontend authentication and session management
+
+### 🚧 In Progress
+- Financial RAG Service implementation
+- Enhanced compliance monitoring
+- Real-time trading dashboard
+- Advanced portfolio analytics
+
+### 📋 Planned
+- Mobile application (React Native)
+- Advanced risk modeling
+- Blockchain integration for transparency
+- Multi-language support
+
+---
+
+## 7. Getting Started
+
+### Prerequisites
+- .NET 10 SDK
+- Node.js 20+ and pnpm
+- Python 3.11+
+- Docker and Docker Compose
+- PostgreSQL 15+ with pgvector
+- Redis 7+
+
+### Quick Start
+1. Clone the repository
+2. Run `docker-compose up` for infrastructure services
+3. Follow service-specific README files for individual components
+
+### Running the Frontend
+```bash
+cd smartfund-frontend
+pnpm install
+pnpm dev
+```
+
+The application will be available at `http://localhost:3000`
