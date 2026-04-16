@@ -8,8 +8,8 @@
   }
 
   onReady(() => {
-    const passwordToggle = document.querySelector("[data-sf-toggle-password]");
-    if (passwordToggle) {
+    const passwordToggles = document.querySelectorAll("[data-sf-toggle-password]");
+    passwordToggles.forEach((passwordToggle) => {
       passwordToggle.addEventListener("click", () => {
         const input =
           passwordToggle.closest(".sf-password")?.querySelector("input") ??
@@ -22,7 +22,7 @@
         const label = passwordToggle.querySelector(".sf-password-toggle-text");
         if (label) label.textContent = nextType === "password" ? "Show" : "Hide";
       });
-    }
+    });
 
     const tenantToggle = document.querySelector("[data-sf-toggle-tenant]");
     const tenantSlot = document.querySelector("[data-sf-tenant-slot]");

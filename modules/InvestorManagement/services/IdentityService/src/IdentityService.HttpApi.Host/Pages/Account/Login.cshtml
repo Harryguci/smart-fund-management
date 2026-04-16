@@ -1,5 +1,6 @@
 @page
 @using Microsoft.AspNetCore.Mvc.Localization
+@using Microsoft.Extensions.Configuration
 @using Volo.Abp.Account.Localization
 @using Volo.Abp.AspNetCore.Mvc.UI.Theming
 @using Volo.Abp.Ui.Branding
@@ -7,11 +8,17 @@
 @inject IHtmlLocalizer<AccountResource> L
 @inject IBrandingProvider BrandingProvider
 @inject ITheme Theme
+@inject IConfiguration Configuration
 @{
     // Keep ABP theme assets/layout, only override the page markup.
     // The exact layout method varies by theme, so we keep the default layout behavior here.
     ViewData["Title"] = L["Login"].Value;
     Layout = Theme.GetEmptyLayout();
+    var frontendBaseUrl = (Configuration["App:RedirectAllowedUrls"] ?? string.Empty)
+        .Split(',', StringSplitOptions.RemoveEmptyEntries)
+        .Select(x => x.Trim())
+        .FirstOrDefault() ?? "http://localhost:3000";
+    var registerUrl = $"{frontendBaseUrl.TrimEnd('/')}/auth/register";
 }
 
 <div class="sf-login-page">
@@ -32,7 +39,8 @@
                 <h2 class="sf-login-heading">@L["Login"]</h2>
 
                 <div class="sf-login-links">
-                    <a class="sf-login-link" asp-page="/Account/Register">@L["Register"]</a>
+                    <span class="sf-login-links-label">New to @BrandingProvider.AppName?</span>
+                    <a class="sf-login-link" href="@registerUrl">Sign up</a>
                 </div>
 
                 @if (!ViewContext.ViewData.ModelState.IsValid)
@@ -76,6 +84,10 @@
                         @L["Login"]
                     </button>
 
+                    <a class="sf-login-secondary-cta" href="@registerUrl">
+                        Create a new account
+                    </a>
+
                     <div class="sf-tenant-advanced">
                         <button type="button" class="sf-tenant-toggle" data-sf-toggle-tenant>
                             Tenant
@@ -93,7 +105,7 @@
                 <div class="sf-aside-kicker">Secure access</div>
                 <div class="sf-aside-headline">Manage investors, identity, and funds in one place.</div>
                 <div class="sf-aside-copy">
-                    Sign in to continue. If you don’t have an account yet, use the Register link.
+                    Sign in to continue. If you do not have an account yet, create one from the Sign up flow.
                 </div>
             </div>
         </div>
