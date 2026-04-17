@@ -1,11 +1,13 @@
 using MarketDataService.Api;
 using MarketDataService.Api.Infrastructure;
 using MarketDataService.Api.Providers;
+using MarketDataService.Api.Realtime;
 using MarketDataService.Api.Services;
 using MarketDataService.Api.Workers;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
+using RabbitMQ.Client;
 using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -58,8 +60,29 @@ builder.Services.AddSingleton<IQuoteCache, RedisQuoteCache>();
 // RabbitMQ publisher
 builder.Services.AddSingleton<RabbitMqPublisher>();
 
+// RabbitMQ ConnectionFactory for consumer
+builder.Services.AddSingleton<ConnectionFactory>(sp =>
+{
+    var rabbitSection = configuration.GetSection("RabbitMQ");
+    return new ConnectionFactory
+    {
+        HostName = rabbitSection["Host"] ?? "localhost",
+        Port = rabbitSection.GetValue<int?>("Port") ?? 5672,
+        VirtualHost = rabbitSection["VirtualHost"] ?? "/",
+        UserName = rabbitSection["Username"] ?? "guest",
+        Password = rabbitSection["Password"] ?? "guest",
+        DispatchConsumersAsync = true
+    };
+});
+
 // Simple polling stats for diagnostics
 builder.Services.AddSingleton<PollingStatus>();
+
+// Realtime services
+builder.Services.AddMarketDataRealtime();
+
+// Add controllers for SSE endpoint
+builder.Services.AddControllers();
 
 // Providers
 builder.Services.AddHttpClient<RestJsonQuoteProvider>();
@@ -140,6 +163,12 @@ using (var scope = app.Services.CreateScope())
 // API endpoints
 app.MapMarketDataEndpoints();
 app.MapEodDataEndpoints();
+
+// Realtime endpoints
+app.MapMarketDataRealtimeHubs();
+
+// Map controllers
+app.MapControllers();
 
 app.Run();
 
