@@ -105,7 +105,7 @@ export default function AdminMarketIntelligencePage() {
   if (!canMarket) {
     return (
       <section className="space-y-4">
-        <h2 className="text-xl font-bold text-white">Market Intelligence</h2>
+        <h2 className="text-xl font-bold text-[var(--mg-text-primary)]">Market Intelligence</h2>
         <p className="text-sm text-[var(--mg-text-secondary)]">
           You do not have permission to view market data (SmartFund.Portfolio.Market).
         </p>
@@ -120,27 +120,27 @@ export default function AdminMarketIntelligencePage() {
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--mg-text-muted)]">
             Intelligence terminal
           </p>
-          <h2 className="text-2xl font-bold text-white tracking-tight">Market Intelligence</h2>
+          <h2 className="text-2xl font-bold text-[var(--mg-text-primary)] tracking-tight">Market Intelligence</h2>
           <p className="text-sm text-[var(--mg-text-secondary)] max-w-xl">
             Benchmarks, watchlist, sector lens, and sentiment — wired to MarketDataService and Sentiment APIs.
           </p>
           <p className="text-xs text-[var(--mg-text-muted)]">
             Active assets (registered):{" "}
-            <span className="font-bold text-white">{symbolsInventoryQuery.isLoading ? "…" : activeAssets}</span>
+            <span className="font-bold text-[var(--mg-text-primary)]">{symbolsInventoryQuery.isLoading ? "…" : activeAssets}</span>
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={exportCsv}
-            className="px-4 py-2 rounded-md border border-white/15 text-xs font-bold uppercase tracking-wider text-white hover:bg-white/5"
+            className="px-4 py-2 rounded-md border border-[var(--mg-border-strong)] text-xs font-bold uppercase tracking-wider text-[var(--mg-text-primary)] hover:bg-[var(--mg-border-ghost)] transition-colors"
           >
             Export report
           </button>
           <button
             type="button"
             onClick={() => setAddOpen(true)}
-            className="px-4 py-2 rounded-md bg-black text-white text-xs font-bold uppercase tracking-wider hover:bg-zinc-900 border border-white/10"
+            className="px-4 py-2 rounded-md bg-[var(--mg-accent-start)] text-[var(--mg-text-inverse)] text-xs font-bold uppercase tracking-wider hover:opacity-95 transition-opacity border border-transparent"
           >
             + Add instrument
           </button>
@@ -173,14 +173,14 @@ export default function AdminMarketIntelligencePage() {
       </div>
 
       {addOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--mg-overlay)] p-4">
           <div className="w-full max-w-md mg-card space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-white uppercase tracking-wider">Add instrument</h3>
+              <h3 className="text-sm font-bold text-[var(--mg-text-primary)] uppercase tracking-wider">Add instrument</h3>
               <button
                 type="button"
                 onClick={() => setAddOpen(false)}
-                className="text-[var(--mg-text-muted)] hover:text-white text-lg leading-none"
+                className="text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] text-lg leading-none transition-colors"
               >
                 ×
               </button>
@@ -192,7 +192,7 @@ export default function AdminMarketIntelligencePage() {
                   value={addInput}
                   onChange={(e) => setAddInput(e.target.value)}
                   placeholder="e.g. NVDA"
-                  className="w-full rounded-md bg-black/40 border border-white/10 px-3 py-2 text-sm text-white"
+                  className="w-full rounded-md bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] px-3 py-2 text-sm text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)]"
                 />
               </label>
               {addError && <p className="text-xs text-rose-400">{addError}</p>}
