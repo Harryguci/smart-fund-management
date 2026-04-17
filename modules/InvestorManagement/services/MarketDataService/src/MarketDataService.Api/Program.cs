@@ -100,24 +100,6 @@ builder.Services.AddMarketDataRealtime();
 // Add controllers for SSE endpoint
 builder.Services.AddControllers();
 
-// Configure SignalR to use JWT tokens
-builder.Services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
-{
-    options.Events = new JwtBearerEvents
-    {
-        OnMessageReceived = context =>
-        {
-            var accessToken = context.Request.Query["access_token"];
-            var path = context.HttpContext.Request.Path;
-            
-            if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/realtime"))
-            {
-                context.Token = accessToken;
-            }
-            return Task.CompletedTask;
-        }
-    };
-});
 
 // Providers
 builder.Services.AddHttpClient<RestJsonQuoteProvider>();

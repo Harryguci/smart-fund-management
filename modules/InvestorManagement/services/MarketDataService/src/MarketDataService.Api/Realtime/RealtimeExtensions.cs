@@ -9,6 +9,7 @@ namespace MarketDataService.Api.Realtime
         public static IServiceCollection AddMarketDataRealtime(this IServiceCollection services)
         {
             services.AddSignalR();
+            services.AddSingleton<RealtimeMetrics>();
             services.AddHostedService<QuoteUpdateConsumerService>();
             
             return services;

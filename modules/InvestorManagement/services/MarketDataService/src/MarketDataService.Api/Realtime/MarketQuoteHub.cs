@@ -13,10 +13,12 @@ namespace MarketDataService.Api.Realtime
         private static readonly ConcurrentDictionary<string, HashSet<string>> _symbolSubscriptions = new();
         private static readonly ConcurrentDictionary<string, string> _connectionUserMap = new();
         private readonly ILogger<MarketQuoteHub> _logger;
+        private readonly RealtimeMetrics _metrics;
 
-        public MarketQuoteHub(ILogger<MarketQuoteHub> logger)
+        public MarketQuoteHub(ILogger<MarketQuoteHub> logger, RealtimeMetrics metrics)
         {
             _logger = logger;
+            _metrics = metrics;
         }
 
         public override async Task OnConnectedAsync()
@@ -25,6 +27,7 @@ namespace MarketDataService.Api.Realtime
             var connectionId = Context.ConnectionId;
             
             _connectionUserMap[connectionId] = userId;
+            _metrics.IncrementConnections();
             
             _logger.LogInformation("Client connected: {ConnectionId} (User: {UserId})", connectionId, userId);
             await base.OnConnectedAsync();
@@ -45,6 +48,7 @@ namespace MarketDataService.Api.Realtime
             }
             
             _connectionUserMap.TryRemove(connectionId, out _);
+            _metrics.DecrementConnections();
             
             _logger.LogInformation("Client disconnected: {ConnectionId}", connectionId);
             await base.OnDisconnectedAsync(exception);
@@ -59,6 +63,7 @@ namespace MarketDataService.Api.Realtime
                 var normalizedSymbol = symbol.ToUpperInvariant();
                 var subscriptionSet = _symbolSubscriptions.GetOrAdd(normalizedSymbol, _ => new HashSet<string>());
                 subscriptionSet.Add(connectionId);
+                _metrics.IncrementSubscriptions(normalizedSymbol);
                 
                 _logger.LogDebug("Connection {ConnectionId} subscribed to {Symbol}", connectionId, normalizedSymbol);
             }
@@ -76,6 +81,7 @@ namespace MarketDataService.Api.Realtime
                 if (_symbolSubscriptions.TryGetValue(normalizedSymbol, out var subscriptionSet))
                 {
                     subscriptionSet.Remove(connectionId);
+                    _metrics.DecrementSubscriptions(normalizedSymbol);
                     if (subscriptionSet.Count == 0)
                     {
                         _symbolSubscriptions.TryRemove(normalizedSymbol, out _);
