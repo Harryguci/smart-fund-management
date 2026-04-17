@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
 import Link from "next/link";
 import { ArrowRight, BarChart3, Shield, Brain, Zap, TrendingUp } from "lucide-react";
-import type { UrlObject } from "url";
 
 export const dynamic = "force-dynamic";
 
@@ -115,7 +114,7 @@ export default async function EntryPage() {
               </div>
               <h3 className="text-xl font-semibold text-slate-900 mb-4">For All Investor Types</h3>
               <p className="text-slate-600">
-                Whether you're an individual investor, institutional client, or fund manager, 
+                Whether you are an individual investor, institutional client, or fund manager, 
                 our platform scales to meet your specific needs and requirements.
               </p>
             </div>
@@ -136,15 +135,12 @@ export default async function EntryPage() {
                 Get Started Free
                 <ArrowRight className="ml-2 h-5 w-5" />
               </Link>
-              <button 
-                onClick={() => {
-                  // Scroll to features section
-                  document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' });
-                }}
+              <a
+                href="#features"
                 className="inline-flex items-center justify-center px-8 py-3 text-lg font-medium text-white bg-transparent border-2 border-white rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
               >
                 Learn More
-              </button>
+              </a>
             </div>
             <p className="mt-8 text-sm opacity-80">
               No credit card required • 30-day free trial • Cancel anytime

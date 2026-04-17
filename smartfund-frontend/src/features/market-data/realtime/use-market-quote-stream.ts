@@ -11,6 +11,9 @@ interface QuoteUpdateMessage {
   changePercent: number;
   currency: string;
   tsUtc: string;
+  provider?: string;
+  providerTsUtc?: string;
+  sequence?: number;
   bid?: number;
   ask?: number;
   volume?: number;
@@ -62,6 +65,9 @@ export function useMarketQuoteStream(symbols: string[]) {
               changePercent: quoteUpdate.changePercent,
               currency: quoteUpdate.currency,
               tsUtc: quoteUpdate.tsUtc,
+              provider: quoteUpdate.provider ?? "realtime",
+              providerTsUtc: quoteUpdate.providerTsUtc,
+              sequence: quoteUpdate.sequence,
               bid: quoteUpdate.bid,
               ask: quoteUpdate.ask,
               volume: quoteUpdate.volume,

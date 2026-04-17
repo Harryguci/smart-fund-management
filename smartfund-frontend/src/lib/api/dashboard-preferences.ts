@@ -29,9 +29,7 @@ const fetcher = async (url: string, token?: string) => {
   
   const res = await fetch(url, { headers });
   if (!res.ok) {
-    const error = new ApiError(`API error: ${res.status}`);
-    error.status = res.status;
-    throw error;
+    throw new ApiError(`API error: ${res.status}`, res.status);
   }
   return res.json();
 };
@@ -41,9 +39,12 @@ export function useDashboardPreferences(options?: { enabled?: boolean }) {
   const token = session?.accessToken as string | undefined;
   const enabled = options?.enabled ?? true;
   
-  const { data, error, isLoading, mutate } = useSWR<DashboardPreferencesDto>(
-    enabled && token ? [`/api/investors/v1/dashboard-preferences/me`, token] : null,
-    ([url, t]) => fetcher(url, t)
+  const key: [string, string] | null =
+    enabled && token ? ["/api/investors/v1/dashboard-preferences/me", token] : null;
+
+  const { data, error, isLoading, mutate } = useSWR<DashboardPreferencesDto, ApiError>(
+    key,
+    ([url, t]: [string, string]) => fetcher(url, t),
   );
   
   return {
@@ -68,9 +69,7 @@ export async function updateDashboardPreferences(
   });
   
   if (!res.ok) {
-    const error = new ApiError(`API error: ${res.status}`);
-    error.status = res.status;
-    throw error;
+    throw new ApiError(`API error: ${res.status}`, res.status);
   }
   
   return res.json();

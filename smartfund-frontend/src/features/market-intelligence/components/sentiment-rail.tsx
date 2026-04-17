@@ -22,12 +22,12 @@ export function SentimentRail() {
         </p>
         <span className="text-[10px] text-[var(--mg-text-secondary)]">{PRIMARY_TICKER}</span>
       </div>
-      {sentimentQuery.isLoading && <div className="h-40 w-full animate-pulse rounded-md bg-white/5" />}
+      {sentimentQuery.isLoading && <div className="h-40 w-full animate-pulse rounded-md bg-[var(--mg-border-ghost)]/50" />}
       {sentimentQuery.error && (
         <p className="text-xs text-rose-400">Sentiment service unavailable. Try again later.</p>
       )}
       {sentimentQuery.data && <TickerSentimentCard data={sentimentQuery.data} />}
-      <div className="pt-2 border-t border-white/5">
+      <div className="pt-2 border-t border-[var(--mg-border)]">
         <Link
           href={"/admin/ai/sentiment" as Route}
           className="text-xs font-semibold text-[var(--mg-accent-start)] hover:underline"

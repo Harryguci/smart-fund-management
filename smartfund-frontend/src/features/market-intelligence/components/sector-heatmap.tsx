@@ -4,10 +4,10 @@ import { SECTOR_HEATMAP_CELLS } from "@/features/market-intelligence/sector-heat
 
 function cellTone(pct: number): string {
   if (pct > 1.5) return "bg-emerald-600/85 text-white";
-  if (pct > 0.1) return "bg-emerald-500/40 text-emerald-100";
+  if (pct > 0.1) return "bg-emerald-500/30 text-emerald-900 dark:text-emerald-100";
   if (pct < -1.5) return "bg-rose-800/90 text-rose-50";
-  if (pct < -0.1) return "bg-rose-500/35 text-rose-100";
-  return "bg-white/10 text-[var(--mg-text-secondary)]";
+  if (pct < -0.1) return "bg-rose-500/30 text-rose-900 dark:text-rose-100";
+  return "bg-[var(--mg-border-ghost)]/55 text-[var(--mg-text-secondary)]";
 }
 
 export function SectorHeatmap() {

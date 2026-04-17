@@ -41,7 +41,7 @@ export function IntelligenceWatchlistTable({ symbols, onRemoveSymbol }: Props) {
 
   return (
     <div className="mg-card p-0 overflow-hidden">
-      <div className="bg-white/[0.02] px-5 py-3 border-b border-white/5 flex items-center justify-between">
+      <div className="bg-[var(--mg-border-ghost)]/40 px-5 py-3 border-b border-[var(--mg-border)] flex items-center justify-between">
         <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--mg-text-muted)]">
           Market watchlist
         </span>
@@ -52,7 +52,7 @@ export function IntelligenceWatchlistTable({ symbols, onRemoveSymbol }: Props) {
       {hasSymbols && (
         <div className="overflow-x-auto">
           <table className="min-w-full text-xs">
-            <thead className="bg-white/[0.01]">
+            <thead className="bg-[var(--mg-border-ghost)]/25">
               <tr className="text-[10px] uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
                 <th className="px-5 py-3 text-left font-bold">Asset</th>
                 <th className="px-3 py-3 text-right font-bold">Price</th>
@@ -62,7 +62,7 @@ export function IntelligenceWatchlistTable({ symbols, onRemoveSymbol }: Props) {
                 {onRemoveSymbol ? <th className="px-3 py-3 text-right font-bold w-16" /> : null}
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody className="divide-y divide-[var(--mg-border)]">
               {symbols.map((symbol, idx) => {
                 const normalized = symbol.trim().toUpperCase();
                 const quote = quotesQuery.data?.find((q) => q.symbol === normalized);
@@ -71,9 +71,9 @@ export function IntelligenceWatchlistTable({ symbols, onRemoveSymbol }: Props) {
                 const up = (pct ?? 0) >= 0;
 
                 return (
-                  <tr key={normalized} className="text-[11px] text-[var(--mg-text-secondary)] hover:bg-white/[0.02]">
+                  <tr key={normalized} className="text-[11px] text-[var(--mg-text-secondary)] hover:bg-[var(--mg-border-ghost)]/45 transition-colors">
                     <td className="px-5 py-4">
-                      <div className="font-black text-white text-sm mg-data">{normalized}</div>
+                      <div className="font-black text-[var(--mg-text-primary)] text-sm mg-data">{normalized}</div>
                       <div className="text-[10px] text-[var(--mg-text-muted)] uppercase tracking-wider">
                         {normalized === "AAPL"
                           ? "Equity · Tech"
@@ -82,7 +82,7 @@ export function IntelligenceWatchlistTable({ symbols, onRemoveSymbol }: Props) {
                             : "Listed"}
                       </div>
                     </td>
-                    <td className="px-3 py-4 text-right font-semibold text-white mg-data">
+                    <td className="px-3 py-4 text-right font-semibold text-[var(--mg-text-primary)] mg-data">
                       {quote
                         ? quote.lastPrice.toLocaleString(undefined, {
                             minimumFractionDigits: 2,

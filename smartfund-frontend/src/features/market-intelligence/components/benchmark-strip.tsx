@@ -38,7 +38,7 @@ export function BenchmarkStrip() {
     return (
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="mg-card h-28 animate-pulse bg-white/[0.03]" />
+          <div key={i} className="mg-card h-28 animate-pulse bg-[var(--mg-border-ghost)]/45" />
         ))}
       </div>
     );
@@ -69,7 +69,7 @@ export function BenchmarkStrip() {
                 <p className="text-[9px] font-bold text-[var(--mg-text-muted)] uppercase tracking-[0.12em]">
                   {bench.displayName}
                 </p>
-                <p className="text-lg font-black text-white mg-data tracking-tight mt-0.5">
+                <p className="text-lg font-black text-[var(--mg-text-primary)] mg-data tracking-tight mt-0.5">
                   {quote
                     ? quote.lastPrice.toLocaleString(undefined, {
                         minimumFractionDigits: 2,

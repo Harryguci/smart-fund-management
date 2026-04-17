@@ -55,40 +55,40 @@ export function PriceOverridePanel() {
   };
 
   return (
-    <div className="rounded-xl bg-[#0a1628] border border-white/10 p-5 space-y-4 shadow-inner">
+    <div className="rounded-xl bg-[var(--mg-bg-elevated)] border border-[var(--mg-border)] p-5 space-y-4 shadow-inner">
       <div className="flex items-center gap-2">
-        <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-emerald-300/90">
+        <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-emerald-700 dark:text-emerald-300/90">
           Internal price override
         </span>
       </div>
       <form onSubmit={handleSubmit} className="space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label className="space-y-1 block">
-            <span className="text-[9px] font-bold text-white/50 uppercase tracking-wider">Instrument ticker</span>
+            <span className="text-[9px] font-bold text-[var(--mg-text-muted)] uppercase tracking-wider">Instrument ticker</span>
             <input
               value={ticker}
               onChange={(e) => setTicker(e.target.value)}
               placeholder="e.g. BTC/USD"
-              className="w-full rounded-md bg-black/40 border border-white/15 px-3 py-2 text-sm text-white placeholder:text-white/30 focus:outline-none focus:ring-1 focus:ring-emerald-500/50"
+              className="w-full rounded-md bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] px-3 py-2 text-sm text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:outline-none focus:ring-1 focus:ring-emerald-500/50"
             />
           </label>
           <label className="space-y-1 block">
-            <span className="text-[9px] font-bold text-white/50 uppercase tracking-wider">Override price</span>
+            <span className="text-[9px] font-bold text-[var(--mg-text-muted)] uppercase tracking-wider">Override price</span>
             <input
               value={price}
               onChange={(e) => setPrice(e.target.value)}
               placeholder="0.0000"
-              className="w-full rounded-md bg-black/40 border border-white/15 px-3 py-2 text-sm text-white placeholder:text-white/30 focus:outline-none focus:ring-1 focus:ring-emerald-500/50"
+              className="w-full rounded-md bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] px-3 py-2 text-sm text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:outline-none focus:ring-1 focus:ring-emerald-500/50"
             />
           </label>
         </div>
         <label className="space-y-1 block">
-          <span className="text-[9px] font-bold text-white/50 uppercase tracking-wider">Reason (optional)</span>
+          <span className="text-[9px] font-bold text-[var(--mg-text-muted)] uppercase tracking-wider">Reason (optional)</span>
           <input
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="Desk note / ticket"
-            className="w-full rounded-md bg-black/40 border border-white/15 px-3 py-2 text-sm text-white placeholder:text-white/30 focus:outline-none focus:ring-1 focus:ring-emerald-500/50"
+            className="w-full rounded-md bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] px-3 py-2 text-sm text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:outline-none focus:ring-1 focus:ring-emerald-500/50"
           />
         </label>
         <button
@@ -99,9 +99,9 @@ export function PriceOverridePanel() {
           {busy ? "Submitting…" : "Submit adjustments"}
         </button>
       </form>
-      {message && <p className="text-xs text-emerald-300">{message}</p>}
+      {message && <p className="text-xs text-emerald-700 dark:text-emerald-300">{message}</p>}
       {error && <p className="text-xs text-rose-400">{error}</p>}
-      <p className="text-[10px] leading-relaxed text-white/45">
+      <p className="text-[10px] leading-relaxed text-[var(--mg-text-muted)]">
         Manual adjustments bypass external quote APIs for display, emit audit events, and are limited to a small deviation
         from the last stored quote unless policy is changed server-side.
       </p>
