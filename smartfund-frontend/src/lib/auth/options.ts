@@ -85,18 +85,13 @@ export function getAuthOptions(): NextAuthOptions {
     clientId: env.NEXT_PUBLIC_CLIENT_ID,
     clientSecret: env.AUTH_CLIENT_SECRET,
     checks: ["pkce", "state"],
+    issuer: env.NEXT_PUBLIC_AUTH_AUTHORITY,
+    wellKnown: `${env.NEXT_PUBLIC_AUTH_AUTHORITY}/.well-known/openid-configuration`,
     authorization: {
-      url: `${env.NEXT_PUBLIC_AUTH_AUTHORITY}/connect/authorize`,
       params: {
         scope:
           "openid profile email phone roles offline_access SmartFundManagementSystemApplication",
       },
-    },
-    token: {
-      url: `${env.NEXT_PUBLIC_AUTH_AUTHORITY}/connect/token`,
-    },
-    userinfo: {
-      url: `${env.NEXT_PUBLIC_AUTH_AUTHORITY}/connect/userinfo`,
     },
     profile(profile: OidcProfile) {
       const rolesClaim = profile.roles || profile.role || [];
