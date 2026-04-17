@@ -49,7 +49,7 @@ export default async function EntryPage() {
         </div>
 
         {/* Features Grid */}
-        <div className="max-w-6xl mx-auto">
+        <div id="features" className="max-w-6xl mx-auto">
           <h2 className="text-3xl font-bold text-slate-900 mb-12">
             Why Choose SmartFund?
           </h2>
@@ -137,7 +137,7 @@ export default async function EntryPage() {
                 <ArrowRight className="ml-2 h-5 w-5" />
               </Link>
               <Link 
-                href="/about" as={"/about" as string | UrlObject}
+                href={"/about" as any}
                 className="inline-flex items-center justify-center px-8 py-3 text-lg font-medium text-white bg-transparent border-2 border-white rounded-lg hover:bg-white/10 transition-colors"
               >
                 Learn More
