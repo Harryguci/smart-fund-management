@@ -15,6 +15,7 @@ using Volo.Abp.OpenIddict.EntityFrameworkCore;
 using Volo.Abp.TenantManagement;
 using Volo.Abp.TenantManagement.EntityFrameworkCore;
 using InvestorProfileService.Investors;
+using InvestorProfileService.Domain.DashboardPreferences;
 
 namespace InvestorProfileService.EntityFrameworkCore;
 
@@ -31,6 +32,7 @@ public class InvestorProfileServiceDbContext :
     public DbSet<Investor> Investors { get; set; }
     public DbSet<BankAccount> BankAccounts { get; set; }
     public DbSet<InvestorIdentityDocument> InvestorIdentityDocuments { get; set; }
+    public DbSet<DashboardPreferences> DashboardPreferences { get; set; }
 
 
     #region Entities from the modules
@@ -87,5 +89,8 @@ public class InvestorProfileServiceDbContext :
         /* Configure your own tables/entities inside here */
 
         builder.ConfigureInvestorProfile();
+        
+        // Configure DashboardPreferences
+        builder.ApplyConfiguration(new DashboardPreferencesConfiguration());
     }
 }
