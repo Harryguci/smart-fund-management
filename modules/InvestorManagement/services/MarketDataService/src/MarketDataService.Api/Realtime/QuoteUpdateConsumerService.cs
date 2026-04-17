@@ -84,7 +84,7 @@ namespace MarketDataService.Api.Realtime
                     routingKey: "market.quote.updated.#");
                 
                 // Set up consumer
-                var consumer = new EventingBasicConsumer(_channel);
+                var consumer = new AsyncEventingBasicConsumer(_channel);
                 consumer.Received += async (model, ea) =>
                 {
                     try
