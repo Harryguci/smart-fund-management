@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ProfileSummaryCard } from "@/features/investor/components/profile-summary-card";
 import { StockBoard } from "@/features/market-data/components/stock-board";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export default function DashboardPage() {
   return (
@@ -12,26 +13,29 @@ export default function DashboardPage() {
             Your intelligence platform for SmartFund investments.
           </p>
         </div>
-        <Link
-          href="/sentiment"
-          className="mg-btn-secondary py-2 px-5 text-xs flex items-center gap-2"
-        >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+        <div className="flex items-center gap-3">
+          <ThemeToggle />
+          <Link
+            href="/sentiment"
+            className="mg-btn-secondary py-2 px-5 text-xs flex items-center gap-2"
           >
-            <path d="M21 12V3H12" />
-            <path d="M21 3 13.5 10.5" />
-            <path d="M10.5 13.5 3 21" />
-          </svg>
-          Market Sentiment
-        </Link>
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M21 12V3H12" />
+              <path d="M21 3 13.5 10.5" />
+              <path d="M10.5 13.5 3 21" />
+            </svg>
+            Market Sentiment
+          </Link>
+        </div>
       </div>
 
       <ProfileSummaryCard />
