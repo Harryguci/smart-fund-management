@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, createContext, useContext } from "react";
+import { useEffect, useMemo, useState, createContext, useContext, useCallback } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { SessionProvider } from "next-auth/react";
@@ -30,33 +30,50 @@ export function useTheme() {
 
 export function Providers({ children }: ProvidersProps) {
   const [queryClient] = useState(() => createQueryClient());
-  const [themeMode, setThemeModeState] = useState<ThemeMode>(() => {
-    if (typeof document === "undefined") return "dark";
+  const [themeMode, setThemeModeState] = useState<ThemeMode>("dark");
+
+  // Initialize theme on mount
+  useEffect(() => {
+    const html = document.documentElement;
     
     // First, check localStorage for saved theme
     const saved = localStorage.getItem("sf-theme") as ThemeMode | null;
     if (saved === "dark" || saved === "light") {
-      document.documentElement.dataset.theme = saved;
-      return saved;
+      html.dataset.theme = saved;
+      html.classList.remove("light", "dark");
+      html.classList.add(saved);
+      setThemeModeState(saved);
+      return;
     }
     
-    // Then check data-theme attribute
-    const dataTheme = document.documentElement.dataset.theme;
+    // Then check data-theme attribute (might be set by server-side rendering)
+    const dataTheme = html.dataset.theme;
     if (dataTheme === "light" || dataTheme === "dark") {
-      return dataTheme;
+      html.classList.remove("light", "dark");
+      html.classList.add(dataTheme);
+      setThemeModeState(dataTheme);
+      return;
     }
     
     // Finally, check system preference
     const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-    return prefersDark ? "dark" : "light";
-  });
+    const initialTheme = prefersDark ? "dark" : "light";
+    html.dataset.theme = initialTheme;
+    html.classList.remove("light", "dark");
+    html.classList.add(initialTheme);
+    setThemeModeState(initialTheme);
+  }, []);
 
   // Function to update theme and persist to localStorage
-  const setThemeMode = (mode: ThemeMode) => {
+  const setThemeMode = useCallback((mode: ThemeMode) => {
     localStorage.setItem("sf-theme", mode);
-    document.documentElement.dataset.theme = mode;
+    const html = document.documentElement;
+    html.dataset.theme = mode;
+    // Also set a class for compatibility
+    html.classList.remove("light", "dark");
+    html.classList.add(mode);
     setThemeModeState(mode);
-  };
+  }, []);
 
   useEffect(() => {
     const readTheme = (): ThemeMode => {
