@@ -1,6 +1,7 @@
 import type { NextAuthOptions } from "next-auth";
 import type { OAuthConfig } from "next-auth/providers/oauth";
 import type { JWT } from "next-auth/jwt";
+import { Agent as HttpsAgent } from "https";
 import { getServerEnv } from "@/lib/env/server";
 
 type OidcProfile = {
@@ -58,6 +59,9 @@ export function getAuthOptions(): NextAuthOptions {
   const env = getServerEnv();
   const allowSelfSignedCerts =
     process.env.NODE_ENV !== "production" && env.AUTH_ACCEPT_SELF_SIGNED_CERTS === "true";
+  const insecureHttpsAgent = allowSelfSignedCerts
+    ? new HttpsAgent({ rejectUnauthorized: false })
+    : undefined;
 
   if (allowSelfSignedCerts) {
     process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
@@ -71,6 +75,9 @@ export function getAuthOptions(): NextAuthOptions {
     clientId: env.NEXT_PUBLIC_CLIENT_ID,
     clientSecret: env.AUTH_CLIENT_SECRET,
     checks: ["pkce", "state"],
+    httpOptions: {
+      agent: insecureHttpsAgent,
+    },
     authorization: {
       params: {
         scope:
