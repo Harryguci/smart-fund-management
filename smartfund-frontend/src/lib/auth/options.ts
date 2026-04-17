@@ -19,6 +19,9 @@ async function refreshAccessToken(token: JWT): Promise<JWT> {
       return { ...token, error: "RefreshAccessTokenError" };
     }
 
+    const allowSelfSignedCerts = env.AUTH_ACCEPT_SELF_SIGNED_CERTS === "true";
+    const agent = allowSelfSignedCerts ? new HttpsAgent({ rejectUnauthorized: false }) : undefined;
+
     const response = await fetch(`${env.NEXT_PUBLIC_AUTH_AUTHORITY}/connect/token`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -29,6 +32,7 @@ async function refreshAccessToken(token: JWT): Promise<JWT> {
         client_secret: env.AUTH_CLIENT_SECRET,
       }),
       cache: "no-store",
+      agent,
     });
 
     if (!response.ok) {
@@ -57,8 +61,8 @@ async function refreshAccessToken(token: JWT): Promise<JWT> {
 
 export function getAuthOptions(): NextAuthOptions {
   const env = getServerEnv();
-  const allowSelfSignedCerts =
-    process.env.NODE_ENV !== "production" && env.AUTH_ACCEPT_SELF_SIGNED_CERTS === "true";
+  // Always allow self-signed certificates if the environment variable is set
+  const allowSelfSignedCerts = env.AUTH_ACCEPT_SELF_SIGNED_CERTS === "true";
   const insecureHttpsAgent = allowSelfSignedCerts
     ? new HttpsAgent({ rejectUnauthorized: false })
     : undefined;
@@ -71,7 +75,6 @@ export function getAuthOptions(): NextAuthOptions {
     id: "abp",
     name: "ABP Identity",
     type: "oauth",
-    wellKnown: `${env.NEXT_PUBLIC_AUTH_AUTHORITY}/.well-known/openid-configuration`,
     clientId: env.NEXT_PUBLIC_CLIENT_ID,
     clientSecret: env.AUTH_CLIENT_SECRET,
     checks: ["pkce", "state"],
@@ -79,10 +82,17 @@ export function getAuthOptions(): NextAuthOptions {
       agent: insecureHttpsAgent,
     },
     authorization: {
+      url: `${env.NEXT_PUBLIC_AUTH_AUTHORITY}/connect/authorize`,
       params: {
         scope:
           "openid profile email phone roles offline_access SmartFundManagementSystemApplication",
       },
+    },
+    token: {
+      url: `${env.NEXT_PUBLIC_AUTH_AUTHORITY}/connect/token`,
+    },
+    userinfo: {
+      url: `${env.NEXT_PUBLIC_AUTH_AUTHORITY}/connect/userinfo`,
     },
     profile(profile: OidcProfile) {
       const rolesClaim = profile.roles || profile.role || [];
