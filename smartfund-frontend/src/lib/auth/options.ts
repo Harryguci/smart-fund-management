@@ -20,9 +20,9 @@ async function refreshAccessToken(token: JWT): Promise<JWT> {
     }
 
     const allowSelfSignedCerts = env.AUTH_ACCEPT_SELF_SIGNED_CERTS === "true";
-    const agent = allowSelfSignedCerts ? new HttpsAgent({ rejectUnauthorized: false }) : undefined;
-
-    const response = await fetch(`${env.NEXT_PUBLIC_AUTH_AUTHORITY}/connect/token`, {
+    
+    // Prepare fetch options
+    const fetchOptions: any = {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -32,8 +32,15 @@ async function refreshAccessToken(token: JWT): Promise<JWT> {
         client_secret: env.AUTH_CLIENT_SECRET,
       }),
       cache: "no-store",
-      agent,
-    });
+    };
+
+    // Add agent only in Node.js environment
+    if (typeof window === 'undefined' && allowSelfSignedCerts) {
+      const { Agent: HttpsAgent } = await import('https');
+      fetchOptions.agent = new HttpsAgent({ rejectUnauthorized: false });
+    }
+
+    const response = await fetch(`${env.NEXT_PUBLIC_AUTH_AUTHORITY}/connect/token`, fetchOptions);
 
     if (!response.ok) {
       return { ...token, error: "RefreshAccessTokenError" };
@@ -78,9 +85,6 @@ export function getAuthOptions(): NextAuthOptions {
     clientId: env.NEXT_PUBLIC_CLIENT_ID,
     clientSecret: env.AUTH_CLIENT_SECRET,
     checks: ["pkce", "state"],
-    httpOptions: {
-      agent: insecureHttpsAgent,
-    },
     authorization: {
       url: `${env.NEXT_PUBLIC_AUTH_AUTHORITY}/connect/authorize`,
       params: {
@@ -106,6 +110,13 @@ export function getAuthOptions(): NextAuthOptions {
       };
     },
   };
+
+  // Add httpOptions only in Node.js environment
+  if (typeof window === 'undefined' && insecureHttpsAgent) {
+    abpProvider.httpOptions = {
+      agent: insecureHttpsAgent,
+    };
+  }
 
   return {
     secret: env.NEXTAUTH_SECRET,
