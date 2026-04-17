@@ -7,6 +7,7 @@ using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
 using Volo.Abp.Domain.Repositories;
+using Volo.Abp.MultiTenancy;
 
 namespace InvestorProfileService.Investors;
 
@@ -16,15 +17,18 @@ public class InvestorAppService : ApplicationService, IInvestorAppService
     private readonly IInvestorRepository _investorRepository;
     private readonly IRepository<BankAccount, Guid> _bankAccountRepository;
     private readonly IDashboardPreferencesRepository _dashboardPreferencesRepository;
+    private readonly ICurrentTenant _currentTenant;
 
     public InvestorAppService(
         IInvestorRepository investorRepository,
         IRepository<BankAccount, Guid> bankAccountRepository,
-        IDashboardPreferencesRepository dashboardPreferencesRepository)
+        IDashboardPreferencesRepository dashboardPreferencesRepository,
+        ICurrentTenant currentTenant)
     {
         _investorRepository = investorRepository;
         _bankAccountRepository = bankAccountRepository;
         _dashboardPreferencesRepository = dashboardPreferencesRepository;
+        _currentTenant = currentTenant;
     }
 
     public virtual async Task<InvestorDto> GetAsync(Guid id)
@@ -35,7 +39,8 @@ public class InvestorAppService : ApplicationService, IInvestorAppService
 
     public virtual async Task<InvestorDto> GetByUserIdAsync(Guid userId)
     {
-        var investor = await _investorRepository.FindByUserIdAsync(userId);
+        var currentTenantId = _currentTenant.Id;
+        var investor = await _investorRepository.FindByUserIdAndTenantAsync(userId, currentTenantId);
         if (investor == null)
         {
             throw new BusinessException("InvestorProfileService:InvestorNotFound")
@@ -47,11 +52,13 @@ public class InvestorAppService : ApplicationService, IInvestorAppService
 
     public virtual async Task<PagedResultDto<InvestorDto>> GetListAsync(GetInvestorsInput input)
     {
-        var totalCount = await _investorRepository.GetCountAsync(input.Filter, input.Status);
+        var currentTenantId = _currentTenant.Id;
+        var totalCount = await _investorRepository.GetCountAsync(input.Filter, input.Status, currentTenantId);
 
         var investors = await _investorRepository.GetListAsync(
             input.Filter,
             input.Status,
+            currentTenantId,
             input.Sorting ?? nameof(Investor.CreationTime),
             input.SkipCount,
             input.MaxResultCount
@@ -67,25 +74,26 @@ public class InvestorAppService : ApplicationService, IInvestorAppService
     {
         var normalizedEmail = NormalizeEmail(input.Email);
         var normalizedIdentity = input.IdentityNumber.Trim();
+        var currentTenantId = _currentTenant.Id;
 
-        // Check if user already has an investor profile
-        var existingInvestor = await _investorRepository.FindByUserIdAsync(input.UserId);
+        // Check if user already has an investor profile in current tenant
+        var existingInvestor = await _investorRepository.FindByUserIdAndTenantAsync(input.UserId, currentTenantId);
         if (existingInvestor != null)
         {
             throw new BusinessException("InvestorProfileService:UserAlreadyHasProfile")
                 .WithData("UserId", input.UserId);
         }
 
-        // Check if email is unique
-        var isEmailUnique = await _investorRepository.IsEmailUniqueAsync(normalizedEmail);
+        // Check if email is unique within current tenant
+        var isEmailUnique = await _investorRepository.IsEmailUniqueAsync(normalizedEmail, currentTenantId, null);
         if (!isEmailUnique)
         {
             throw new BusinessException("InvestorProfileService:EmailAlreadyExists")
                 .WithData("Email", normalizedEmail);
         }
 
-        // Check if identity number is unique
-        var isIdentityNumberUnique = await _investorRepository.IsIdentityNumberUniqueAsync(normalizedIdentity);
+        // Check if identity number is unique within current tenant
+        var isIdentityNumberUnique = await _investorRepository.IsIdentityNumberUniqueAsync(normalizedIdentity, currentTenantId, null);
         if (!isIdentityNumberUnique)
         {
             throw new BusinessException("InvestorProfileService:IdentityNumberAlreadyExists")
@@ -120,9 +128,10 @@ public class InvestorAppService : ApplicationService, IInvestorAppService
     {
         var investor = await _investorRepository.GetAsync(id);
         var normalizedEmail = NormalizeEmail(input.Email);
+        var currentTenantId = _currentTenant.Id;
 
-        // Check if email is unique (excluding current investor)
-        var isEmailUnique = await _investorRepository.IsEmailUniqueAsync(normalizedEmail, id);
+        // Check if email is unique within current tenant (excluding current investor)
+        var isEmailUnique = await _investorRepository.IsEmailUniqueAsync(normalizedEmail, currentTenantId, id);
         if (!isEmailUnique)
         {
             throw new BusinessException("InvestorProfileService:EmailAlreadyExists")
@@ -149,8 +158,9 @@ public class InvestorAppService : ApplicationService, IInvestorAppService
     public virtual async Task<InvestorDto> LinkUserAsync(Guid id, LinkInvestorUserDto input)
     {
         var investor = await _investorRepository.GetAsync(id);
+        var currentTenantId = _currentTenant.Id;
 
-        var existingInvestor = await _investorRepository.FindByUserIdAsync(input.UserId);
+        var existingInvestor = await _investorRepository.FindByUserIdAndTenantAsync(input.UserId, currentTenantId);
         if (existingInvestor != null && existingInvestor.Id != investor.Id)
         {
             throw new BusinessException("InvestorProfileService:UserAlreadyHasProfile")

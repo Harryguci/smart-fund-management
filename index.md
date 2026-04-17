@@ -205,7 +205,32 @@ Automated NAV calculation, fund accounting, and valuation.
 
 ---
 
-## 7. Getting Started
+## 7. Multi-Tenancy Implementation Status
+
+### Current State
+The SFMS system is in the process of implementing multi-tenancy support across all services. A detailed evaluation has been completed and is available in [evaluation-summary.md](evaluation-summary.md).
+
+**Key Findings:**
+- ✅ ABP Framework provides built-in multi-tenancy capabilities
+- ✅ InvestorProfileService repository interface updated for tenant-awareness
+- ⚠️ Entity implementations need `IMultiTenant` interface
+- ⚠️ Python AI services require tenant resolution middleware
+- ⚠️ Cross-service tenant propagation not yet implemented
+
+**Next Steps:**
+1. Update domain entities to implement `IMultiTenant`
+2. Fix InvestorAppService to use tenant-aware repository methods
+3. Implement tenant resolution in Python services
+4. Add tenant context to inter-service communication
+
+### Implementation Phases
+1. **Phase 1 (Foundation)**: Update entities and repositories (2-3 weeks)
+2. **Phase 2 (Service Updates)**: Make all services tenant-aware (3-4 weeks)
+3. **Phase 3 (Testing)**: Validate data isolation and performance (2 weeks)
+
+For complete details, see the [Multi-Tenancy Evaluation Summary](evaluation-summary.md).
+
+## 8. Getting Started
 
 ### Prerequisites
 - .NET 10 SDK

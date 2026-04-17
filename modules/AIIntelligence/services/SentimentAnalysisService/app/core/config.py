@@ -64,6 +64,20 @@ class Settings(BaseSettings):
     CELERY_BROKER_URL: Optional[str] = None
     CELERY_RESULT_BACKEND: Optional[str] = None
 
+    # Multi-tenancy settings
+    TENANT_HEADER_NAME: str = "X-Tenant-Id"
+    TENANT_RESOLUTION_ENABLED: bool = True
+    DEFAULT_TENANT_ID: str = "default"
+    TENANT_ID_VALIDATION_REGEX: str = r"^[a-zA-Z0-9_-]+$"
+    DATABASE_TENANT_STRATEGY: str = "shared"
+    DATABASE_TENANT_COLUMN: str = "tenant_id"
+    REDIS_TENANT_KEY_PREFIX: bool = True
+    RABBITMQ_TENANT_ROUTING_KEY: bool = True
+    JWT_TENANT_CLAIM: str = "tenant_id"
+    PROVIDER_SYSTEM_TENANT_AWARE: bool = False
+    MODEL_TENANT_CACHE_DIR: bool = True
+    CELERY_TENANT_QUEUE_NAMING: bool = True
+
     @field_validator(
         "DATABASE_URL",
         "REDIS_URL",

@@ -36,6 +36,15 @@ class Settings(BaseSettings):
     RABBITMQ_URL: Optional[str] = None
     RABBITMQ_EXCHANGE: str = "SFMS.AIIntelligence"
 
+    # Multi-tenancy settings
+    TENANT_HEADER_NAME: str = "X-Tenant-Id"
+    TENANT_RESOLUTION_ENABLED: bool = True
+    DEFAULT_TENANT_ID: str = "default"
+    DATABASE_TENANT_STRATEGY: str = "shared"
+    STORAGE_TENANT_ISOLATION: bool = True
+    RAG_TENANT_NAMESPACE_ENABLED: bool = True
+    RABBITMQ_TENANT_ROUTING_KEY: bool = True
+
     class Config:
         env_file = ".env"
         case_sensitive = True
