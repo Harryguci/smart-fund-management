@@ -136,12 +136,15 @@ export default async function EntryPage() {
                 Get Started Free
                 <ArrowRight className="ml-2 h-5 w-5" />
               </Link>
-              <Link 
-                href={"/about" as any}
-                className="inline-flex items-center justify-center px-8 py-3 text-lg font-medium text-white bg-transparent border-2 border-white rounded-lg hover:bg-white/10 transition-colors"
+              <button 
+                onClick={() => {
+                  // Scroll to features section
+                  document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="inline-flex items-center justify-center px-8 py-3 text-lg font-medium text-white bg-transparent border-2 border-white rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
               >
                 Learn More
-              </Link>
+              </button>
             </div>
             <p className="mt-8 text-sm opacity-80">
               No credit card required • 30-day free trial • Cancel anytime
