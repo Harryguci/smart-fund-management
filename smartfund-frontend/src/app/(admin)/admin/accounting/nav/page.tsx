@@ -28,6 +28,7 @@ export default function AccountingNavPage() {
   const [calculationResult, setCalculationResult] = useState<NavCalculationDto | null>(null);
   const [error, setError] = useState<string>('');
   const [selectedDetail, setSelectedDetail] = useState<NavCalculationDto | null>(null);
+  const [detailViewMode, setDetailViewMode] = useState<'friendly' | 'raw'>('friendly');
 
   // Fetch funds for dropdown
   const { data: funds, isLoading: fundsLoading } = useQuery({
@@ -83,6 +84,7 @@ export default function AccountingNavPage() {
 
   const handleViewDetails = (item: NavCalculationDto) => {
     setSelectedDetail(item);
+    setDetailViewMode('friendly');
   };
 
   return (
@@ -228,10 +230,86 @@ export default function AccountingNavPage() {
                 &times;
               </button>
             </div>
-            <pre className="whitespace-pre-wrap text-sm bg-black/30 p-4 rounded overflow-auto max-h-96">
-              {JSON.stringify(selectedDetail, null, 2)}
-            </pre>
-            <div className="mt-6 flex justify-end">
+            <div className="flex border-b border-white/20 pb-2 mb-4">
+              <button
+                onClick={() => setDetailViewMode('friendly')}
+                className={`px-4 py-2 rounded-t-lg font-medium ${detailViewMode === 'friendly' ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`}
+              >
+                Friendly View
+              </button>
+              <button
+                onClick={() => setDetailViewMode('raw')}
+                className={`px-4 py-2 rounded-t-lg font-medium ${detailViewMode === 'raw' ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`}
+              >
+                Raw JSON
+              </button>
+            </div>
+            {detailViewMode === 'friendly' ? (
+              <div className="space-y-6">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-sm font-medium text-gray-400">ID</label>
+                    <p className="text-white font-mono text-sm truncate">{selectedDetail.id}</p>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-gray-400">Fund Code</label>
+                    <p className="text-white">{selectedDetail.fundCode}</p>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-gray-400">Fund ID</label>
+                    <p className="text-white font-mono text-sm">{selectedDetail.fundId}</p>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-gray-400">Calculation Date</label>
+                    <p className="text-white">{selectedDetail.calculationDate ? new Date(selectedDetail.calculationDate).toLocaleString() : 'N/A'}</p>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-gray-400">Trading Date</label>
+                    <p className="text-white">{selectedDetail.tradingDate ? new Date(selectedDetail.tradingDate).toLocaleDateString() : 'N/A'}</p>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-gray-400">Status</label>
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${selectedDetail.status === 'Completed' ? 'bg-green-900 text-green-300' : selectedDetail.status === 'Failed' ? 'bg-red-900 text-red-300' : 'bg-yellow-900 text-yellow-300'}`}>
+                      {selectedDetail.status}
+                    </span>
+                  </div>
+                </div>
+                <div className="border-t border-white/20 pt-4">
+                  <h4 className="text-lg font-semibold mb-2">Financials</h4>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div className="bg-black/40 p-4 rounded">
+                      <label className="text-sm font-medium text-gray-400">Total Assets</label>
+                      <p className="text-2xl font-bold text-green-300">{selectedDetail.totalAssets.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</p>
+                    </div>
+                    <div className="bg-black/40 p-4 rounded">
+                      <label className="text-sm font-medium text-gray-400">Total Liabilities</label>
+                      <p className="text-2xl font-bold text-red-300">{selectedDetail.totalLiabilities.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</p>
+                    </div>
+                    <div className="bg-black/40 p-4 rounded">
+                      <label className="text-sm font-medium text-gray-400">Outstanding Shares</label>
+                      <p className="text-2xl font-bold text-blue-300">{selectedDetail.outstandingShares.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</p>
+                    </div>
+                    <div className="bg-black/40 p-4 rounded">
+                      <label className="text-sm font-medium text-gray-400">NAV per Share</label>
+                      <p className="text-2xl font-bold text-purple-300">{selectedDetail.navPerShare.toLocaleString(undefined, {minimumFractionDigits: 4, maximumFractionDigits: 4})}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <pre className="whitespace-pre-wrap text-sm bg-black/30 p-4 rounded overflow-auto max-h-96">
+                {JSON.stringify(selectedDetail, null, 2)}
+              </pre>
+            )}
+            <div className="mt-6 flex justify-between">
+              <div>
+                <button
+                  onClick={() => setDetailViewMode(detailViewMode === 'friendly' ? 'raw' : 'friendly')}
+                  className="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-md text-sm"
+                >
+                  Switch to {detailViewMode === 'friendly' ? 'Raw JSON' : 'Friendly View'}
+                </button>
+              </div>
               <button
                 onClick={() => setSelectedDetail(null)}
                 className="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-md"
