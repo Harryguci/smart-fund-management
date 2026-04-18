@@ -3466,3 +3466,35 @@ System.Net.Http.HttpRequestException: No connection could be made because the ta
 2026-04-18 17:37:26.820 +07:00 [INF] Proxying to https://localhost:44302/api/investors/dashboard-preferences/me HTTP/2 RequestVersionOrLower 
 2026-04-18 17:37:26.843 +07:00 [INF] Received HTTP/2.0 response 404.
 2026-04-18 17:37:26.847 +07:00 [INF] [60912322-60b4-409d-a949-4c8a77eb014d] Request completed: GET /api/investors/v1/dashboard-preferences/me - 404 in 32.9126ms
+2026-04-18 18:33:32.518 +07:00 [INF] Loading proxy data from config.
+2026-04-18 18:33:32.793 +07:00 [INF] Loading proxy data from config.
+2026-04-18 18:33:33.063 +07:00 [INF] Loading proxy data from config.
+2026-04-18 18:33:33.380 +07:00 [INF] Loading proxy data from config.
+2026-04-18 18:33:33.646 +07:00 [INF] Loading proxy data from config.
+2026-04-18 18:33:37.191 +07:00 [INF] Loading proxy data from config.
+2026-04-18 18:33:37.454 +07:00 [INF] Loading proxy data from config.
+2026-04-18 18:34:20.703 +07:00 [INF] Loading proxy data from config.
+2026-04-18 18:34:21.021 +07:00 [WRN] HTTP/2 is not enabled for 127.0.0.1:5001. The endpoint is configured to use HTTP/1.1 and HTTP/2, but TLS is not enabled. HTTP/2 requires TLS application protocol negotiation. Connections to this endpoint will use HTTP/1.1.
+2026-04-18 18:34:21.025 +07:00 [WRN] HTTP/3 is not enabled for 127.0.0.1:5001. HTTP/3 requires TLS. Connections to this endpoint will use HTTP/1.1.
+2026-04-18 18:34:21.030 +07:00 [WRN] HTTP/2 is not enabled for [::1]:5001. The endpoint is configured to use HTTP/1.1 and HTTP/2, but TLS is not enabled. HTTP/2 requires TLS application protocol negotiation. Connections to this endpoint will use HTTP/1.1.
+2026-04-18 18:34:21.031 +07:00 [WRN] HTTP/3 is not enabled for [::1]:5001. HTTP/3 requires TLS. Connections to this endpoint will use HTTP/1.1.
+2026-04-18 18:34:36.998 +07:00 [INF] [1833db72-33f8-406d-80f6-058aadb62ce8] Request started: GET /api/accounting/nav/...
+2026-04-18 18:34:37.004 +07:00 [INF] Routing request: GET /api/accounting/nav/... -> accounting-service
+2026-04-18 18:34:37.069 +07:00 [INF] Proxying to http://localhost:5005/api/accounting/nav/... HTTP/2 RequestVersionOrLower 
+2026-04-18 18:34:37.212 +07:00 [INF] Received HTTP/1.1 response 404.
+2026-04-18 18:34:37.239 +07:00 [INF] [1833db72-33f8-406d-80f6-058aadb62ce8] Request completed: GET /api/accounting/nav/... - 404 in 240.9955ms
+2026-04-18 18:34:40.983 +07:00 [INF] [fded304f-fe2c-4e73-8b6d-1c1d39b44bd1] Request started: GET /api/accounting/nav/
+2026-04-18 18:34:40.985 +07:00 [INF] Routing request: GET /api/accounting/nav/ -> accounting-service
+2026-04-18 18:34:40.988 +07:00 [INF] Proxying to http://localhost:5005/api/accounting/nav/ HTTP/2 RequestVersionOrLower 
+2026-04-18 18:34:40.995 +07:00 [INF] Received HTTP/1.1 response 404.
+2026-04-18 18:34:40.998 +07:00 [INF] [fded304f-fe2c-4e73-8b6d-1c1d39b44bd1] Request completed: GET /api/accounting/nav/ - 404 in 14.7394ms
+2026-04-18 18:34:46.764 +07:00 [INF] [384348ea-0ea6-4257-bab3-9db7cdf93766] Request started: GET /api/accounting/nav/swagger
+2026-04-18 18:34:46.767 +07:00 [INF] Routing request: GET /api/accounting/nav/swagger -> accounting-service
+2026-04-18 18:34:46.770 +07:00 [INF] Proxying to http://localhost:5005/api/accounting/nav/swagger HTTP/2 RequestVersionOrLower 
+2026-04-18 18:34:46.776 +07:00 [INF] Received HTTP/1.1 response 404.
+2026-04-18 18:34:46.779 +07:00 [INF] [384348ea-0ea6-4257-bab3-9db7cdf93766] Request completed: GET /api/accounting/nav/swagger - 404 in 14.9469ms
+2026-04-18 18:34:50.698 +07:00 [INF] [faabcb80-4a5c-44b9-b938-b19d71d1ed1e] Request started: GET /api/accounting/swagger
+2026-04-18 18:34:50.700 +07:00 [INF] Routing request: GET /api/accounting/swagger -> accounting-service
+2026-04-18 18:34:50.703 +07:00 [INF] Proxying to http://localhost:5005/api/accounting/swagger HTTP/2 RequestVersionOrLower 
+2026-04-18 18:34:50.707 +07:00 [INF] Received HTTP/1.1 response 404.
+2026-04-18 18:34:50.710 +07:00 [INF] [faabcb80-4a5c-44b9-b938-b19d71d1ed1e] Request completed: GET /api/accounting/swagger - 404 in 11.5955ms

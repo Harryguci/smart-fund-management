@@ -1,3 +1,4 @@
+using AccountingService.Domain;
 using Volo.Abp.Modularity;
 using Volo.Abp.EntityFrameworkCore;
 using Volo.Abp.EntityFrameworkCore.PostgreSql;

@@ -1,3 +1,4 @@
+using AccountingService.Application.Contracts;
 using Volo.Abp.Modularity;
 using Volo.Abp.AspNetCore.Mvc;
 
