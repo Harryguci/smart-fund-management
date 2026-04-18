@@ -58,6 +58,7 @@ builder.Services.AddCors(options =>
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+builder.Services.AddHttpClient();
 
 // Add rate limiting
 builder.Services.AddMemoryCache();
@@ -90,6 +91,13 @@ builder.Services.AddReverseProxy()
     .AddTransforms(builderContext =>
     {
         // Add custom transforms if needed
+    })
+    .ConfigureHttpClient((context, handler) =>
+    {
+        // Configure timeout for upstream services
+        handler.Timeout = TimeSpan.FromSeconds(30);
+        // Add logging handler
+        handler.AddHttpMessageHandler<LoggingHandler>();
     });
     
 // Add health checks for upstream services
@@ -159,7 +167,80 @@ app.Use(async (context, next) =>
 app.MapHealthChecks("/health");
 
 app.MapControllers();
+
+// Add middleware to log routing decisions
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api"))
+    {
+        var routeMatch = context.GetEndpoint()?.DisplayName;
+        Log.Information("Routing request: {Method} {Path} -> {RouteMatch}", 
+            context.Request.Method, context.Request.Path, routeMatch ?? "unknown");
+    }
+    await next();
+});
+
 app.MapReverseProxy();
+
+// Add a diagnostic endpoint to check upstream services
+app.Map("/diagnostics/upstream", async (HttpContext context) =>
+{
+    var httpClientFactory = context.RequestServices.GetRequiredService<IHttpClientFactory>();
+    var client = httpClientFactory.CreateClient();
+    client.Timeout = TimeSpan.FromSeconds(5);
+    
+    var services = new Dictionary<string, string>
+    {
+        { "Core Platform", "http://localhost:5001/health" },
+        { "Identity Service", "http://localhost:5002/health" },
+        { "Investor Profile", "http://localhost:5003/health" },
+        { "eKYC Service", "http://localhost:5004/health" },
+        { "Audit Service", "http://localhost:5005/health" },
+        { "Fund Balance", "http://localhost:5006/health" },
+        { "Payment Service", "http://localhost:5007/health" },
+        { "Notification Service", "http://localhost:5008/health" },
+        { "Market Data", "http://localhost:5009/health" },
+        { "Trading Service", "http://localhost:5010/health" },
+        { "Sentiment Analysis", "http://localhost:5011/health" },
+        { "Predictive Analytics", "http://localhost:5012/health" }
+    };
+    
+    var results = new List<object>();
+    
+    foreach (var service in services)
+    {
+        try
+        {
+            var response = await client.GetAsync(service.Value);
+            results.Add(new
+            {
+                Service = service.Key,
+                Url = service.Value,
+                Status = (int)response.StatusCode,
+                IsReachable = response.IsSuccessStatusCode,
+                Latency = "N/A" // We could measure this
+            });
+        }
+        catch (Exception ex)
+        {
+            results.Add(new
+            {
+                Service = service.Key,
+                Url = service.Value,
+                Status = 0,
+                IsReachable = false,
+                Error = ex.Message
+            });
+        }
+    }
+    
+    return Results.Json(new
+    {
+        Timestamp = DateTime.UtcNow,
+        Gateway = "Unified API Gateway",
+        UpstreamServices = results
+    });
+});
 
 // Add a catch-all route for debugging
 app.Map("/debug/{*path}", (HttpContext context) =>
@@ -182,19 +263,33 @@ public class LoggingHandler : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        var startTime = DateTime.UtcNow;
         try
         {
+            Serilog.Log.Debug("Forwarding request to upstream: {Method} {Url}", 
+                request.Method, request.RequestUri);
+            
             var response = await base.SendAsync(request, cancellationToken);
+            
+            var elapsed = DateTime.UtcNow - startTime;
+            
             if (!response.IsSuccessStatusCode)
             {
-                Serilog.Log.Warning("Upstream request failed: {Method} {Url} - {StatusCode}",
-                    request.Method, request.RequestUri, response.StatusCode);
+                Serilog.Log.Warning("Upstream request failed: {Method} {Url} - {StatusCode} in {ElapsedMs}ms",
+                    request.Method, request.RequestUri, response.StatusCode, elapsed.TotalMilliseconds);
+            }
+            else
+            {
+                Serilog.Log.Debug("Upstream request succeeded: {Method} {Url} - {StatusCode} in {ElapsedMs}ms",
+                    request.Method, request.RequestUri, response.StatusCode, elapsed.TotalMilliseconds);
             }
             return response;
         }
         catch (Exception ex)
         {
-            Serilog.Log.Error(ex, "Upstream request error: {Method} {Url}", request.Method, request.RequestUri);
+            var elapsed = DateTime.UtcNow - startTime;
+            Serilog.Log.Error(ex, "Upstream request error: {Method} {Url} after {ElapsedMs}ms", 
+                request.Method, request.RequestUri, elapsed.TotalMilliseconds);
             throw;
         }
     }
