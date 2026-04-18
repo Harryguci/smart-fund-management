@@ -19,6 +19,12 @@ export interface NavCalculationDto {
   detailsJson: string;
 }
 
+export interface FundListItemDto {
+  id: string;
+  code: string;
+  name: string;
+}
+
 export interface PagedNavResults {
   totalCount: number;
   items: NavCalculationDto[];
@@ -74,6 +80,18 @@ export async function getNavCalculationDetails(id: string): Promise<NavCalculati
   if (!res.ok) {
     const error = await res.text();
     throw new Error(`Failed to fetch NAV calculation details: ${error}`);
+  }
+  return res.json();
+}
+
+/**
+ * Fetch list of funds for dropdown selection.
+ */
+export async function getFunds(): Promise<FundListItemDto[]> {
+  const res = await fetch('/api/accounting/nav/funds');
+  if (!res.ok) {
+    const error = await res.text();
+    throw new Error(`Failed to fetch funds: ${error}`);
   }
   return res.json();
 }

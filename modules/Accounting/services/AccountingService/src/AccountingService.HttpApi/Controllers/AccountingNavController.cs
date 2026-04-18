@@ -18,13 +18,16 @@ namespace AccountingService.HttpApi.Controllers
     {
         private readonly INavCalculatorService _navCalculatorService;
         private readonly IRepository<NavCalculation, Guid> _navCalculationRepository;
+        private readonly IRepository<Fund, Guid> _fundRepository;
 
         public AccountingNavController(
             INavCalculatorService navCalculatorService,
-            IRepository<NavCalculation, Guid> navCalculationRepository)
+            IRepository<NavCalculation, Guid> navCalculationRepository,
+            IRepository<Fund, Guid> fundRepository)
         {
             _navCalculatorService = navCalculatorService;
             _navCalculationRepository = navCalculationRepository;
+            _fundRepository = fundRepository;
         }
 
         [HttpPost("calculate")]
@@ -61,11 +64,16 @@ namespace AccountingService.HttpApi.Controllers
                 .Take(maxResultCount)
                 .ToList();
 
+            // Fetch fund codes for display
+            var fundIds = items.Select(x => x.FundId).Distinct().ToList();
+            var funds = await _fundRepository.GetListAsync(x => fundIds.Contains(x.Id));
+            var fundDict = funds.ToDictionary(f => f.Id, f => f.Code);
+
             var dtos = items.Select(nc => new NavCalculationDto
             {
                 Id = nc.Id,
                 FundId = nc.FundId,
-                FundCode = "", // Would need to join with Fund entity; leave empty for now
+                FundCode = fundDict.TryGetValue(nc.FundId, out var code) ? code : "",
                 CalculationDate = nc.CalculationDate,
                 Status = nc.Status,
                 TotalAssets = nc.TotalAssets,
@@ -86,12 +94,15 @@ namespace AccountingService.HttpApi.Controllers
             if (calculation == null)
                 return NotFound();
 
-            // In a real scenario you might want to enrich with more detail (holdings, prices, etc.)
+            // Get fund code for display
+            var fund = await _fundRepository.FindAsync(calculation.FundId);
+            var fundCode = fund?.Code ?? "";
+
             var dto = new NavCalculationDto
             {
                 Id = calculation.Id,
                 FundId = calculation.FundId,
-                FundCode = "", // Would need to join with Fund entity
+                FundCode = fundCode,
                 CalculationDate = calculation.CalculationDate,
                 Status = calculation.Status,
                 TotalAssets = calculation.TotalAssets,
@@ -104,5 +115,25 @@ namespace AccountingService.HttpApi.Controllers
 
             return Ok(dto);
         }
+
+        [HttpGet("funds")]
+        public async Task<ActionResult<List<FundListItemDto>>> GetFunds()
+        {
+            var funds = await _fundRepository.GetListAsync();
+            var dtos = funds.Select(f => new FundListItemDto
+            {
+                Id = f.Id,
+                Code = f.Code,
+                Name = f.Name
+            }).ToList();
+            return Ok(dtos);
+        }
+    }
+
+    public class FundListItemDto
+    {
+        public Guid Id { get; set; }
+        public string Code { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
     }
 }
