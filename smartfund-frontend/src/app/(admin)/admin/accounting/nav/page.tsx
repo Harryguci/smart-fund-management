@@ -16,11 +16,6 @@ const PageHeader = dynamic(
   { ssr: false }
 );
 
-const RecentCalculationsTable = dynamic(
-  () => import('@/components/accounting/RecentCalculationsTable'),
-  { ssr: false }
-);
-
 export default function AccountingNavPage() {
   const queryClient = useQueryClient();
   const [selectedDate, setSelectedDate] = useState<string>(() => {
@@ -32,6 +27,7 @@ export default function AccountingNavPage() {
   const [historyFilterFundCode, setHistoryFilterFundCode] = useState<string>('');
   const [calculationResult, setCalculationResult] = useState<NavCalculationDto | null>(null);
   const [error, setError] = useState<string>('');
+  const [selectedDetail, setSelectedDetail] = useState<NavCalculationDto | null>(null);
 
   // Fetch funds for dropdown
   const { data: funds, isLoading: fundsLoading } = useQuery({
@@ -84,6 +80,10 @@ export default function AccountingNavPage() {
     if (fromApi.some((x) => x.id === calculationResult.id)) return fromApi;
     return [calculationResult, ...fromApi];
   }, [recentCalculations, calculationResult, historyFilterFundCode]);
+
+  const handleViewDetails = (item: NavCalculationDto) => {
+    setSelectedDetail(item);
+  };
 
   return (
     <div className="space-y-6">
@@ -149,14 +149,99 @@ export default function AccountingNavPage() {
         )}
       </div>
 
-      <RecentCalculationsTable
-        recentCalculations={{ items: mergedRecentItems, totalCount: recentCalculations?.totalCount }}
-        historyFilterFundCode={historyFilterFundCode}
-        onHistoryFilterFundCodeChange={setHistoryFilterFundCode}
-        funds={funds}
-        fundsLoading={fundsLoading}
-        isLoading={navResultsLoading}
-      />
+      {/* Recent Calculations Table with View Details */}
+      <div className="mg-card p-6">
+        <div className="flex justify-between items-center mb-4">
+          <h3 className="text-lg font-semibold">Recent NAV Calculations</h3>
+          <div className="flex items-center space-x-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Filter by Fund</label>
+              <select
+                className="px-3 py-2 border border-white/20 rounded-md bg-black/30 text-white"
+                value={historyFilterFundCode}
+                onChange={(e) => setHistoryFilterFundCode(e.target.value)}
+                disabled={fundsLoading}
+              >
+                <option value="">All funds</option>
+                {funds?.map((fund) => (
+                  <option key={fund.code} value={fund.code}>
+                    {fund.code}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+        {navResultsLoading ? (
+          <p>Loading...</p>
+        ) : mergedRecentItems.length === 0 ? (
+          <p>No recent calculations.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-white/20">
+              <thead>
+                <tr className="text-left text-sm font-semibold">
+                  <th className="py-3 px-4">Fund</th>
+                  <th className="py-3 px-4">Trading Date</th>
+                  <th className="py-3 px-4">Total Assets</th>
+                  <th className="py-3 px-4">Total Liabilities</th>
+                  <th className="py-3 px-4">Outstanding Shares</th>
+                  <th className="py-3 px-4">NAV/Share</th>
+                  <th className="py-3 px-4">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/10">
+                {mergedRecentItems.map((item) => (
+                  <tr key={item.id} className="hover:bg-white/5">
+                    <td className="py-3 px-4">{item.fundCode}</td>
+                    <td className="py-3 px-4">{new Date(item.tradingDate).toLocaleDateString()}</td>
+                    <td className="py-3 px-4">{item.totalAssets.toLocaleString()}</td>
+                    <td className="py-3 px-4">{item.totalLiabilities.toLocaleString()}</td>
+                    <td className="py-3 px-4">{item.outstandingShares.toLocaleString()}</td>
+                    <td className="py-3 px-4">{item.navPerShare.toLocaleString()}</td>
+                    <td className="py-3 px-4">
+                      <button
+                        onClick={() => handleViewDetails(item)}
+                        className="text-blue-400 hover:text-blue-300 underline"
+                      >
+                        View Details
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Details Modal */}
+      {selectedDetail && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
+          <div className="mg-card max-w-2xl w-full p-6">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-xl font-bold">Calculation Details</h3>
+              <button
+                onClick={() => setSelectedDetail(null)}
+                className="text-white/60 hover:text-white text-2xl leading-none"
+              >
+                &times;
+              </button>
+            </div>
+            <pre className="whitespace-pre-wrap text-sm bg-black/30 p-4 rounded overflow-auto max-h-96">
+              {JSON.stringify(selectedDetail, null, 2)}
+            </pre>
+            <div className="mt-6 flex justify-end">
+              <button
+                onClick={() => setSelectedDetail(null)}
+                className="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-md"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
