@@ -1,0 +1,13 @@
+Please add the following files to the chat for diagnosis of the NAV calculation error:
+
+- modules\Accounting\services\AccountingService\src\AccountingService.HttpApi\Controllers\NavCalculationController.cs
+- modules\Accounting\services\AccountingService\src\AccountingService.Application\Services\NavCalculationAppService.cs
+- modules\Accounting\services\AccountingService\src\AccountingService.Application.Contracts\Services\INavCalculationAppService.cs
+- modules\Accounting\services\AccountingService\src\AccountingService.Domain\Services\NavCalculationDomainService.cs
+- modules\Accounting\services\AccountingService\src\AccountingService.EntityFrameworkCore\EntityFrameworkCore\AccountingServiceDbContext.cs (or any DbContext)
+- modules\Accounting\services\AccountingService\src\AccountingService.Domain\Repositories\IFundRepository.cs
+- modules\Accounting\services\AccountingService\src\AccountingService.Domain\Repositories\IAssetHoldingRepository.cs
+
+Also, please share the exact stack trace if available from the application logs.
+
+Once these files are added, we can propose targeted fixes.
