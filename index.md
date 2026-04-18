@@ -53,6 +53,7 @@ A single entry point for all services, providing routing, rate limiting, authent
   - Trading Service: `/api/trading/*`
   - Sentiment Analysis: `/api/sentiment/*`
   - Predictive Analytics: `/api/predictive/*`
+  - Accounting Service: `/api/accounting/*`
 - **Access Points**:
   - HTTPS: `https://localhost:5000`
   - HTTP: `http://localhost:5001`
@@ -71,7 +72,7 @@ A specialized module broken down into microservices.
 - **MarketDataService** (Minimal API) - Real-time market data integration
 - **TradingService** (Minimal API) - Buy/sell order execution
 
-### C. AI Intelligence Module (Microservices) 🚀
+### D. AI Intelligence Module (Microservices) 🚀
 **Location:** `modules/AIIntelligence/services/`
 **Stack:** Python 3.11, FastAPI, ML/NLP libraries
 AI-powered analytics and insights for intelligent fund management.
@@ -87,7 +88,17 @@ AI-powered analytics and insights for intelligent fund management.
   - Retrieval-Augmented Generation for financial reports
   - Answer queries from PDF documents using vector search
 
-### D. Frontend (Single Application)
+### D. Accounting Module (Microservice)
+**Location:** `modules/Accounting/services/`
+**Stack:** .NET 10, ABP Framework, PostgreSQL
+Automated NAV calculation, fund accounting, and valuation.
+- **AccountingService** (ABP) - ✅ **Active**
+  - Computes Net Asset Value (NAV) per share for each fund daily.
+  - Integrates with MarketDataService for security prices.
+  - Provides REST APIs for triggering calculations and retrieving results.
+  - Runs on internal port 5005, exposed via API Gateway at `/api/accounting/*`.
+
+### E. Frontend (Single Application)
 **Location:** `smartfund-frontend/`
 **Stack:** Next.js 16, React 19, Tailwind CSS, TypeScript
 - **Structure**: Single application with role-based routing
