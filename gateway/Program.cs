@@ -85,13 +85,23 @@ builder.Services.AddOpenTelemetry()
         .AddAspNetCoreInstrumentation()
         .AddConsoleExporter());
 
-// Add YARP Reverse Proxy with custom error handling
+// Add YARP Reverse Proxy with custom error handling and logging
 builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
     .AddTransforms(builderContext =>
     {
         // Add custom transforms if needed
+    })
+    .ConfigureHttpClient((context, handler) =>
+    {
+        // Configure timeout for upstream services
+        handler.Timeout = TimeSpan.FromSeconds(30);
+        // Log HTTP client errors
+        handler.AddHttpMessageHandler(() => new LoggingHandler());
     });
+    
+// Add health checks for upstream services
+builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
@@ -123,7 +133,10 @@ app.UseAuthorization();
 app.Use(async (context, next) =>
 {
     var startTime = DateTime.UtcNow;
-    Log.Information("Request started: {Method} {Path}", context.Request.Method, context.Request.Path);
+    var requestId = Guid.NewGuid().ToString();
+    context.Items["RequestId"] = requestId;
+    
+    Log.Information("[{RequestId}] Request started: {Method} {Path}", requestId, context.Request.Method, context.Request.Path);
     
     try
     {
@@ -131,20 +144,69 @@ app.Use(async (context, next) =>
     }
     catch (Exception ex)
     {
-        Log.Error(ex, "An unhandled exception occurred");
+        Log.Error(ex, "[{RequestId}] An unhandled exception occurred", requestId);
         context.Response.StatusCode = 500;
-        await context.Response.WriteAsync("Internal server error");
+        await context.Response.WriteAsync($"Internal server error. Request ID: {requestId}");
     }
     
     var elapsed = DateTime.UtcNow - startTime;
-    Log.Information("Request completed: {Method} {Path} - {StatusCode} in {ElapsedMs}ms", 
-        context.Request.Method, context.Request.Path, context.Response.StatusCode, elapsed.TotalMilliseconds);
+    var statusCode = context.Response.StatusCode;
+    
+    // Log 502 errors with more details
+    if (statusCode == 502)
+    {
+        Log.Warning("[{RequestId}] Bad Gateway (502) for {Method} {Path} - upstream service may be down", 
+            requestId, context.Request.Method, context.Request.Path);
+    }
+    
+    Log.Information("[{RequestId}] Request completed: {Method} {Path} - {StatusCode} in {ElapsedMs}ms", 
+        requestId, context.Request.Method, context.Request.Path, statusCode, elapsed.TotalMilliseconds);
 });
+
+// Add health check endpoint
+app.MapHealthChecks("/health");
 
 app.MapControllers();
 app.MapReverseProxy();
 
+// Add a catch-all route for debugging
+app.Map("/debug/{*path}", (HttpContext context) =>
+{
+    var requestId = context.Items["RequestId"] as string ?? "unknown";
+    return Results.Json(new
+    {
+        RequestId = requestId,
+        Message = "Debug endpoint",
+        Path = context.Request.Path,
+        Method = context.Request.Method,
+        Time = DateTime.UtcNow
+    });
+});
+
 app.Run();
+
+// Custom HTTP message handler for logging
+public class LoggingHandler : DelegatingHandler
+{
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var response = await base.SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                Log.Warning("Upstream request failed: {Method} {Url} - {StatusCode}", 
+                    request.Method, request.RequestUri, response.StatusCode);
+            }
+            return response;
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Upstream request error: {Method} {Url}", request.Method, request.RequestUri);
+            throw;
+        }
+    }
+}
 
 // Helper function to load development certificate
 static X509Certificate2 LoadDevelopmentCertificate()
