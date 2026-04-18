@@ -17,18 +17,12 @@ builder.WebHost.ConfigureKestrel(serverOptions =>
         listenOptions.Protocols = HttpProtocols.Http1AndHttp2AndHttp3;
     });
     
-    // Configure HTTPS on port 5000
+    // Configure HTTPS on port 5000 with a more reliable approach
     serverOptions.ListenLocalhost(5000, listenOptions =>
     {
-        listenOptions.UseHttps(httpsOptions =>
-        {
-            // For development, we can use the ASP.NET Core development certificate
-            // Make sure to run 'dotnet dev-certs https --trust' to trust the certificate
-            httpsOptions.ServerCertificateSelector = (context, host) =>
-            {
-                return LoadDevelopmentCertificate();
-            };
-        });
+        // Try to use the ASP.NET Core default HTTPS certificate
+        // This will use the certificate configured via 'dotnet dev-certs https'
+        listenOptions.UseHttps();
     });
     
     // Also listen on HTTP port 5001 for flexibility
@@ -48,12 +42,16 @@ builder.Services.AddCors(options =>
             policy.WithOrigins(
                 "http://localhost:3000",
                 "https://localhost:3000",
+                "http://localhost:3001",
+                "https://localhost:3001",
                 "http://localhost:5000",
-                "https://localhost:5000"
+                "https://localhost:5000",
+                "http://localhost:5001"
             )
             .AllowAnyMethod()
             .AllowAnyHeader()
-            .AllowCredentials();
+            .AllowCredentials()
+            .SetPreflightMaxAge(TimeSpan.FromSeconds(86400));
         });
 });
 
@@ -121,9 +119,12 @@ app.UseIpRateLimiting();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// Add error handling middleware
+// Add request logging middleware for debugging
 app.Use(async (context, next) =>
 {
+    var startTime = DateTime.UtcNow;
+    Log.Information("Request started: {Method} {Path}", context.Request.Method, context.Request.Path);
+    
     try
     {
         await next();
@@ -134,6 +135,10 @@ app.Use(async (context, next) =>
         context.Response.StatusCode = 500;
         await context.Response.WriteAsync("Internal server error");
     }
+    
+    var elapsed = DateTime.UtcNow - startTime;
+    Log.Information("Request completed: {Method} {Path} - {StatusCode} in {ElapsedMs}ms", 
+        context.Request.Method, context.Request.Path, context.Response.StatusCode, elapsed.TotalMilliseconds);
 });
 
 app.MapControllers();
@@ -144,7 +149,55 @@ app.Run();
 // Helper function to load development certificate
 static X509Certificate2 LoadDevelopmentCertificate()
 {
-    // Try to load the ASP.NET Core development certificate
+    try
+    {
+        // First, try to use the ASP.NET Core development certificate
+        // This is the same certificate used when running with 'dotnet run' in development
+        var devCert = GetAspNetCoreHttpsDevelopmentCertificate();
+        if (devCert != null)
+        {
+            return devCert;
+        }
+        
+        // If not found, try to load from the local machine store
+        using (var store = new X509Store(StoreName.My, StoreLocation.CurrentUser))
+        {
+            store.Open(OpenFlags.ReadOnly);
+            
+            // Look for certificates with "localhost" in the subject or SAN
+            var certificates = store.Certificates.Find(X509FindType.FindBySubjectName, "localhost", validOnly: false);
+            if (certificates.Count == 0)
+            {
+                certificates = store.Certificates.Find(X509FindType.FindBySubjectName, "localhost", validOnly: false);
+            }
+            
+            // Also look for development certificates
+            foreach (var cert in store.Certificates)
+            {
+                if (cert.Subject.Contains("localhost", StringComparison.OrdinalIgnoreCase) ||
+                    cert.Subject.Contains("development", StringComparison.OrdinalIgnoreCase) ||
+                    cert.FriendlyName.Contains("development", StringComparison.OrdinalIgnoreCase))
+                {
+                    return cert;
+                }
+            }
+        }
+        
+        // If still not found, log and return null (Kestrel will handle the error)
+        Console.WriteLine("WARNING: No development certificate found. HTTPS may not work properly.");
+        Console.WriteLine("Run 'dotnet dev-certs https --trust' to create and trust a development certificate.");
+        return null;
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"ERROR loading development certificate: {ex.Message}");
+        return null;
+    }
+}
+
+static X509Certificate2 GetAspNetCoreHttpsDevelopmentCertificate()
+{
+    // The ASP.NET Core development certificate is typically stored with a specific OID
     const string aspNetHttpsOid = "1.3.6.1.4.1.311.84.1.1";
     const string aspNetHttpsOidFriendlyName = "ASP.NET Core HTTPS development certificate";
     
@@ -162,7 +215,20 @@ static X509Certificate2 LoadDevelopmentCertificate()
         }
     }
     
-    // Fallback: create a self-signed certificate for development
-    // In production, you should use a proper certificate
+    // Also check LocalMachine store
+    using (var store = new X509Store(StoreName.My, StoreLocation.LocalMachine))
+    {
+        store.Open(OpenFlags.ReadOnly);
+        var certificates = store.Certificates.Find(
+            X509FindType.FindByExtension,
+            aspNetHttpsOid,
+            validOnly: false);
+        
+        if (certificates.Count > 0)
+        {
+            return certificates[0];
+        }
+    }
+    
     return null;
 }
