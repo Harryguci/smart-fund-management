@@ -1,3 +1,8 @@
+using AccountingService.Application.Contracts;
+using AccountingService.Application.Contracts.Accounting;
+using AccountingService.Application.Accounting;
+using AccountingService.Domain;
+using Microsoft.Extensions.DependencyInjection;
 using Volo.Abp.Modularity;
 
 namespace AccountingService.Application;
@@ -8,4 +13,8 @@ namespace AccountingService.Application;
 )]
 public class AccountingServiceApplicationModule : AbpModule
 {
+    public override void ConfigureServices(ServiceConfigurationContext context)
+    {
+        context.Services.AddTransient<IMarketPriceProvider, MarketDataServicePriceProvider>();
+    }
 }

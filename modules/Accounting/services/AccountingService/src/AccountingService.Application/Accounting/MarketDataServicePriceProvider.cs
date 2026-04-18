@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using AccountingService.Application.Contracts.Accounting;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 

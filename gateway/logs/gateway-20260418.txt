@@ -3498,3 +3498,10 @@ System.Net.Http.HttpRequestException: No connection could be made because the ta
 2026-04-18 18:34:50.703 +07:00 [INF] Proxying to http://localhost:5005/api/accounting/swagger HTTP/2 RequestVersionOrLower 
 2026-04-18 18:34:50.707 +07:00 [INF] Received HTTP/1.1 response 404.
 2026-04-18 18:34:50.710 +07:00 [INF] [faabcb80-4a5c-44b9-b938-b19d71d1ed1e] Request completed: GET /api/accounting/swagger - 404 in 11.5955ms
+2026-04-18 21:20:43.086 +07:00 [INF] Loading proxy data from config.
+2026-04-18 21:20:44.034 +07:00 [WRN] HTTP/2 is not enabled for 127.0.0.1:5001. The endpoint is configured to use HTTP/1.1 and HTTP/2, but TLS is not enabled. HTTP/2 requires TLS application protocol negotiation. Connections to this endpoint will use HTTP/1.1.
+2026-04-18 21:20:44.046 +07:00 [WRN] HTTP/3 is not enabled for 127.0.0.1:5001. HTTP/3 requires TLS. Connections to this endpoint will use HTTP/1.1.
+2026-04-18 21:20:44.054 +07:00 [WRN] HTTP/2 is not enabled for [::1]:5001. The endpoint is configured to use HTTP/1.1 and HTTP/2, but TLS is not enabled. HTTP/2 requires TLS application protocol negotiation. Connections to this endpoint will use HTTP/1.1.
+2026-04-18 21:20:44.058 +07:00 [WRN] HTTP/3 is not enabled for [::1]:5001. HTTP/3 requires TLS. Connections to this endpoint will use HTTP/1.1.
+2026-04-18 21:26:20.562 +07:00 [INF] Loading proxy data from config.
+2026-04-18 21:26:20.852 +07:00 [INF] Loading proxy data from config.

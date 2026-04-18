@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\AccountingService.Application\AccountingService.Application.csproj" />
     <ProjectReference Include="..\AccountingService.EntityFrameworkCore\AccountingService.EntityFrameworkCore.csproj" />
     <ProjectReference Include="..\AccountingService.HttpApi\AccountingService.HttpApi.csproj" />
   </ItemGroup>

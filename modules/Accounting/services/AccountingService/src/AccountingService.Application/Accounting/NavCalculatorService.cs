@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Application.Services;
 using Volo.Abp.Uow;
+using Volo.Abp;
 using Microsoft.Extensions.Logging;
 using AccountingService.Domain.Accounting;
 using AccountingService.Application.Contracts.Accounting;
@@ -44,7 +45,7 @@ namespace AccountingService.Application.Accounting
         {
             var fund = await _fundRepository.GetAsync(fundId);
             if (fund == null)
-                throw new Abp.UI.UserFriendlyException("Fund not found");
+                throw new UserFriendlyException("Fund not found");
 
             // Fetch holdings for the fund on the given date
             var holdings = await _holdingRepository.GetListAsync(h =>
@@ -67,7 +68,7 @@ namespace AccountingService.Application.Accounting
                         // According to spec, halt calculation if missing price for significant holding.
                         // We treat any missing as significant.
                         _logger.LogWarning("Missing market price for symbol {Symbol} on {Date}", holding.SecuritySymbol, tradingDate);
-                        throw new Abp.UI.UserFriendlyException(
+                        throw new UserFriendlyException(
                             $"Missing market price for symbol {holding.SecuritySymbol} on {tradingDate:yyyy-MM-dd}");
                     }
                     totalAssets += holding.Quantity * price.Value;
@@ -83,7 +84,7 @@ namespace AccountingService.Application.Accounting
             var shareClass = await _shareClassRepository.FirstOrDefaultAsync(sc =>
                 sc.FundId == fundId && sc.EffectiveDate.Date <= tradingDate.Date && sc.IsActive);
             if (shareClass == null)
-                throw new Abp.UI.UserFriendlyException("No active share class found for the fund on the given date");
+                throw new UserFriendlyException("No active share class found for the fund on the given date");
 
             long outstandingShares = shareClass.OutstandingShares;
             decimal navPerShare;

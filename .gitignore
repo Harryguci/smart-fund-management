@@ -343,3 +343,4 @@ smartfund-frontend/.typecheck-output.txt
 modules/AIIntelligence/services/FinancialRAGService/app/api/__pycache__/*
 .aider*
 package-lock.json
+gateway/logs/*

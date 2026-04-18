@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import PageHeader from '@/components/layout/PageHeader';
+import { PageHeader } from '@/components/layout/page-header';
 import { calculateNav, getNavResults, CalculateNavRequest } from '@/lib/api/accounting';
 
 export default function AccountingNavPage() {
