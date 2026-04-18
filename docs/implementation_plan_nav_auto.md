@@ -3,6 +3,14 @@
 ## Overview
 This document details the implementation plan for UC1 - Automated NAV Calculation, a core accounting use case described in [Business Specification](nav_auto.md). The goal is to build a fast, reliable, and auditable service that computes Net Asset Value per share (NAV/CCQ) automatically within the SFMS platform.
 
+## Current Implementation Status
+- **Phase 1 (Domain Modeling & Database Design)**: ✅ Completed (entities defined).
+- **Phase 2 (Core Calculation Service)**: 🚧 In Progress (service interfaces and implementation being developed).
+- **Phase 3 (API Layer)**: 📋 Pending.
+- **Phase 4 (Frontend Integration)**: 📋 Pending.
+- **Phase 5 (Background Processing & Automation)**: 📋 Pending.
+- **Phase 6 (Testing Strategy)**: 📋 Pending.
+
 ## Architectural Context
 The NAV calculation will be implemented as part of the **Core Platform (ABP .NET 10)** inside the **Accounting & Valuation** module. It will leverage existing infrastructure:
 - **MarketDataService** (minimal API) for latest security prices.
