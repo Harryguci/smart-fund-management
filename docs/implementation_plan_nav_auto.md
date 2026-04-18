@@ -5,8 +5,8 @@ This document details the implementation plan for UC1 - Automated NAV Calculatio
 
 ## Current Implementation Status
 - **Phase 1 (Domain Modeling & Database Design)**: ✅ Completed (entities defined).
-- **Phase 2 (Core Calculation Service)**: 🚧 In Progress (service interfaces and implementation being developed).
-- **Phase 3 (API Layer)**: 📋 Pending.
+- **Phase 2 (Core Calculation Service)**: ✅ Completed (service interfaces and implementation ready).
+- **Phase 3 (API Layer)**: ✅ Completed (API controllers added under `/api/accounting/`).
 - **Phase 4 (Frontend Integration)**: 📋 Pending.
 - **Phase 5 (Background Processing & Automation)**: 📋 Pending.
 - **Phase 6 (Testing Strategy)**: 📋 Pending.
