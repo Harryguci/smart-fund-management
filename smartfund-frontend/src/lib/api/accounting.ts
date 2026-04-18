@@ -1,3 +1,5 @@
+import { apiRequest } from "@/lib/api/http";
+
 // Accounting Service API types and client
 
 export interface CalculateNavRequest {
@@ -34,16 +36,10 @@ export interface PagedNavResults {
  * Trigger NAV calculation for a given fund and trading date.
  */
 export async function calculateNav(request: CalculateNavRequest): Promise<NavCalculationDto> {
-  const res = await fetch('/api/accounting/nav/calculate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+  return apiRequest<NavCalculationDto>("/api/accounting/nav/calculate", {
+    method: "POST",
     body: JSON.stringify(request),
   });
-  if (!res.ok) {
-    const error = await res.text();
-    throw new Error(`Failed to calculate NAV: ${error}`);
-  }
-  return res.json();
 }
 
 /**
@@ -63,35 +59,20 @@ export async function getNavResults(params?: {
   if (params?.skipCount) searchParams.append('skipCount', params.skipCount.toString());
   if (params?.maxResultCount) searchParams.append('maxResultCount', params.maxResultCount.toString());
 
-  const url = `/api/accounting/nav/results?${searchParams.toString()}`;
-  const res = await fetch(url);
-  if (!res.ok) {
-    const error = await res.text();
-    throw new Error(`Failed to fetch NAV results: ${error}`);
-  }
-  return res.json();
+  const query = searchParams.toString();
+  return apiRequest<PagedNavResults>(`/api/accounting/nav/results${query ? `?${query}` : ""}`);
 }
 
 /**
  * Get detailed breakdown of a specific NAV calculation.
  */
 export async function getNavCalculationDetails(id: string): Promise<NavCalculationDto> {
-  const res = await fetch(`/api/accounting/nav/results/${id}/details`);
-  if (!res.ok) {
-    const error = await res.text();
-    throw new Error(`Failed to fetch NAV calculation details: ${error}`);
-  }
-  return res.json();
+  return apiRequest<NavCalculationDto>(`/api/accounting/nav/results/${id}/details`);
 }
 
 /**
  * Fetch list of funds for dropdown selection.
  */
 export async function getFunds(): Promise<FundListItemDto[]> {
-  const res = await fetch('/api/accounting/nav/funds');
-  if (!res.ok) {
-    const error = await res.text();
-    throw new Error(`Failed to fetch funds: ${error}`);
-  }
-  return res.json();
+  return apiRequest<FundListItemDto[]>("/api/accounting/nav/funds");
 }

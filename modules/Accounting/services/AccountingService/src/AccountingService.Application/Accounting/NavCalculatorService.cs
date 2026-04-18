@@ -12,6 +12,7 @@ using AccountingService.Application.Contracts.Accounting;
 
 namespace AccountingService.Application.Accounting
 {
+    [RemoteService(IsEnabled = false)]
     public class NavCalculatorService : ApplicationService, INavCalculatorService
     {
         private readonly IRepository<Fund, Guid> _fundRepository;
