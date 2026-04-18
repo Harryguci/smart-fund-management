@@ -11,6 +11,18 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseSerilog((context, configuration) =>
     configuration.ReadFrom.Configuration(context.Configuration));
 
+// Add CORS
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowAll",
+        policy =>
+        {
+            policy.AllowAnyOrigin()
+                  .AllowAnyMethod()
+                  .AllowAnyHeader();
+        });
+});
+
 // Add services to the container.
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -41,9 +53,13 @@ builder.Services.AddOpenTelemetry()
         .AddAspNetCoreInstrumentation()
         .AddConsoleExporter());
 
-// Add YARP Reverse Proxy
+// Add YARP Reverse Proxy with custom error handling
 builder.Services.AddReverseProxy()
-    .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
+    .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
+    .AddTransforms(builderContext =>
+    {
+        // Add custom transforms if needed
+    });
 
 var app = builder.Build();
 
@@ -57,11 +73,29 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseRouting();
 
+// Use CORS
+app.UseCors("AllowAll");
+
 // Use rate limiting
 app.UseIpRateLimiting();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Add error handling middleware
+app.Use(async (context, next) =>
+{
+    try
+    {
+        await next();
+    }
+    catch (Exception ex)
+    {
+        Log.Error(ex, "An unhandled exception occurred");
+        context.Response.StatusCode = 500;
+        await context.Response.WriteAsync("Internal server error");
+    }
+});
 
 app.MapControllers();
 app.MapReverseProxy();

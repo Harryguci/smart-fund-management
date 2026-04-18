@@ -30,13 +30,28 @@ The foundational layer containing shared modules, the main HttpApi Host, and cor
 ### B. Unified API Gateway
 **Location:** `gateway/`
 A single entry point for all services, providing routing, rate limiting, authentication, and observability.
-- **Routes**: All core platform and microservices
+- **Routes**: All core platform and microservices with specific path-based routing
 - **Features**: 
   - Request/response transformation
   - Load balancing
   - Circuit breaker patterns
   - OpenTelemetry integration
   - Centralized rate limiting
+  - CORS support
+  - JWT authentication
+- **Service Routes**:
+  - Core Platform: `/api/core/*`
+  - Identity Service: `/api/identity/*`
+  - Investor Profile: `/api/investor-profile/*`
+  - eKYC Service: `/api/ekyc/*`
+  - Audit Service: `/api/audit/*`
+  - Fund Balance: `/api/fund-balance/*`
+  - Payment Service: `/api/payment/*`
+  - Notification Service: `/api/notification/*`
+  - Market Data: `/api/market-data/*`
+  - Trading Service: `/api/trading/*`
+  - Sentiment Analysis: `/api/sentiment/*`
+  - Predictive Analytics: `/api/predictive/*`
 
 ### C. Investor Management Module (Microservices)
 **Location:** `modules/InvestorManagement/services/`
