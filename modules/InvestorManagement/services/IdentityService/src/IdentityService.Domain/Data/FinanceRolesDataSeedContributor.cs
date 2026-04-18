@@ -32,6 +32,7 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
         // Ensure finance roles exist
         var financeSpecialistRole = await EnsureRoleAsync("FinanceSpecialist");
         var backofficeRole = await EnsureRoleAsync("Backoffice");
+        var accountRole = await EnsureRoleAsync("Account");
         var adminRole = await EnsureRoleAsync("Admin");
         var legacyAdminRole = await EnsureRoleAsync("admin");
         var investorRole = await EnsureRoleAsync("Investor");
@@ -53,14 +54,37 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
 
             await EnsureUserInRole(adminUser, financeSpecialistRole);
             await EnsureUserInRole(adminUser, backofficeRole);
+            await EnsureUserInRole(adminUser, accountRole);
         }
 
         // Seed permissions for roles (split duties)
         await SeedInvestorPermissionsAsync(investorRole.Name);
         await SeedFinanceSpecialistPermissionsAsync(financeSpecialistRole.Name);
         await SeedBackofficePermissionsAsync(backofficeRole.Name);
+        await SeedAccountPermissionsAsync(accountRole.Name);
         await SeedAdminPermissionsAsync(adminRole.Name);
         await SeedAdminPermissionsAsync(legacyAdminRole.Name);
+    }
+
+    private async Task SeedAccountPermissionsAsync(string roleName)
+    {
+        var permissions = new[]
+        {
+            IdentityServicePermissions.Investors.View,
+
+            IdentityServicePermissions.Accounting.Default,
+            IdentityServicePermissions.Accounting.Nav,
+            IdentityServicePermissions.Accounting.Flows,
+
+            IdentityServicePermissions.Notifications.Default,
+            IdentityServicePermissions.Notifications.View
+        };
+
+        await _permissionDataSeeder.SeedAsync(
+            RolePermissionValueProvider.ProviderName,
+            roleName,
+            permissions
+        );
     }
 
     private async Task SeedInvestorPermissionsAsync(string roleName)
@@ -86,6 +110,10 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
 
             IdentityServicePermissions.Portfolio.Default,
             IdentityServicePermissions.Portfolio.Funds,
+            IdentityServicePermissions.Portfolio.FundsView,
+            IdentityServicePermissions.Portfolio.FundsCreate,
+            IdentityServicePermissions.Portfolio.FundsUpdate,
+            IdentityServicePermissions.Portfolio.FundsDelete,
             IdentityServicePermissions.Portfolio.Orders,
             IdentityServicePermissions.Portfolio.OrdersView,
             IdentityServicePermissions.Portfolio.OrdersCreate,
@@ -130,6 +158,10 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
 
             IdentityServicePermissions.Portfolio.Default,
             IdentityServicePermissions.Portfolio.Funds,
+            IdentityServicePermissions.Portfolio.FundsView,
+            IdentityServicePermissions.Portfolio.FundsCreate,
+            IdentityServicePermissions.Portfolio.FundsUpdate,
+            IdentityServicePermissions.Portfolio.FundsDelete,
             IdentityServicePermissions.Portfolio.Orders,
             IdentityServicePermissions.Portfolio.OrdersView,
             IdentityServicePermissions.Portfolio.OrdersApprove,
@@ -176,6 +208,10 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
 
             IdentityServicePermissions.Portfolio.Default,
             IdentityServicePermissions.Portfolio.Funds,
+            IdentityServicePermissions.Portfolio.FundsView,
+            IdentityServicePermissions.Portfolio.FundsCreate,
+            IdentityServicePermissions.Portfolio.FundsUpdate,
+            IdentityServicePermissions.Portfolio.FundsDelete,
             IdentityServicePermissions.Portfolio.Orders,
             IdentityServicePermissions.Portfolio.OrdersView,
             IdentityServicePermissions.Portfolio.OrdersCreate,

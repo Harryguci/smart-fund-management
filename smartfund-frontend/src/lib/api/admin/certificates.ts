@@ -198,6 +198,19 @@ export async function rejectCertificateRequest(
   return normalizeRequest(response);
 }
 
+export async function executeCertificateRequest(
+  accessToken: string,
+  requestId: string,
+  payload: AdminCertificateDecisionPayload
+): Promise<AdminCertificateRequest> {
+  const response = await apiRequest<AdminCertificateRequest>(`/api/admin/funds/certificates/requests/${requestId}/execute`, {
+    method: "POST",
+    accessToken,
+    body: JSON.stringify(payload),
+  });
+  return normalizeRequest(response);
+}
+
 export async function getAdminCertificatePosition(
   accessToken: string,
   investorId: string,

@@ -5,6 +5,10 @@ namespace FundBalanceService.Api.Infrastructure;
 public interface IFundReadRepository
 {
     Task<IReadOnlyList<FundSummaryDto>> GetFundSummariesAsync(CancellationToken cancellationToken);
+    Task<FundDetailsDto?> GetFundByIdAsync(string fundId, bool includeDeleted, CancellationToken cancellationToken);
+    Task<FundDetailsDto> CreateFundAsync(CreateFundRequestDto request, Guid actorId, CancellationToken cancellationToken);
+    Task<FundDetailsDto?> UpdateFundAsync(string fundId, UpdateFundRequestDto request, Guid actorId, CancellationToken cancellationToken);
+    Task<FundDetailsDto?> SoftDeleteFundAsync(string fundId, Guid actorId, CancellationToken cancellationToken);
 
     Task<NetFlowsOverviewDto> GetNetFlowsOverviewAsync(DateOnly asOf, CancellationToken cancellationToken);
 
@@ -78,6 +82,12 @@ public interface IFundReadRepository
         Guid requestId,
         Guid reviewerId,
         string note,
+        CancellationToken cancellationToken);
+
+    Task<AdminCertificateRequestDto?> ExecuteCertificateRequestAsync(
+        Guid requestId,
+        Guid executorId,
+        string? note,
         CancellationToken cancellationToken);
 
     Task<InvestorCertificatePositionDto> GetInvestorCertificatePositionForAdminAsync(

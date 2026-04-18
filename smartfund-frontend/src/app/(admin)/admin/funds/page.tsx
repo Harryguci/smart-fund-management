@@ -1,17 +1,128 @@
 "use client";
 
 import * as React from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useFundsSummary } from "@/features/admin-ops/queries/use-funds-summary";
+import {
+  useCreateFundMutation,
+  useDeleteFundMutation,
+  useUpdateFundMutation,
+} from "@/features/admin-ops/queries/use-fund-mutations";
 import { FundRagPanel } from "@/features/admin-ops/components/fund-rag-panel";
 import { MarketSentimentPulse } from "@/features/admin-ops/components/market-sentiment-pulse";
 import { MarketPricePulse } from "@/features/market-data/components/market-price-pulse";
+import type { CreateFundRequest, FundSummary, UpdateFundRequest } from "@/lib/api/admin/types";
+
+type FundFormState = {
+  fundId: string;
+  name: string;
+  currency: string;
+  nav: string;
+  navDate: string;
+  aum: string;
+  aumChange1d: string;
+  cashPercentage: string;
+  investorCount: string;
+  status: "active" | "pending" | "closed";
+};
+
+const DEFAULT_FORM: FundFormState = {
+  fundId: "",
+  name: "",
+  currency: "VND",
+  nav: "0",
+  navDate: new Date().toISOString().slice(0, 10),
+  aum: "0",
+  aumChange1d: "0",
+  cashPercentage: "0",
+  investorCount: "0",
+  status: "active",
+};
+
+function toFundIdBase(name: string): string {
+  const normalized = name
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 24);
+  return normalized || "FUND";
+}
 
 export default function AdminFundsPage() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const fundsQuery = useFundsSummary();
+  const createFundMutation = useCreateFundMutation();
+  const updateFundMutation = useUpdateFundMutation();
+  const deleteFundMutation = useDeleteFundMutation();
   const [selectedFundId, setSelectedFundId] = React.useState<string | null>(null);
+  const [createOpen, setCreateOpen] = React.useState(false);
+  const [editFund, setEditFund] = React.useState<FundSummary | null>(null);
+  const [deleteFund, setDeleteFund] = React.useState<FundSummary | null>(null);
+  const [createForm, setCreateForm] = React.useState<FundFormState>(DEFAULT_FORM);
+  const [editForm, setEditForm] = React.useState<FundFormState>(DEFAULT_FORM);
+  const [feedback, setFeedback] = React.useState<{ type: "success" | "error"; message: string } | null>(null);
+
+  React.useEffect(() => {
+    if (searchParams.get("create") === "1") {
+      setCreateOpen(true);
+    }
+  }, [searchParams]);
 
   const selectedFund =
     fundsQuery.data?.find((fund) => fund.fundId === selectedFundId) ?? null;
+
+  const closeCreateModal = React.useCallback(() => {
+    setCreateOpen(false);
+    setCreateForm(DEFAULT_FORM);
+    if (searchParams.get("create") === "1") {
+      const next = new URLSearchParams(searchParams.toString());
+      next.delete("create");
+      const query = next.toString();
+      router.replace((query ? `${pathname}?${query}` : pathname) as never);
+    }
+  }, [pathname, router, searchParams]);
+
+  const isCreateFormValid =
+    createForm.name.trim().length > 0 &&
+    createForm.currency.trim().length > 0;
+
+  const isEditFormValid =
+    editForm.name.trim().length > 0 &&
+    editForm.currency.trim().length > 0;
+
+  const generatedCreateFundId = React.useMemo(() => {
+    const base = toFundIdBase(createForm.name);
+    const existing = new Set((fundsQuery.data ?? []).map((fund) => fund.fundId.toUpperCase()));
+    if (!existing.has(base)) return base;
+    let index = 2;
+    while (existing.has(`${base}-${index}`)) {
+      index += 1;
+    }
+    return `${base}-${index}`;
+  }, [createForm.name, fundsQuery.data]);
+
+  const createPayload = React.useMemo<CreateFundRequest>(() => ({
+    fundId: generatedCreateFundId,
+    name: createForm.name.trim(),
+    currency: createForm.currency.trim().toUpperCase(),
+    status: createForm.status,
+  }), [createForm, generatedCreateFundId]);
+
+  const editPayload = React.useMemo<UpdateFundRequest>(() => ({
+    name: editForm.name.trim(),
+    currency: editForm.currency.trim().toUpperCase(),
+    status: editForm.status,
+  }), [editForm]);
+
+  const isMutating = createFundMutation.isPending || updateFundMutation.isPending || deleteFundMutation.isPending;
+
+  const mutationError =
+    (createFundMutation.error as Error | null)?.message ??
+    (updateFundMutation.error as Error | null)?.message ??
+    (deleteFundMutation.error as Error | null)?.message;
 
   return (
     <section className="space-y-8">
@@ -21,6 +132,20 @@ export default function AdminFundsPage() {
           Real-time NAV, AUM, and liquidity metrics with AI-assisted document exploration.
         </p>
       </div>
+      {feedback && (
+        <div className={`rounded-lg border px-4 py-3 text-sm ${
+          feedback.type === "success"
+            ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
+            : "border-rose-500/40 bg-rose-500/10 text-rose-200"
+        }`}>
+          {feedback.message}
+        </div>
+      )}
+      {mutationError && (
+        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+          {mutationError}
+        </div>
+      )}
 
       <div className="mg-card p-0 overflow-hidden">
         <div className="bg-white/[0.02] px-6 py-3 border-b border-white/5 flex items-center justify-between">
@@ -38,12 +163,13 @@ export default function AdminFundsPage() {
                 <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Liquidity</th>
                 <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Investors</th>
                 <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Status</th>
+                <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5 bg-transparent">
               {fundsQuery.isLoading && (
                 <tr>
-                  <td colSpan={6} className="px-6 py-20 text-center">
+                  <td colSpan={7} className="px-6 py-20 text-center">
                     <div className="flex flex-col items-center gap-3">
                       <div className="w-8 h-8 rounded-full border-2 border-[var(--mg-accent-start)]/20 border-t-[var(--mg-accent-start)] animate-spin" />
                       <span className="text-sm text-[var(--mg-text-muted)] font-medium">Loading funds...</span>
@@ -53,14 +179,14 @@ export default function AdminFundsPage() {
               )}
               {fundsQuery.error && (
                 <tr>
-                  <td colSpan={6} className="px-6 py-20 text-center text-sm text-rose-400 font-medium">
+                  <td colSpan={7} className="px-6 py-20 text-center text-sm text-rose-400 font-medium">
                     Failed to load funds inventory.
                   </td>
                 </tr>
               )}
               {fundsQuery.data?.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-6 py-20 text-center text-sm text-[var(--mg-text-muted)] font-medium">
+                  <td colSpan={7} className="px-6 py-20 text-center text-sm text-[var(--mg-text-muted)] font-medium">
                     No investment funds found.
                   </td>
                 </tr>
@@ -131,6 +257,42 @@ export default function AdminFundsPage() {
                         {fund.status}
                       </span>
                     </td>
+                    <td className="px-6 py-5 text-right align-middle">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          className="rounded-md border border-white/20 px-2.5 py-1.5 text-xs text-white hover:bg-white/10"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditFund(fund);
+                            setEditForm({
+                              fundId: fund.fundId,
+                              name: fund.name,
+                              currency: fund.currency,
+                              nav: String(fund.nav ?? 0),
+                              navDate: fund.navDate ? new Date(fund.navDate).toISOString().slice(0, 10) : "",
+                              aum: String(fund.aum ?? 0),
+                              aumChange1d: String(fund.aumChange1d ?? 0),
+                              cashPercentage: String(fund.cashPercentage ?? 0),
+                              investorCount: String(fund.investorCount ?? 0),
+                              status: (fund.status ?? "active") as "active" | "pending" | "closed",
+                            });
+                          }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="rounded-md border border-rose-500/40 px-2.5 py-1.5 text-xs text-rose-200 hover:bg-rose-500/20"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteFund(fund);
+                          }}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 );
               })}
@@ -145,6 +307,177 @@ export default function AdminFundsPage() {
           <div className="space-y-6">
             <MarketPricePulse symbols={["AAPL"]} />
             <MarketSentimentPulse tickers={[selectedFund.fundId]} />
+          </div>
+        </div>
+      )}
+
+      {createOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={closeCreateModal}>
+          <div className="mg-card w-full max-w-3xl space-y-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-white">Create fund</h3>
+              <button type="button" className="mg-btn-secondary px-3 py-1.5 text-xs" onClick={closeCreateModal}>Close</button>
+            </div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Fund ID (auto-generated)</span>
+                <input
+                  disabled
+                  value={generatedCreateFundId}
+                  className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white/60"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Name</span>
+                <input
+                  value={createForm.name}
+                  onChange={(e) => setCreateForm((prev) => ({ ...prev, name: e.target.value }))}
+                  className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
+                  placeholder="e.g. Vietnam Growth Fund"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Currency</span>
+                <input
+                  value={createForm.currency}
+                  onChange={(e) => setCreateForm((prev) => ({ ...prev, currency: e.target.value }))}
+                  className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Status</span>
+                <select
+                  value={createForm.status}
+                  onChange={(e) => setCreateForm((prev) => ({ ...prev, status: e.target.value as "active" | "pending" | "closed" }))}
+                  className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
+                >
+                  <option value="active">active</option>
+                  <option value="pending">pending</option>
+                  <option value="closed">closed</option>
+                </select>
+              </label>
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                className="mg-btn-primary px-4 py-2 text-sm"
+                disabled={!isCreateFormValid || isMutating}
+                onClick={() => {
+                  createFundMutation.mutate(createPayload, {
+                    onSuccess: () => {
+                      setFeedback({ type: "success", message: `Fund ${generatedCreateFundId} created.` });
+                      closeCreateModal();
+                    },
+                  });
+                }}
+              >
+                {createFundMutation.isPending ? "Creating..." : "Create fund"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {editFund && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setEditFund(null)}>
+          <div className="mg-card w-full max-w-3xl space-y-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-white">Edit fund</h3>
+              <button type="button" className="mg-btn-secondary px-3 py-1.5 text-xs" onClick={() => setEditFund(null)}>Close</button>
+            </div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Fund ID (immutable)</span>
+                <input
+                  disabled
+                  value={editFund.fundId}
+                  className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white/60"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Name</span>
+                <input
+                  value={editForm.name}
+                  onChange={(e) => setEditForm((prev) => ({ ...prev, name: e.target.value }))}
+                  className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Currency</span>
+                <input
+                  value={editForm.currency}
+                  onChange={(e) => setEditForm((prev) => ({ ...prev, currency: e.target.value }))}
+                  className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Status</span>
+                <select
+                  value={editForm.status}
+                  onChange={(e) => setEditForm((prev) => ({ ...prev, status: e.target.value as "active" | "pending" | "closed" }))}
+                  className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
+                >
+                  <option value="active">active</option>
+                  <option value="pending">pending</option>
+                  <option value="closed">closed</option>
+                </select>
+              </label>
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                className="mg-btn-primary px-4 py-2 text-sm"
+                disabled={!isEditFormValid || isMutating}
+                onClick={() => {
+                  updateFundMutation.mutate(
+                    { fundId: editFund.fundId, payload: editPayload },
+                    {
+                      onSuccess: () => {
+                        setFeedback({ type: "success", message: `Fund ${editFund.fundId} updated.` });
+                        setEditFund(null);
+                      },
+                    }
+                  );
+                }}
+              >
+                {updateFundMutation.isPending ? "Saving..." : "Save changes"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteFund && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setDeleteFund(null)}>
+          <div className="mg-card w-full max-w-lg space-y-4" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-lg font-semibold text-white">Soft delete fund</h3>
+            <p className="text-sm text-[var(--mg-text-secondary)]">
+              This action will close fund <span className="font-semibold text-white">{deleteFund.fundId}</span> and hide it from active lists.
+              Historical NAV, flows, and certificate data are retained.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button type="button" className="mg-btn-secondary px-3 py-1.5 text-xs" onClick={() => setDeleteFund(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="rounded-md bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-60"
+                disabled={isMutating}
+                onClick={() => {
+                  deleteFundMutation.mutate(deleteFund.fundId, {
+                    onSuccess: () => {
+                      setFeedback({ type: "success", message: `Fund ${deleteFund.fundId} closed.` });
+                      if (selectedFundId === deleteFund.fundId) {
+                        setSelectedFundId(null);
+                      }
+                      setDeleteFund(null);
+                    },
+                  });
+                }}
+              >
+                {deleteFundMutation.isPending ? "Closing..." : "Confirm close"}
+              </button>
+            </div>
           </div>
         </div>
       )}

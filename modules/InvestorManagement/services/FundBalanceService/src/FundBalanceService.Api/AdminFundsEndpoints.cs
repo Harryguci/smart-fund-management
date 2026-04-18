@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
+using System.Security.Principal;
 using FundBalanceService.Api.Contracts;
 using FundBalanceService.Api.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
@@ -20,6 +21,97 @@ public static class AdminFundsEndpoints
             return Results.Ok(summaries);
         })
         .WithName("GetAdminFundSummaries");
+
+        group.MapGet("/{fundId}", async (string fundId, IFundReadRepository repo, CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(fundId))
+            {
+                return Results.BadRequest(new { error = "fundId is required." });
+            }
+
+            var fund = await repo.GetFundByIdAsync(fundId, includeDeleted: false, ct);
+            return fund is null ? Results.NotFound() : Results.Ok(fund);
+        })
+        .WithName("GetAdminFundById");
+
+        group.MapPost("/", async (
+            HttpContext httpContext,
+            CreateFundRequestDto request,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            var actorId = ResolveUserId(httpContext.User);
+            if (actorId is null) return Results.Forbid();
+
+            try
+            {
+                var created = await repo.CreateFundAsync(request, actorId.Value, ct);
+                return Results.Created($"/api/admin/funds/{created.FundId}", created);
+            }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("already exists", StringComparison.OrdinalIgnoreCase))
+            {
+                return Results.Conflict(new { error = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        })
+        .WithName("CreateAdminFund");
+
+        group.MapPut("/{fundId}", async (
+            string fundId,
+            HttpContext httpContext,
+            UpdateFundRequestDto request,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            var actorId = ResolveUserId(httpContext.User);
+            if (actorId is null) return Results.Forbid();
+            if (string.IsNullOrWhiteSpace(fundId))
+            {
+                return Results.BadRequest(new { error = "fundId is required." });
+            }
+
+            try
+            {
+                var updated = await repo.UpdateFundAsync(fundId, request, actorId.Value, ct);
+                return updated is null ? Results.NotFound() : Results.Ok(updated);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        })
+        .WithName("UpdateAdminFund");
+
+        group.MapDelete("/{fundId}", async (
+            string fundId,
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            var actorId = ResolveUserId(httpContext.User);
+            if (actorId is null) return Results.Forbid();
+            if (string.IsNullOrWhiteSpace(fundId))
+            {
+                return Results.BadRequest(new { error = "fundId is required." });
+            }
+
+            try
+            {
+                var deleted = await repo.SoftDeleteFundAsync(fundId, actorId.Value, ct);
+                return deleted is null ? Results.NotFound() : Results.Ok(deleted);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        })
+        .WithName("DeleteAdminFund");
 
         group.MapGet("/net-flows-overview", async (IFundReadRepository repo, CancellationToken ct) =>
         {
@@ -189,7 +281,7 @@ public static class AdminFundsEndpoints
                             RequestId = updated.RequestId,
                             InvestorId = updated.InvestorId,
                             FundId = updated.FundId,
-                            Status = "Approved",
+                            Status = updated.Status.ToString(),
                             ReviewedBy = operatorId.Value,
                             Note = decision.Note,
                             OccurredAtUtc = DateTime.UtcNow
@@ -241,6 +333,46 @@ public static class AdminFundsEndpoints
             return updated is null ? Results.NotFound() : Results.Ok(updated);
         })
         .WithName("RejectCertificateRequest");
+
+        group.MapPost("/certificates/requests/{requestId:guid}/execute", async (
+            Guid requestId,
+            HttpContext httpContext,
+            AdminCertificateRequestDecisionDto decision,
+            IFundReadRepository repo,
+            RabbitMqPublisher publisher,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            var operatorId = ResolveUserId(httpContext.User);
+            if (operatorId is null) return Results.Forbid();
+
+            try
+            {
+                var updated = await repo.ExecuteCertificateRequestAsync(requestId, operatorId.Value, decision.Note, ct);
+                if (updated is not null)
+                {
+                    await publisher.PublishAsync(
+                        $"fund.certificate.request.status.changed.{requestId:N}",
+                        new CertificateRequestStatusChangedEvent
+                        {
+                            RequestId = updated.RequestId,
+                            InvestorId = updated.InvestorId,
+                            FundId = updated.FundId,
+                            Status = updated.Status.ToString(),
+                            ReviewedBy = operatorId.Value,
+                            Note = decision.Note,
+                            OccurredAtUtc = DateTime.UtcNow
+                        },
+                        ct);
+                }
+                return updated is null ? Results.NotFound() : Results.Ok(updated);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        })
+        .WithName("ExecuteCertificateRequest");
 
         group.MapGet("/certificates/positions", async (
             HttpContext httpContext,
@@ -370,7 +502,31 @@ public static class AdminFundsEndpoints
         return Guid.TryParse(claim, out var userId) ? userId : null;
     }
 
+    private static readonly HashSet<string> CertificateAdminRoles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "admin",
+        "specialist",
+        "FinanceSpecialist",
+        "Backoffice",
+        "Account"
+    };
+
     private static bool IsAdminOrSpecialist(ClaimsPrincipal user)
-        => user.IsInRole("admin") || user.IsInRole("specialist");
+    {
+        static IEnumerable<string> EnumerateRoleClaims(IPrincipal principal)
+        {
+            if (principal is not ClaimsPrincipal claimsPrincipal) yield break;
+            foreach (var claim in claimsPrincipal.Claims)
+            {
+                if (claim.Type is ClaimTypes.Role or "role" or "roles")
+                {
+                    yield return claim.Value;
+                }
+            }
+        }
+
+        return CertificateAdminRoles.Any(role => user.IsInRole(role))
+            || EnumerateRoleClaims(user).Any(role => CertificateAdminRoles.Contains(role));
+    }
 }
 

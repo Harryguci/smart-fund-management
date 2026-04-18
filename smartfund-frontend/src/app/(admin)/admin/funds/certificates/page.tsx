@@ -8,9 +8,11 @@ import {
   useApproveAdminCertificateRequest,
   useCertificateLedgerReconciliation,
   useCreateAdminCertificateRequest,
+  useExecuteAdminCertificateRequest,
   useFundCertificateCapTable,
   useRejectAdminCertificateRequest,
 } from "@/features/admin-ops/queries/use-fund-certificates";
+import { useFundsSummary } from "@/features/admin-ops/queries/use-funds-summary";
 import { useAdminInvestors } from "@/features/admin/queries/use-admin-investors";
 import { ApiError, mapApiError } from "@/lib/api/errors";
 import type { AdminCertificateRequestStatus, FundCapTableResponse } from "@/lib/api/admin/certificates";
@@ -54,7 +56,7 @@ function getCertificatesErrorMessage(error: unknown): string {
 
 export default function AdminFundCertificatesPage() {
   const [investorId, setInvestorId] = useState("");
-  const [fundId, setFundId] = useState("default-fund");
+  const [fundId, setFundId] = useState("");
   const [type, setType] = useState<"Issuance" | "Redemption">("Issuance");
   const [units, setUnits] = useState("10");
   const [amount, setAmount] = useState("1000000");
@@ -68,27 +70,32 @@ export default function AdminFundCertificatesPage() {
   const [formTouched, setFormTouched] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
+  const fundsSummaryQuery = useFundsSummary();
+  const availableFunds = fundsSummaryQuery.data ?? [];
+  const effectiveFundId = fundId.trim() || availableFunds[0]?.fundId || "default-fund";
+
   const requestFilters = useMemo(
     () => ({
       status: statusFilter || undefined,
       investorId: selectedInvestorId || undefined,
-      fundId: fundId || undefined,
+      fundId: effectiveFundId || undefined,
       page: 1,
       pageSize: 50,
     }),
-    [statusFilter, selectedInvestorId, fundId]
+    [statusFilter, selectedInvestorId, effectiveFundId]
   );
 
   const requestsQuery = useAdminCertificateRequests(requestFilters);
   const investorsQuery = useAdminInvestors({ skipCount: 0, maxResultCount: 200, sorting: "fullName ASC" });
-  const positionQuery = useAdminCertificatePosition(selectedInvestorId || undefined, fundId);
-  const movementsQuery = useAdminCertificateMovements(selectedInvestorId || undefined, fundId, 1, 20);
-  const capTableQuery = useFundCertificateCapTable(fundId, 1, 200);
+  const positionQuery = useAdminCertificatePosition(selectedInvestorId || undefined, effectiveFundId);
+  const movementsQuery = useAdminCertificateMovements(selectedInvestorId || undefined, effectiveFundId, 1, 20);
+  const capTableQuery = useFundCertificateCapTable(effectiveFundId, 1, 200);
   const ledgerReconciliationQuery = useCertificateLedgerReconciliation(undefined);
 
   const createMutation = useCreateAdminCertificateRequest();
   const approveMutation = useApproveAdminCertificateRequest();
   const rejectMutation = useRejectAdminCertificateRequest();
+  const executeMutation = useExecuteAdminCertificateRequest();
   const selectedInvestor = (investorsQuery.data?.items ?? []).find(
     (investor) => String(investor.id).trim() === investorId.trim()
   );
@@ -98,7 +105,7 @@ export default function AdminFundCertificatesPage() {
   const createUnits = toPositiveNumber(units);
   const createAmount = toPositiveNumber(amount);
   const isInvestorIdValid = investorId.trim().length > 0;
-  const isFundIdValid = fundId.trim().length > 0;
+  const isFundIdValid = effectiveFundId.trim().length > 0;
   const isCreateFormValid = isInvestorIdValid && isFundIdValid && createUnits > 0 && createAmount > 0;
 
   const stats = useMemo(() => {
@@ -205,7 +212,7 @@ export default function AdminFundCertificatesPage() {
           <div>
             <h3 className="text-sm font-semibold text-white">Cap table</h3>
             <p className="text-xs text-[var(--mg-text-muted)]">
-              Holders for fund <span className="text-white">{fundId.trim() || "default-fund"}</span> (uses Fund ID field above).
+              Holders for fund <span className="text-white">{effectiveFundId}</span> (selected in request form).
             </p>
           </div>
           <button
@@ -395,7 +402,7 @@ export default function AdminFundCertificatesPage() {
                     {r.executedAtUtc ? new Date(r.executedAtUtc).toLocaleString() : "-"}
                   </td>
                   <td className="py-3 pr-4">
-                    {r.status === "Submitted" ? (
+                    {r.status === "Submitted" || r.status === "Approved" ? (
                       <input
                         value={decisionNotesByRequest[r.requestId] ?? ""}
                         onChange={(e) =>
@@ -405,7 +412,7 @@ export default function AdminFundCertificatesPage() {
                           }))
                         }
                         onClick={(e) => e.stopPropagation()}
-                        placeholder="Reason for decision"
+                        placeholder={r.status === "Approved" ? "Execution note (optional)" : "Reason for decision"}
                         className="h-9 w-full min-w-[220px] rounded-lg border border-white/10 bg-black/30 px-3 text-xs text-white"
                       />
                     ) : (
@@ -417,7 +424,12 @@ export default function AdminFundCertificatesPage() {
                       <div className="flex gap-2">
                         <button
                           className="mg-btn-primary px-3 py-1.5 text-xs"
-                          disabled={currentActionRequestId === r.requestId || approveMutation.isPending || rejectMutation.isPending}
+                          disabled={
+                            currentActionRequestId === r.requestId ||
+                            approveMutation.isPending ||
+                            rejectMutation.isPending ||
+                            executeMutation.isPending
+                          }
                           onClick={(e) => {
                             e.stopPropagation();
                             setCurrentActionRequestId(r.requestId);
@@ -437,6 +449,7 @@ export default function AdminFundCertificatesPage() {
                             currentActionRequestId === r.requestId ||
                             approveMutation.isPending ||
                             rejectMutation.isPending ||
+                            executeMutation.isPending ||
                             !(decisionNotesByRequest[r.requestId] || "").trim()
                           }
                           onClick={(e) => {
@@ -453,6 +466,31 @@ export default function AdminFundCertificatesPage() {
                           {currentActionRequestId === r.requestId && rejectMutation.isPending ? "Rejecting..." : "Reject"}
                         </button>
                       </div>
+                    ) : r.status === "Approved" ? (
+                      <button
+                        className="mg-btn-primary px-3 py-1.5 text-xs"
+                        disabled={
+                          currentActionRequestId === r.requestId ||
+                          approveMutation.isPending ||
+                          rejectMutation.isPending ||
+                          executeMutation.isPending
+                        }
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setCurrentActionRequestId(r.requestId);
+                          executeMutation.mutate(
+                            {
+                              requestId: r.requestId,
+                              payload: { note: (decisionNotesByRequest[r.requestId] || "").trim() || undefined },
+                            },
+                            {
+                              onSettled: () => setCurrentActionRequestId(null),
+                            }
+                          );
+                        }}
+                      >
+                        {currentActionRequestId === r.requestId && executeMutation.isPending ? "Executing..." : "Execute"}
+                      </button>
                     ) : (
                       <span className="text-xs text-[var(--mg-text-muted)]">-</span>
                     )}
@@ -560,14 +598,29 @@ export default function AdminFundCertificatesPage() {
                 </select>
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Fund ID</span>
-                <input
-                  value={fundId}
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Fund</span>
+                <select
+                  value={effectiveFundId}
                   onChange={(e) => setFundId(e.target.value)}
                   onBlur={() => setFormTouched(true)}
-                  placeholder="default-fund"
+                  disabled={fundsSummaryQuery.isLoading || availableFunds.length === 0}
                   className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
-                />
+                >
+                  {availableFunds.length === 0 ? (
+                    <option value="">{fundsSummaryQuery.isLoading ? "Loading funds..." : "No funds available"}</option>
+                  ) : (
+                    availableFunds.map((fund) => (
+                      <option key={fund.fundId} value={fund.fundId}>
+                        {fund.name} ({fund.fundId})
+                      </option>
+                    ))
+                  )}
+                </select>
+                {availableFunds.length === 0 && !fundsSummaryQuery.isLoading && (
+                  <span className="text-[11px] text-amber-300">
+                    No active funds found. Create a fund in the Funds screen first.
+                  </span>
+                )}
               </label>
               <label className="flex flex-col gap-1">
                 <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Type</span>
@@ -627,7 +680,7 @@ export default function AdminFundCertificatesPage() {
             </div>
             {formTouched && !isCreateFormValid && (
               <p className="text-xs text-rose-400">
-                Please select an investor, keep fund id non-empty, and enter units/amount greater than zero.
+                Please select an investor, select a fund, and enter units/amount greater than zero.
               </p>
             )}
             {createMutation.error && (
@@ -645,7 +698,7 @@ export default function AdminFundCertificatesPage() {
                   createMutation.mutate(
                     {
                       investorId: resolvedInvestorGuid ?? investorId.trim(),
-                      fundId: fundId.trim(),
+                      fundId: effectiveFundId,
                       type,
                       units: createUnits,
                       amount: createAmount,

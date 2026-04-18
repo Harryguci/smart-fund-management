@@ -53,6 +53,21 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 status VARCHAR(50) DEFAULT 'Active'
             );
 
+            ALTER TABLE fund_balance.fund_admin_summaries
+                ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT FALSE;
+            ALTER TABLE fund_balance.fund_admin_summaries
+                ADD COLUMN IF NOT EXISTS created_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW();
+            ALTER TABLE fund_balance.fund_admin_summaries
+                ADD COLUMN IF NOT EXISTS created_by UUID NULL;
+            ALTER TABLE fund_balance.fund_admin_summaries
+                ADD COLUMN IF NOT EXISTS updated_at_utc TIMESTAMPTZ NULL;
+            ALTER TABLE fund_balance.fund_admin_summaries
+                ADD COLUMN IF NOT EXISTS updated_by UUID NULL;
+            ALTER TABLE fund_balance.fund_admin_summaries
+                ADD COLUMN IF NOT EXISTS deleted_at_utc TIMESTAMPTZ NULL;
+            ALTER TABLE fund_balance.fund_admin_summaries
+                ADD COLUMN IF NOT EXISTS deleted_by UUID NULL;
+
             CREATE TABLE IF NOT EXISTS fund_balance.fund_flows (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 fund_id VARCHAR(50) NOT NULL,
@@ -152,25 +167,207 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
 
     public async Task<IReadOnlyList<FundSummaryDto>> GetFundSummariesAsync(CancellationToken cancellationToken)
     {
-        // Placeholder SQL – replace with real fund summary query once schema is finalized.
         const string sql = """
             select
                 fund_id      as FundId,
                 name         as Name,
                 currency     as Currency,
                 nav          as Nav,
-                nav_date     as NavDate,
+                (coalesce(nav_date, current_date)::timestamp at time zone 'UTC') as NavDate,
                 aum          as Aum,
                 aum_change_1d as AumChange1d,
                 cash_pct     as CashPercentage,
                 investor_count as InvestorCount,
                 status       as Status
             from fund_balance.fund_admin_summaries
+            where is_deleted = false
+            order by fund_id
             """;
 
         await using var connection = _connectionFactory();
         var rows = await connection.QueryAsync<FundSummaryDto>(new CommandDefinition(sql, cancellationToken: cancellationToken));
         return rows.ToList();
+    }
+
+    public async Task<FundDetailsDto?> GetFundByIdAsync(string fundId, bool includeDeleted, CancellationToken cancellationToken)
+    {
+        await using var connection = _connectionFactory();
+        return await GetFundByIdInternalAsync(connection, null, fundId, includeDeleted, cancellationToken);
+    }
+
+    public async Task<FundDetailsDto> CreateFundAsync(CreateFundRequestDto request, Guid actorId, CancellationToken cancellationToken)
+    {
+        var normalizedFundId = NormalizeFundId(request.FundId);
+        var normalizedName = NormalizeFundName(request.Name);
+        var normalizedCurrency = NormalizeCurrency(request.Currency);
+        var normalizedStatus = NormalizeStatus(request.Status);
+        var nav = request.Nav ?? 0m;
+        var navDate = request.NavDate?.UtcDateTime.Date ?? DateTime.UtcNow.Date;
+        var aum = request.Aum ?? 0m;
+        var aumChange1d = request.AumChange1d ?? 0m;
+        var cashPercentage = request.CashPercentage ?? 0m;
+        var investorCount = request.InvestorCount ?? 0;
+
+        if (nav < 0 || aum < 0 || aumChange1d < 0 || cashPercentage < 0 || investorCount < 0)
+        {
+            throw new InvalidOperationException("Fund numeric fields cannot be negative.");
+        }
+
+        const string insertSql = """
+            insert into fund_balance.fund_admin_summaries (
+                fund_id, name, currency, nav, nav_date, aum, aum_change_1d, cash_pct, investor_count, status,
+                is_deleted, created_at_utc, created_by, updated_at_utc, updated_by, deleted_at_utc, deleted_by
+            ) values (
+                @fundId, @name, @currency, @nav, @navDate, @aum, @aumChange1d, @cashPct, @investorCount, @status,
+                false, now(), @actorId, now(), @actorId, null, null
+            );
+            """;
+
+        await using var connection = _connectionFactory();
+        await connection.OpenAsync(cancellationToken);
+        await using var tx = await connection.BeginTransactionAsync(cancellationToken);
+
+        var existing = await GetFundByIdInternalAsync(connection, tx, normalizedFundId, true, cancellationToken);
+        if (existing is not null)
+        {
+            throw new InvalidOperationException($"Fund '{normalizedFundId}' already exists.");
+        }
+
+        await connection.ExecuteAsync(new CommandDefinition(
+            insertSql,
+            new
+            {
+                fundId = normalizedFundId,
+                name = normalizedName,
+                currency = normalizedCurrency,
+                nav,
+                navDate,
+                aum,
+                aumChange1d,
+                cashPct = cashPercentage,
+                investorCount,
+                status = normalizedStatus,
+                actorId
+            },
+            tx,
+            cancellationToken: cancellationToken));
+
+        var created = await GetFundByIdInternalAsync(connection, tx, normalizedFundId, true, cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return created ?? throw new InvalidOperationException("Created fund could not be loaded.");
+    }
+
+    public async Task<FundDetailsDto?> UpdateFundAsync(string fundId, UpdateFundRequestDto request, Guid actorId, CancellationToken cancellationToken)
+    {
+        var normalizedFundId = NormalizeFundId(fundId);
+        var normalizedName = string.IsNullOrWhiteSpace(request.Name) ? null : NormalizeFundName(request.Name);
+        var normalizedCurrency = string.IsNullOrWhiteSpace(request.Currency) ? null : NormalizeCurrency(request.Currency);
+        var normalizedStatus = string.IsNullOrWhiteSpace(request.Status) ? null : NormalizeStatus(request.Status);
+
+        if (request.Nav is < 0 ||
+            request.Aum is < 0 ||
+            request.AumChange1d is < 0 ||
+            request.CashPercentage is < 0 ||
+            request.InvestorCount is < 0)
+        {
+            throw new InvalidOperationException("Fund numeric fields cannot be negative.");
+        }
+
+        const string updateSql = """
+            update fund_balance.fund_admin_summaries
+            set
+                name = coalesce(@name, name),
+                currency = coalesce(@currency, currency),
+                nav = coalesce(@nav, nav),
+                nav_date = coalesce(@navDate, nav_date),
+                aum = coalesce(@aum, aum),
+                aum_change_1d = coalesce(@aumChange1d, aum_change_1d),
+                cash_pct = coalesce(@cashPct, cash_pct),
+                investor_count = coalesce(@investorCount, investor_count),
+                status = coalesce(@status, status),
+                updated_at_utc = now(),
+                updated_by = @actorId
+            where fund_id = @fundId and is_deleted = false;
+            """;
+
+        await using var connection = _connectionFactory();
+        await connection.OpenAsync(cancellationToken);
+        await using var tx = await connection.BeginTransactionAsync(cancellationToken);
+
+        var existing = await GetFundByIdInternalAsync(connection, tx, normalizedFundId, true, cancellationToken);
+        if (existing is null)
+        {
+            await tx.RollbackAsync(cancellationToken);
+            return null;
+        }
+
+        if (existing.IsDeleted)
+        {
+            throw new InvalidOperationException("Deleted funds cannot be updated.");
+        }
+
+        await connection.ExecuteAsync(new CommandDefinition(
+            updateSql,
+            new
+            {
+                fundId = normalizedFundId,
+                name = normalizedName,
+                currency = normalizedCurrency,
+                nav = request.Nav,
+                navDate = request.NavDate?.UtcDateTime.Date,
+                aum = request.Aum,
+                aumChange1d = request.AumChange1d,
+                cashPct = request.CashPercentage,
+                investorCount = request.InvestorCount,
+                status = normalizedStatus,
+                actorId
+            },
+            tx,
+            cancellationToken: cancellationToken));
+
+        var updated = await GetFundByIdInternalAsync(connection, tx, normalizedFundId, true, cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return updated;
+    }
+
+    public async Task<FundDetailsDto?> SoftDeleteFundAsync(string fundId, Guid actorId, CancellationToken cancellationToken)
+    {
+        var normalizedFundId = NormalizeFundId(fundId);
+        const string softDeleteSql = """
+            update fund_balance.fund_admin_summaries
+            set
+                is_deleted = true,
+                status = 'closed',
+                deleted_at_utc = now(),
+                deleted_by = @actorId,
+                updated_at_utc = now(),
+                updated_by = @actorId
+            where fund_id = @fundId and is_deleted = false;
+            """;
+
+        await using var connection = _connectionFactory();
+        await connection.OpenAsync(cancellationToken);
+        await using var tx = await connection.BeginTransactionAsync(cancellationToken);
+
+        var existing = await GetFundByIdInternalAsync(connection, tx, normalizedFundId, true, cancellationToken);
+        if (existing is null)
+        {
+            await tx.RollbackAsync(cancellationToken);
+            return null;
+        }
+
+        if (!existing.IsDeleted)
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                softDeleteSql,
+                new { fundId = normalizedFundId, actorId },
+                tx,
+                cancellationToken: cancellationToken));
+        }
+
+        var deleted = await GetFundByIdInternalAsync(connection, tx, normalizedFundId, true, cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return deleted;
     }
 
     public async Task<NetFlowsOverviewDto> GetNetFlowsOverviewAsync(DateOnly asOf, CancellationToken cancellationToken)
@@ -529,6 +726,110 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         public string FundId { get; set; } = "";
         public decimal PositionsSumUnits { get; set; }
         public decimal MovementsNetUnits { get; set; }
+    }
+
+    private static string NormalizeFundId(string fundId)
+    {
+        var normalized = fundId?.Trim();
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            throw new InvalidOperationException("fundId is required.");
+        }
+
+        if (normalized.Length > 50)
+        {
+            throw new InvalidOperationException("fundId exceeds max length (50).");
+        }
+
+        return normalized;
+    }
+
+    private static string NormalizeFundName(string name)
+    {
+        var normalized = name?.Trim();
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            throw new InvalidOperationException("Fund name is required.");
+        }
+
+        if (normalized.Length > 255)
+        {
+            throw new InvalidOperationException("Fund name exceeds max length (255).");
+        }
+
+        return normalized;
+    }
+
+    private static string NormalizeCurrency(string currency)
+    {
+        var normalized = currency?.Trim().ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            throw new InvalidOperationException("Currency is required.");
+        }
+
+        if (normalized.Length > 10)
+        {
+            throw new InvalidOperationException("Currency exceeds max length (10).");
+        }
+
+        return normalized;
+    }
+
+    private static string NormalizeStatus(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status))
+        {
+            return "active";
+        }
+
+        var normalized = status.Trim().ToLowerInvariant();
+        return normalized switch
+        {
+            "active" => "active",
+            "pending" => "pending",
+            "closed" => "closed",
+            _ => throw new InvalidOperationException("Status must be one of: active, pending, closed.")
+        };
+    }
+
+    private static async Task<FundDetailsDto?> GetFundByIdInternalAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        string fundId,
+        bool includeDeleted,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            select
+                fund_id as FundId,
+                name as Name,
+                currency as Currency,
+                nav as Nav,
+                (coalesce(nav_date, current_date)::timestamp at time zone 'UTC') as NavDate,
+                aum as Aum,
+                aum_change_1d as AumChange1d,
+                cash_pct as CashPercentage,
+                investor_count as InvestorCount,
+                lower(status) as Status,
+                is_deleted as IsDeleted,
+                created_at_utc as CreatedAtUtc,
+                created_by as CreatedBy,
+                updated_at_utc as UpdatedAtUtc,
+                updated_by as UpdatedBy,
+                deleted_at_utc as DeletedAtUtc,
+                deleted_by as DeletedBy
+            from fund_balance.fund_admin_summaries
+            where fund_id = @fundId
+              and (@includeDeleted = true or is_deleted = false)
+            """;
+
+        return await connection.QuerySingleOrDefaultAsync<FundDetailsDto>(
+            new CommandDefinition(
+                sql,
+                new { fundId, includeDeleted },
+                transaction,
+                cancellationToken: cancellationToken));
     }
 
     private static InvestorCertificatePositionDto ToPositionDto(CertificatePositionRow row)
@@ -903,14 +1204,6 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             where request_id = @requestId and status = 'Submitted';
             """;
 
-        const string markExecutedSql = """
-            update fund_balance.certificate_requests
-            set status = 'Executed',
-                executed_movement_id = @movementId,
-                executed_at_utc = now()
-            where request_id = @requestId;
-            """;
-
         await using var connection = _connectionFactory();
         await connection.OpenAsync(cancellationToken);
         await using var tx = await connection.BeginTransactionAsync(cancellationToken);
@@ -936,6 +1229,53 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         await connection.ExecuteAsync(
             new CommandDefinition(markApprovedSql, new { requestId, reviewerId, note }, tx, cancellationToken: cancellationToken));
 
+        var updated = await GetCertificateRequestByIdInternalAsync(connection, tx, requestId, cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return updated;
+    }
+
+    public async Task<AdminCertificateRequestDto?> ExecuteCertificateRequestAsync(
+        Guid requestId,
+        Guid executorId,
+        string? note,
+        CancellationToken cancellationToken)
+    {
+        const string markExecutedSql = """
+            update fund_balance.certificate_requests
+            set status = 'Executed',
+                executed_movement_id = @movementId,
+                executed_at_utc = now(),
+                note = coalesce(@note, note)
+            where request_id = @requestId and status = 'Approved';
+            """;
+
+        await using var connection = _connectionFactory();
+        await connection.OpenAsync(cancellationToken);
+        await using var tx = await connection.BeginTransactionAsync(cancellationToken);
+
+        var request = await GetCertificateRequestByIdInternalAsync(connection, tx, requestId, cancellationToken);
+        if (request is null)
+        {
+            await tx.RollbackAsync(cancellationToken);
+            return null;
+        }
+
+        if (request.Status == CertificateRequestStatus.Executed)
+        {
+            await tx.CommitAsync(cancellationToken);
+            return request;
+        }
+
+        if (request.Status == CertificateRequestStatus.Rejected)
+        {
+            throw new InvalidOperationException("Rejected requests cannot be executed.");
+        }
+
+        if (request.Status != CertificateRequestStatus.Approved)
+        {
+            throw new InvalidOperationException("Only approved requests can be executed.");
+        }
+
         if (_ledgerOptions.RequireWalletBalanceOnIssuanceApprove && request.Type == CertificateMovementType.Issuance)
         {
             const string walletSql = """
@@ -952,12 +1292,12 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             if (walletBalance < request.Amount)
             {
                 throw new InvalidOperationException(
-                    "Insufficient wallet balance to approve this issuance request for the stated amount and currency.");
+                    "Insufficient wallet balance to execute this issuance request for the stated amount and currency.");
             }
         }
 
         var movementReference = string.IsNullOrWhiteSpace(request.ReferenceId)
-            ? request.Note
+            ? (string.IsNullOrWhiteSpace(note) ? request.Note : note)
             : request.ReferenceId.Trim();
 
         var movement = await PostInvestorCertificateMovementInternalAsync(
@@ -970,11 +1310,11 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             request.Amount,
             request.Currency,
             movementReference,
-            $"approval:{request.RequestId}",
+            $"execution:{request.RequestId}",
             cancellationToken);
 
         await connection.ExecuteAsync(
-            new CommandDefinition(markExecutedSql, new { requestId, movementId = movement.MovementId }, tx, cancellationToken: cancellationToken));
+            new CommandDefinition(markExecutedSql, new { requestId, movementId = movement.MovementId, note }, tx, cancellationToken: cancellationToken));
 
         var updated = await GetCertificateRequestByIdInternalAsync(connection, tx, requestId, cancellationToken);
         await tx.CommitAsync(cancellationToken);

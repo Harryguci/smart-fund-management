@@ -20,7 +20,11 @@ public class IdentityServicePermissionDefinitionProvider : PermissionDefinitionP
         staffing.AddChild(IdentityServicePermissions.Staffing.ApproveSpecialistRegistration, L("Permission:Staffing.ApproveSpecialistRegistration"));
 
         var portfolio = smartFundGroup.AddPermission(IdentityServicePermissions.Portfolio.Default, L("Permission:Portfolio"));
-        portfolio.AddChild(IdentityServicePermissions.Portfolio.Funds, L("Permission:Portfolio.Funds"));
+        var funds = portfolio.AddChild(IdentityServicePermissions.Portfolio.Funds, L("Permission:Portfolio.Funds"));
+        funds.AddChild(IdentityServicePermissions.Portfolio.FundsView, L("Permission:Portfolio.Funds.View"));
+        funds.AddChild(IdentityServicePermissions.Portfolio.FundsCreate, L("Permission:Portfolio.Funds.Create"));
+        funds.AddChild(IdentityServicePermissions.Portfolio.FundsUpdate, L("Permission:Portfolio.Funds.Update"));
+        funds.AddChild(IdentityServicePermissions.Portfolio.FundsDelete, L("Permission:Portfolio.Funds.Delete"));
         var orders = portfolio.AddChild(IdentityServicePermissions.Portfolio.Orders, L("Permission:Portfolio.Orders"));
         orders.AddChild(IdentityServicePermissions.Portfolio.OrdersView, L("Permission:Portfolio.Orders.View"));
         orders.AddChild(IdentityServicePermissions.Portfolio.OrdersCreate, L("Permission:Portfolio.Orders.Create"));

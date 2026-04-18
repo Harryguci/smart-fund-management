@@ -56,6 +56,10 @@ public class RootAdminDataSeedContributor : IDataSeedContributor, ITransientDepe
 
             IdentityServicePermissions.Portfolio.Default,
             IdentityServicePermissions.Portfolio.Funds,
+            IdentityServicePermissions.Portfolio.FundsView,
+            IdentityServicePermissions.Portfolio.FundsCreate,
+            IdentityServicePermissions.Portfolio.FundsUpdate,
+            IdentityServicePermissions.Portfolio.FundsDelete,
             IdentityServicePermissions.Portfolio.Orders,
             IdentityServicePermissions.Portfolio.OrdersView,
             IdentityServicePermissions.Portfolio.OrdersCreate,

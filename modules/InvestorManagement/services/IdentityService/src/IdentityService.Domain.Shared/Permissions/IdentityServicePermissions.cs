@@ -16,6 +16,10 @@ public static class IdentityServicePermissions
     {
         public const string Default = GroupName + ".Portfolio";
         public const string Funds = Default + ".Funds";
+        public const string FundsView = Funds + ".View";
+        public const string FundsCreate = Funds + ".Create";
+        public const string FundsUpdate = Funds + ".Update";
+        public const string FundsDelete = Funds + ".Delete";
         public const string Orders = Default + ".Orders";
         public const string OrdersView = Orders + ".View";
         public const string OrdersCreate = Orders + ".Create";

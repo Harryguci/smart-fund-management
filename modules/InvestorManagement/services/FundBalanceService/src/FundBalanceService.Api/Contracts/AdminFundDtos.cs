@@ -35,6 +35,123 @@ public sealed record FundSummaryDto
     public string Status { get; init; } = "active";
 }
 
+public sealed record FundDetailsDto
+{
+    [JsonPropertyName("fundId")]
+    public string FundId { get; init; } = default!;
+
+    [JsonPropertyName("name")]
+    public string Name { get; init; } = default!;
+
+    [JsonPropertyName("currency")]
+    public string Currency { get; init; } = default!;
+
+    [JsonPropertyName("nav")]
+    public decimal Nav { get; init; }
+
+    [JsonPropertyName("navDate")]
+    public DateTimeOffset NavDate { get; init; }
+
+    [JsonPropertyName("aum")]
+    public decimal Aum { get; init; }
+
+    [JsonPropertyName("aumChange1d")]
+    public decimal? AumChange1d { get; init; }
+
+    [JsonPropertyName("cashPercentage")]
+    public decimal? CashPercentage { get; init; }
+
+    [JsonPropertyName("investorCount")]
+    public int? InvestorCount { get; init; }
+
+    [JsonPropertyName("status")]
+    public string Status { get; init; } = "active";
+
+    [JsonPropertyName("isDeleted")]
+    public bool IsDeleted { get; init; }
+
+    [JsonPropertyName("createdAtUtc")]
+    public DateTimeOffset CreatedAtUtc { get; init; }
+
+    [JsonPropertyName("createdBy")]
+    public Guid? CreatedBy { get; init; }
+
+    [JsonPropertyName("updatedAtUtc")]
+    public DateTimeOffset? UpdatedAtUtc { get; init; }
+
+    [JsonPropertyName("updatedBy")]
+    public Guid? UpdatedBy { get; init; }
+
+    [JsonPropertyName("deletedAtUtc")]
+    public DateTimeOffset? DeletedAtUtc { get; init; }
+
+    [JsonPropertyName("deletedBy")]
+    public Guid? DeletedBy { get; init; }
+}
+
+public sealed record CreateFundRequestDto
+{
+    [JsonPropertyName("fundId")]
+    public string FundId { get; init; } = default!;
+
+    [JsonPropertyName("name")]
+    public string Name { get; init; } = default!;
+
+    [JsonPropertyName("currency")]
+    public string Currency { get; init; } = "VND";
+
+    [JsonPropertyName("nav")]
+    public decimal? Nav { get; init; }
+
+    [JsonPropertyName("navDate")]
+    public DateTimeOffset? NavDate { get; init; }
+
+    [JsonPropertyName("aum")]
+    public decimal? Aum { get; init; }
+
+    [JsonPropertyName("aumChange1d")]
+    public decimal? AumChange1d { get; init; }
+
+    [JsonPropertyName("cashPercentage")]
+    public decimal? CashPercentage { get; init; }
+
+    [JsonPropertyName("investorCount")]
+    public int? InvestorCount { get; init; }
+
+    [JsonPropertyName("status")]
+    public string? Status { get; init; }
+}
+
+public sealed record UpdateFundRequestDto
+{
+    [JsonPropertyName("name")]
+    public string? Name { get; init; }
+
+    [JsonPropertyName("currency")]
+    public string? Currency { get; init; }
+
+    [JsonPropertyName("nav")]
+    public decimal? Nav { get; init; }
+
+    [JsonPropertyName("navDate")]
+    public DateTimeOffset? NavDate { get; init; }
+
+    [JsonPropertyName("aum")]
+    public decimal? Aum { get; init; }
+
+    [JsonPropertyName("aumChange1d")]
+    public decimal? AumChange1d { get; init; }
+
+    [JsonPropertyName("cashPercentage")]
+    public decimal? CashPercentage { get; init; }
+
+    [JsonPropertyName("investorCount")]
+    public int? InvestorCount { get; init; }
+
+    [JsonPropertyName("status")]
+    public string? Status { get; init; }
+}
+
 public sealed record FundFlowEntryDto
 {
     [JsonPropertyName("id")]

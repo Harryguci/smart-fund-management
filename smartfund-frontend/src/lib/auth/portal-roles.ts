@@ -1,5 +1,5 @@
 /** Roles that may open the admin console from the investor portal (matches Identity seed / requireFinanceSession). */
-const ADMIN_CONSOLE_EXACT_ROLES = new Set(["FinanceSpecialist", "Backoffice", "Admin"]);
+const ADMIN_CONSOLE_EXACT_ROLES = new Set(["FinanceSpecialist", "Backoffice", "Account", "Admin"]);
 
 export function canAccessAdminConsole(roles: string[] | undefined): boolean {
   if (!Array.isArray(roles)) return false;

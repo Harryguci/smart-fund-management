@@ -33,6 +33,8 @@ function deriveTitle(pathname: string): string {
   const labelMap: Record<string, string> = {
     dashboard: "Dashboard",
     funds: "Funds",
+    accounting: "Accounting",
+    nav: "NAV Calculation",
     flows: "Cash Flows",
     risk: "Risk Monitor",
     audit: "Audit Log",
@@ -81,6 +83,7 @@ export function TopBar({ pageTitle, userRole, onMenuClick }: TopBarProps) {
   const unreadCount = unread.data?.unreadCount ?? 0;
   const notificationsHref = pathname.startsWith("/admin") ? "/admin/notifications" : "/notifications";
   const notificationItems = notifications.data?.items ?? [];
+  const isAdminFundsPage = pathname.startsWith("/admin/funds");
 
   const handleNotificationItemClick = async (id: string, isUnread: boolean, to: string | null) => {
     if (isUnread) {
@@ -206,6 +209,12 @@ export function TopBar({ pageTitle, userRole, onMenuClick }: TopBarProps) {
         <button
           type="button"
           className="hidden sm:inline-flex items-center gap-2 px-3 py-2 rounded-[10px] bg-[var(--mg-accent-start)] text-[var(--mg-text-inverse)] text-xs font-semibold hover:opacity-95 transition-opacity"
+          onClick={() => {
+            if (isAdminFundsPage) {
+              router.push("/admin/funds?create=1" as never);
+            }
+          }}
+          disabled={!isAdminFundsPage}
         >
           <Plus size={14} />
           New Fund

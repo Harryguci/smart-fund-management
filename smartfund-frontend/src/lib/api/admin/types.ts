@@ -11,6 +11,41 @@ export type FundSummary = {
   status: "active" | "closed" | "pending";
 };
 
+export type FundDetails = FundSummary & {
+  isDeleted: boolean;
+  createdAtUtc: string;
+  createdBy?: string | null;
+  updatedAtUtc?: string | null;
+  updatedBy?: string | null;
+  deletedAtUtc?: string | null;
+  deletedBy?: string | null;
+};
+
+export type CreateFundRequest = {
+  fundId: string;
+  name: string;
+  currency: string;
+  nav?: number;
+  navDate?: string;
+  aum?: number;
+  aumChange1d?: number;
+  cashPercentage?: number;
+  investorCount?: number;
+  status?: "active" | "closed" | "pending";
+};
+
+export type UpdateFundRequest = {
+  name?: string;
+  currency?: string;
+  nav?: number;
+  navDate?: string;
+  aum?: number;
+  aumChange1d?: number;
+  cashPercentage?: number;
+  investorCount?: number;
+  status?: "active" | "closed" | "pending";
+};
+
 export type FundFlowsFilters = {
   fromDate?: string;
   toDate?: string;

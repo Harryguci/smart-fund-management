@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   approveCertificateRequest,
   createCertificateRequest,
+  executeCertificateRequest,
   getAdminCertificateMovements,
   getAdminCertificatePosition,
   getCertificateLedgerReconciliation,
@@ -25,8 +26,10 @@ export function useAdminCertificateRequests(filters: AdminCertificateRequestsFil
     enabled: Boolean(accessToken),
     queryFn: () => getCertificateRequests(accessToken ?? "", filters),
     refetchInterval: (query) => {
-      const hasSubmitted = (query.state.data ?? []).some((item) => item.status === "Submitted");
-      return hasSubmitted ? 5000 : 15000;
+      const hasPendingWorkflow = (query.state.data ?? []).some(
+        (item) => item.status === "Submitted" || item.status === "Approved"
+      );
+      return hasPendingWorkflow ? 5000 : 15000;
     },
   });
 }
@@ -64,6 +67,19 @@ export function useRejectAdminCertificateRequest() {
   return useMutation({
     mutationFn: ({ requestId, payload }: { requestId: string; payload: AdminCertificateDecisionPayload }) =>
       rejectCertificateRequest((session?.accessToken as string) ?? "", requestId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "funds", "certificates"] });
+    },
+  });
+}
+
+export function useExecuteAdminCertificateRequest() {
+  const { data: session } = useSession();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ requestId, payload }: { requestId: string; payload: AdminCertificateDecisionPayload }) =>
+      executeCertificateRequest((session?.accessToken as string) ?? "", requestId, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "funds", "certificates"] });
     },
