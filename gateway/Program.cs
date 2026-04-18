@@ -92,11 +92,6 @@ builder.Services.AddReverseProxy()
     .AddTransforms(builderContext =>
     {
         // Add custom transforms if needed
-    })
-    .ConfigureHttpClient((context, handler) =>
-    {
-        // Configure timeout
-        handler.Timeout = TimeSpan.FromSeconds(30);
     });
     
     
