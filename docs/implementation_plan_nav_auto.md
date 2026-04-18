@@ -13,11 +13,17 @@ The NAV calculation will be implemented as part of the **Core Platform (ABP .NET
 ## Phase 1: Domain Modeling & Database Design
 ### New Entities (in `Accounting` module)
 - **Fund**: represents a fund with share classes.
+  - Properties: `Id` (Guid), `Code` (string), `Name` (string), `Currency` (string), `IsActive` (bool), `ShareClasses` (ICollection<FundShareClass>).
 - **FundShareClass**: each share class (CCQ) has outstanding shares, currency, initial NAV.
+  - Properties: `Id` (Guid), `FundId` (Guid), `Fund` (navigation), `ClassCode` (string), `ClassName` (string), `Currency` (string), `InitialNav` (decimal), `OutstandingShares` (long), `EffectiveDate` (DateTime), `IsActive` (bool).
 - **Holding**: daily position of a security (stock, bond, cash) for a fund.
+  - Properties: `Id` (Guid), `FundId` (Guid), `Fund` (navigation), `SecuritySymbol` (string), `SecurityType` (string), `Quantity` (decimal), `CostBasis` (decimal?), `HoldingDate` (DateTime).
 - **Liability**: accruals for fees, expenses, taxes.
+  - Properties: `Id` (Guid), `FundId` (Guid), `Fund` (navigation), `LiabilityType` (string), `Amount` (decimal), `Currency` (string), `AccruedDate` (DateTime), `DueDate` (DateTime?), `Status` (string).
 - **MarketPrice**: cached closing prices (or real‑time) with effective date.
+  - Properties: `Id` (Guid), `Symbol` (string), `Price` (decimal), `Currency` (string), `Source` (string), `EffectiveDate` (DateTime), `RetrievedAt` (DateTime).
 - **NavCalculation**: snapshot of inputs, results, status, and audit trail.
+  - Properties: `Id` (Guid), `FundId` (Guid), `Fund` (navigation), `CalculationDate` (DateTime), `Status` (string), `TotalAssets` (decimal), `TotalLiabilities` (decimal), `OutstandingShares` (long), `NavPerShare` (decimal), `CalculatedAt` (DateTime), `DetailsJson` (string?).
 
 ### Database Migrations
 - Create tables in the core platform's database (`SmartFundManagementSystemApplication`).
