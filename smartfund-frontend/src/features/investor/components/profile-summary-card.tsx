@@ -37,15 +37,15 @@ export function ProfileSummaryCard() {
   if (isLoading) {
     return (
       <div className="mg-card animate-pulse">
-        <div className="h-6 w-32 bg-white/5 rounded-md" />
+        <div className="h-6 w-32 rounded-md bg-[color-mix(in_srgb,var(--mg-text-primary)_8%,transparent)]" />
         <div className="mt-6 grid grid-cols-2 gap-6">
           <div className="space-y-4">
-            <div className="h-10 w-full bg-white/5 rounded-md" />
-            <div className="h-10 w-full bg-white/5 rounded-md" />
+            <div className="h-10 w-full rounded-md bg-[color-mix(in_srgb,var(--mg-text-primary)_8%,transparent)]" />
+            <div className="h-10 w-full rounded-md bg-[color-mix(in_srgb,var(--mg-text-primary)_8%,transparent)]" />
           </div>
           <div className="space-y-4">
-            <div className="h-10 w-full bg-white/5 rounded-md" />
-            <div className="h-10 w-full bg-white/5 rounded-md" />
+            <div className="h-10 w-full rounded-md bg-[color-mix(in_srgb,var(--mg-text-primary)_8%,transparent)]" />
+            <div className="h-10 w-full rounded-md bg-[color-mix(in_srgb,var(--mg-text-primary)_8%,transparent)]" />
           </div>
         </div>
       </div>
@@ -60,7 +60,7 @@ export function ProfileSummaryCard() {
         ? mapApiError((error as { status: number }).status)
         : "Failed to load profile.";
     return (
-      <div className="mg-card border-rose-500/30 bg-rose-500/5 text-rose-200">
+      <div className="mg-card border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-200">
         {message}
       </div>
     );
@@ -72,12 +72,12 @@ export function ProfileSummaryCard() {
 
   return (
     <div className="mg-card">
-      <h3 className="mb-6 text-xl font-bold text-white tracking-tight">Investor Profile</h3>
+      <h3 className="mb-6 text-xl font-bold tracking-tight text-[var(--mg-text-primary)]">Investor Profile</h3>
       <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
         <dl className="space-y-6">
           <div>
             <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">Full Name</dt>
-            <dd className="text-base font-bold text-white leading-none">{data.fullName}</dd>
+            <dd className="text-base font-bold leading-none text-[var(--mg-text-primary)]">{data.fullName}</dd>
           </div>
           <div>
             <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">Email</dt>
@@ -93,7 +93,7 @@ export function ProfileSummaryCard() {
         <dl className="space-y-6">
           <div>
             <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">Identity Number</dt>
-            <dd className="text-base font-bold text-white leading-none mg-data">{data.identityNumber}</dd>
+            <dd className="mg-data text-base font-bold leading-none text-[var(--mg-text-primary)]">{data.identityNumber}</dd>
           </div>
           <div>
             <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">Status</dt>
@@ -105,7 +105,7 @@ export function ProfileSummaryCard() {
                     ? "mg-badge-success"
                     : label === "Pending"
                       ? "mg-badge-accent opacity-80"
-                      : "bg-white/5 text-[var(--mg-text-muted)] border border-white/10";
+                      : "border border-[var(--mg-border)] bg-[color-mix(in_srgb,var(--mg-text-primary)_8%,transparent)] text-[var(--mg-text-muted)]";
                 return (
                   <span className={`mg-badge ${badgeClass}`}>
                     {label}

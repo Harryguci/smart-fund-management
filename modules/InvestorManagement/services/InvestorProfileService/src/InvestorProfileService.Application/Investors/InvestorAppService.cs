@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using InvestorProfileService.Dashboard;
 using Microsoft.AspNetCore.Authorization;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
@@ -14,13 +15,16 @@ public class InvestorAppService : ApplicationService, IInvestorAppService
 {
     private readonly IInvestorRepository _investorRepository;
     private readonly IRepository<BankAccount, Guid> _bankAccountRepository;
+    private readonly IDashboardPreferencesRepository _dashboardPreferencesRepository;
 
     public InvestorAppService(
         IInvestorRepository investorRepository,
-        IRepository<BankAccount, Guid> bankAccountRepository)
+        IRepository<BankAccount, Guid> bankAccountRepository,
+        IDashboardPreferencesRepository dashboardPreferencesRepository)
     {
         _investorRepository = investorRepository;
         _bankAccountRepository = bankAccountRepository;
+        _dashboardPreferencesRepository = dashboardPreferencesRepository;
     }
 
     public virtual async Task<InvestorDto> GetAsync(Guid id)
@@ -259,5 +263,61 @@ public class InvestorAppService : ApplicationService, IInvestorAppService
         await _investorRepository.UpdateAsync(investor);
     }
 
+    public virtual async Task<DashboardPreferencesDto> GetMyDashboardPreferencesAsync()
+    {
+        var investor = await GetCurrentInvestorAsync();
+        var preferences = await _dashboardPreferencesRepository.GetOrCreateForInvestorAsync(investor.Id);
+        return MapDashboardPreferences(preferences);
+    }
+
+    public virtual async Task<DashboardPreferencesDto> UpdateMyDashboardPreferencesAsync(UpdateDashboardPreferencesDto input)
+    {
+        var investor = await GetCurrentInvestorAsync();
+        var preferences = await _dashboardPreferencesRepository.GetOrCreateForInvestorAsync(investor.Id);
+
+        preferences.Update(
+            input.WatchlistSymbols ?? preferences.WatchlistSymbols,
+            input.WidgetLayout ?? preferences.WidgetLayout,
+            input.SelectedBenchmarks ?? preferences.SelectedBenchmarks,
+            input.RefreshMode ?? preferences.RefreshMode,
+            input.DefaultSymbols ?? preferences.DefaultSymbols
+        );
+
+        await _dashboardPreferencesRepository.UpdateAsync(preferences, autoSave: true);
+        return MapDashboardPreferences(preferences);
+    }
+
     private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
+
+    private async Task<Investor> GetCurrentInvestorAsync()
+    {
+        var currentUserId = CurrentUser.Id;
+        if (!currentUserId.HasValue)
+        {
+            throw new BusinessException("InvestorProfileService:Unauthorized");
+        }
+
+        var investor = await _investorRepository.FindByUserIdAsync(currentUserId.Value);
+        if (investor == null)
+        {
+            throw new BusinessException("InvestorProfileService:InvestorNotFound")
+                .WithData("UserId", currentUserId.Value);
+        }
+
+        return investor;
+    }
+
+    private static DashboardPreferencesDto MapDashboardPreferences(DashboardPreferences preferences)
+    {
+        return new DashboardPreferencesDto
+        {
+            Id = preferences.Id,
+            InvestorId = preferences.InvestorId,
+            WatchlistSymbols = preferences.WatchlistSymbols,
+            WidgetLayout = preferences.WidgetLayout,
+            SelectedBenchmarks = preferences.SelectedBenchmarks,
+            RefreshMode = preferences.RefreshMode,
+            DefaultSymbols = preferences.DefaultSymbols
+        };
+    }
 }

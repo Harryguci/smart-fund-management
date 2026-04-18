@@ -73,7 +73,7 @@ export function StockBoard({
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               placeholder="Add symbol"
-              className="bg-black/40 border border-white/10 rounded-md px-2 py-1 text-xs text-white placeholder:text-[var(--mg-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)]"
+              className="rounded-md border border-[var(--mg-border)] bg-[color-mix(in_srgb,var(--mg-bg)_80%,var(--mg-surface))] px-2 py-1 text-xs text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)]"
             />
             <button
               type="submit"
@@ -86,7 +86,7 @@ export function StockBoard({
       </div>
 
       {quotesQuery.isLoading && hasSymbols && (
-        <div className="mt-2 h-24 w-full animate-pulse rounded-xl bg-white/5" />
+        <div className="mt-2 h-24 w-full animate-pulse rounded-xl bg-[color-mix(in_srgb,var(--mg-text-primary)_8%,transparent)]" />
       )}
 
       {quotesQuery.error && (
@@ -121,7 +121,7 @@ export function StockBoard({
                 {enableWatchlist && <th className="py-1.5 pl-2 pr-0 text-right font-medium" />}
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody className="divide-y divide-[var(--mg-border-ghost)]">
               {symbols.map((symbol) => {
                 const normalized = symbol.trim().toUpperCase();
                 const quote = quotesQuery.data?.find((q) => q.symbol === normalized);
@@ -135,8 +135,8 @@ export function StockBoard({
 
                 return (
                   <tr key={normalized} className="text-[11px] text-[var(--mg-text-secondary)]">
-                    <td className="py-1.5 pr-3 font-semibold text-white">{normalized}</td>
-                    <td className="py-1.5 px-3 text-right font-semibold text-white mg-data">
+                    <td className="py-1.5 pr-3 font-semibold text-[var(--mg-text-primary)]">{normalized}</td>
+                    <td className="mg-data py-1.5 px-3 text-right font-semibold text-[var(--mg-text-primary)]">
                       {quote
                         ? quote.lastPrice.toLocaleString(undefined, {
                             minimumFractionDigits: 2,

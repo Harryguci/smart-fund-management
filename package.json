@@ -1,5 +1,9 @@
 {
   "dependencies": {
     "swr": "^2.4.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.2.2",
+    "tailwindcss": "^4.2.2"
   }
 }

@@ -1,6 +1,7 @@
 import useSWR from "swr";
 import { useSession } from "next-auth/react";
 import { ApiError } from "./errors";
+import { apiRequest } from "./http";
 
 export interface DashboardPreferencesDto {
   id: string;
@@ -19,19 +20,11 @@ export interface UpdateDashboardPreferencesDto {
   refreshMode?: string;
 }
 
-const fetcher = async (url: string, token?: string) => {
-  const headers: HeadersInit = {
-    "Content-Type": "application/json",
-  };
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
-  
-  const res = await fetch(url, { headers });
-  if (!res.ok) {
-    throw new ApiError(`API error: ${res.status}`, res.status);
-  }
-  return res.json();
+const fetcher = async (path: string, token?: string) => {
+  return apiRequest<DashboardPreferencesDto>(path, {
+    accessToken: token,
+    method: "GET",
+  });
 };
 
 export function useDashboardPreferences(options?: { enabled?: boolean }) {
@@ -59,18 +52,9 @@ export async function updateDashboardPreferences(
   update: UpdateDashboardPreferencesDto,
   token: string
 ): Promise<DashboardPreferencesDto> {
-  const res = await fetch(`/api/investors/v1/dashboard-preferences/me`, {
+  return apiRequest<DashboardPreferencesDto>("/api/investors/v1/dashboard-preferences/me", {
+    accessToken: token,
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
     body: JSON.stringify(update),
   });
-  
-  if (!res.ok) {
-    throw new ApiError(`API error: ${res.status}`, res.status);
-  }
-  
-  return res.json();
 }

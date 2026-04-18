@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using InvestorProfileService.Domain.DashboardPreferences;
+using InvestorProfileService.Dashboard;
 using Microsoft.EntityFrameworkCore;
 using Volo.Abp.Domain.Repositories.EntityFrameworkCore;
 using Volo.Abp.EntityFrameworkCore;
@@ -17,7 +17,8 @@ namespace InvestorProfileService.EntityFrameworkCore.Repositories
 
         public async Task<DashboardPreferences?> FindByInvestorIdAsync(Guid investorId, CancellationToken cancellationToken = default)
         {
-            return await DbSet
+            var dbSet = await GetDbSetAsync();
+            return await dbSet
                 .FirstOrDefaultAsync(x => x.InvestorId == investorId, cancellationToken);
         }
 
@@ -32,8 +33,10 @@ namespace InvestorProfileService.EntityFrameworkCore.Repositories
                 investorId
             );
 
-            await DbSet.AddAsync(newPreferences, cancellationToken);
-            await DbContext.SaveChangesAsync(cancellationToken);
+            var dbSet = await GetDbSetAsync();
+            var dbContext = await GetDbContextAsync();
+            await dbSet.AddAsync(newPreferences, cancellationToken);
+            await dbContext.SaveChangesAsync(cancellationToken);
 
             return newPreferences;
         }

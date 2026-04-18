@@ -1,4 +1,4 @@
-using InvestorProfileService.Domain.DashboardPreferences;
+using InvestorProfileService.Dashboard;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Volo.Abp.EntityFrameworkCore.Modeling;

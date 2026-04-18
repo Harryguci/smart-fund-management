@@ -12,7 +12,6 @@ import { SectorHeatmap } from "@/features/market-intelligence/components/sector-
 import { PriceOverridePanel } from "@/features/market-intelligence/components/price-override-panel";
 import { SentimentRail } from "@/features/market-intelligence/components/sentiment-rail";
 import { useMarketQuotesBatch } from "@/features/market-data/queries/use-market-quotes-batch";
-import { ThemeToggle } from "@/components/theme-toggle";
 
 function downloadWatchlistCsv(rows: { symbol: string; quote?: MarketQuote }[]) {
   const header = ["symbol", "lastPrice", "changePercent", "currency", "tsUtc"];
@@ -131,7 +130,6 @@ export default function AdminMarketIntelligencePage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <ThemeToggle />
           <button
             type="button"
             onClick={exportCsv}

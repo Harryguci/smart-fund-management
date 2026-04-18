@@ -15,7 +15,7 @@ using Volo.Abp.OpenIddict.EntityFrameworkCore;
 using Volo.Abp.TenantManagement;
 using Volo.Abp.TenantManagement.EntityFrameworkCore;
 using InvestorProfileService.Investors;
-using InvestorProfileService.Domain.DashboardPreferences;
+using InvestorProfileService.Dashboard;
 
 namespace InvestorProfileService.EntityFrameworkCore;
 

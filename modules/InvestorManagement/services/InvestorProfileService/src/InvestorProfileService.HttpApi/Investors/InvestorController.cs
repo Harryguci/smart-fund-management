@@ -114,4 +114,16 @@ public class InvestorController : AbpControllerBase, IInvestorAppService
     {
         return _investorAppService.RemoveBankAccountAsync(investorId, bankAccountId);
     }
+
+    [NonAction]
+    public virtual Task<DashboardPreferencesDto> GetMyDashboardPreferencesAsync()
+    {
+        return _investorAppService.GetMyDashboardPreferencesAsync();
+    }
+
+    [NonAction]
+    public virtual Task<DashboardPreferencesDto> UpdateMyDashboardPreferencesAsync(UpdateDashboardPreferencesDto input)
+    {
+        return _investorAppService.UpdateMyDashboardPreferencesAsync(input);
+    }
 }

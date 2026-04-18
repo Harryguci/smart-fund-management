@@ -16,7 +16,7 @@ export async function fetchApplicationConfiguration(accessToken?: string): Promi
 
 export function usePermissions() {
   const { data: session } = useSession();
-  const accessToken = (session as any)?.accessToken;
+  const accessToken = (session as { accessToken?: string } | null)?.accessToken;
 
   const { data: config, isLoading } = useQuery({
     queryKey: ["abp-application-configuration", accessToken],
@@ -26,8 +26,7 @@ export function usePermissions() {
   });
 
   const hasPermission = (permissionName: string): boolean => {
-    if (!config) return false;
-    return !!config.auth.grantedPolicies[permissionName];
+    return !!config && !!config.auth.grantedPolicies[permissionName];
   };
 
   return {

@@ -36,4 +36,8 @@ public interface IInvestorAppService : IApplicationService
     Task<BankAccountDto> SetDefaultBankAccountAsync(Guid investorId, Guid bankAccountId);
 
     Task RemoveBankAccountAsync(Guid investorId, Guid bankAccountId);
+
+    Task<DashboardPreferencesDto> GetMyDashboardPreferencesAsync();
+
+    Task<DashboardPreferencesDto> UpdateMyDashboardPreferencesAsync(UpdateDashboardPreferencesDto input);
 }
