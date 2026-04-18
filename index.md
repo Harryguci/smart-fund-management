@@ -156,6 +156,7 @@ AI-powered analytics and insights for intelligent fund management.
 ### Backend Development
 - [Service Development Guide](.claude/rules/SERVICE_DEVELOPMENT_GUIDE.md) - **READ BEFORE BACKEND WORK**
 - [Authentication & Data Flow](docs/AUTHENTICATION_DATA_FLOW.md) - OAuth2/OIDC flow and security
+- [NAV Auto-Calculation Implementation Plan](docs/implementation_plan_nav_auto.md) - Detailed plan for UC1 (Automated NAV Calculation)
 
 ### AI Intelligence Module
 - [Sentiment Analysis - Architecture](docs/SENTIMENT_ANALYSIS_MODULE_ARCHITECTURE.md) - Complete technical specification
