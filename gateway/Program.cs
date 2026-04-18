@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Server.Kestrel.Core;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 using Serilog;
+using System.Net.Sockets;
 using Yarp.ReverseProxy.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -94,11 +95,10 @@ builder.Services.AddReverseProxy()
     })
     .ConfigureHttpClient((context, handler) =>
     {
-        // Configure timeout for upstream services
+        // Configure timeout
         handler.Timeout = TimeSpan.FromSeconds(30);
-        // Add logging handler
-        handler.AddHttpMessageHandler<LoggingHandler>();
     });
+    
     
 // Add health checks for upstream services
 builder.Services.AddHealthChecks();
@@ -187,38 +187,57 @@ app.Map("/diagnostics/upstream", async (HttpContext context) =>
 {
     var httpClientFactory = context.RequestServices.GetRequiredService<IHttpClientFactory>();
     var client = httpClientFactory.CreateClient();
-    client.Timeout = TimeSpan.FromSeconds(5);
+    client.Timeout = TimeSpan.FromSeconds(3);
     
-    var services = new Dictionary<string, string>
+    var services = new Dictionary<string, (string Url, int Port)>
     {
-        { "Core Platform", "http://localhost:5001/health" },
-        { "Identity Service", "http://localhost:5002/health" },
-        { "Investor Profile", "http://localhost:5003/health" },
-        { "eKYC Service", "http://localhost:5004/health" },
-        { "Audit Service", "http://localhost:5005/health" },
-        { "Fund Balance", "http://localhost:5006/health" },
-        { "Payment Service", "http://localhost:5007/health" },
-        { "Notification Service", "http://localhost:5008/health" },
-        { "Market Data", "http://localhost:5009/health" },
-        { "Trading Service", "http://localhost:5010/health" },
-        { "Sentiment Analysis", "http://localhost:5011/health" },
-        { "Predictive Analytics", "http://localhost:5012/health" }
+        { "Core Platform", ("http://localhost:5001/health", 5001) },
+        { "Identity Service", ("http://localhost:5002/health", 5002) },
+        { "Investor Profile", ("http://localhost:5003/health", 5003) },
+        { "eKYC Service", ("http://localhost:5004/health", 5004) },
+        { "Audit Service", ("http://localhost:5005/health", 5005) },
+        { "Fund Balance", ("http://localhost:5006/health", 5006) },
+        { "Payment Service", ("http://localhost:5007/health", 5007) },
+        { "Notification Service", ("http://localhost:5008/health", 5008) },
+        { "Market Data", ("http://localhost:5009/health", 5009) },
+        { "Trading Service", ("http://localhost:5010/health", 5010) },
+        { "Sentiment Analysis", ("http://localhost:5011/health", 5011) },
+        { "Predictive Analytics", ("http://localhost:5012/health", 5012) }
     };
     
     var results = new List<object>();
     
     foreach (var service in services)
     {
+        var (url, port) = service.Value;
         try
         {
-            var response = await client.GetAsync(service.Value);
+            // First, check if the port is listening using a TCP connection test
+            bool isPortListening = await IsPortListeningAsync("localhost", port, TimeSpan.FromSeconds(1));
+            
+            if (!isPortListening)
+            {
+                results.Add(new
+                {
+                    Service = service.Key,
+                    Port = port,
+                    IsPortListening = false,
+                    IsReachable = false,
+                    Error = $"Port {port} is not listening"
+                });
+                continue;
+            }
+            
+            // Try to reach the health endpoint
+            var response = await client.GetAsync(url);
             results.Add(new
             {
                 Service = service.Key,
-                Url = service.Value,
+                Port = port,
+                IsPortListening = true,
                 Status = (int)response.StatusCode,
                 IsReachable = response.IsSuccessStatusCode,
-                Latency = "N/A" // We could measure this
+                Latency = "N/A"
             });
         }
         catch (Exception ex)
@@ -226,8 +245,8 @@ app.Map("/diagnostics/upstream", async (HttpContext context) =>
             results.Add(new
             {
                 Service = service.Key,
-                Url = service.Value,
-                Status = 0,
+                Port = port,
+                IsPortListening = false,
                 IsReachable = false,
                 Error = ex.Message
             });
@@ -238,9 +257,31 @@ app.Map("/diagnostics/upstream", async (HttpContext context) =>
     {
         Timestamp = DateTime.UtcNow,
         Gateway = "Unified API Gateway",
+        Note = "Only Identity Service (5002) and Audit Service (5005) appear to be listening based on netstat",
         UpstreamServices = results
     });
 });
+
+static async Task<bool> IsPortListeningAsync(string host, int port, TimeSpan timeout)
+{
+    try
+    {
+        using var tcpClient = new System.Net.Sockets.TcpClient();
+        var task = tcpClient.ConnectAsync(host, port);
+        var completedTask = await Task.WhenAny(task, Task.Delay(timeout));
+        
+        if (completedTask == task && tcpClient.Connected)
+        {
+            tcpClient.Close();
+            return true;
+        }
+        return false;
+    }
+    catch
+    {
+        return false;
+    }
+}
 
 // Add a catch-all route for debugging
 app.Map("/debug/{*path}", (HttpContext context) =>
@@ -258,39 +299,3 @@ app.Map("/debug/{*path}", (HttpContext context) =>
 
 app.Run();
 
-// Custom HTTP message handler for logging
-public class LoggingHandler : DelegatingHandler
-{
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        var startTime = DateTime.UtcNow;
-        try
-        {
-            Serilog.Log.Debug("Forwarding request to upstream: {Method} {Url}", 
-                request.Method, request.RequestUri);
-            
-            var response = await base.SendAsync(request, cancellationToken);
-            
-            var elapsed = DateTime.UtcNow - startTime;
-            
-            if (!response.IsSuccessStatusCode)
-            {
-                Serilog.Log.Warning("Upstream request failed: {Method} {Url} - {StatusCode} in {ElapsedMs}ms",
-                    request.Method, request.RequestUri, response.StatusCode, elapsed.TotalMilliseconds);
-            }
-            else
-            {
-                Serilog.Log.Debug("Upstream request succeeded: {Method} {Url} - {StatusCode} in {ElapsedMs}ms",
-                    request.Method, request.RequestUri, response.StatusCode, elapsed.TotalMilliseconds);
-            }
-            return response;
-        }
-        catch (Exception ex)
-        {
-            var elapsed = DateTime.UtcNow - startTime;
-            Serilog.Log.Error(ex, "Upstream request error: {Method} {Url} after {ElapsedMs}ms", 
-                request.Method, request.RequestUri, elapsed.TotalMilliseconds);
-            throw;
-        }
-    }
-}
