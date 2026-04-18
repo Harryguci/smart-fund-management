@@ -11,7 +11,9 @@ The NAV calculation will be implemented as part of the **Core Platform (ABP .NET
 - **RabbitMQ** (optional) for event‑driven notifications (e.g., NAV calculation completed).
 
 ## Phase 1: Domain Modeling & Database Design
-### New Entities (in `Accounting` module)
+### New Entities (in `AccountingService.Domain.Accounting`)
+All domain entities reside under `modules/Accounting/services/AccountingService/src/AccountingService.Domain/Accounting/`.
+
 - **Fund**: represents a fund with share classes.
   - Properties: `Id` (Guid), `Code` (string), `Name` (string), `Currency` (string), `IsActive` (bool), `ShareClasses` (ICollection<FundShareClass>).
 - **FundShareClass**: each share class (CCQ) has outstanding shares, currency, initial NAV.
