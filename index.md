@@ -39,6 +39,7 @@ A single entry point for all services, providing routing, rate limiting, authent
   - Centralized rate limiting
   - CORS support
   - JWT authentication
+  - HTTPS support with development certificate
 - **Service Routes**:
   - Core Platform: `/api/core/*`
   - Identity Service: `/api/identity/*`
@@ -47,11 +48,14 @@ A single entry point for all services, providing routing, rate limiting, authent
   - Audit Service: `/api/audit/*`
   - Fund Balance: `/api/fund-balance/*`
   - Payment Service: `/api/payment/*`
-  - Notification Service: `/api/notification/*`
+  - Notification Service: `/api/notification/*` and `/api/notifications/*`
   - Market Data: `/api/market-data/*`
   - Trading Service: `/api/trading/*`
   - Sentiment Analysis: `/api/sentiment/*`
   - Predictive Analytics: `/api/predictive/*`
+- **Access Points**:
+  - HTTPS: `https://localhost:5000`
+  - HTTP: `http://localhost:5001`
 
 ### C. Investor Management Module (Microservices)
 **Location:** `modules/InvestorManagement/services/`
