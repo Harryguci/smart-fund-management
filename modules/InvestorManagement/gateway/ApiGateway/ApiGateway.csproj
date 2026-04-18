@@ -1,9 +1,12 @@
+<!-- This API Gateway has been superseded by the unified gateway at ../../../../gateway/ApiGateway.csproj -->
+<!-- Please use the unified gateway for all routing needs. -->
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <IsDeprecated>true</IsDeprecated>
   </PropertyGroup>
 
   <ItemGroup>

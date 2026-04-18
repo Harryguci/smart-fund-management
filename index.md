@@ -27,7 +27,18 @@ The foundational layer containing shared modules, the main HttpApi Host, and cor
 - **Host**: `SmartFundManagementSystemApplication.HttpApi.Host`
 - **Migrator**: `SmartFundManagementSystemApplication.DbMigrator`
 
-### B. Investor Management Module (Microservices)
+### B. Unified API Gateway
+**Location:** `gateway/`
+A single entry point for all services, providing routing, rate limiting, authentication, and observability.
+- **Routes**: All core platform and microservices
+- **Features**: 
+  - Request/response transformation
+  - Load balancing
+  - Circuit breaker patterns
+  - OpenTelemetry integration
+  - Centralized rate limiting
+
+### C. Investor Management Module (Microservices)
 **Location:** `modules/InvestorManagement/services/`
 A specialized module broken down into microservices.
 - **IdentityService** (ABP) - User authentication and authorization
