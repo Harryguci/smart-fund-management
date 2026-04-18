@@ -8,7 +8,10 @@ namespace AccountingService.Application.Contracts.Accounting
         [Required]
         public DateTime TradingDate { get; set; }
 
-        [Required]
-        public Guid FundId { get; set; }
+        /// <summary>Accounting aggregate id when it is a non-empty GUID.</summary>
+        public Guid? FundId { get; set; }
+
+        /// <summary>Business fund id / code (e.g. fund_balance.fund_id string).</summary>
+        public string? FundCode { get; set; }
     }
 }

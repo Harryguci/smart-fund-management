@@ -1,9 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
-import { calculateNav, getNavResults, CalculateNavRequest, getFunds } from '@/lib/api/accounting';
+import {
+  calculateNav,
+  getNavResults,
+  CalculateNavRequest,
+  getFunds,
+  type NavCalculationDto,
+} from '@/lib/api/accounting';
 
 const PageHeader = dynamic(
   () => import('@/components/layout/page-header').then((mod) => mod.PageHeader),
@@ -21,8 +27,10 @@ export default function AccountingNavPage() {
     const today = new Date();
     return today.toISOString().split('T')[0];
   });
-  const [fundId, setFundId] = useState<string>('');
-  const [calculationResult, setCalculationResult] = useState<any>(null);
+  const [fundCode, setFundCode] = useState<string>('');
+  /** Empty = show all NAV runs; otherwise filter history by fund code (matches stored fund_id). */
+  const [historyFilterFundCode, setHistoryFilterFundCode] = useState<string>('');
+  const [calculationResult, setCalculationResult] = useState<NavCalculationDto | null>(null);
   const [error, setError] = useState<string>('');
 
   // Fetch funds for dropdown
@@ -31,10 +39,14 @@ export default function AccountingNavPage() {
     queryFn: () => getFunds(),
   });
 
-  // Fetch recent NAV calculations
+  // Fetch NAV calculation history (all funds by default; optional fundCode filter)
   const { data: recentCalculations, isLoading: navResultsLoading } = useQuery({
-    queryKey: ['navResults'],
-    queryFn: () => getNavResults({ maxResultCount: 10 }),
+    queryKey: ['navResults', historyFilterFundCode],
+    queryFn: () =>
+      getNavResults({
+        maxResultCount: 500,
+        ...(historyFilterFundCode.trim() ? { fundCode: historyFilterFundCode.trim() } : {}),
+      }),
   });
 
   // Mutation for triggering calculation
@@ -53,18 +65,25 @@ export default function AccountingNavPage() {
   });
 
   const handleCalculate = () => {
-    if (!fundId.trim()) {
+    if (!fundCode.trim()) {
       setError('Please select a fund');
       return;
     }
     const request: CalculateNavRequest = {
       tradingDate: new Date(selectedDate).toISOString(),
-      fundId,
+      fundCode,
     };
     calculateMutation.mutate(request);
   };
 
-  const isLoading = navResultsLoading || fundsLoading;
+  const mergedRecentItems = useMemo(() => {
+    const fromApi = recentCalculations?.items ?? [];
+    if (!calculationResult) return fromApi;
+    const filter = historyFilterFundCode.trim();
+    if (filter && calculationResult.fundCode !== filter) return fromApi;
+    if (fromApi.some((x) => x.id === calculationResult.id)) return fromApi;
+    return [calculationResult, ...fromApi];
+  }, [recentCalculations, calculationResult, historyFilterFundCode]);
 
   return (
     <div className="space-y-6">
@@ -89,13 +108,13 @@ export default function AccountingNavPage() {
             <label className="block text-sm font-medium mb-1">Fund</label>
             <select
               className="w-full px-3 py-2 border border-white/20 rounded-md bg-black/30 text-white"
-              value={fundId}
-              onChange={(e) => setFundId(e.target.value)}
+              value={fundCode}
+              onChange={(e) => setFundCode(e.target.value)}
               disabled={fundsLoading}
             >
               <option value="">-- Select a fund --</option>
               {funds?.map((fund) => (
-                <option key={fund.id} value={fund.id}>
+                <option key={`${fund.code}-${fund.id}`} value={fund.code}>
                   {fund.code} - {fund.name}
                 </option>
               ))}
@@ -105,7 +124,7 @@ export default function AccountingNavPage() {
         <div className="mt-6">
           <button
             onClick={handleCalculate}
-            disabled={calculateMutation.isPending || !fundId}
+            disabled={calculateMutation.isPending || !fundCode}
             className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 rounded-md text-white font-medium"
           >
             {calculateMutation.isPending ? 'Calculating...' : 'Calculate NAV'}
@@ -130,7 +149,14 @@ export default function AccountingNavPage() {
         )}
       </div>
 
-      <RecentCalculationsTable recentCalculations={recentCalculations} isLoading={isLoading} />
+      <RecentCalculationsTable
+        recentCalculations={{ items: mergedRecentItems, totalCount: recentCalculations?.totalCount }}
+        historyFilterFundCode={historyFilterFundCode}
+        onHistoryFilterFundCodeChange={setHistoryFilterFundCode}
+        funds={funds}
+        fundsLoading={fundsLoading}
+        isLoading={navResultsLoading}
+      />
     </div>
   );
 }

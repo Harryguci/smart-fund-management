@@ -4,7 +4,10 @@ import { apiRequest } from "@/lib/api/http";
 
 export interface CalculateNavRequest {
   tradingDate: string; // ISO string
-  fundId: string;
+  /** Accounting aggregate id when known */
+  fundId?: string;
+  /** Business fund id / code (fund_balance.fund_id); preferred when id is not a GUID */
+  fundCode?: string;
 }
 
 export interface NavCalculationDto {
@@ -46,7 +49,10 @@ export async function calculateNav(request: CalculateNavRequest): Promise<NavCal
  * Fetch paginated NAV calculation results with optional filters.
  */
 export async function getNavResults(params?: {
+  /** Accounting aggregate id (GUID) */
   fundId?: string;
+  /** Business fund id / code (matches fund_balance.nav_calculation_runs.fund_id) */
+  fundCode?: string;
   startDate?: string;
   endDate?: string;
   skipCount?: number;
@@ -54,13 +60,23 @@ export async function getNavResults(params?: {
 }): Promise<PagedNavResults> {
   const searchParams = new URLSearchParams();
   if (params?.fundId) searchParams.append('fundId', params.fundId);
+  if (params?.fundCode) searchParams.append('fundCode', params.fundCode);
   if (params?.startDate) searchParams.append('startDate', params.startDate);
   if (params?.endDate) searchParams.append('endDate', params.endDate);
   if (params?.skipCount) searchParams.append('skipCount', params.skipCount.toString());
   if (params?.maxResultCount) searchParams.append('maxResultCount', params.maxResultCount.toString());
 
   const query = searchParams.toString();
-  return apiRequest<PagedNavResults>(`/api/accounting/nav/results${query ? `?${query}` : ""}`);
+  const raw = await apiRequest<{
+    totalCount?: number;
+    TotalCount?: number;
+    items?: NavCalculationDto[];
+    Items?: NavCalculationDto[];
+  }>(`/api/accounting/nav/results${query ? `?${query}` : ""}`);
+  return {
+    totalCount: raw.totalCount ?? raw.TotalCount ?? 0,
+    items: raw.items ?? raw.Items ?? [],
+  };
 }
 
 /**

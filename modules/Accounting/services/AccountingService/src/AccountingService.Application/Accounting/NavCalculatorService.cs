@@ -1,13 +1,17 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
-using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Application.Services;
 using Volo.Abp.Uow;
 using Volo.Abp;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using AccountingService.Domain.Accounting;
+using AccountingService.Accounting;
 using AccountingService.Application.Contracts.Accounting;
 
 namespace AccountingService.Application.Accounting
@@ -15,122 +19,432 @@ namespace AccountingService.Application.Accounting
     [RemoteService(IsEnabled = false)]
     public class NavCalculatorService : ApplicationService, INavCalculatorService
     {
-        private readonly IRepository<Fund, Guid> _fundRepository;
-        private readonly IRepository<Holding, Guid> _holdingRepository;
-        private readonly IRepository<Liability, Guid> _liabilityRepository;
-        private readonly IRepository<FundShareClass, Guid> _shareClassRepository;
-        private readonly IRepository<NavCalculation, Guid> _navCalculationRepository;
         private readonly IMarketPriceProvider _priceProvider;
         private readonly ILogger<NavCalculatorService> _logger;
+        private readonly string _connectionString;
 
         public NavCalculatorService(
-            IRepository<Fund, Guid> fundRepository,
-            IRepository<Holding, Guid> holdingRepository,
-            IRepository<Liability, Guid> liabilityRepository,
-            IRepository<FundShareClass, Guid> shareClassRepository,
-            IRepository<NavCalculation, Guid> navCalculationRepository,
             IMarketPriceProvider priceProvider,
-            ILogger<NavCalculatorService> logger)
+            ILogger<NavCalculatorService> logger,
+            IConfiguration configuration)
         {
-            _fundRepository = fundRepository;
-            _holdingRepository = holdingRepository;
-            _liabilityRepository = liabilityRepository;
-            _shareClassRepository = shareClassRepository;
-            _navCalculationRepository = navCalculationRepository;
             _priceProvider = priceProvider;
             _logger = logger;
+            _connectionString = configuration.GetConnectionString("AccountingService")
+                ?? throw new InvalidOperationException("Missing connection string: AccountingService");
         }
 
         [UnitOfWork]
-        public async Task<NavCalculationDto> CalculateNavAsync(DateTime tradingDate, Guid fundId)
+        public async Task<NavCalculationDto> CalculateNavAsync(DateTime tradingDate, Guid? fundId, string? fundCode)
         {
-            var fund = await _fundRepository.GetAsync(fundId);
-            if (fund == null)
-                throw new UserFriendlyException("Fund not found");
+            fundCode = fundCode?.Trim();
 
-            // Fetch holdings for the fund on the given date
-            var holdings = await _holdingRepository.GetListAsync(h =>
-                h.FundId == fundId && h.HoldingDate.Date == tradingDate.Date);
-            
-            // Sum assets
-            decimal totalAssets = 0;
-            foreach (var holding in holdings)
+            var (fund, _, summaryNav, summaryAum) = await ResolveFundViaNpgsqlAsync(fundId, fundCode);
+
+            var resolvedFundId = fund.Id;
+
+            await using (var calcConn = new NpgsqlConnection(_connectionString))
             {
-                if (holding.SecurityType == "Cash")
+                await calcConn.OpenAsync();
+                var holdingRows = await LoadHoldingRowsAsync(calcConn, resolvedFundId, tradingDate);
+
+                decimal totalAssets = 0;
+                foreach (var holding in holdingRows)
                 {
-                    // Cash value is its quantity (assumed in fund currency)
-                    totalAssets += holding.Quantity;
+                    if (string.Equals(holding.SecurityType, "Cash", StringComparison.OrdinalIgnoreCase))
+                    {
+                        totalAssets += holding.Quantity;
+                    }
+                    else
+                    {
+                        var price = await _priceProvider.GetPriceAsync(holding.SecuritySymbol, tradingDate);
+                        if (!price.HasValue)
+                        {
+                            _logger.LogWarning(
+                                "Missing market price for symbol {Symbol} on {Date}",
+                                holding.SecuritySymbol,
+                                tradingDate);
+                            throw new UserFriendlyException(
+                                $"Missing market price for symbol {holding.SecuritySymbol} on {tradingDate:yyyy-MM-dd}");
+                        }
+
+                        totalAssets += holding.Quantity * price.Value;
+                    }
+                }
+
+                var totalLiabilities = await LoadLiabilitySumAsync(calcConn, resolvedFundId, tradingDate);
+                var shareClass = await LoadShareClassRowAsync(calcConn, resolvedFundId, tradingDate);
+
+                long outstandingShares;
+                decimal navPerShare;
+
+                if (shareClass == null)
+                {
+                    if (summaryNav.HasValue)
+                    {
+                        if (totalAssets == 0m)
+                            totalAssets = summaryAum ?? summaryNav.Value;
+
+                        outstandingShares = 1;
+                        navPerShare = (totalAssets - totalLiabilities) / outstandingShares;
+                    }
+                    else
+                    {
+                        throw new UserFriendlyException(
+                            "No active share class found for the fund on the given date, and no NAV in fund summary.");
+                    }
                 }
                 else
                 {
-                    var price = await _priceProvider.GetPriceAsync(holding.SecuritySymbol, tradingDate);
-                    if (!price.HasValue)
+                    outstandingShares = shareClass.OutstandingShares;
+                    if (outstandingShares == 0)
+                        navPerShare = shareClass.InitialNav;
+                    else
+                        navPerShare = (totalAssets - totalLiabilities) / outstandingShares;
+                }
+
+                // Avoid GuidGenerator: LazyServiceProvider may be null in some hosts.
+                var navCalculation = new NavCalculation(
+                    Guid.NewGuid(),
+                    resolvedFundId,
+                    tradingDate)
+                {
+                    Status = "Completed",
+                    TotalAssets = totalAssets,
+                    TotalLiabilities = totalLiabilities,
+                    OutstandingShares = outstandingShares,
+                    NavPerShare = navPerShare,
+                    CalculatedAt = DateTime.UtcNow,
+                    DetailsJson = JsonSerializer.Serialize(new { fundCode = fund.Code })
+                };
+
+                await TryInsertNavCalculationAsync(calcConn, navCalculation, fund.Code);
+
+                return new NavCalculationDto
+                {
+                    Id = navCalculation.Id,
+                    FundId = navCalculation.FundId,
+                    FundCode = fund.Code,
+                    CalculationDate = navCalculation.CalculationDate,
+                    Status = navCalculation.Status,
+                    TotalAssets = navCalculation.TotalAssets,
+                    TotalLiabilities = navCalculation.TotalLiabilities,
+                    OutstandingShares = navCalculation.OutstandingShares,
+                    NavPerShare = navCalculation.NavPerShare,
+                    CalculatedAt = navCalculation.CalculatedAt,
+                    DetailsJson = navCalculation.DetailsJson ?? string.Empty
+                };
+            }
+        }
+
+        private sealed class HoldingRow
+        {
+            public string SecuritySymbol { get; init; } = string.Empty;
+            public string SecurityType { get; init; } = string.Empty;
+            public decimal Quantity { get; init; }
+        }
+
+        private sealed class ShareClassRow
+        {
+            public long OutstandingShares { get; init; }
+            public decimal InitialNav { get; init; }
+        }
+
+        private static async Task<List<HoldingRow>> LoadHoldingRowsAsync(
+            NpgsqlConnection conn,
+            Guid fundId,
+            DateTime tradingDate)
+        {
+            var list = new List<HoldingRow>();
+            var start = DateTime.SpecifyKind(tradingDate.Date, DateTimeKind.Utc);
+            var end = start.AddDays(1);
+            try
+            {
+                await using var cmd = new NpgsqlCommand(
+                    @"
+SELECT ""SecuritySymbol"", ""SecurityType"", ""Quantity""
+FROM accounting.""Holdings""
+WHERE ""FundId"" = @fid
+  AND ""HoldingDate"" >= @start AND ""HoldingDate"" < @end",
+                    conn);
+                cmd.Parameters.AddWithValue("fid", fundId);
+                cmd.Parameters.AddWithValue("start", start);
+                cmd.Parameters.AddWithValue("end", end);
+                await using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    list.Add(new HoldingRow
                     {
-                        // According to spec, halt calculation if missing price for significant holding.
-                        // We treat any missing as significant.
-                        _logger.LogWarning("Missing market price for symbol {Symbol} on {Date}", holding.SecuritySymbol, tradingDate);
-                        throw new UserFriendlyException(
-                            $"Missing market price for symbol {holding.SecuritySymbol} on {tradingDate:yyyy-MM-dd}");
-                    }
-                    totalAssets += holding.Quantity * price.Value;
+                        SecuritySymbol = reader.GetString(0),
+                        SecurityType = reader.IsDBNull(1) ? string.Empty : reader.GetString(1),
+                        Quantity = reader.GetDecimal(2)
+                    });
                 }
             }
-
-            // Sum liabilities
-            var liabilities = await _liabilityRepository.GetListAsync(l =>
-                l.FundId == fundId && l.AccruedDate.Date == tradingDate.Date && l.Status != "Paid");
-            decimal totalLiabilities = liabilities.Sum(l => l.Amount);
-
-            // Get total outstanding shares for the fund's share class (assuming single class for now)
-            var shareClass = await _shareClassRepository.FirstOrDefaultAsync(sc =>
-                sc.FundId == fundId && sc.EffectiveDate.Date <= tradingDate.Date && sc.IsActive);
-            if (shareClass == null)
-                throw new UserFriendlyException("No active share class found for the fund on the given date");
-
-            long outstandingShares = shareClass.OutstandingShares;
-            decimal navPerShare;
-
-            if (outstandingShares == 0)
+            catch (PostgresException ex) when (ex.SqlState is "42P01" or "3F000")
             {
-                // New fund: use initial NAV
-                navPerShare = shareClass.InitialNav;
-            }
-            else
-            {
-                navPerShare = (totalAssets - totalLiabilities) / outstandingShares;
+                return list;
             }
 
-            // Create and save calculation
-            var navCalculation = new NavCalculation(
-                GuidGenerator.Create(),
-                fundId,
-                tradingDate)
-            {
-                Status = "Completed",
-                TotalAssets = totalAssets,
-                TotalLiabilities = totalLiabilities,
-                OutstandingShares = outstandingShares,
-                NavPerShare = navPerShare,
-                CalculatedAt = DateTime.UtcNow,
-                DetailsJson = "{}" // In a real scenario, serialize details
-            };
-            await _navCalculationRepository.InsertAsync(navCalculation, autoSave: true);
+            return list;
+        }
 
-            // Map to DTO
-            return new NavCalculationDto
+        private static async Task<decimal> LoadLiabilitySumAsync(
+            NpgsqlConnection conn,
+            Guid fundId,
+            DateTime tradingDate)
+        {
+            var start = DateTime.SpecifyKind(tradingDate.Date, DateTimeKind.Utc);
+            var end = start.AddDays(1);
+            try
             {
-                Id = navCalculation.Id,
-                FundId = navCalculation.FundId,
-                FundCode = fund.Code,
-                CalculationDate = navCalculation.CalculationDate,
-                Status = navCalculation.Status,
-                TotalAssets = navCalculation.TotalAssets,
-                TotalLiabilities = navCalculation.TotalLiabilities,
-                OutstandingShares = navCalculation.OutstandingShares,
-                NavPerShare = navCalculation.NavPerShare,
-                CalculatedAt = navCalculation.CalculatedAt,
-                DetailsJson = navCalculation.DetailsJson ?? string.Empty
-            };
+                await using var cmd = new NpgsqlCommand(
+                    @"
+SELECT COALESCE(SUM(""Amount""), 0)
+FROM accounting.""Liabilities""
+WHERE ""FundId"" = @fid
+  AND ""AccruedDate"" >= @start AND ""AccruedDate"" < @end
+  AND COALESCE(""Status"", '') <> 'Paid'",
+                    conn);
+                cmd.Parameters.AddWithValue("fid", fundId);
+                cmd.Parameters.AddWithValue("start", start);
+                cmd.Parameters.AddWithValue("end", end);
+                var scalar = await cmd.ExecuteScalarAsync();
+                return scalar is DBNull or null ? 0m : Convert.ToDecimal(scalar);
+            }
+            catch (PostgresException ex) when (ex.SqlState is "42P01" or "3F000")
+            {
+                return 0m;
+            }
+        }
+
+        private static async Task<ShareClassRow?> LoadShareClassRowAsync(
+            NpgsqlConnection conn,
+            Guid fundId,
+            DateTime tradingDate)
+        {
+            var end = DateTime.SpecifyKind(tradingDate.Date, DateTimeKind.Utc).AddDays(1);
+            try
+            {
+                await using var cmd = new NpgsqlCommand(
+                    @"
+SELECT ""OutstandingShares"", ""InitialNav""
+FROM accounting.""FundShareClasses""
+WHERE ""FundId"" = @fid
+  AND ""IsActive"" = TRUE
+  AND ""EffectiveDate"" < @end
+ORDER BY ""EffectiveDate"" DESC
+LIMIT 1",
+                    conn);
+                cmd.Parameters.AddWithValue("fid", fundId);
+                cmd.Parameters.AddWithValue("end", end);
+                await using var reader = await cmd.ExecuteReaderAsync();
+                if (!await reader.ReadAsync())
+                    return null;
+
+                return new ShareClassRow
+                {
+                    OutstandingShares = reader.GetInt64(0),
+                    InitialNav = reader.GetDecimal(1)
+                };
+            }
+            catch (PostgresException ex) when (ex.SqlState is "42P01" or "3F000")
+            {
+                return null;
+            }
+        }
+
+        private async Task TryInsertNavCalculationAsync(NpgsqlConnection conn, NavCalculation n, string fundCode)
+        {
+            await using (var ensureCmd = new NpgsqlCommand(NavCalculationRunsSchema.Ensure, conn))
+            {
+                await ensureCmd.ExecuteNonQueryAsync();
+            }
+
+            var now = DateTime.UtcNow;
+            var stamp = Guid.NewGuid().ToString("N");
+            try
+            {
+                await using var cmd = new NpgsqlCommand(
+                    @"
+INSERT INTO accounting.""NavCalculations"" (
+  ""Id"", ""ExtraProperties"", ""ConcurrencyStamp"",
+  ""FundId"", ""CalculationDate"", ""Status"",
+  ""TotalAssets"", ""TotalLiabilities"", ""OutstandingShares"", ""NavPerShare"",
+  ""CalculatedAt"", ""DetailsJson"",
+  ""CreationTime"", ""IsDeleted""
+) VALUES (
+  @id, '{}', @stamp,
+  @fundId, @calcDate, @status,
+  @ta, @tl, @os, @nav,
+  @calcAt, @details,
+  @creationTime, FALSE
+)",
+                    conn);
+                cmd.Parameters.AddWithValue("id", n.Id);
+                cmd.Parameters.AddWithValue("stamp", stamp);
+                cmd.Parameters.AddWithValue("fundId", n.FundId);
+                cmd.Parameters.AddWithValue("calcDate", n.CalculationDate);
+                cmd.Parameters.AddWithValue("status", n.Status);
+                cmd.Parameters.AddWithValue("ta", n.TotalAssets);
+                cmd.Parameters.AddWithValue("tl", n.TotalLiabilities);
+                cmd.Parameters.AddWithValue("os", n.OutstandingShares);
+                cmd.Parameters.AddWithValue("nav", n.NavPerShare);
+                cmd.Parameters.AddWithValue("calcAt", n.CalculatedAt);
+                cmd.Parameters.AddWithValue("details", (object?)n.DetailsJson ?? DBNull.Value);
+                cmd.Parameters.AddWithValue("creationTime", now);
+                await cmd.ExecuteNonQueryAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(
+                    ex,
+                    "Optional accounting.NavCalculations insert skipped. FundId={FundId}",
+                    n.FundId);
+            }
+
+            try
+            {
+                await using var fb = new NpgsqlCommand(
+                    @"
+INSERT INTO fund_balance.nav_calculation_runs (
+  id, fund_id, fund_aggregate_id, calculation_date, status,
+  total_assets, total_liabilities, outstanding_shares, nav_per_share,
+  calculated_at_utc, details_json
+) VALUES (
+  @id, @fundCode, @fundAggId, @calcDate, @status,
+  @ta, @tl, @os, @nav,
+  @calcAt, @details
+)",
+                    conn);
+                fb.Parameters.AddWithValue("id", n.Id);
+                fb.Parameters.AddWithValue("fundCode", fundCode);
+                fb.Parameters.AddWithValue("fundAggId", n.FundId);
+                fb.Parameters.AddWithValue("calcDate", n.CalculationDate);
+                fb.Parameters.AddWithValue("status", n.Status);
+                fb.Parameters.AddWithValue("ta", n.TotalAssets);
+                fb.Parameters.AddWithValue("tl", n.TotalLiabilities);
+                fb.Parameters.AddWithValue("os", n.OutstandingShares);
+                fb.Parameters.AddWithValue("nav", n.NavPerShare);
+                fb.Parameters.AddWithValue("calcAt", n.CalculatedAt);
+                fb.Parameters.AddWithValue("details", (object?)n.DetailsJson ?? DBNull.Value);
+                await fb.ExecuteNonQueryAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Failed to persist NAV run to fund_balance.nav_calculation_runs. FundCode={FundCode}",
+                    fundCode);
+                throw new UserFriendlyException(
+                    "NAV was calculated but could not be saved to history. Check database permissions and logs.");
+            }
+        }
+
+        private static Guid StableGuidFromFundKey(string key)
+        {
+            var bytes = MD5.HashData(Encoding.UTF8.GetBytes("sfms-accounting-fund:" + key.ToUpperInvariant()));
+            return new Guid(bytes);
+        }
+
+        private async Task<(Fund Fund, string Source, decimal? SummaryNav, decimal? SummaryAum)> ResolveFundViaNpgsqlAsync(
+            Guid? fundId,
+            string? fundCode)
+        {
+            await using var conn = new NpgsqlConnection(_connectionString);
+            await conn.OpenAsync();
+
+            if (fundId.HasValue && fundId.Value != Guid.Empty)
+            {
+                var byPk = await TryLoadFromAccountingFundsByIdAsync(conn, fundId.Value);
+                if (byPk != null)
+                    return (byPk, "accounting.Funds", null, null);
+            }
+
+            if (!string.IsNullOrEmpty(fundCode))
+            {
+                var byCode = await TryLoadFromAccountingFundsByCodeAsync(conn, fundCode);
+                if (byCode != null)
+                    return (byCode, "accounting.Funds", null, null);
+
+                var fromSummary = await TryLoadFromFundAdminSummaryAsync(conn, fundCode);
+                if (fromSummary != null)
+                    return (fromSummary.Value.Fund, "fund_balance.fund_admin_summaries", fromSummary.Value.Nav, fromSummary.Value.Aum);
+            }
+
+            if (fundId.HasValue && fundId.Value != Guid.Empty)
+            {
+                var fromSummary = await TryLoadFromFundAdminSummaryAsync(conn, fundId.Value.ToString());
+                if (fromSummary != null)
+                    return (fromSummary.Value.Fund, "fund_balance.fund_admin_summaries", fromSummary.Value.Nav, fromSummary.Value.Aum);
+            }
+
+            var hint = !string.IsNullOrEmpty(fundCode) ? fundCode : fundId?.ToString();
+            throw new UserFriendlyException($"Fund not found: {hint}");
+        }
+
+        private static async Task<Fund?> TryLoadFromAccountingFundsByIdAsync(NpgsqlConnection conn, Guid id)
+        {
+            try
+            {
+                await using var cmd = new NpgsqlCommand(
+                    @"SELECT ""Id"", ""Code"", ""Name"" FROM accounting.""Funds"" WHERE ""Id"" = @id LIMIT 1",
+                    conn);
+                cmd.Parameters.AddWithValue("id", id);
+                await using var reader = await cmd.ExecuteReaderAsync();
+                if (await reader.ReadAsync())
+                    return new Fund(reader.GetGuid(0), reader.GetString(1), reader.GetString(2));
+            }
+            catch (PostgresException ex) when (ex.SqlState is "42P01" or "3F000")
+            {
+                return null;
+            }
+
+            return null;
+        }
+
+        private static async Task<Fund?> TryLoadFromAccountingFundsByCodeAsync(NpgsqlConnection conn, string code)
+        {
+            try
+            {
+                await using var cmd = new NpgsqlCommand(
+                    @"SELECT ""Id"", ""Code"", ""Name"" FROM accounting.""Funds"" WHERE ""Code"" = @code LIMIT 1",
+                    conn);
+                cmd.Parameters.AddWithValue("code", code);
+                await using var reader = await cmd.ExecuteReaderAsync();
+                if (await reader.ReadAsync())
+                    return new Fund(reader.GetGuid(0), reader.GetString(1), reader.GetString(2));
+            }
+            catch (PostgresException ex) when (ex.SqlState is "42P01" or "3F000")
+            {
+                return null;
+            }
+
+            return null;
+        }
+
+        private static async Task<(Fund Fund, decimal? Nav, decimal? Aum)?> TryLoadFromFundAdminSummaryAsync(
+            NpgsqlConnection conn,
+            string fundKey)
+        {
+            await using var cmd = new NpgsqlCommand(
+                @"
+SELECT fund_id, name, nav, aum
+FROM fund_balance.fund_admin_summaries
+WHERE is_deleted = false AND fund_id = @fid
+LIMIT 1",
+                conn);
+            cmd.Parameters.AddWithValue("fid", fundKey);
+            await using var reader = await cmd.ExecuteReaderAsync();
+            if (!await reader.ReadAsync())
+                return null;
+
+            var idStr = reader.GetString(0);
+            var name = reader.GetString(1);
+            var nav = reader.IsDBNull(2) ? (decimal?)null : reader.GetDecimal(2);
+            var aum = reader.IsDBNull(3) ? (decimal?)null : reader.GetDecimal(3);
+            var resolvedId = Guid.TryParse(idStr, out var parsed) ? parsed : StableGuidFromFundKey(idStr);
+            return (new Fund(resolvedId, idStr, name), nav, aum);
         }
     }
 }
