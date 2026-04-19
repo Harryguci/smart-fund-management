@@ -12,7 +12,7 @@ export default async function AdminLayout({ children }: AdminLayoutProps) {
   await requireFinanceSession();
   return (
     <div className="min-h-screen bg-[var(--mg-bg)]">
-      <header className="sticky top-0 z-40 border-b border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]/80 backdrop-blur-md">
+      <header className="sticky top-0 z-50 border-b border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] shadow-md backdrop-blur-md">
         <div className="container mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <svg

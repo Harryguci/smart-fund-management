@@ -26,7 +26,7 @@ export default function LanguageSwitcher() {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="inline-flex items-center gap-2 rounded-md border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-3 py-2 text-sm font-medium text-[var(--mg-text-primary)] hover:bg-[var(--mg-border-ghost)] focus:outline-none focus:ring-2 focus:ring-[var(--mg-accent-start)]/35"
+        className="inline-flex items-center gap-2 rounded-md border border-[var(--mg-accent-start)]/30 bg-[var(--mg-accent-start)]/10 px-3 py-2 text-sm font-medium text-[var(--mg-accent-start)] hover:bg-[var(--mg-accent-start)]/20 focus:outline-none focus:ring-2 focus:ring-[var(--mg-accent-start)]/35"
         aria-expanded={isOpen}
         aria-haspopup="true"
       >
