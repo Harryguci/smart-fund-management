@@ -1,7 +1,7 @@
 import { NextIntlClientProvider } from 'next-intl';
-import { getMessages } from 'next-intl/server';
+import { getMessages, getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
-import { routing } from '../../../i18n/routing';
+import { routing, Link } from '@/i18n/routing';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 
 export default async function LocaleLayout({
@@ -18,6 +18,7 @@ export default async function LocaleLayout({
   }
 
   const messages = await getMessages();
+  const t = await getTranslations('Layout');
 
   return (
     <NextIntlClientProvider messages={messages}>
@@ -48,6 +49,19 @@ export default async function LocaleLayout({
             </nav>
           </div>
         </header>
+        <nav className="sticky top-16 z-30 border-b border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]/60 backdrop-blur-sm">
+          <div className="container mx-auto flex h-12 items-center gap-6 px-4 sm:px-6 lg:px-8">
+            <Link href="/admin" className="text-sm font-medium text-[var(--mg-text-primary)] hover:text-[var(--mg-accent-start)]">
+              {t('dashboard')}
+            </Link>
+            <Link href="/admin/accounting" className="text-sm font-medium text-[var(--mg-text-primary)] hover:text-[var(--mg-accent-start)]">
+              {t('accounting')}
+            </Link>
+            <Link href="/admin/accounting/nav" className="text-sm font-medium text-[var(--mg-text-primary)] hover:text-[var(--mg-accent-start)]">
+              {t('nav')}
+            </Link>
+          </div>
+        </nav>
         <main className="flex-1">{children}</main>
         <footer className="mt-12 border-t border-[var(--mg-border)] py-6 text-center text-sm text-[var(--mg-text-muted)]">
           <div className="container mx-auto px-4">

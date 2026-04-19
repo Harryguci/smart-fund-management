@@ -22,5 +22,10 @@
     "calculationDetails": "Calculation details",
     "financials": "Financials",
     "close": "Close"
+  },
+  "Layout": {
+    "dashboard": "Dashboard",
+    "accounting": "Accounting",
+    "nav": "NAV"
   }
 }

@@ -22,5 +22,10 @@
     "calculationDetails": "Chi tiết tính toán",
     "financials": "Số liệu tài chính",
     "close": "Đóng"
+  },
+  "Layout": {
+    "dashboard": "Bảng điều khiển",
+    "accounting": "Kế toán",
+    "nav": "NAV"
   }
 }
