@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   useInvestorCertificateMovements,
   useInvestorCertificatePosition,
@@ -17,6 +18,8 @@ import Link from "next/link";
 const DEFAULT_PAGE_SIZE = 10;
 
 export default function BalancesPage() {
+  const t = useTranslations("Balances");
+  const tc = useTranslations("Common");
   const [currency, setCurrency] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
@@ -65,15 +68,13 @@ export default function BalancesPage() {
   return (
     <section className="space-y-6">
       <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold text-white tracking-tight">Wallet Balances</h2>
-        <p className="text-sm text-[var(--mg-text-secondary)]">
-          View your available balances and deposit transactions.
-        </p>
+        <h2 className="text-2xl font-bold text-white tracking-tight">{t("title")}</h2>
+        <p className="text-sm text-[var(--mg-text-secondary)]">{t("subtitle")}</p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         <div className="mg-card">
-          <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Total balance</p>
+          <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("totalBalance")}</p>
           <p className="mt-2 text-2xl font-bold text-white">
             {summaryQuery.data
               ? new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(
@@ -84,7 +85,7 @@ export default function BalancesPage() {
         </div>
 
         <div className="mg-card">
-          <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Total credited</p>
+          <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("totalCredited")}</p>
           <p className="mt-2 text-2xl font-bold text-white">
             {summaryQuery.data
               ? new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(
@@ -95,11 +96,11 @@ export default function BalancesPage() {
         </div>
 
         <div className="mg-card">
-          <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Last credit</p>
+          <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("lastCredit")}</p>
           <p className="mt-2 text-sm font-semibold text-white">
             {summaryQuery.data?.lastTransactionAtUtc
               ? new Date(summaryQuery.data.lastTransactionAtUtc).toLocaleString()
-              : "No transactions yet"}
+              : t("noTransactionsYet")}
           </p>
         </div>
       </div>
@@ -107,13 +108,11 @@ export default function BalancesPage() {
       <div className="mg-card">
         <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
           <div>
-            <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Fund certificates</p>
-            <p className="mt-1 text-sm text-[var(--mg-text-secondary)]">
-              Internal registry (not exchange-listed). Your ownership share updates after admin approves a request.
-            </p>
+            <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("certTitle")}</p>
+            <p className="mt-1 text-sm text-[var(--mg-text-secondary)]">{t("certSubtitle")}</p>
           </div>
           <div className="flex flex-col gap-2 md:items-end">
-            <label className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Fund</label>
+            <label className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("fundLabel")}</label>
             <select
               value={certificateFundId}
               onChange={(e) => setCertificateFundId(e.target.value)}
@@ -130,13 +129,13 @@ export default function BalancesPage() {
 
         <div className="mt-6 grid gap-4 sm:grid-cols-3">
           <div>
-            <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Your units</p>
+            <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("yourUnits")}</p>
             <p className="mt-1 text-xl font-bold text-white">
               {certificatePositionQuery.data ? certificatePositionQuery.data.unitsBalance.toLocaleString("en-US") : "--"}
             </p>
           </div>
           <div>
-            <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Total fund units</p>
+            <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("totalFundUnits")}</p>
             <p className="mt-1 text-xl font-bold text-white">
               {certificatePositionQuery.data
                 ? certificatePositionQuery.data.totalFundUnitsOutstanding.toLocaleString("en-US")
@@ -144,7 +143,7 @@ export default function BalancesPage() {
             </p>
           </div>
           <div>
-            <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Your ownership</p>
+            <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("yourOwnership")}</p>
             <p className="mt-1 text-xl font-bold text-white">
               {certificatePositionQuery.data
                 ? `${certificatePositionQuery.data.ownershipPercentage.toLocaleString("en-US", { maximumFractionDigits: 4 })}%`
@@ -154,18 +153,16 @@ export default function BalancesPage() {
         </div>
 
         <div className="mt-6 border-t border-white/10 pt-6">
-          <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Request subscription or redemption</p>
-          <p className="mt-1 text-sm text-[var(--mg-text-secondary)]">
-            Submitted to operations for review. Link a payment reference when subscribing from a completed deposit.
-          </p>
+          <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("requestSection")}</p>
+          <p className="mt-1 text-sm text-[var(--mg-text-secondary)]">{t("requestHelp")}</p>
           <div className="mt-4 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
             <select
               value={requestType}
               onChange={(e) => setRequestType(e.target.value as CertificateMovementType)}
               className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
             >
-              <option value="Issuance">Issuance (subscribe)</option>
-              <option value="Redemption">Redemption</option>
+              <option value="Issuance">{t("optIssuance")}</option>
+              <option value="Redemption">{t("optRedemption")}</option>
             </select>
             <input
               value={certificateUnits}
@@ -173,7 +170,7 @@ export default function BalancesPage() {
               type="number"
               min="0"
               step="0.000001"
-              placeholder="Units"
+              placeholder={t("placeholderUnits")}
               className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
             />
             <input
@@ -182,19 +179,19 @@ export default function BalancesPage() {
               type="number"
               min="0"
               step="1"
-              placeholder="Amount (VND)"
+              placeholder={t("placeholderAmount")}
               className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
             />
             <input
               value={referenceId}
               onChange={(e) => setReferenceId(e.target.value)}
-              placeholder="Payment / reference id (optional)"
+              placeholder={t("placeholderRef")}
               className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white md:col-span-2"
             />
             <input
               value={requestNote}
               onChange={(e) => setRequestNote(e.target.value)}
-              placeholder="Note to reviewer (optional)"
+              placeholder={t("placeholderNote")}
               className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white md:col-span-2"
             />
             <button
@@ -214,42 +211,40 @@ export default function BalancesPage() {
                 })
               }
             >
-              {submitRequestMutation.isPending ? "Submitting..." : "Submit request"}
+              {submitRequestMutation.isPending ? t("submitting") : t("submitRequest")}
             </button>
           </div>
           {submitRequestMutation.isSuccess && (
             <p className="mt-3 text-sm text-emerald-400">
-              Request recorded (status: {submitRequestMutation.data.status}). An administrator will review it.
+              {t("requestRecorded", { status: submitRequestMutation.data.status })}
             </p>
           )}
-          {submitRequestMutation.isError && (
-            <p className="mt-3 text-sm text-rose-400">Could not submit request. Check inputs and try again.</p>
-          )}
+          {submitRequestMutation.isError && <p className="mt-3 text-sm text-rose-400">{t("submitError")}</p>}
         </div>
 
         <div className="mt-6 overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
             <thead>
               <tr className="text-left text-[var(--mg-text-muted)] border-b border-white/10">
-                <th className="py-2 pr-4">Type</th>
-                <th className="py-2 pr-4">Units</th>
-                <th className="py-2 pr-4">Amount</th>
-                <th className="py-2 pr-4">Currency</th>
-                <th className="py-2 pr-4">Occurred</th>
+                <th className="py-2 pr-4">{t("colType")}</th>
+                <th className="py-2 pr-4">{t("colUnits")}</th>
+                <th className="py-2 pr-4">{t("colAmount")}</th>
+                <th className="py-2 pr-4">{t("colCurrency")}</th>
+                <th className="py-2 pr-4">{t("colOccurred")}</th>
               </tr>
             </thead>
             <tbody>
               {certificateMovementsQuery.isLoading && (
                 <tr>
                   <td colSpan={5} className="py-6 text-center text-[var(--mg-text-muted)]">
-                    Loading certificate movements...
+                    {t("loadingMovements")}
                   </td>
                 </tr>
               )}
               {certificateMovementsQuery.error && (
                 <tr>
                   <td colSpan={5} className="py-6 text-center text-rose-400">
-                    Failed to load certificate movements.
+                    {t("failedMovements")}
                   </td>
                 </tr>
               )}
@@ -258,7 +253,7 @@ export default function BalancesPage() {
                 (certificateMovementsQuery.data?.length ?? 0) === 0 && (
                   <tr>
                     <td colSpan={5} className="py-6 text-center text-[var(--mg-text-muted)]">
-                      No certificate movements.
+                      {t("noMovements")}
                     </td>
                   </tr>
                 )}
@@ -281,10 +276,8 @@ export default function BalancesPage() {
       <div className="mg-card">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Recent deposits</p>
-            <p className="mt-1 text-sm text-[var(--mg-text-secondary)]">
-              Includes pending deposits waiting for specialist confirmation.
-            </p>
+            <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("recentDeposits")}</p>
+            <p className="mt-1 text-sm text-[var(--mg-text-secondary)]">{t("depositsHelp")}</p>
           </div>
         </div>
 
@@ -292,33 +285,33 @@ export default function BalancesPage() {
           <table className="w-full min-w-[720px] text-sm">
             <thead>
               <tr className="text-left text-[var(--mg-text-muted)] border-b border-white/10">
-                <th className="py-2 pr-4">Transaction</th>
-                <th className="py-2 pr-4">Amount</th>
-                <th className="py-2 pr-4">Provider</th>
-                <th className="py-2 pr-4">Status</th>
-                <th className="py-2 pr-4">Initiated</th>
-                <th className="py-2 pr-4">Action</th>
+                <th className="py-2 pr-4">{t("colTransaction")}</th>
+                <th className="py-2 pr-4">{t("colAmount")}</th>
+                <th className="py-2 pr-4">{t("colProvider")}</th>
+                <th className="py-2 pr-4">{t("colStatus")}</th>
+                <th className="py-2 pr-4">{t("colInitiated")}</th>
+                <th className="py-2 pr-4">{t("colAction")}</th>
               </tr>
             </thead>
             <tbody>
               {depositsQuery.isLoading && (
                 <tr>
                   <td colSpan={6} className="py-6 text-center text-[var(--mg-text-muted)]">
-                    Loading deposits...
+                    {t("loadingDeposits")}
                   </td>
                 </tr>
               )}
               {depositsQuery.error && (
                 <tr>
                   <td colSpan={6} className="py-6 text-center text-rose-400">
-                    Failed to load deposits.
+                    {t("failedDeposits")}
                   </td>
                 </tr>
               )}
               {!depositsQuery.isLoading && !depositsQuery.error && (depositsQuery.data?.length ?? 0) === 0 && (
                 <tr>
                   <td colSpan={6} className="py-6 text-center text-[var(--mg-text-muted)]">
-                    No deposits found.
+                    {t("noDeposits")}
                   </td>
                 </tr>
               )}
@@ -337,7 +330,7 @@ export default function BalancesPage() {
                   <td className="py-3 pr-4 text-[var(--mg-text-secondary)]">{new Date(item.initiatedAt).toLocaleString()}</td>
                   <td className="py-3 pr-4">
                     <Link href={`/deposit/${item.transactionId}`} className="text-[var(--mg-accent-start)] hover:underline text-xs font-semibold">
-                      Track
+                      {tc("track")}
                     </Link>
                   </td>
                 </tr>
@@ -355,7 +348,7 @@ export default function BalancesPage() {
               setCurrency(e.target.value.toUpperCase());
               setPage(1);
             }}
-            placeholder="Currency (e.g. VND)"
+            placeholder={t("placeholderCurrency")}
             className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
           />
           <input
@@ -385,7 +378,7 @@ export default function BalancesPage() {
             }}
             className="mg-btn-secondary py-2 text-sm"
           >
-            Reset filters
+            {tc("resetFilters")}
           </button>
         </div>
 
@@ -393,33 +386,33 @@ export default function BalancesPage() {
           <table className="w-full min-w-[720px] text-sm">
             <thead>
               <tr className="text-left text-[var(--mg-text-muted)] border-b border-white/10">
-                <th className="py-2 pr-4">Transaction</th>
-                <th className="py-2 pr-4">Amount</th>
-                <th className="py-2 pr-4">Provider</th>
-                <th className="py-2 pr-4">Method</th>
-                <th className="py-2 pr-4">Occurred</th>
-                <th className="py-2 pr-4">Credited</th>
+                <th className="py-2 pr-4">{t("colTransaction")}</th>
+                <th className="py-2 pr-4">{t("colAmount")}</th>
+                <th className="py-2 pr-4">{t("colProvider")}</th>
+                <th className="py-2 pr-4">{t("colMethod")}</th>
+                <th className="py-2 pr-4">{t("colOccurred")}</th>
+                <th className="py-2 pr-4">{t("colCredited")}</th>
               </tr>
             </thead>
             <tbody>
               {transactionsQuery.isLoading && (
                 <tr>
                   <td colSpan={6} className="py-6 text-center text-[var(--mg-text-muted)]">
-                    Loading transactions...
+                    {t("loadingTx")}
                   </td>
                 </tr>
               )}
               {transactionsQuery.error && (
                 <tr>
                   <td colSpan={6} className="py-6 text-center text-rose-400">
-                    Failed to load transactions.
+                    {t("failedTx")}
                   </td>
                 </tr>
               )}
               {!transactionsQuery.isLoading && !transactionsQuery.error && (transactionsQuery.data?.items.length ?? 0) === 0 && (
                 <tr>
                   <td colSpan={6} className="py-6 text-center text-[var(--mg-text-muted)]">
-                    No transactions found.
+                    {t("noTx")}
                   </td>
                 </tr>
               )}
@@ -441,7 +434,7 @@ export default function BalancesPage() {
 
         <div className="mt-4 flex items-center justify-between">
           <p className="text-xs text-[var(--mg-text-muted)]">
-            Page {page} / {totalPages} ({transactionsQuery.data?.total ?? 0} transactions)
+            {tc("pageOf", { page, totalPages, count: transactionsQuery.data?.total ?? 0 })}
           </p>
           <div className="flex gap-2">
             <button
@@ -449,14 +442,14 @@ export default function BalancesPage() {
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page <= 1}
             >
-              Prev
+              {tc("prev")}
             </button>
             <button
               className="mg-btn-secondary py-1 px-3 text-xs"
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page >= totalPages}
             >
-              Next
+              {tc("next")}
             </button>
           </div>
         </div>

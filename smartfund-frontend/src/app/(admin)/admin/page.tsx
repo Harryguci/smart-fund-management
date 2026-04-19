@@ -1,67 +1,68 @@
+import { getTranslations } from "next-intl/server";
 import { AlertTriangle, CheckCircle2, Clock3, Layers, TrendingUp } from "lucide-react";
 
-const KPI_ITEMS = [
-  { label: "Total AUM", value: "$4.82B", meta: "+12.4% vs LY", icon: Layers },
-  { label: "Active Funds", value: "142", meta: "8 Pending Review", icon: Clock3 },
-  { label: "Monthly Growth", value: "3.24%", meta: "Above Target", icon: TrendingUp },
-];
+export default async function AdminDashboardPage() {
+  const t = await getTranslations("AdminDashboard");
 
-const ALERT_ITEMS = [
-  {
-    title: "Margin Call",
-    time: "14m ago",
-    body: "Alpha Ventures fund dropped below maintenance margin ($12.4M required).",
-    action: "Initiate Wire Transfer",
-  },
-  {
-    title: "Compliance Breach",
-    time: "2h ago",
-    body: "Sector exposure in 'Renewables' exceeded 25% hard limit in Portfolio X-7.",
-    action: "Rebalance Portfolio",
-  },
-];
+  const KPI_ITEMS = [
+    { label: t("kpiTotalAum"), value: "$4.82B", meta: t("kpiMetaAum"), icon: Layers },
+    { label: t("kpiActiveFunds"), value: "142", meta: t("kpiMetaFunds"), icon: Clock3 },
+    { label: t("kpiMonthlyGrowth"), value: "3.24%", meta: t("kpiMetaGrowth"), icon: TrendingUp },
+  ];
 
-const ACTIVITY_ITEMS = [
-  {
-    title: "Administrative Change",
-    body: "L. Thompson updated Risk Profile for Global Diversified II.",
-    time: "Today, 10:42 AM",
-  },
-  {
-    title: "Fee Revision",
-    body: "Performance fee updated to 18% for Institutional Tier B.",
-    time: "Today, 09:15 AM",
-  },
-  {
-    title: "Document Uploaded",
-    body: "Q2 Regulatory Filing complete for all active European funds.",
-    time: "Yesterday, 04:30 PM",
-  },
-];
+  const ALERT_ITEMS = [
+    {
+      title: t("alert1Title"),
+      time: t("alert1Time"),
+      body: t("alert1Body"),
+      action: t("alert1Action"),
+    },
+    {
+      title: t("alert2Title"),
+      time: t("alert2Time"),
+      body: t("alert2Body"),
+      action: t("alert2Action"),
+    },
+  ];
 
-const DISTRIBUTION_ITEMS = [
-  { name: "Alpha Select I", value: "$842M", delta: "+0.4%" },
-  { name: "Liquid Tech", value: "$1.2B", delta: "+1.8%" },
-  { name: "Emerging Asia", value: "$420M", delta: "-2.4%" },
-  { name: "Margin Leveraged II", value: "$156M", delta: "-14.2%" },
-];
+  const ACTIVITY_ITEMS = [
+    {
+      title: t("activity1Title"),
+      body: t("activity1Body"),
+      time: t("activity1Time"),
+    },
+    {
+      title: t("activity2Title"),
+      body: t("activity2Body"),
+      time: t("activity2Time"),
+    },
+    {
+      title: t("activity3Title"),
+      body: t("activity3Body"),
+      time: t("activity3Time"),
+    },
+  ];
 
-const LEGEND_ITEMS = [
-  { label: "Optimal (92)", tone: "bg-emerald-400" },
-  { label: "Watchlist (42)", tone: "bg-amber-300" },
-  { label: "High Risk (8)", tone: "bg-rose-400" },
-];
+  const DISTRIBUTION_ITEMS = [
+    { name: t("distAlpha"), value: "$842M", delta: "+0.4%" },
+    { name: t("distLiquid"), value: "$1.2B", delta: "+1.8%" },
+    { name: t("distAsia"), value: "$420M", delta: "-2.4%" },
+    { name: t("distMargin"), value: "$156M", delta: "-14.2%" },
+  ];
 
-export default function AdminDashboardPage() {
+  const LEGEND_ITEMS = [
+    { label: t("legendOptimal"), tone: "bg-emerald-400" },
+    { label: t("legendWatch"), tone: "bg-amber-300" },
+    { label: t("legendRisk"), tone: "bg-rose-400" },
+  ];
+
   return (
     <section className="space-y-7 lg:space-y-8">
       <div className="space-y-1">
         <h2 className="text-[34px] leading-tight font-bold text-[var(--mg-text-primary)] tracking-[-0.02em]">
-          Fund Management
+          {t("title")}
         </h2>
-        <p className="text-sm lg:text-[15px] text-[var(--mg-text-secondary)] max-w-3xl">
-          Global Portfolio Overview - Real-time performance metrics and liquidity monitoring for institutional alpha tier accounts.
-        </p>
+        <p className="text-sm lg:text-[15px] text-[var(--mg-text-secondary)] max-w-3xl">{t("subtitle")}</p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -88,19 +89,19 @@ export default function AdminDashboardPage() {
           <div className="flex items-start justify-between gap-4">
             <div>
               <h3 className="text-[28px] leading-tight font-semibold text-[var(--mg-text-primary)] tracking-[-0.015em]">
-                Portfolio Performance Timeline
+                {t("chartTitle")}
               </h3>
-              <p className="text-xs text-[var(--mg-text-secondary)] mt-1">Weighted average of all active equity funds</p>
+              <p className="text-xs text-[var(--mg-text-secondary)] mt-1">{t("chartSubtitle")}</p>
             </div>
             <div className="inline-flex items-center border border-[var(--mg-border-ghost)] rounded-xl p-1 text-xs">
-              <span className="px-2 py-1 rounded-md bg-[var(--mg-surface-hover)] text-[var(--mg-text-primary)]">1Y</span>
-              <span className="px-2 py-1 text-[var(--mg-text-muted)]">5Y</span>
-              <span className="px-2 py-1 text-[var(--mg-text-muted)]">MAX</span>
+              <span className="px-2 py-1 rounded-md bg-[var(--mg-surface-hover)] text-[var(--mg-text-primary)]">{t("range1Y")}</span>
+              <span className="px-2 py-1 text-[var(--mg-text-muted)]">{t("range5Y")}</span>
+              <span className="px-2 py-1 text-[var(--mg-text-muted)]">{t("rangeMax")}</span>
             </div>
           </div>
 
           <div className="mt-5 rounded-2xl bg-[var(--mg-bg-subtle)] border border-[var(--mg-border-ghost)] p-4">
-            <svg viewBox="0 0 820 300" className="w-full h-[300px]" role="img" aria-label="Performance line chart">
+            <svg viewBox="0 0 820 300" className="w-full h-[300px]" role="img" aria-label={t("chartAria")}>
               <defs>
                 <linearGradient id="lineStrokeAdmin" x1="0" y1="0" x2="1" y2="0">
                   <stop offset="0%" stopColor="var(--mg-accent-end)" />
@@ -122,10 +123,10 @@ export default function AdminDashboardPage() {
               />
             </svg>
             <div className="mt-2 flex justify-between text-[11px] uppercase tracking-[0.12em] text-[var(--mg-text-muted)] px-1">
-              <span>Jan 23</span>
-              <span>Jun 23</span>
-              <span>Dec 23</span>
-              <span>May 24</span>
+              <span>{t("monthJan23")}</span>
+              <span>{t("monthJun23")}</span>
+              <span>{t("monthDec23")}</span>
+              <span>{t("monthMay24")}</span>
             </div>
           </div>
         </div>
@@ -134,7 +135,7 @@ export default function AdminDashboardPage() {
           <aside className="rounded-2xl bg-black text-white p-5 shadow-[var(--mg-shadow-float)]">
             <div className="flex items-center gap-2 text-xs uppercase tracking-[0.14em] text-white/80 font-semibold">
               <AlertTriangle size={13} className="text-rose-300" />
-              Urgent Alerts
+              {t("urgentAlerts")}
             </div>
             <div className="mt-4 space-y-3">
               {ALERT_ITEMS.map((item) => (
@@ -154,7 +155,7 @@ export default function AdminDashboardPage() {
 
           <aside className="mg-card rounded-2xl p-5">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs uppercase tracking-[0.14em] font-semibold text-[var(--mg-text-muted)]">Recent Activity</h4>
+              <h4 className="text-xs uppercase tracking-[0.14em] font-semibold text-[var(--mg-text-muted)]">{t("recentActivity")}</h4>
               <Clock3 size={14} className="text-[var(--mg-text-muted)]" />
             </div>
             <div className="mt-4 space-y-4">
@@ -171,7 +172,7 @@ export default function AdminDashboardPage() {
               type="button"
               className="mt-6 w-full py-2.5 rounded-xl border border-[var(--mg-border-ghost)] text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--mg-text-secondary)] hover:text-[var(--mg-text-primary)] transition-colors"
             >
-              View Full Audit Log
+              {t("viewFullAudit")}
             </button>
           </aside>
         </div>
@@ -179,9 +180,7 @@ export default function AdminDashboardPage() {
 
       <section className="mg-card rounded-2xl p-5 lg:p-6">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <h3 className="text-[20px] font-semibold text-[var(--mg-text-primary)] tracking-[-0.01em]">
-            Portfolio Health Distribution
-          </h3>
+          <h3 className="text-[20px] font-semibold text-[var(--mg-text-primary)] tracking-[-0.01em]">{t("healthTitle")}</h3>
           <div className="flex flex-wrap items-center gap-4">
             {LEGEND_ITEMS.map((item) => (
               <span

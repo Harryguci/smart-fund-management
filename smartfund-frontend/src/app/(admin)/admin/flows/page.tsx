@@ -1,15 +1,17 @@
 "use client";
 
 import * as React from "react";
+import { useTranslations } from "next-intl";
 import { useFundFlows } from "@/features/admin-ops/queries/use-fund-flows";
 import { useFlowsForecast, useLiquidityAlerts } from "@/features/admin-ops/queries/use-flows-forecast";
 import { AiLabel } from "@/features/admin-ops/components/ai-label";
 import { FlowsForecastChart } from "@/features/admin-ops/components/flows-forecast-chart";
 import { MarketSentimentPulse } from "@/features/admin-ops/components/market-sentiment-pulse";
 import { MarketPricePulse } from "@/features/market-data/components/market-price-pulse";
-import { Calendar, Search, Filter, TrendingUp, AlertTriangle } from "lucide-react";
+import { Calendar, Search, TrendingUp, AlertTriangle } from "lucide-react";
 
 export default function AdminFlowsPage() {
+  const t = useTranslations("AdminFlows");
   const [fromDate, setFromDate] = React.useState<string | undefined>();
   const [toDate, setToDate] = React.useState<string | undefined>();
   const [fundId, setFundId] = React.useState<string | undefined>();
@@ -21,17 +23,15 @@ export default function AdminFlowsPage() {
   return (
     <section className="space-y-8">
       <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold text-white tracking-tight">Net Flows & Liquidity</h2>
-        <p className="text-sm text-[var(--mg-text-secondary)]">
-          Real-time tracking of subscriptions and redemptions with AI forecasts.
-        </p>
+        <h2 className="text-2xl font-bold text-white tracking-tight">{t("title")}</h2>
+        <p className="text-sm text-[var(--mg-text-secondary)]">{t("subtitle")}</p>
       </div>
 
       <div className="flex flex-wrap items-center gap-6 bg-white/5 p-5 rounded-2xl border border-white/5">
         <div className="flex items-center gap-4 flex-1 min-w-[300px]">
-           <div className="flex flex-col gap-1.5 flex-1">
+          <div className="flex flex-col gap-1.5 flex-1">
             <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5 pl-1">
-              <Calendar className="w-3 h-3" /> Duration
+              <Calendar className="w-3 h-3" /> {t("duration")}
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -48,35 +48,35 @@ export default function AdminFlowsPage() {
                 onChange={(e) => setToDate(e.target.value || undefined)}
               />
             </div>
-           </div>
-           <div className="flex flex-col gap-1.5 w-6Array">
+          </div>
+          <div className="flex flex-col gap-1.5 min-w-[200px] flex-1">
             <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5 pl-1">
-              <Search className="w-3 h-3" /> Target Fund
+              <Search className="w-3 h-3" /> {t("targetFund")}
             </label>
             <input
               type="text"
-              placeholder="Fund ID (optional)"
+              placeholder={t("fundIdOptional")}
               className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={fundId ?? ""}
               onChange={(e) => setFundId(e.target.value || undefined)}
             />
-           </div>
+          </div>
         </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_400px]">
         <div className="mg-card p-0 overflow-hidden flex flex-col h-fit">
           <div className="bg-white/[0.02] px-6 py-3 border-b border-white/5 flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--mg-text-muted)]">Transaction History</span>
+            <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--mg-text-muted)]">{t("txHistory")}</span>
           </div>
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-white/5">
               <thead className="bg-white/[0.01]">
                 <tr>
-                  <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Date</th>
-                  <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Portfolio</th>
-                  <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Type</th>
-                  <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Net Amount</th>
+                  <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">{t("colDate")}</th>
+                  <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">{t("colPortfolio")}</th>
+                  <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">{t("colType")}</th>
+                  <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">{t("colNetAmount")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5 bg-transparent">
@@ -84,12 +84,14 @@ export default function AdminFlowsPage() {
                   <tr>
                     <td colSpan={4} className="px-6 py-20 text-center">
                       <div className="w-8 h-8 mx-auto rounded-full border-2 border-[var(--mg-accent-start)]/20 border-t-[var(--mg-accent-start)] animate-spin mb-3" />
-                      <span className="text-xs text-[var(--mg-text-muted)] font-bold uppercase tracking-widest">Processing...</span>
+                      <span className="text-xs text-[var(--mg-text-muted)] font-bold uppercase tracking-widest">{t("processing")}</span>
                     </td>
                   </tr>
                 ) : flowsQuery.data?.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-6 py-20 text-center text-sm text-[var(--mg-text-muted)] font-medium">No flows recorded.</td>
+                    <td colSpan={4} className="px-6 py-20 text-center text-sm text-[var(--mg-text-muted)] font-medium">
+                      {t("noFlows")}
+                    </td>
                   </tr>
                 ) : (
                   flowsQuery.data?.map((flow) => (
@@ -117,9 +119,7 @@ export default function AdminFlowsPage() {
                       <td className="px-6 py-5 whitespace-nowrap text-right">
                         <span
                           className={`text-sm font-bold mg-data drop-shadow-[0_0_8px_rgba(255,255,255,0.1)] ${
-                            flow.type === "subscription"
-                              ? "text-[var(--mg-success)]"
-                              : "text-orange-400"
+                            flow.type === "subscription" ? "text-[var(--mg-success)]" : "text-orange-400"
                           }`}
                         >
                           {flow.type === "redemption" ? "-" : "+"}
@@ -145,12 +145,12 @@ export default function AdminFlowsPage() {
                 <div className="w-9 h-9 rounded-xl bg-[var(--mg-accent-start)]/10 flex items-center justify-center text-[var(--mg-accent-start)]">
                   <TrendingUp className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-bold text-white tracking-tight">AI Forecast</h3>
+                <h3 className="text-base font-bold text-white tracking-tight">{t("aiForecast")}</h3>
               </div>
               <AiLabel />
             </div>
             <div className="min-h-[220px]">
-              {!fundId && <p className="text-center py-20 text-xs text-[var(--mg-text-muted)] font-medium">Select a fund to visualize forecast models.</p>}
+              {!fundId && <p className="text-center py-20 text-xs text-[var(--mg-text-muted)] font-medium">{t("selectFundForecast")}</p>}
               {fundId && forecastQuery.isLoading && <div className="h-[200px] w-full animate-pulse rounded-2xl bg-white/5" />}
               {fundId && forecastQuery.data && (
                 <div className="bg-black/20 p-2 rounded-2xl border border-white/5">
@@ -166,22 +166,25 @@ export default function AdminFlowsPage() {
                 <div className="w-9 h-9 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-500">
                   <AlertTriangle className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-bold text-white tracking-tight">Intelligence Alerts</h3>
+                <h3 className="text-base font-bold text-white tracking-tight">{t("intelligenceAlerts")}</h3>
               </div>
               <AiLabel />
             </div>
             <div className="space-y-4">
-              {!fundId && <p className="text-center py-10 text-xs text-[var(--mg-text-muted)] font-medium italic">Liquidity scanner inactive.</p>}
+              {!fundId && <p className="text-center py-10 text-xs text-[var(--mg-text-muted)] font-medium italic">{t("liquidityInactive")}</p>}
               {fundId && alertsQuery.data?.alerts.length === 0 && (
-                <p className="text-center py-6 text-xs text-[var(--mg-success)] font-medium bg-[var(--mg-success)]/5 rounded-xl border border-white/5">No active liquidity threats.</p>
+                <p className="text-center py-6 text-xs text-[var(--mg-success)] font-medium bg-[var(--mg-success)]/5 rounded-xl border border-white/5">
+                  {t("noLiquidityThreats")}
+                </p>
               )}
-              {fundId && alertsQuery.data?.alerts.map((alert) => (
-                <div key={alert.id} className="p-4 rounded-xl bg-white/5 border border-white/10 hover:border-amber-500/30 transition-colors cursor-default">
-                  <p className="text-[9px] font-black uppercase tracking-[0.2em] text-amber-500 mb-1.5">{alert.level}</p>
-                  <p className="text-sm font-bold text-white mb-1.5">{alert.title}</p>
-                  <p className="text-xs text-[var(--mg-text-secondary)] leading-relaxed">{alert.description}</p>
-                </div>
-              ))}
+              {fundId &&
+                alertsQuery.data?.alerts.map((alert) => (
+                  <div key={alert.id} className="p-4 rounded-xl bg-white/5 border border-white/10 hover:border-amber-500/30 transition-colors cursor-default">
+                    <p className="text-[9px] font-black uppercase tracking-[0.2em] text-amber-500 mb-1.5">{alert.level}</p>
+                    <p className="text-sm font-bold text-white mb-1.5">{alert.title}</p>
+                    <p className="text-xs text-[var(--mg-text-secondary)] leading-relaxed">{alert.description}</p>
+                  </div>
+                ))}
             </div>
           </div>
 

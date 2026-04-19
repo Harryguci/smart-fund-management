@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, CircleUserRound, FileBadge, Landmark, LocateFixed } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { ApiError, mapApiError } from "@/lib/api/errors";
 import {
   registerInvestorPublic,
@@ -18,13 +19,16 @@ const inputCls = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 t
 function Field({ label, id, children }: { label: string; id: string; children: React.ReactNode }) {
   return (
     <div>
-      <label htmlFor={id} className={labelCls}>{label}</label>
+      <label htmlFor={id} className={labelCls}>
+        {label}
+      </label>
       {children}
     </div>
   );
 }
 
 export default function RegisterPage() {
+  const t = useTranslations("AuthRegister");
   const router = useRouter();
   const [role, setRole] = useState<RegistrationRole>("investor");
   const [isLoading, setIsLoading] = useState(false);
@@ -42,13 +46,21 @@ export default function RegisterPage() {
     country: "",
   });
   const [identityFile, setIdentityFile] = useState<File | null>(null);
-  const [financialProfile, setFinancialProfile] = useState({ annualIncomeRange: "$100K - $250K", netWorthRange: "$1M - $5M", sourceOfWealth: "" });
+  const [financialProfile, setFinancialProfile] = useState({
+    annualIncomeRange: "$100K - $250K",
+    netWorthRange: "$1M - $5M",
+    sourceOfWealth: "",
+  });
   const [specialistApp, setSpecialistApp] = useState({ department: "", reason: "" });
 
-  const handleAccountChange = (e: React.ChangeEvent<HTMLInputElement>) => setAccount((p) => ({ ...p, [e.target.name]: e.target.value }));
-  const handleInvestorPersonalChange = (e: React.ChangeEvent<HTMLInputElement>) => setInvestorPersonal((p) => ({ ...p, [e.target.name]: e.target.value }));
-  const handleFinancialProfileChange = (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) => setFinancialProfile((p) => ({ ...p, [e.target.name]: e.target.value }));
-  const handleSpecialistChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setSpecialistApp((p) => ({ ...p, [e.target.name]: e.target.value }));
+  const handleAccountChange = (e: React.ChangeEvent<HTMLInputElement>) =>
+    setAccount((p) => ({ ...p, [e.target.name]: e.target.value }));
+  const handleInvestorPersonalChange = (e: React.ChangeEvent<HTMLInputElement>) =>
+    setInvestorPersonal((p) => ({ ...p, [e.target.name]: e.target.value }));
+  const handleFinancialProfileChange = (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) =>
+    setFinancialProfile((p) => ({ ...p, [e.target.name]: e.target.value }));
+  const handleSpecialistChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    setSpecialistApp((p) => ({ ...p, [e.target.name]: e.target.value }));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,8 +68,8 @@ export default function RegisterPage() {
     setError(null);
     try {
       if (role === "investor") {
-        if (!identityFile) throw new Error("Please upload an identity document (PDF or image).");
-        if (!investorPersonal.dateOfBirth) throw new Error("Date of birth is required.");
+        if (!identityFile) throw new Error(t("errIdentityDoc"));
+        if (!investorPersonal.dateOfBirth) throw new Error(t("errDob"));
 
         const metadata: PublicRegisterInvestorMetadata = {
           userName: account.userName.trim(),
@@ -90,7 +102,7 @@ export default function RegisterPage() {
     } catch (err) {
       if (err instanceof ApiError) setError(err.message || mapApiError(err.status, err.code));
       else if (err instanceof Error) setError(err.message);
-      else setError("Registration failed. Please try again.");
+      else setError(t("errGeneric"));
     } finally {
       setIsLoading(false);
     }
@@ -101,17 +113,31 @@ export default function RegisterPage() {
       <div className="w-full rounded-none border-y border-slate-200 bg-white shadow-sm md:mx-auto md:max-w-5xl md:rounded-2xl md:border">
         <div className="border-b border-slate-200 px-5 py-4 text-black">
           <div className="mb-2 flex items-center justify-between text-xs text-slate-600">
-            <span className="font-semibold uppercase tracking-[0.14em]">Step 1 of 3</span>
-            <button type="button" onClick={() => router.push("/auth/signin")} className="font-medium hover:text-slate-900">Sign in</button>
+            <span className="font-semibold uppercase tracking-[0.14em]">{t("step")}</span>
+            <button type="button" onClick={() => router.push("/auth/signin")} className="font-medium hover:text-slate-900">
+              {t("signInLink")}
+            </button>
           </div>
-          <h1 className="text-4xl font-semibold leading-tight tracking-tight text-slate-900">Account Setup</h1>
-          <p className="mt-3 text-sm leading-6 text-slate-500">Begin your journey into sophisticated asset management.</p>
+          <h1 className="text-4xl font-semibold leading-tight tracking-tight text-slate-900">{t("title")}</h1>
+          <p className="mt-3 text-sm leading-6 text-slate-500">{t("subtitle")}</p>
         </div>
 
         <div className="px-5 py-4">
           <div className="mb-4 flex rounded-lg border border-slate-200 bg-slate-50 p-1">
-            <button type="button" onClick={() => setRole("investor")} className={`flex-1 rounded-md py-2 text-sm font-medium ${role === "investor" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"}`}>Investor</button>
-            <button type="button" onClick={() => setRole("specialist")} className={`flex-1 rounded-md py-2 text-sm font-medium ${role === "specialist" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"}`}>Specialist</button>
+            <button
+              type="button"
+              onClick={() => setRole("investor")}
+              className={`flex-1 rounded-md py-2 text-sm font-medium ${role === "investor" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"}`}
+            >
+              {t("roleInvestor")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRole("specialist")}
+              className={`flex-1 rounded-md py-2 text-sm font-medium ${role === "specialist" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"}`}
+            >
+              {t("roleSpecialist")}
+            </button>
           </div>
         </div>
 
@@ -119,51 +145,162 @@ export default function RegisterPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4 px-5 pb-6 text-black">
           <section className="space-y-4 rounded-xl border border-slate-100 bg-[#fcfcfd] p-4">
-            <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><CircleUserRound size={18} /> Personal Information</h2>
-            <Field label="Full name" id="fullName"><input id="fullName" name="fullName" type="text" required={role === "investor"} className={inputCls} value={investorPersonal.fullName} onChange={handleInvestorPersonalChange} /></Field>
-            <Field label="Professional email" id="emailAddress"><input id="emailAddress" name="emailAddress" type="email" required className={inputCls} value={account.emailAddress} onChange={handleAccountChange} /></Field>
-            <Field label="Physical address" id="street"><input id="street" name="street" className={inputCls} value={investorPersonal.street} onChange={handleInvestorPersonalChange} /></Field>
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+              <CircleUserRound size={18} /> {t("sectionPersonal")}
+            </h2>
+            <Field label={t("labelFullName")} id="fullName">
+              <input
+                id="fullName"
+                name="fullName"
+                type="text"
+                required={role === "investor"}
+                className={inputCls}
+                value={investorPersonal.fullName}
+                onChange={handleInvestorPersonalChange}
+              />
+            </Field>
+            <Field label={t("labelEmail")} id="emailAddress">
+              <input
+                id="emailAddress"
+                name="emailAddress"
+                type="email"
+                required
+                className={inputCls}
+                value={account.emailAddress}
+                onChange={handleAccountChange}
+              />
+            </Field>
+            <Field label={t("labelStreet")} id="street">
+              <input id="street" name="street" className={inputCls} value={investorPersonal.street} onChange={handleInvestorPersonalChange} />
+            </Field>
           </section>
 
           {role === "investor" && (
             <>
               <section className="space-y-4 rounded-xl border border-slate-100 bg-[#fcfcfd] p-4">
-                <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><FileBadge size={18} /> Identity Verification</h2>
-                <Field label="National ID / Passport Number" id="identityNumber"><input id="identityNumber" name="identityNumber" required className={inputCls} value={investorPersonal.identityNumber} onChange={handleInvestorPersonalChange} /></Field>
-                <Field label="Phone" id="phone"><input id="phone" name="phone" required className={inputCls} value={investorPersonal.phone} onChange={handleInvestorPersonalChange} /></Field>
-                <Field label="Date of birth" id="dateOfBirth"><input id="dateOfBirth" name="dateOfBirth" type="date" required className={inputCls} value={investorPersonal.dateOfBirth} onChange={handleInvestorPersonalChange} /></Field>
-                <Field label="ID document upload" id="document">
-                  <input id="document" name="document" type="file" required accept="application/pdf,image/*" className={inputCls} onChange={(e) => setIdentityFile(e.target.files?.[0] ?? null)} />
+                <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+                  <FileBadge size={18} /> {t("sectionIdentity")}
+                </h2>
+                <Field label={t("labelIdentityNumber")} id="identityNumber">
+                  <input
+                    id="identityNumber"
+                    name="identityNumber"
+                    required
+                    className={inputCls}
+                    value={investorPersonal.identityNumber}
+                    onChange={handleInvestorPersonalChange}
+                  />
+                </Field>
+                <Field label={t("labelPhone")} id="phone">
+                  <input id="phone" name="phone" required className={inputCls} value={investorPersonal.phone} onChange={handleInvestorPersonalChange} />
+                </Field>
+                <Field label={t("labelDob")} id="dateOfBirth">
+                  <input
+                    id="dateOfBirth"
+                    name="dateOfBirth"
+                    type="date"
+                    required
+                    className={inputCls}
+                    value={investorPersonal.dateOfBirth}
+                    onChange={handleInvestorPersonalChange}
+                  />
+                </Field>
+                <Field label={t("labelDocument")} id="document">
+                  <input
+                    id="document"
+                    name="document"
+                    type="file"
+                    required
+                    accept="application/pdf,image/*"
+                    className={inputCls}
+                    onChange={(e) => setIdentityFile(e.target.files?.[0] ?? null)}
+                  />
                 </Field>
               </section>
 
               <section className="space-y-4 rounded-xl border border-slate-100 bg-[#fcfcfd] p-4">
-                <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><Landmark size={18} /> Financial Profile</h2>
-                <Field label="Annual income range" id="annualIncomeRange"><select id="annualIncomeRange" name="annualIncomeRange" className={inputCls} value={financialProfile.annualIncomeRange} onChange={handleFinancialProfileChange}><option>$50K - $100K</option><option>$100K - $250K</option><option>$250K - $500K</option><option>$500K+</option></select></Field>
-                <Field label="Net worth range" id="netWorthRange"><select id="netWorthRange" name="netWorthRange" className={inputCls} value={financialProfile.netWorthRange} onChange={handleFinancialProfileChange}><option>$100K - $1M</option><option>$1M - $5M</option><option>$5M - $25M</option><option>$25M+</option></select></Field>
-                <Field label="Source of wealth" id="sourceOfWealth"><input id="sourceOfWealth" name="sourceOfWealth" className={inputCls} value={financialProfile.sourceOfWealth} onChange={handleFinancialProfileChange} /></Field>
+                <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+                  <Landmark size={18} /> {t("sectionFinancial")}
+                </h2>
+                <Field label={t("labelAnnualIncome")} id="annualIncomeRange">
+                  <select
+                    id="annualIncomeRange"
+                    name="annualIncomeRange"
+                    className={inputCls}
+                    value={financialProfile.annualIncomeRange}
+                    onChange={handleFinancialProfileChange}
+                  >
+                    <option value="$50K - $100K">{t("income50_100")}</option>
+                    <option value="$100K - $250K">{t("income100_250")}</option>
+                    <option value="$250K - $500K">{t("income250_500")}</option>
+                    <option value="$500K+">{t("income500p")}</option>
+                  </select>
+                </Field>
+                <Field label={t("labelNetWorth")} id="netWorthRange">
+                  <select
+                    id="netWorthRange"
+                    name="netWorthRange"
+                    className={inputCls}
+                    value={financialProfile.netWorthRange}
+                    onChange={handleFinancialProfileChange}
+                  >
+                    <option value="$100K - $1M">{t("worth100_1m")}</option>
+                    <option value="$1M - $5M">{t("worth1_5m")}</option>
+                    <option value="$5M - $25M">{t("worth5_25m")}</option>
+                    <option value="$25M+">{t("worth25p")}</option>
+                  </select>
+                </Field>
+                <Field label={t("labelSourceWealth")} id="sourceOfWealth">
+                  <input
+                    id="sourceOfWealth"
+                    name="sourceOfWealth"
+                    className={inputCls}
+                    value={financialProfile.sourceOfWealth}
+                    onChange={handleFinancialProfileChange}
+                  />
+                </Field>
               </section>
 
               <section className="space-y-3 rounded-xl border border-slate-100 bg-[#fcfcfd] p-4">
-                <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><LocateFixed size={18} /> Account Credentials</h2>
-                <Field label="Username" id="userName"><input id="userName" name="userName" required className={inputCls} value={account.userName} onChange={handleAccountChange} /></Field>
-                <Field label="Password" id="password"><input id="password" name="password" type="password" required className={inputCls} value={account.password} onChange={handleAccountChange} /></Field>
+                <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+                  <LocateFixed size={18} /> {t("sectionCredentials")}
+                </h2>
+                <Field label={t("labelUsername")} id="userName">
+                  <input id="userName" name="userName" required className={inputCls} value={account.userName} onChange={handleAccountChange} />
+                </Field>
+                <Field label={t("labelPassword")} id="password">
+                  <input id="password" name="password" type="password" required className={inputCls} value={account.password} onChange={handleAccountChange} />
+                </Field>
               </section>
             </>
           )}
 
           {role === "specialist" && (
             <section className="space-y-4 rounded-xl border border-slate-100 bg-[#fcfcfd] p-4">
-              <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><Building2 size={18} /> Specialist Application</h2>
-              <Field label="Username" id="userName"><input id="userName" name="userName" required className={inputCls} value={account.userName} onChange={handleAccountChange} /></Field>
-              <Field label="Password" id="password"><input id="password" name="password" type="password" required className={inputCls} value={account.password} onChange={handleAccountChange} /></Field>
-              <Field label="Department / team" id="department"><input id="department" name="department" required className={inputCls} value={specialistApp.department} onChange={handleSpecialistChange} /></Field>
-              <Field label="Reason for access" id="reason"><textarea id="reason" name="reason" required rows={4} className={inputCls} value={specialistApp.reason} onChange={handleSpecialistChange} /></Field>
+              <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+                <Building2 size={18} /> {t("sectionSpecialist")}
+              </h2>
+              <Field label={t("labelUsername")} id="userName">
+                <input id="userName" name="userName" required className={inputCls} value={account.userName} onChange={handleAccountChange} />
+              </Field>
+              <Field label={t("labelPassword")} id="password">
+                <input id="password" name="password" type="password" required className={inputCls} value={account.password} onChange={handleAccountChange} />
+              </Field>
+              <Field label={t("labelDepartment")} id="department">
+                <input id="department" name="department" required className={inputCls} value={specialistApp.department} onChange={handleSpecialistChange} />
+              </Field>
+              <Field label={t("labelReasonAccess")} id="reason">
+                <textarea id="reason" name="reason" required rows={4} className={inputCls} value={specialistApp.reason} onChange={handleSpecialistChange} />
+              </Field>
             </section>
           )}
 
-          <button type="submit" disabled={isLoading} className="mt-3 w-full rounded-md bg-[#0a2a68] px-4 py-3 text-sm font-semibold text-white hover:bg-[#092256] disabled:opacity-70">
-            {isLoading ? "Submitting..." : role === "investor" ? "Create Account" : "Submit Specialist Application"}
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="mt-3 w-full rounded-md bg-[#0a2a68] px-4 py-3 text-sm font-semibold text-white hover:bg-[#092256] disabled:opacity-70"
+          >
+            {isLoading ? t("submitting") : role === "investor" ? t("createAccount") : t("submitSpecialist")}
           </button>
         </form>
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useTranslations } from "next-intl";
 import { useSession } from "next-auth/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Filter, History } from "lucide-react";
@@ -43,6 +44,8 @@ function formatStatusBadge(status: TradingOrderStatus) {
 }
 
 export default function AdminOrdersPage() {
+  const t = useTranslations("AdminOrders");
+  const tc = useTranslations("Common");
   const { data: session } = useSession();
   const accessToken = session?.accessToken as string | undefined;
   const queryClient = useQueryClient();
@@ -123,10 +126,8 @@ export default function AdminOrdersPage() {
       <div className="flex flex-col gap-1">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-white tracking-tight">Order Management</h2>
-            <p className="text-sm text-[var(--mg-text-secondary)]">
-              Create, submit, approve, and track trade orders with split-duty controls.
-            </p>
+            <h2 className="text-2xl font-bold text-white tracking-tight">{t("title")}</h2>
+            <p className="text-sm text-[var(--mg-text-secondary)]">{t("subtitle")}</p>
           </div>
           {canCreate && (
             <button
@@ -134,7 +135,7 @@ export default function AdminOrdersPage() {
               className="mg-button mg-button-primary h-10 px-4 text-sm font-bold inline-flex items-center gap-2"
             >
               <Plus className="w-4 h-4" />
-              New order
+              {t("newOrder")}
             </button>
           )}
         </div>
@@ -142,9 +143,7 @@ export default function AdminOrdersPage() {
 
       {!canView && (
         <div className="mg-card">
-          <p className="text-sm text-rose-400 font-medium">
-            You don’t have permission to view orders.
-          </p>
+          <p className="text-sm text-rose-400 font-medium">{t("noViewPermission")}</p>
         </div>
       )}
 
@@ -152,7 +151,7 @@ export default function AdminOrdersPage() {
         <div className="flex flex-wrap items-center gap-4 bg-white/5 p-5 rounded-2xl border border-white/5">
           <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--mg-text-muted)]">
             <Filter className="w-3 h-3" />
-            Filters
+            {t("filters")}
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <select
@@ -160,7 +159,7 @@ export default function AdminOrdersPage() {
               value={status}
               onChange={(e) => setStatus((e.target.value as TradingOrderStatus) || "")}
             >
-              <option value="">All statuses</option>
+              <option value="">{t("allStatuses")}</option>
               {STATUS_OPTIONS.map((s) => (
                 <option key={s} value={s}>
                   {s}
@@ -170,7 +169,7 @@ export default function AdminOrdersPage() {
 
             <input
               type="text"
-              placeholder="Symbol (e.g. AAPL)"
+              placeholder={t("placeholderSymbol")}
               className="h-10 w-[200px] bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={symbol}
               onChange={(e) => setSymbol(e.target.value)}
@@ -178,7 +177,7 @@ export default function AdminOrdersPage() {
 
             <input
               type="text"
-              placeholder="Portfolio ID (optional)"
+              placeholder={t("placeholderPortfolio")}
               className="h-10 w-[260px] bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={portfolioId}
               onChange={(e) => setPortfolioId(e.target.value)}
@@ -192,10 +191,10 @@ export default function AdminOrdersPage() {
           <div className="mg-card p-0 overflow-hidden">
             <div className="bg-white/[0.02] px-6 py-3 border-b border-white/5 flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--mg-text-muted)]">
-                Orders
+                {t("orders")}
               </span>
               <span className="mg-badge mg-badge-accent font-bold">
-                {ordersQuery.data?.length ?? 0} records
+                {t("records", { count: ordersQuery.data?.length ?? 0 })}
               </span>
             </div>
 
@@ -204,22 +203,22 @@ export default function AdminOrdersPage() {
                 <thead className="bg-white/[0.01]">
                   <tr>
                     <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
-                      Order
+                      {t("colOrder")}
                     </th>
                     <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
-                      Side
+                      {t("colSide")}
                     </th>
                     <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
-                      Qty
+                      {t("colQty")}
                     </th>
                     <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
-                      Executed
+                      {t("colExecuted")}
                     </th>
                     <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
-                      Type
+                      {t("colType")}
                     </th>
                     <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
-                      Status
+                      {t("colStatus")}
                     </th>
                   </tr>
                 </thead>
@@ -229,7 +228,7 @@ export default function AdminOrdersPage() {
                       <td colSpan={6} className="px-6 py-20 text-center">
                         <div className="w-8 h-8 mx-auto rounded-full border-2 border-[var(--mg-accent-start)]/20 border-t-[var(--mg-accent-start)] animate-spin mb-3" />
                         <span className="text-xs text-[var(--mg-text-muted)] font-bold uppercase tracking-widest">
-                          Loading...
+                          {t("loading")}
                         </span>
                       </td>
                     </tr>
@@ -237,14 +236,14 @@ export default function AdminOrdersPage() {
                   {ordersQuery.error && (
                     <tr>
                       <td colSpan={6} className="px-6 py-20 text-center text-sm text-rose-400 font-medium">
-                        Failed to load orders.
+                        {t("failedOrders")}
                       </td>
                     </tr>
                   )}
                   {!ordersQuery.isLoading && ordersQuery.data?.length === 0 && (
                     <tr>
                       <td colSpan={6} className="px-6 py-20 text-center text-sm text-[var(--mg-text-muted)] font-medium">
-                        No orders found.
+                        {t("noOrders")}
                       </td>
                     </tr>
                   )}
@@ -311,7 +310,7 @@ export default function AdminOrdersPage() {
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
                   <History className="w-4 h-4 text-[var(--mg-text-muted)]" />
-                  <h3 className="text-sm font-bold text-white tracking-tight">Order history</h3>
+                  <h3 className="text-sm font-bold text-white tracking-tight">{t("orderHistory")}</h3>
                 </div>
                 {selectedOrder && (
                   <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
@@ -325,7 +324,7 @@ export default function AdminOrdersPage() {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
-                        Portfolio
+                        {t("portfolio")}
                       </p>
                       <p className="mt-1 text-xs text-white/90 mg-data break-all">
                         {selectedOrder.portfolioId}
@@ -333,13 +332,13 @@ export default function AdminOrdersPage() {
                     </div>
                     <div className="text-right">
                       <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
-                        Created
+                        {t("created")}
                       </p>
                       <p className="mt-1 text-xs text-white/90 mg-data">
                         {new Date(selectedOrder.createdAt).toLocaleString()}
                       </p>
                       <p className="text-[10px] text-[var(--mg-text-muted)] mt-1">
-                        by {selectedOrder.createdBy}
+                        {t("createdBy", { name: selectedOrder.createdBy })}
                       </p>
                     </div>
                   </div>
@@ -347,7 +346,7 @@ export default function AdminOrdersPage() {
                   <div className="grid grid-cols-2 gap-3 pt-2 border-t border-white/10">
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
-                        Order
+                        {t("order")}
                       </p>
                       <p className="mt-1 text-xs text-white/90">
                         <span className="font-bold">{selectedOrder.side}</span>{" "}
@@ -363,20 +362,20 @@ export default function AdminOrdersPage() {
                     </div>
                     <div className="text-right">
                       <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
-                        Executed
+                        {t("executed")}
                       </p>
                       <p className="mt-1 text-xs text-white/90 mg-data">
                         {selectedOrder.executedQuantity.toLocaleString()}
                       </p>
                       <p className="text-[10px] text-[var(--mg-text-muted)] mt-1 mg-data">
-                        Notional {selectedOrder.executedNotional.toLocaleString()}
+                        {tc("notional")} {selectedOrder.executedNotional.toLocaleString()}
                       </p>
                     </div>
                   </div>
 
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
-                      Actions
+                      {t("actions")}
                     </span>
                     <span className={`mg-badge ${formatStatusBadge(selectedOrder.status)}`}>{selectedOrder.status}</span>
                   </div>
@@ -390,7 +389,7 @@ export default function AdminOrdersPage() {
                       }
                       onClick={() => transitionMutation.mutate({ type: "submit", orderId: selectedOrder.orderId })}
                     >
-                      Submit
+                      {t("submit")}
                     </button>
 
                     <button
@@ -401,7 +400,7 @@ export default function AdminOrdersPage() {
                       }
                       onClick={() => transitionMutation.mutate({ type: "approve", orderId: selectedOrder.orderId })}
                     >
-                      Approve
+                      {t("approve")}
                     </button>
 
                     <button
@@ -411,11 +410,11 @@ export default function AdminOrdersPage() {
                         !(canReject && selectedOrder.status === "Submitted")
                       }
                       onClick={() => {
-                        const reason = window.prompt("Reject reason (optional)") ?? "";
+                        const reason = window.prompt(t("promptReject")) ?? "";
                         transitionMutation.mutate({ type: "reject", orderId: selectedOrder.orderId, reason });
                       }}
                     >
-                      Reject
+                      {t("reject")}
                     </button>
 
                     <button
@@ -425,33 +424,29 @@ export default function AdminOrdersPage() {
                         !(canCancel && ["Draft", "Submitted", "Approved"].includes(selectedOrder.status))
                       }
                       onClick={() => {
-                        const reason = window.prompt("Cancel reason (optional)") ?? "";
+                        const reason = window.prompt(t("promptCancel")) ?? "";
                         transitionMutation.mutate({ type: "cancel", orderId: selectedOrder.orderId, reason });
                       }}
                     >
-                      Cancel
+                      {t("cancel")}
                     </button>
                   </div>
 
                   {transitionMutation.error && (
-                    <p className="text-xs text-rose-400 font-medium">
-                      Failed to apply action.
-                    </p>
+                    <p className="text-xs text-rose-400 font-medium">{t("actionFailed")}</p>
                   )}
                 </div>
               )}
 
               {!selectedOrder && (
-                <p className="text-xs text-[var(--mg-text-muted)]">
-                  Select an order to view its status timeline.
-                </p>
+                <p className="text-xs text-[var(--mg-text-muted)]">{t("selectOrderHint")}</p>
               )}
 
               {selectedOrder && (
                 <div className="mb-5">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
-                      Executions
+                      {t("executions")}
                     </span>
                     {canRecordExecution &&
                       ["Approved", "PartiallyExecuted"].includes(selectedOrder.status) && (
@@ -459,8 +454,8 @@ export default function AdminOrdersPage() {
                           className="mg-button mg-button-primary h-8 px-3 text-[11px] font-bold disabled:opacity-50"
                           disabled={recordExecutionMutation.isPending}
                           onClick={() => {
-                            const qtyRaw = window.prompt("Executed quantity") ?? "";
-                            const priceRaw = window.prompt("Executed price") ?? "";
+                            const qtyRaw = window.prompt(t("promptQty")) ?? "";
+                            const priceRaw = window.prompt(t("promptPrice")) ?? "";
                             const executedQty = Number(qtyRaw);
                             const executedPrice = Number(priceRaw);
                             if (!Number.isFinite(executedQty) || executedQty <= 0) return;
@@ -473,7 +468,7 @@ export default function AdminOrdersPage() {
                             });
                           }}
                         >
-                          Record execution
+                          {t("recordExecution")}
                         </button>
                       )}
                   </div>
@@ -482,10 +477,10 @@ export default function AdminOrdersPage() {
                     <div className="h-16 w-full animate-pulse rounded-xl bg-white/5" />
                   )}
                   {executionsQuery.error && (
-                    <p className="text-xs text-rose-400">Failed to load executions.</p>
+                    <p className="text-xs text-rose-400">{t("failedExecutions")}</p>
                   )}
                   {executionsQuery.data && executionsQuery.data.length === 0 && (
-                    <p className="text-xs text-[var(--mg-text-muted)]">No executions recorded yet.</p>
+                    <p className="text-xs text-[var(--mg-text-muted)]">{t("noExecutions")}</p>
                   )}
                   {executionsQuery.data && executionsQuery.data.length > 0 && (
                     <div className="space-y-2">
@@ -500,14 +495,14 @@ export default function AdminOrdersPage() {
                             </span>
                           </div>
                           <div className="mt-1 text-[10px] text-[var(--mg-text-muted)]">
-                            recorded by {ex.recordedBy}
+                            {tc("recordedBy")} {ex.recordedBy}
                           </div>
                         </div>
                       ))}
                     </div>
                   )}
                   {recordExecutionMutation.error && (
-                    <p className="mt-2 text-xs text-rose-400">Failed to record execution.</p>
+                    <p className="mt-2 text-xs text-rose-400">{t("failedRecordExecution")}</p>
                   )}
                 </div>
               )}
@@ -516,7 +511,7 @@ export default function AdminOrdersPage() {
                 <div className="mb-6">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
-                      Portfolio positions
+                      {t("portfolioPositions")}
                     </span>
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
@@ -527,7 +522,7 @@ export default function AdminOrdersPage() {
                         disabled={valuationMutation.isPending}
                         onClick={() => valuationMutation.mutate()}
                       >
-                        Valuation preview
+                        {t("valuationPreview")}
                       </button>
                     </div>
                   </div>
@@ -536,7 +531,7 @@ export default function AdminOrdersPage() {
                     <div className="mb-3 p-3 rounded-xl bg-white/5 border border-white/10">
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
-                          Total value (as of {new Date(valuationMutation.data.asOf).toLocaleTimeString()})
+                          {t("totalValueAsOf", { time: new Date(valuationMutation.data.asOf).toLocaleTimeString() })}
                         </span>
                         <span className="text-sm font-bold text-white mg-data">
                           {valuationMutation.data.totalValue.toLocaleString(undefined, {
@@ -548,24 +543,23 @@ export default function AdminOrdersPage() {
                       </div>
                       {valuationMutation.data.usedStaleQuotes && (
                         <p className="mt-1 text-[10px] text-amber-400 font-semibold">
-                          Some quotes are stale ({">"}
-                          {valuationMutation.data.maxQuoteAgeSeconds}s).
+                          {t("staleQuotes", { seconds: valuationMutation.data.maxQuoteAgeSeconds })}
                         </p>
                       )}
                     </div>
                   )}
                   {valuationMutation.error && (
-                    <p className="mb-2 text-xs text-rose-400">Failed to preview valuation.</p>
+                    <p className="mb-2 text-xs text-rose-400">{t("failedValuation")}</p>
                   )}
 
                   {positionsQuery.isLoading && (
                     <div className="h-20 w-full animate-pulse rounded-xl bg-white/5" />
                   )}
                   {positionsQuery.error && (
-                    <p className="text-xs text-rose-400">Failed to load positions.</p>
+                    <p className="text-xs text-rose-400">{t("failedPositions")}</p>
                   )}
                   {positionsQuery.data && positionsQuery.data.length === 0 && (
-                    <p className="text-xs text-[var(--mg-text-muted)]">No positions yet.</p>
+                    <p className="text-xs text-[var(--mg-text-muted)]">{t("noPositions")}</p>
                   )}
                   {positionsQuery.data && positionsQuery.data.length > 0 && (
                     <div className="overflow-hidden rounded-xl border border-white/10">
@@ -573,13 +567,13 @@ export default function AdminOrdersPage() {
                         <thead className="bg-white/[0.03]">
                           <tr>
                             <th className="px-4 py-2 text-left text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
-                              Symbol
+                              {t("colSymbol")}
                             </th>
                             <th className="px-4 py-2 text-right text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
-                              Qty
+                              {t("colQty")}
                             </th>
                             <th className="px-4 py-2 text-right text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
-                              Avg cost
+                              {t("colAvgCost")}
                             </th>
                           </tr>
                         </thead>
@@ -609,7 +603,7 @@ export default function AdminOrdersPage() {
               )}
 
               {selectedOrder && historyQuery.error && (
-                <p className="text-xs text-rose-400">Failed to load order history.</p>
+                <p className="text-xs text-rose-400">{t("failedHistory")}</p>
               )}
 
               {selectedOrder && historyQuery.data && (
@@ -643,7 +637,7 @@ export default function AdminOrdersPage() {
       {isCreateOpen && (
         <CreateOrderModal
           isLoading={createMutation.isPending}
-          errorMessage={createMutation.error ? "Failed to create order." : null}
+          errorMessage={createMutation.error ? t("failedCreate") : null}
           onClose={() => setIsCreateOpen(false)}
           onSubmit={(payload) => createMutation.mutate(payload)}
         />
@@ -666,6 +660,8 @@ function CreateOrderModal(props: {
     notes?: string | null;
   }) => void;
 }) {
+  const t = useTranslations("AdminOrders");
+  const tc = useTranslations("Common");
   const [portfolioId, setPortfolioId] = React.useState("");
   const [fundId, setFundId] = React.useState<string | null>(null);
   const [side, setSide] = React.useState<"Buy" | "Sell">("Buy");
@@ -690,16 +686,14 @@ function CreateOrderModal(props: {
       <div className="relative w-full max-w-lg mg-card border border-white/10 shadow-2xl">
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
-            <h3 className="text-lg font-bold text-white tracking-tight">New order</h3>
-            <p className="text-xs text-[var(--mg-text-secondary)] mt-1">
-              Draft an order and submit it for approval when ready.
-            </p>
+            <h3 className="text-lg font-bold text-white tracking-tight">{t("modalTitle")}</h3>
+            <p className="text-xs text-[var(--mg-text-secondary)] mt-1">{t("modalSubtitle")}</p>
           </div>
           <button
             className="text-[var(--mg-text-muted)] hover:text-white transition-colors text-sm font-bold"
             onClick={props.onClose}
           >
-            Close
+            {tc("close")}
           </button>
         </div>
 
@@ -707,12 +701,12 @@ function CreateOrderModal(props: {
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
-                Fund
+                {t("labelFund")}
               </label>
               <div className="sf-antd-select">
                 <Select
                   showSearch
-                  placeholder={fundsQuery.isLoading ? "Loading funds..." : "Select fund"}
+                  placeholder={fundsQuery.isLoading ? t("loadingFunds") : t("selectFund")}
                   value={fundId ?? undefined}
                   onChange={(value) => {
                     setFundId(value);
@@ -733,19 +727,19 @@ function CreateOrderModal(props: {
 
             <div className="space-y-1.5">
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
-                Portfolio
+                {t("labelPortfolio")}
               </label>
               <div className="sf-antd-select">
                 <Select
                   showSearch
-                  placeholder={!fundId ? "Select fund first" : portfoliosQuery.isLoading ? "Loading portfolios..." : "Select portfolio"}
+                  placeholder={!fundId ? t("selectFundFirst") : portfoliosQuery.isLoading ? t("loadingPortfolios") : t("selectPortfolio")}
                   value={portfolioId || undefined}
                   disabled={!fundId}
                   onChange={(value) => setPortfolioId(value)}
                   optionFilterProp="label"
                   notFoundContent={
                     fundId && !portfoliosQuery.isLoading ? (
-                      <span className="text-xs text-[var(--mg-text-muted)]">No portfolios for this fund.</span>
+                      <span className="text-xs text-[var(--mg-text-muted)]">{t("noPortfoliosFund")}</span>
                     ) : null
                   }
                   filterOption={(input, option) => {
@@ -774,48 +768,48 @@ function CreateOrderModal(props: {
 
           <div className="space-y-1.5">
             <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
-              Symbol
+              {t("labelSymbol")}
             </label>
             <input
               className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={symbol}
               onChange={(e) => setSymbol(e.target.value)}
-              placeholder="AAPL"
+              placeholder={t("symbolPlaceholder")}
             />
           </div>
 
           <div className="grid grid-cols-3 gap-3">
             <div className="space-y-1.5">
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
-                Side
+                {t("labelSide")}
               </label>
               <select
                 className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={side}
                 onChange={(e) => setSide(e.target.value as "Buy" | "Sell")}
               >
-                <option value="Buy">Buy</option>
-                <option value="Sell">Sell</option>
+                <option value="Buy">{t("sideBuy")}</option>
+                <option value="Sell">{t("sideSell")}</option>
               </select>
             </div>
 
             <div className="space-y-1.5">
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
-                Type
+                {t("labelOrderType")}
               </label>
               <select
                 className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={orderType}
                 onChange={(e) => setOrderType(e.target.value as "Market" | "Limit")}
               >
-                <option value="Market">Market</option>
-                <option value="Limit">Limit</option>
+                <option value="Market">{t("orderTypeMarket")}</option>
+                <option value="Limit">{t("orderTypeLimit")}</option>
               </select>
             </div>
 
             <div className="space-y-1.5">
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
-                Quantity
+                {t("labelQuantity")}
               </label>
               <input
                 type="number"
@@ -830,7 +824,7 @@ function CreateOrderModal(props: {
           {orderType === "Limit" && (
             <div className="space-y-1.5">
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
-                Limit price
+                {t("limitPrice")}
               </label>
               <input
                 type="number"
@@ -844,13 +838,13 @@ function CreateOrderModal(props: {
 
           <div className="space-y-1.5">
             <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
-              Notes
+              {t("notes")}
             </label>
             <textarea
               className="min-h-20 w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all resize-none"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Optional"
+              placeholder={t("notesPlaceholder")}
             />
           </div>
 
@@ -864,7 +858,7 @@ function CreateOrderModal(props: {
               onClick={props.onClose}
               disabled={props.isLoading}
             >
-              Cancel
+              {tc("cancel")}
             </button>
             <button
               className="mg-button mg-button-primary h-10 px-5 text-sm font-bold disabled:opacity-50"
@@ -881,7 +875,7 @@ function CreateOrderModal(props: {
                 })
               }
             >
-              {props.isLoading ? "Creating..." : "Create draft"}
+              {props.isLoading ? t("creating") : t("createDraft")}
             </button>
           </div>
         </div>

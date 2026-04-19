@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useFundsSummary } from "@/features/admin-ops/queries/use-funds-summary";
 import {
@@ -50,6 +51,8 @@ function toFundIdBase(name: string): string {
 }
 
 export default function AdminFundsPage() {
+  const t = useTranslations("Funds");
+  const tc = useTranslations("Common");
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -127,10 +130,8 @@ export default function AdminFundsPage() {
   return (
     <section className="space-y-8">
       <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold text-white tracking-tight">Investment Funds</h2>
-        <p className="text-sm text-[var(--mg-text-secondary)]">
-          Real-time NAV, AUM, and liquidity metrics with AI-assisted document exploration.
-        </p>
+        <h2 className="text-2xl font-bold text-white tracking-tight">{t("title")}</h2>
+        <p className="text-sm text-[var(--mg-text-secondary)]">{t("subtitle")}</p>
       </div>
       {feedback && (
         <div className={`rounded-lg border px-4 py-3 text-sm ${
@@ -149,21 +150,21 @@ export default function AdminFundsPage() {
 
       <div className="mg-card p-0 overflow-hidden">
         <div className="bg-white/[0.02] px-6 py-3 border-b border-white/5 flex items-center justify-between">
-          <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--mg-text-muted)]">Active Portfolios</span>
-          <span className="mg-badge mg-badge-accent font-bold">{fundsQuery.data?.length ?? 0} Funds</span>
+          <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--mg-text-muted)]">{t("activePortfolios")}</span>
+          <span className="mg-badge mg-badge-accent font-bold">{t("fundsCount", { count: fundsQuery.data?.length ?? 0 })}</span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-white/5">
             <thead className="bg-white/[0.01]">
               <tr>
-                <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Fund Details</th>
-                <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">NAV</th>
-                <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">AUM</th>
-                <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Liquidity</th>
-                <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Investors</th>
-                <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Status</th>
-                <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Actions</th>
+                <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">{t("colFundDetails")}</th>
+                <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">{t("colNav")}</th>
+                <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">{t("colAum")}</th>
+                <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">{t("colLiquidity")}</th>
+                <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">{t("colInvestors")}</th>
+                <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">{t("colStatus")}</th>
+                <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">{t("colActions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5 bg-transparent">
@@ -172,7 +173,7 @@ export default function AdminFundsPage() {
                   <td colSpan={7} className="px-6 py-20 text-center">
                     <div className="flex flex-col items-center gap-3">
                       <div className="w-8 h-8 rounded-full border-2 border-[var(--mg-accent-start)]/20 border-t-[var(--mg-accent-start)] animate-spin" />
-                      <span className="text-sm text-[var(--mg-text-muted)] font-medium">Loading funds...</span>
+                      <span className="text-sm text-[var(--mg-text-muted)] font-medium">{t("loadingFunds")}</span>
                     </div>
                   </td>
                 </tr>
@@ -180,14 +181,14 @@ export default function AdminFundsPage() {
               {fundsQuery.error && (
                 <tr>
                   <td colSpan={7} className="px-6 py-20 text-center text-sm text-rose-400 font-medium">
-                    Failed to load funds inventory.
+                    {t("failedFunds")}
                   </td>
                 </tr>
               )}
               {fundsQuery.data?.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-6 py-20 text-center text-sm text-[var(--mg-text-muted)] font-medium">
-                    No investment funds found.
+                    {t("noFunds")}
                   </td>
                 </tr>
               )}
@@ -242,7 +243,7 @@ export default function AdminFundsPage() {
                           {fund.cashPercentage.toFixed(1)}%
                         </span>
                       ) : (
-                        <span className="text-xs text-[var(--mg-text-muted)]">N/A</span>
+                        <span className="text-xs text-[var(--mg-text-muted)]">{tc("na")}</span>
                       )}
                     </td>
                     <td className="px-6 py-5 text-right align-middle text-sm font-bold text-[var(--mg-text-secondary)] mg-data">
@@ -279,7 +280,7 @@ export default function AdminFundsPage() {
                             });
                           }}
                         >
-                          Edit
+                          {tc("edit")}
                         </button>
                         <button
                           type="button"
@@ -289,7 +290,7 @@ export default function AdminFundsPage() {
                             setDeleteFund(fund);
                           }}
                         >
-                          Delete
+                          {tc("delete")}
                         </button>
                       </div>
                     </td>
@@ -315,12 +316,12 @@ export default function AdminFundsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={closeCreateModal}>
           <div className="mg-card w-full max-w-3xl space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-white">Create fund</h3>
-              <button type="button" className="mg-btn-secondary px-3 py-1.5 text-xs" onClick={closeCreateModal}>Close</button>
+              <h3 className="text-lg font-semibold text-white">{t("createFund")}</h3>
+              <button type="button" className="mg-btn-secondary px-3 py-1.5 text-xs" onClick={closeCreateModal}>{tc("close")}</button>
             </div>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Fund ID (auto-generated)</span>
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">{t("fundIdAuto")}</span>
                 <input
                   disabled
                   value={generatedCreateFundId}
@@ -328,16 +329,16 @@ export default function AdminFundsPage() {
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Name</span>
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">{t("name")}</span>
                 <input
                   value={createForm.name}
                   onChange={(e) => setCreateForm((prev) => ({ ...prev, name: e.target.value }))}
                   className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
-                  placeholder="e.g. Vietnam Growth Fund"
+                  placeholder={t("placeholderName")}
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Currency</span>
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">{t("currency")}</span>
                 <input
                   value={createForm.currency}
                   onChange={(e) => setCreateForm((prev) => ({ ...prev, currency: e.target.value }))}
@@ -345,15 +346,15 @@ export default function AdminFundsPage() {
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Status</span>
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">{t("status")}</span>
                 <select
                   value={createForm.status}
                   onChange={(e) => setCreateForm((prev) => ({ ...prev, status: e.target.value as "active" | "pending" | "closed" }))}
                   className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
                 >
-                  <option value="active">active</option>
-                  <option value="pending">pending</option>
-                  <option value="closed">closed</option>
+                  <option value="active">{t("statusActive")}</option>
+                  <option value="pending">{t("statusPending")}</option>
+                  <option value="closed">{t("statusClosed")}</option>
                 </select>
               </label>
             </div>
@@ -365,13 +366,13 @@ export default function AdminFundsPage() {
                 onClick={() => {
                   createFundMutation.mutate(createPayload, {
                     onSuccess: () => {
-                      setFeedback({ type: "success", message: `Fund ${generatedCreateFundId} created.` });
+                      setFeedback({ type: "success", message: t("fundCreated", { id: generatedCreateFundId }) });
                       closeCreateModal();
                     },
                   });
                 }}
               >
-                {createFundMutation.isPending ? "Creating..." : "Create fund"}
+                {createFundMutation.isPending ? tc("creating") : t("createFund")}
               </button>
             </div>
           </div>
@@ -382,12 +383,12 @@ export default function AdminFundsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setEditFund(null)}>
           <div className="mg-card w-full max-w-3xl space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-white">Edit fund</h3>
-              <button type="button" className="mg-btn-secondary px-3 py-1.5 text-xs" onClick={() => setEditFund(null)}>Close</button>
+              <h3 className="text-lg font-semibold text-white">{t("editFund")}</h3>
+              <button type="button" className="mg-btn-secondary px-3 py-1.5 text-xs" onClick={() => setEditFund(null)}>{tc("close")}</button>
             </div>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Fund ID (immutable)</span>
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">{t("fundIdImmutable")}</span>
                 <input
                   disabled
                   value={editFund.fundId}
@@ -395,7 +396,7 @@ export default function AdminFundsPage() {
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Name</span>
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">{t("name")}</span>
                 <input
                   value={editForm.name}
                   onChange={(e) => setEditForm((prev) => ({ ...prev, name: e.target.value }))}
@@ -403,7 +404,7 @@ export default function AdminFundsPage() {
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Currency</span>
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">{t("currency")}</span>
                 <input
                   value={editForm.currency}
                   onChange={(e) => setEditForm((prev) => ({ ...prev, currency: e.target.value }))}
@@ -411,15 +412,15 @@ export default function AdminFundsPage() {
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Status</span>
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">{t("status")}</span>
                 <select
                   value={editForm.status}
                   onChange={(e) => setEditForm((prev) => ({ ...prev, status: e.target.value as "active" | "pending" | "closed" }))}
                   className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
                 >
-                  <option value="active">active</option>
-                  <option value="pending">pending</option>
-                  <option value="closed">closed</option>
+                  <option value="active">{t("statusActive")}</option>
+                  <option value="pending">{t("statusPending")}</option>
+                  <option value="closed">{t("statusClosed")}</option>
                 </select>
               </label>
             </div>
@@ -433,14 +434,14 @@ export default function AdminFundsPage() {
                     { fundId: editFund.fundId, payload: editPayload },
                     {
                       onSuccess: () => {
-                        setFeedback({ type: "success", message: `Fund ${editFund.fundId} updated.` });
+                        setFeedback({ type: "success", message: t("fundUpdated", { id: editFund.fundId }) });
                         setEditFund(null);
                       },
                     }
                   );
                 }}
               >
-                {updateFundMutation.isPending ? "Saving..." : "Save changes"}
+                {updateFundMutation.isPending ? tc("saving") : t("saveChanges")}
               </button>
             </div>
           </div>
@@ -450,14 +451,13 @@ export default function AdminFundsPage() {
       {deleteFund && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setDeleteFund(null)}>
           <div className="mg-card w-full max-w-lg space-y-4" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-lg font-semibold text-white">Soft delete fund</h3>
+            <h3 className="text-lg font-semibold text-white">{t("softDeleteTitle")}</h3>
             <p className="text-sm text-[var(--mg-text-secondary)]">
-              This action will close fund <span className="font-semibold text-white">{deleteFund.fundId}</span> and hide it from active lists.
-              Historical NAV, flows, and certificate data are retained.
+              {t("softDeleteBody", { fundId: deleteFund.fundId })}
             </p>
             <div className="flex justify-end gap-2">
               <button type="button" className="mg-btn-secondary px-3 py-1.5 text-xs" onClick={() => setDeleteFund(null)}>
-                Cancel
+                {tc("cancel")}
               </button>
               <button
                 type="button"
@@ -466,7 +466,7 @@ export default function AdminFundsPage() {
                 onClick={() => {
                   deleteFundMutation.mutate(deleteFund.fundId, {
                     onSuccess: () => {
-                      setFeedback({ type: "success", message: `Fund ${deleteFund.fundId} closed.` });
+                      setFeedback({ type: "success", message: t("fundClosed", { id: deleteFund.fundId }) });
                       if (selectedFundId === deleteFund.fundId) {
                         setSelectedFundId(null);
                       }
@@ -475,7 +475,7 @@ export default function AdminFundsPage() {
                   });
                 }}
               >
-                {deleteFundMutation.isPending ? "Closing..." : "Confirm close"}
+                {deleteFundMutation.isPending ? t("closing") : t("confirmClose")}
               </button>
             </div>
           </div>

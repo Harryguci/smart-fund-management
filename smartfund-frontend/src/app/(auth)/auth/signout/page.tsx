@@ -3,8 +3,10 @@
 import { useEffect } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { getClientEnv } from "@/lib/env/client";
+import { useTranslations } from "next-intl";
 
 export default function SignOutPage() {
+  const t = useTranslations("AuthSignOut");
   const { data: session, status } = useSession();
 
   useEffect(() => {
@@ -36,5 +38,5 @@ export default function SignOutPage() {
     void performLogout();
   }, [session?.idToken, status]);
 
-  return <p className="p-8 text-sm text-slate-600">Signing you out...</p>;
+  return <p className="p-8 text-sm text-slate-600">{t("signingOut")}</p>;
 }

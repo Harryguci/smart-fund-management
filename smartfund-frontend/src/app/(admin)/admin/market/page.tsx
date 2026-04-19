@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { usePermissions } from "@/lib/auth/permissions";
@@ -19,13 +20,7 @@ function downloadWatchlistCsv(rows: { symbol: string; quote?: MarketQuote }[]) {
     header.join(","),
     ...rows.map((r) => {
       const q = r.quote;
-      return [
-        r.symbol,
-        q?.lastPrice ?? "",
-        q?.changePercent ?? "",
-        q?.currency ?? "",
-        q?.tsUtc ?? "",
-      ].join(",");
+      return [r.symbol, q?.lastPrice ?? "", q?.changePercent ?? "", q?.currency ?? "", q?.tsUtc ?? ""].join(",");
     }),
   ];
   const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
@@ -38,6 +33,7 @@ function downloadWatchlistCsv(rows: { symbol: string; quote?: MarketQuote }[]) {
 }
 
 export default function AdminMarketIntelligencePage() {
+  const t = useTranslations("AdminMarket");
   const { hasPermission, isLoading: permLoading } = usePermissions();
   const { data: session } = useSession();
   const accessToken = session?.accessToken as string | undefined;
@@ -59,8 +55,7 @@ export default function AdminMarketIntelligencePage() {
   const [addError, setAddError] = React.useState<string | null>(null);
   const [addBusy, setAddBusy] = React.useState(false);
 
-  const activeAssets =
-    symbolsInventoryQuery.data?.filter((s) => s.isActive).length ?? symbols.length;
+  const activeAssets = symbolsInventoryQuery.data?.filter((s) => s.isActive).length ?? symbols.length;
 
   const handleAddInstrument = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,7 +63,7 @@ export default function AdminMarketIntelligencePage() {
     const sym = addInput.trim().toUpperCase();
     if (!sym) return;
     if (!accessToken) {
-      setAddError("Sign in required.");
+      setAddError(t("signInRequired"));
       return;
     }
     setAddBusy(true);
@@ -80,7 +75,7 @@ export default function AdminMarketIntelligencePage() {
       await symbolsInventoryQuery.refetch();
       await quotesQuery.refetch();
     } catch {
-      setAddError("Could not register symbol. Check gateway and MarketDataService.");
+      setAddError(t("registerSymbolFailed"));
     } finally {
       setAddBusy(false);
     }
@@ -105,10 +100,8 @@ export default function AdminMarketIntelligencePage() {
   if (!canMarket) {
     return (
       <section className="space-y-4">
-        <h2 className="text-xl font-bold text-[var(--mg-text-primary)]">Market Intelligence</h2>
-        <p className="text-sm text-[var(--mg-text-secondary)]">
-          You do not have permission to view market data (SmartFund.Portfolio.Market).
-        </p>
+        <h2 className="text-xl font-bold text-[var(--mg-text-primary)]">{t("noPermissionTitle")}</h2>
+        <p className="text-sm text-[var(--mg-text-secondary)]">{t("noPermissionBody")}</p>
       </section>
     );
   }
@@ -117,15 +110,11 @@ export default function AdminMarketIntelligencePage() {
     <section className="space-y-8">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="space-y-1">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--mg-text-muted)]">
-            Intelligence terminal
-          </p>
-          <h2 className="text-2xl font-bold text-[var(--mg-text-primary)] tracking-tight">Market Intelligence</h2>
-          <p className="text-sm text-[var(--mg-text-secondary)] max-w-xl">
-            Benchmarks, watchlist, sector lens, and sentiment — wired to MarketDataService and Sentiment APIs.
-          </p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--mg-text-muted)]">{t("terminalLabel")}</p>
+          <h2 className="text-2xl font-bold text-[var(--mg-text-primary)] tracking-tight">{t("title")}</h2>
+          <p className="text-sm text-[var(--mg-text-secondary)] max-w-xl">{t("subtitle")}</p>
           <p className="text-xs text-[var(--mg-text-muted)]">
-            Active assets (registered):{" "}
+            {t("activeAssets")}{" "}
             <span className="font-bold text-[var(--mg-text-primary)]">{symbolsInventoryQuery.isLoading ? "…" : activeAssets}</span>
           </p>
         </div>
@@ -135,14 +124,14 @@ export default function AdminMarketIntelligencePage() {
             onClick={exportCsv}
             className="px-4 py-2 rounded-md border border-[var(--mg-border-strong)] text-xs font-bold uppercase tracking-wider text-[var(--mg-text-primary)] hover:bg-[var(--mg-border-ghost)] transition-colors"
           >
-            Export report
+            {t("exportReport")}
           </button>
           <button
             type="button"
             onClick={() => setAddOpen(true)}
             className="px-4 py-2 rounded-md bg-[var(--mg-accent-start)] text-[var(--mg-text-inverse)] text-xs font-bold uppercase tracking-wider hover:opacity-95 transition-opacity border border-transparent"
           >
-            + Add instrument
+            {t("addInstrument")}
           </button>
         </div>
       </div>
@@ -159,9 +148,9 @@ export default function AdminMarketIntelligencePage() {
             ) : (
               <div className="mg-card flex items-center justify-center min-h-[200px] p-6 text-center">
                 <p className="text-sm text-[var(--mg-text-muted)]">
-                  Internal price overrides require{" "}
+                  {t("priceOverrideHint")}{" "}
                   <span className="font-mono text-[var(--mg-text-secondary)]">SmartFund.Portfolio.Market.PriceOverride</span>
-                  .
+                  {t("priceOverrideSuffix")}
                 </p>
               </div>
             )}
@@ -176,7 +165,7 @@ export default function AdminMarketIntelligencePage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--mg-overlay)] p-4">
           <div className="w-full max-w-md mg-card space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[var(--mg-text-primary)] uppercase tracking-wider">Add instrument</h3>
+              <h3 className="text-sm font-bold text-[var(--mg-text-primary)] uppercase tracking-wider">{t("modalTitle")}</h3>
               <button
                 type="button"
                 onClick={() => setAddOpen(false)}
@@ -187,11 +176,11 @@ export default function AdminMarketIntelligencePage() {
             </div>
             <form onSubmit={handleAddInstrument} className="space-y-3">
               <label className="block space-y-1">
-                <span className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase">Symbol</span>
+                <span className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase">{t("symbolLabel")}</span>
                 <input
                   value={addInput}
                   onChange={(e) => setAddInput(e.target.value)}
-                  placeholder="e.g. NVDA"
+                  placeholder={t("symbolPlaceholder")}
                   className="w-full rounded-md bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] px-3 py-2 text-sm text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)]"
                 />
               </label>
@@ -201,7 +190,7 @@ export default function AdminMarketIntelligencePage() {
                 disabled={addBusy}
                 className="w-full py-2 rounded-md bg-[var(--mg-accent-start)] text-black text-xs font-bold uppercase disabled:opacity-50"
               >
-                {addBusy ? "Registering…" : "Register & add to watchlist"}
+                {addBusy ? t("registering") : t("registerAndAdd")}
               </button>
             </form>
           </div>

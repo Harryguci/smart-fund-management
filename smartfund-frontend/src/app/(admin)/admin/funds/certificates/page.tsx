@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   useAdminCertificateMovements,
   useAdminCertificatePosition,
@@ -41,21 +42,21 @@ function toPositiveNumber(value: string): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function getCertificatesErrorMessage(error: unknown): string {
-  console.error('Certificate error:', error);
-  if (error instanceof ApiError) {
-    if (error.status === 404) {
-      return "Certificate API route is unavailable. Please verify FundBalanceService and API Gateway are running latest routes.";
-    }
-    if (error.status === 403) {
-      return "You do not have permission to access specialist certificate resources.";
-    }
-    return mapApiError(error.status, error.code);
-  }
-  return "An unexpected error occurred while loading certificate data.";
-}
-
 export default function AdminFundCertificatesPage() {
+  const t = useTranslations("Certificates");
+  const tc = useTranslations("Common");
+  const getCertificatesErrorMessage = useCallback(
+    (error: unknown): string => {
+      console.error("Certificate error:", error);
+      if (error instanceof ApiError) {
+        if (error.status === 404) return t("errors.api404");
+        if (error.status === 403) return t("errors.forbidden");
+        return mapApiError(error.status, error.code);
+      }
+      return t("errors.unexpected");
+    },
+    [t]
+  );
   const [investorId, setInvestorId] = useState("");
   const [fundId, setFundId] = useState("");
   const [type, setType] = useState<"Issuance" | "Redemption">("Issuance");
@@ -134,69 +135,65 @@ export default function AdminFundCertificatesPage() {
   return (
     <section className="space-y-6">
       <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold text-white tracking-tight">Fund Certificate Requests</h2>
-        <p className="text-sm text-[var(--mg-text-secondary)]">
-          Maker-checker workflow for specialist certificate issuance and redemption.
-        </p>
+        <h2 className="text-2xl font-bold text-white tracking-tight">{t("title")}</h2>
+        <p className="text-sm text-[var(--mg-text-secondary)]">{t("subtitle")}</p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-5">
         <div className="mg-card">
-          <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Total requests</p>
+          <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("statTotal")}</p>
           <p className="mt-2 text-2xl font-bold text-white">{stats.total}</p>
         </div>
         <div className="mg-card">
-          <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Submitted</p>
+          <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("statSubmitted")}</p>
           <p className="mt-2 text-2xl font-bold text-amber-300">{stats.submitted}</p>
         </div>
         <div className="mg-card">
-          <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Approved</p>
+          <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("statApproved")}</p>
           <p className="mt-2 text-2xl font-bold text-sky-300">{stats.approved}</p>
         </div>
         <div className="mg-card">
-          <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Rejected</p>
+          <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("statRejected")}</p>
           <p className="mt-2 text-2xl font-bold text-rose-300">{stats.rejected}</p>
         </div>
         <div className="mg-card">
-          <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">Executed</p>
+          <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("statExecuted")}</p>
           <p className="mt-2 text-2xl font-bold text-emerald-300">{stats.executed}</p>
         </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-5">
         <div className="mg-card space-y-4 lg:col-span-3">
-          <h3 className="text-sm font-semibold text-white">Request operations</h3>
-          <p className="text-sm text-[var(--mg-text-secondary)]">
-            Create issuance/redemption requests in a dedicated modal to keep this management screen focused on review and approvals.
-          </p>
+          <h3 className="text-sm font-semibold text-white">{t("requestOps")}</h3>
+          <p className="text-sm text-[var(--mg-text-secondary)]">{t("requestOpsHelp")}</p>
           <div className="flex items-center gap-3">
             <button
               className="mg-btn-primary px-4 py-2 text-sm"
               onClick={() => setIsCreateModalOpen(true)}
             >
-              New Certificate Request
+              {t("newRequest")}
             </button>
             {createMutation.isSuccess && (
-              <span className="text-xs text-emerald-300">Last request submitted successfully.</span>
+              <span className="text-xs text-emerald-300">{t("lastSuccess")}</span>
             )}
           </div>
         </div>
 
         <div className="mg-card lg:col-span-2 space-y-3">
-          <h3 className="text-sm font-semibold text-white">Investor position</h3>
+          <h3 className="text-sm font-semibold text-white">{t("investorPosition")}</h3>
           <p className="text-xs text-[var(--mg-text-muted)]">
-            {selectedInvestorId ? `Investor: ${selectedInvestorId}` : "Select or filter by investor to view position and movements."}
+            {selectedInvestorId ? t("investorLabel", { id: selectedInvestorId }) : t("selectInvestorHint")}
           </p>
           <p className="text-3xl font-bold text-white">
             {positionQuery.data ? positionQuery.data.unitsBalance.toLocaleString("en-US") : "--"}
           </p>
           {positionQuery.data && (
             <div className="grid grid-cols-2 gap-2 text-xs text-[var(--mg-text-secondary)]">
-              <span>Total fund units</span>
+              <span>{t("totalFundUnits")}</span>
               <span className="text-right text-white font-semibold">
                 {positionQuery.data.totalFundUnitsOutstanding.toLocaleString("en-US")}
               </span>
-              <span>Ownership</span>
+              <span>{t("ownership")}</span>
               <span className="text-right text-white font-semibold">
                 {positionQuery.data.ownershipPercentage.toLocaleString("en-US", { maximumFractionDigits: 4 })}%
               </span>
@@ -204,7 +201,9 @@ export default function AdminFundCertificatesPage() {
           )}
           {positionQuery.error && <p className="text-xs text-rose-400">{getCertificatesErrorMessage(positionQuery.error)}</p>}
           {positionQuery.data && (
-            <p className="text-xs text-[var(--mg-text-secondary)]">Updated: {new Date(positionQuery.data.updatedAtUtc).toLocaleString()}</p>
+            <p className="text-xs text-[var(--mg-text-secondary)]">
+              {t("updated", { time: new Date(positionQuery.data.updatedAtUtc).toLocaleString() })}
+            </p>
           )}
         </div>
       </div>
@@ -212,10 +211,8 @@ export default function AdminFundCertificatesPage() {
       <div className="mg-card space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-semibold text-white">Cap table</h3>
-            <p className="text-xs text-[var(--mg-text-muted)]">
-              Holders for fund <span className="text-white">{effectiveFundId}</span> (selected in request form).
-            </p>
+            <h3 className="text-sm font-semibold text-white">{t("capTable")}</h3>
+            <p className="text-xs text-[var(--mg-text-muted)]">{t("capTableHelp", { fundId: effectiveFundId })}</p>
           </div>
           <button
             type="button"
@@ -223,28 +220,28 @@ export default function AdminFundCertificatesPage() {
             disabled={!capTableQuery.data?.items.length}
             onClick={() => capTableQuery.data && downloadCapTableCsv(capTableQuery.data)}
           >
-            Export CSV
+            {t("exportCsv")}
           </button>
         </div>
-        {capTableQuery.isLoading && <p className="text-sm text-[var(--mg-text-muted)]">Loading cap table…</p>}
+        {capTableQuery.isLoading && <p className="text-sm text-[var(--mg-text-muted)]">{t("loadingCap")}</p>}
         {capTableQuery.error && <p className="text-xs text-rose-400">{getCertificatesErrorMessage(capTableQuery.error)}</p>}
         {capTableQuery.data && (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="text-left text-[var(--mg-text-muted)] border-b border-white/10">
-                  <th className="py-2 pr-4">Investor</th>
-                  <th className="py-2 pr-4">Units</th>
-                  <th className="py-2 pr-4">Total fund</th>
-                  <th className="py-2 pr-4">Ownership %</th>
-                  <th className="py-2 pr-4">Updated</th>
+                  <th className="py-2 pr-4">{t("colInvestor")}</th>
+                  <th className="py-2 pr-4">{t("colUnits")}</th>
+                  <th className="py-2 pr-4">{t("colTotalFund")}</th>
+                  <th className="py-2 pr-4">{t("colOwnership")}</th>
+                  <th className="py-2 pr-4">{t("colUpdatedAt")}</th>
                 </tr>
               </thead>
               <tbody>
                 {capTableQuery.data.items.length === 0 && (
                   <tr>
                     <td colSpan={5} className="py-6 text-center text-[var(--mg-text-muted)]">
-                      No holders with positive units.
+                      {t("noHolders")}
                     </td>
                   </tr>
                 )}
@@ -266,11 +263,9 @@ export default function AdminFundCertificatesPage() {
       </div>
 
       <div className="mg-card space-y-3">
-        <h3 className="text-sm font-semibold text-white">Ledger reconciliation</h3>
-        <p className="text-xs text-[var(--mg-text-muted)]">
-          Sum of position rows vs net issuance/redemption movements per fund.
-        </p>
-        {ledgerReconciliationQuery.isLoading && <p className="text-sm text-[var(--mg-text-muted)]">Loading…</p>}
+        <h3 className="text-sm font-semibold text-white">{t("ledgerTitle")}</h3>
+        <p className="text-xs text-[var(--mg-text-muted)]">{t("ledgerHelp")}</p>
+        {ledgerReconciliationQuery.isLoading && <p className="text-sm text-[var(--mg-text-muted)]">{t("loadingShort")}</p>}
         {ledgerReconciliationQuery.error && (
           <p className="text-xs text-rose-400">{getCertificatesErrorMessage(ledgerReconciliationQuery.error)}</p>
         )}
@@ -279,10 +274,10 @@ export default function AdminFundCertificatesPage() {
             <table className="w-full min-w-[560px] text-sm">
               <thead>
                 <tr className="text-left text-[var(--mg-text-muted)] border-b border-white/10">
-                  <th className="py-2 pr-4">Fund</th>
-                  <th className="py-2 pr-4">Positions Σ</th>
-                  <th className="py-2 pr-4">Movements net</th>
-                  <th className="py-2 pr-4">OK</th>
+                  <th className="py-2 pr-4">{t("colFund")}</th>
+                  <th className="py-2 pr-4">{t("colPositionsSum")}</th>
+                  <th className="py-2 pr-4">{t("colMovementsNet")}</th>
+                  <th className="py-2 pr-4">{t("colOk")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -299,7 +294,7 @@ export default function AdminFundCertificatesPage() {
                             : "text-rose-300 font-semibold"
                         }
                       >
-                        {row.isConsistent ? "Yes" : "No"}
+                        {row.isConsistent ? tc("yes") : tc("no")}
                       </span>
                     </td>
                   </tr>
@@ -311,14 +306,14 @@ export default function AdminFundCertificatesPage() {
       </div>
 
       <div className="mg-card space-y-4">
-        <h3 className="text-sm font-semibold text-white">Request queue</h3>
+        <h3 className="text-sm font-semibold text-white">{t("queueTitle")}</h3>
         <div className="grid gap-3 md:grid-cols-4">
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as AdminCertificateRequestStatus | "")}
             className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
           >
-            <option value="">All statuses</option>
+            <option value="">{t("filterAllStatuses")}</option>
             <option value="Submitted">Submitted</option>
             <option value="Approved">Approved</option>
             <option value="Rejected">Rejected</option>
@@ -327,7 +322,7 @@ export default function AdminFundCertificatesPage() {
           <input
             value={selectedInvestorId}
             onChange={(e) => setSelectedInvestorId(e.target.value)}
-            placeholder="Filter by Investor Id (GUID)"
+            placeholder={t("filterInvestorPlaceholder")}
             className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
           />
         </div>
@@ -341,25 +336,25 @@ export default function AdminFundCertificatesPage() {
           <table className="w-full min-w-[1200px] text-sm">
             <thead>
               <tr className="text-left text-[var(--mg-text-muted)] border-b border-white/10">
-                <th className="py-2 pr-4">Request</th>
-                <th className="py-2 pr-4">Investor</th>
-                <th className="py-2 pr-4">Type</th>
-                <th className="py-2 pr-4">Units</th>
-                <th className="py-2 pr-4">Amount</th>
-                <th className="py-2 pr-4">Reference</th>
-                <th className="py-2 pr-4">Status</th>
-                <th className="py-2 pr-4">Created</th>
-                <th className="py-2 pr-4">Reviewed</th>
-                <th className="py-2 pr-4">Executed</th>
-                <th className="py-2 pr-4">Decision Note</th>
-                <th className="py-2 pr-4">Actions</th>
+                <th className="py-2 pr-4">{t("colRequest")}</th>
+                <th className="py-2 pr-4">{t("colInvestor")}</th>
+                <th className="py-2 pr-4">{t("colType")}</th>
+                <th className="py-2 pr-4">{t("colUnits")}</th>
+                <th className="py-2 pr-4">{t("colAmount")}</th>
+                <th className="py-2 pr-4">{t("colReference")}</th>
+                <th className="py-2 pr-4">{t("colStatus")}</th>
+                <th className="py-2 pr-4">{t("colCreated")}</th>
+                <th className="py-2 pr-4">{t("colReviewed")}</th>
+                <th className="py-2 pr-4">{t("colExecuted")}</th>
+                <th className="py-2 pr-4">{t("colDecisionNote")}</th>
+                <th className="py-2 pr-4">{t("colActions")}</th>
               </tr>
             </thead>
             <tbody>
               {requestsQuery.isLoading && (
                 <tr>
                   <td colSpan={12} className="py-6 text-center text-[var(--mg-text-muted)]">
-                    Loading requests...
+                    {t("loadingRequests")}
                   </td>
                 </tr>
               )}
@@ -373,7 +368,7 @@ export default function AdminFundCertificatesPage() {
               {!requestsQuery.isLoading && !requestsQuery.error && (requestsQuery.data?.length ?? 0) === 0 && (
                 <tr>
                   <td colSpan={12} className="py-6 text-center text-[var(--mg-text-muted)]">
-                    No requests found.
+                    {t("noRequests")}
                   </td>
                 </tr>
               )}
@@ -414,7 +409,7 @@ export default function AdminFundCertificatesPage() {
                           }))
                         }
                         onClick={(e) => e.stopPropagation()}
-                        placeholder={r.status === "Approved" ? "Execution note (optional)" : "Reason for decision"}
+                        placeholder={r.status === "Approved" ? t("placeholderExecNote") : t("placeholderDecisionReason")}
                         className="h-9 w-full min-w-[220px] rounded-lg border border-white/10 bg-black/30 px-3 text-xs text-white"
                       />
                     ) : (
@@ -444,7 +439,7 @@ export default function AdminFundCertificatesPage() {
                             );
                           }}
                         >
-                          {currentActionRequestId === r.requestId && approveMutation.isPending ? "Approving..." : "Approve"}
+                          {currentActionRequestId === r.requestId && approveMutation.isPending ? t("approving") : t("approve")}
                         </button>
                         <button
                           className="mg-btn-secondary px-3 py-1.5 text-xs"
@@ -467,7 +462,7 @@ export default function AdminFundCertificatesPage() {
                             );
                           }}
                         >
-                          {currentActionRequestId === r.requestId && rejectMutation.isPending ? "Rejecting..." : "Reject"}
+                          {currentActionRequestId === r.requestId && rejectMutation.isPending ? t("rejecting") : t("reject")}
                         </button>
                       </div>
                     ) : r.status === "Approved" ? (
@@ -494,7 +489,7 @@ export default function AdminFundCertificatesPage() {
                           );
                         }}
                       >
-                        {currentActionRequestId === r.requestId && executeMutation.isPending ? "Executing..." : "Execute"}
+                        {currentActionRequestId === r.requestId && executeMutation.isPending ? t("executing") : t("execute")}
                       </button>
                     ) : (
                       <span className="text-xs text-[var(--mg-text-muted)]">-</span>
@@ -508,26 +503,26 @@ export default function AdminFundCertificatesPage() {
       </div>
 
       <div className="mg-card">
-        <h3 className="text-sm font-semibold text-white">Request details</h3>
+        <h3 className="text-sm font-semibold text-white">{t("detailsTitle")}</h3>
         {!selectedRequest && (
-          <p className="mt-3 text-sm text-[var(--mg-text-muted)]">Select a request row to inspect submitted/review metadata.</p>
+          <p className="mt-3 text-sm text-[var(--mg-text-muted)]">{t("selectRowHint")}</p>
         )}
         {selectedRequest && (
           <div className="mt-3 grid gap-3 md:grid-cols-2 text-xs">
-            <p className="text-[var(--mg-text-secondary)]">Request: <span className="text-white font-mono">{selectedRequest.requestId}</span></p>
-            <p className="text-[var(--mg-text-secondary)]">Investor: <span className="text-white font-mono">{selectedRequest.investorId}</span></p>
-            <p className="text-[var(--mg-text-secondary)]">Submitted By: <span className="text-white font-mono">{selectedRequest.submittedBy}</span></p>
-            <p className="text-[var(--mg-text-secondary)]">Reviewed By: <span className="text-white font-mono">{selectedRequest.reviewedBy || "-"}</span></p>
-            <p className="text-[var(--mg-text-secondary)]">Executed Movement: <span className="text-white font-mono">{selectedRequest.executedMovementId || "-"}</span></p>
-            <p className="text-[var(--mg-text-secondary)]">Note: <span className="text-white">{selectedRequest.note || "-"}</span></p>
+            <p className="text-[var(--mg-text-secondary)]">{t("labelRequest")} <span className="text-white font-mono">{selectedRequest.requestId}</span></p>
+            <p className="text-[var(--mg-text-secondary)]">{t("labelInvestor")} <span className="text-white font-mono">{selectedRequest.investorId}</span></p>
+            <p className="text-[var(--mg-text-secondary)]">{t("labelSubmittedBy")} <span className="text-white font-mono">{selectedRequest.submittedBy}</span></p>
+            <p className="text-[var(--mg-text-secondary)]">{t("labelReviewedBy")} <span className="text-white font-mono">{selectedRequest.reviewedBy || "-"}</span></p>
+            <p className="text-[var(--mg-text-secondary)]">{t("labelExecutedMovement")} <span className="text-white font-mono">{selectedRequest.executedMovementId || "-"}</span></p>
+            <p className="text-[var(--mg-text-secondary)]">{t("labelNote")} <span className="text-white">{selectedRequest.note || "-"}</span></p>
           </div>
         )}
       </div>
 
       <div className="mg-card">
-        <h3 className="text-sm font-semibold text-white">Movement history</h3>
+        <h3 className="text-sm font-semibold text-white">{t("movementTitle")}</h3>
         {!selectedInvestorId && (
-          <p className="mt-3 text-sm text-[var(--mg-text-muted)]">Set an investor filter to load movement history.</p>
+          <p className="mt-3 text-sm text-[var(--mg-text-muted)]">{t("setInvestorFilter")}</p>
         )}
         {selectedInvestorId && movementsQuery.error && (
           <p className="mt-3 text-sm text-rose-400">{getCertificatesErrorMessage(movementsQuery.error)}</p>
@@ -537,23 +532,23 @@ export default function AdminFundCertificatesPage() {
             <table className="w-full min-w-[900px] text-sm">
               <thead>
                 <tr className="text-left text-[var(--mg-text-muted)] border-b border-white/10">
-                  <th className="py-2 pr-4">Movement</th>
-                  <th className="py-2 pr-4">Type</th>
-                  <th className="py-2 pr-4">Units</th>
-                  <th className="py-2 pr-4">Amount</th>
-                  <th className="py-2 pr-4">Reference</th>
-                  <th className="py-2 pr-4">Occurred</th>
+                  <th className="py-2 pr-4">{t("colMovement")}</th>
+                  <th className="py-2 pr-4">{t("colType")}</th>
+                  <th className="py-2 pr-4">{t("colUnits")}</th>
+                  <th className="py-2 pr-4">{t("colAmount")}</th>
+                  <th className="py-2 pr-4">{t("colReference")}</th>
+                  <th className="py-2 pr-4">{t("colOccurred")}</th>
                 </tr>
               </thead>
               <tbody>
                 {movementsQuery.isLoading && (
                   <tr>
-                    <td colSpan={6} className="py-6 text-center text-[var(--mg-text-muted)]">Loading movements...</td>
+                    <td colSpan={6} className="py-6 text-center text-[var(--mg-text-muted)]">{t("loadingMovements")}</td>
                   </tr>
                 )}
                 {!movementsQuery.isLoading && (movementsQuery.data?.length ?? 0) === 0 && (
                   <tr>
-                    <td colSpan={6} className="py-6 text-center text-[var(--mg-text-muted)]">No movements found.</td>
+                    <td colSpan={6} className="py-6 text-center text-[var(--mg-text-muted)]">{t("noMovements")}</td>
                   </tr>
                 )}
                 {movementsQuery.data?.map((m) => (
@@ -578,14 +573,14 @@ export default function AdminFundCertificatesPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setIsCreateModalOpen(false)}>
           <div className="mg-card w-full max-w-3xl space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between gap-3">
-              <h3 className="text-sm font-semibold text-white">Create request</h3>
+              <h3 className="text-sm font-semibold text-white">{t("modalCreateTitle")}</h3>
               <button className="mg-btn-secondary px-3 py-1.5 text-xs" onClick={() => setIsCreateModalOpen(false)}>
-                Close
+                {tc("close")}
               </button>
             </div>
             <div className="grid gap-3 md:grid-cols-3">
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Investor</span>
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">{t("labelInvestorSelect")}</span>
                 <select
                   value={investorId}
                   onChange={(e) => setInvestorId(e.target.value)}
@@ -593,7 +588,7 @@ export default function AdminFundCertificatesPage() {
                   className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
                 >
                   <option value="">
-                    {investorsQuery.isLoading ? "Loading investors..." : "Select investor"}
+                    {investorsQuery.isLoading ? t("loadingInvestors") : t("selectInvestor")}
                   </option>
                   {(investorsQuery.data?.items ?? []).map((investor) => (
                     <option key={String(investor.id)} value={String(investor.id)}>
@@ -603,7 +598,7 @@ export default function AdminFundCertificatesPage() {
                 </select>
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Fund</span>
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">{t("labelFundSelect")}</span>
                 <select
                   value={effectiveFundId}
                   onChange={(e) => setFundId(e.target.value)}
@@ -612,7 +607,7 @@ export default function AdminFundCertificatesPage() {
                   className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
                 >
                   {availableFunds.length === 0 ? (
-                    <option value="">{fundsSummaryQuery.isLoading ? "Loading funds..." : "No funds available"}</option>
+                    <option value="">{fundsSummaryQuery.isLoading ? t("loadingFunds") : t("noFundsAvailable")}</option>
                   ) : (
                     availableFunds.map((fund) => (
                       <option key={fund.fundId} value={fund.fundId}>
@@ -622,24 +617,22 @@ export default function AdminFundCertificatesPage() {
                   )}
                 </select>
                 {availableFunds.length === 0 && !fundsSummaryQuery.isLoading && (
-                  <span className="text-[11px] text-amber-300">
-                    No active funds found. Create a fund in the Funds screen first.
-                  </span>
+                  <span className="text-[11px] text-amber-300">{t("noActiveFundsWarn")}</span>
                 )}
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Type</span>
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">{t("labelType")}</span>
                 <select
                   value={type}
                   onChange={(e) => setType(e.target.value as "Issuance" | "Redemption")}
                   className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
                 >
-                  <option value="Issuance">Issuance</option>
-                  <option value="Redemption">Redemption</option>
+                  <option value="Issuance">{t("issuance")}</option>
+                  <option value="Redemption">{t("redemption")}</option>
                 </select>
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Units</span>
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">{t("labelUnits")}</span>
                 <input
                   value={units}
                   onChange={(e) => setUnits(e.target.value)}
@@ -652,7 +645,7 @@ export default function AdminFundCertificatesPage() {
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Amount (VND)</span>
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">{t("labelAmountVnd")}</span>
                 <input
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
@@ -665,28 +658,26 @@ export default function AdminFundCertificatesPage() {
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Note</span>
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">{t("labelNoteField")}</span>
                 <input
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="Optional note"
+                  placeholder={t("placeholderOptionalNote")}
                   className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
                 />
               </label>
               <label className="flex flex-col gap-1 md:col-span-2">
-                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">Reference id (e.g. payment)</span>
+                <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">{t("labelReferenceId")}</span>
                 <input
                   value={createReferenceId}
                   onChange={(e) => setCreateReferenceId(e.target.value)}
-                  placeholder="Optional external reference"
+                  placeholder={t("placeholderOptionalRef")}
                   className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
                 />
               </label>
             </div>
             {formTouched && !isCreateFormValid && (
-              <p className="text-xs text-rose-400">
-                Please select an investor, select a fund, and enter units/amount greater than zero.
-              </p>
+              <p className="text-xs text-rose-400">{t("validationCreate")}</p>
             )}
             {createMutation.error && (
               <p className="text-xs text-rose-400">
@@ -718,7 +709,7 @@ export default function AdminFundCertificatesPage() {
                   );
                 }}
               >
-                {createMutation.isPending ? "Submitting..." : "Submit Request"}
+                {createMutation.isPending ? tc("submitting") : t("submitRequestBtn")}
               </button>
             </div>
           </div>

@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import type { Route } from "next";
 import { useSession } from "next-auth/react";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import { getRoles, type RoleDto } from "@/lib/identity/iam-api";
 import { Table } from "antd";
 import type { ColumnsType } from "antd/es/table";
 
 export default function RolesPage() {
+  const t = useTranslations("IamRoles");
   const router = useRouter();
   const [selectedRole, setSelectedRole] = useState<RoleDto | null>(null);
   const { data: session } = useSession();
@@ -29,30 +31,30 @@ export default function RolesPage() {
   }, [selectedRole, router]);
 
   if (isLoading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading roles...</div>;
+    return <div className="p-6 text-sm text-muted-foreground">{t("loading")}</div>;
   }
 
   if (isError || !data) {
-    return <div className="p-6 text-sm text-red-500">Failed to load roles.</div>;
+    return <div className="p-6 text-sm text-red-500">{t("failed")}</div>;
   }
 
   const columns: ColumnsType<RoleDto> = [
     {
-      title: "Name",
+      title: t("colName"),
       dataIndex: "name",
       key: "name",
     },
     {
-      title: "Default",
+      title: t("colDefault"),
       dataIndex: "isDefault",
       key: "isDefault",
-      render: (value: boolean) => (value ? "Yes" : "No"),
+      render: (value: boolean) => (value ? t("yes") : t("no")),
     },
     {
-      title: "Public",
+      title: t("colPublic"),
       dataIndex: "isPublic",
       key: "isPublic",
-      render: (value: boolean) => (value ? "Yes" : "No"),
+      render: (value: boolean) => (value ? t("yes") : t("no")),
     },
   ];
 
@@ -60,10 +62,8 @@ export default function RolesPage() {
     <div className="p-6 space-y-4">
       <div className="flex items-center justify-between border-black">
         <div>
-          <h1 className="text-xl font-semibold">Roles &amp; Permissions</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage SmartFund roles and their permissions.
-          </p>
+          <h1 className="text-xl font-semibold">{t("title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
       </div>
 
@@ -84,4 +84,3 @@ export default function RolesPage() {
     </div>
   );
 }
-

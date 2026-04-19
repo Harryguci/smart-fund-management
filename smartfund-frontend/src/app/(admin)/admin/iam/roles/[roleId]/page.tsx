@@ -34,7 +34,7 @@ import {
   getRole,
   getRolePermissions,
   updateRolePermissions,
-  getRoleMembers,
+  getRoleMembers, 
   getUserRoles,
   searchUsers,
   updateUserRoles,
@@ -76,14 +76,13 @@ export default function RoleDetailPage() {
   const [showGrantedOnly, setShowGrantedOnly] = useState(false);
   const [showChangedOnly, setShowChangedOnly] = useState(false);
 
+  const permissionsQueryKey = ["iam-role-permissions", roleId, accessToken] as const;
+
   const { data: role, isLoading: isLoadingRole, isError: isRoleError } = useQuery({
     queryKey: ["iam-role", roleId, accessToken],
     queryFn: () => getRole(roleId, accessToken),
     enabled: !!accessToken && !!roleId,
   });
-
-  const roleName = role?.name;
-  const permissionsQueryKey = ["iam-role-permissions", roleName, accessToken] as const;
 
   const [serverPermissionGroups, setServerPermissionGroups] = useState<PermissionGroupResult[] | null>(
     null,
@@ -100,19 +99,10 @@ export default function RoleDetailPage() {
   } = useQuery({
     queryKey: permissionsQueryKey,
     queryFn: async () => {
-      const providerKey = roleName;
-      if (!providerKey || !accessToken) throw new Error("Missing role name or token");
-      const res = await fetch(
-        `/api/permission-management/permissions?providerName=R&providerKey=${encodeURIComponent(providerKey)}`,
-        {
-          headers: { Authorization: `Bearer ${accessToken}` },
-        }
-      );
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      return data.groups;
+      const res = await getRolePermissions(roleId, accessToken);
+      return res.groups;
     },
-    enabled: !!accessToken && !!roleName,
+    enabled: !!accessToken && !!roleId,
   });
 
   const serverSignature = useMemo(() => {
@@ -230,27 +220,16 @@ export default function RoleDetailPage() {
   });
 
   const permissionsMutation = useMutation({
-    mutationFn: async (groups: PermissionGroupResult[]) => {
-      const providerKey = role?.name;
-      if (!providerKey || !accessToken) throw new Error("Missing role name or token");
-      const res = await fetch(
-        `/api/permission-management/permissions?providerName=R&providerKey=${encodeURIComponent(providerKey)}`,
+    mutationFn: (groups: PermissionGroupResult[]) =>
+      updateRolePermissions(
+        roleId,
         {
-          method: 'PUT',
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            permissions: groups.flatMap((g) =>
-              g.permissions.map((p) => ({ name: p.name, isGranted: p.isGranted })),
-            ),
-          }),
-        }
-      );
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.json();
-    },
+          permissions: groups.flatMap((g) =>
+            g.permissions.map((p) => ({ name: p.name, isGranted: p.isGranted })),
+          ),
+        },
+        accessToken,
+      ),
     onMutate: async (updatedGroups) => {
       await queryClient.cancelQueries({ queryKey: permissionsQueryKey });
       const previousGroups = queryClient.getQueryData<PermissionGroupResult[]>(permissionsQueryKey);

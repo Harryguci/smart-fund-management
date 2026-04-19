@@ -42,7 +42,7 @@ export default async function LocaleLayout({
                 />
               </svg>
               <span className="text-xl font-bold tracking-tight text-[var(--mg-text-primary)]">
-                SmartFund
+                {t('brand')}
               </span>
             </div>
             <nav className="flex items-center gap-4">
@@ -67,7 +67,7 @@ export default async function LocaleLayout({
         <footer className="mt-12 border-t border-[var(--mg-border)] py-6 text-center text-sm text-[var(--mg-text-muted)]">
           <div className="container mx-auto px-4">
             <p>
-              &copy; {new Date().getFullYear()} SmartFund — Premium fund management platform.
+              {t('footerCopyright', { year: new Date().getFullYear() })}
             </p>
           </div>
         </footer>

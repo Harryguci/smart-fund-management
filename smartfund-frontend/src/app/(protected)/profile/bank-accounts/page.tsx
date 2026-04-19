@@ -1,13 +1,13 @@
 import { BankAccountsTable } from "@/features/investor/components/bank-accounts-table";
 import { PageHeader } from "@/components/layout/page-header";
+import { getTranslations } from "next-intl/server";
 
-export default function BankAccountsPage() {
+export default async function BankAccountsPage() {
+  const t = await getTranslations("BankAccounts");
+
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Bank Accounts"
-        description="Manage your linked bank accounts for subscriptions and redemptions."
-      />
+      <PageHeader title={t("title")} description={t("description")} />
       <BankAccountsTable />
     </div>
   );
