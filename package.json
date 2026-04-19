@@ -6,5 +6,11 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.2.2",
     "tailwindcss": "^4.2.2"
+  },
+  "scripts": {
+    "dev": "cd smartfund-frontend && next dev",
+    "build": "cd smartfund-frontend && next build",
+    "start": "cd smartfund-frontend && next start",
+    "lint": "cd smartfund-frontend && next lint"
   }
 }
