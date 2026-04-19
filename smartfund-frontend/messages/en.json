@@ -27,5 +27,26 @@
     "dashboard": "Dashboard",
     "accounting": "Accounting",
     "nav": "NAV"
+  },
+  "Investor": {
+    "pageTitle": "Investor Management",
+    "description": "Manage all signed-up investors on the platform.",
+    "searchPlaceholder": "Search investors (Name, Email, ID)...",
+    "createInvestor": "Create investor",
+    "totalCount": "{count} Total",
+    "status": {
+      "Active": "Active",
+      "Inactive": "Inactive",
+      "Pending": "Pending",
+      "Suspended": "Suspended",
+      "Approved": "Approved",
+      "Rejected": "Rejected"
+    },
+    "columns": {
+      "nameAndEmail": "Name & Email",
+      "identityNumber": "Identity Number",
+      "status": "Status",
+      "actions": "Actions"
+    }
   }
 }

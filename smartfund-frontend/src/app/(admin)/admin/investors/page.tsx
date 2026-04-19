@@ -6,10 +6,14 @@ import { PageHeader } from "@/components/layout/page-header";
 import Link from "next/link";
 import type { Route } from "next";
 import { Search } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 export default function AdminInvestorsPage() {
+  const t = useTranslations('Investor');
   const [page, setPage] = useState(1);
   const pageSize = 10;
+
+  const getStatusLabel = (status: string) => t(`status.${status}`);
   
   const { data, isLoading } = useAdminInvestors({
     skipCount: (page - 1) * pageSize,
@@ -19,14 +23,14 @@ export default function AdminInvestorsPage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        title="Investor Profiles"
-        description="Manage all signed-up investors on the platform."
+        title={t('pageTitle')}
+        description={t('description')}
         action={
           <Link
             href={"/admin/investors/new" as Route}
             className="mg-btn-primary py-2.5 px-5 text-sm"
           >
-            Create investor
+            {t('createInvestor')}
           </Link>
         }
       />
@@ -39,11 +43,11 @@ export default function AdminInvestorsPage() {
           <input
             type="text"
             className="block w-full rounded-xl border border-white/10 bg-black/20 py-2.5 pl-11 pr-4 text-sm text-white placeholder-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)] transition-all"
-            placeholder="Search investors (Name, Email, ID)..."
+            placeholder={t('searchPlaceholder')}
           />
         </div>
         <div className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-widest bg-white/5 px-3 py-1.5 rounded-lg border border-white/5">
-          {data?.totalCount ?? 0} Total
+          {t('totalCount', { count: data?.totalCount ?? 0 })}
         </div>
       </div>
 
@@ -52,10 +56,10 @@ export default function AdminInvestorsPage() {
           <table className="min-w-full divide-y divide-white/5">
             <thead className="bg-white/[0.02]">
               <tr>
-                <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Name & Email</th>
-                <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Identity Number</th>
-                <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Status</th>
-                <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Actions</th>
+                <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">{t('columns.nameAndEmail')}</th>
+                <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">{t('columns.identityNumber')}</th>
+                <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">{t('columns.status')}</th>
+                <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">{t('columns.actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5 bg-transparent">
@@ -94,7 +98,7 @@ export default function AdminInvestorsPage() {
                         investor.status === "Pending" ? "mg-badge-accent opacity-80" :
                         "bg-white/5 text-[var(--mg-text-muted)] border border-white/10"
                       }`}>
-                        {investor.status}
+                        {getStatusLabel(investor.status)}
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-6 py-5 text-right text-sm font-medium">
