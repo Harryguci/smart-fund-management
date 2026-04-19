@@ -42,6 +42,7 @@ function toPositiveNumber(value: string): number {
 }
 
 function getCertificatesErrorMessage(error: unknown): string {
+  console.error('Certificate error:', error);
   if (error instanceof ApiError) {
     if (error.status === 404) {
       return "Certificate API route is unavailable. Please verify FundBalanceService and API Gateway are running latest routes.";
@@ -437,6 +438,7 @@ export default function AdminFundCertificatesPage() {
                               { requestId: r.requestId, payload: { note: (decisionNotesByRequest[r.requestId] || "").trim() || undefined } },
                               {
                                 onSettled: () => setCurrentActionRequestId(null),
+                                onError: (err) => console.error('Approve error:', err),
                               }
                             );
                           }}
@@ -459,6 +461,7 @@ export default function AdminFundCertificatesPage() {
                               { requestId: r.requestId, payload: { note: (decisionNotesByRequest[r.requestId] || "").trim() } },
                               {
                                 onSettled: () => setCurrentActionRequestId(null),
+                                onError: (err) => console.error('Reject error:', err),
                               }
                             );
                           }}
@@ -485,6 +488,7 @@ export default function AdminFundCertificatesPage() {
                             },
                             {
                               onSettled: () => setCurrentActionRequestId(null),
+                              onError: (err) => console.error('Execute error:', err),
                             }
                           );
                         }}
