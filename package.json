@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "next-intl": "^4.9.1",
     "swr": "^2.4.1"
   },
   "devDependencies": {
