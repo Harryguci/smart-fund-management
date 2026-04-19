@@ -13,10 +13,22 @@ const inter = Inter({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: "SmartFund — Investor Intelligence Platform",
-  description: "Premium smart fund management system for investors and specialists",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  const messages = await getMessages();
+  const title =
+    typeof messages?.metadata?.title === "string"
+      ? messages.metadata.title
+      : "SmartFund — Investor Intelligence Platform";
+  const description =
+    typeof messages?.metadata?.description === "string"
+      ? messages.metadata.description
+      : "Premium smart fund management system for investors and specialists";
+  return {
+    title,
+    description,
+  };
+}
 
 export default async function RootLayout({
   children,
@@ -40,13 +52,6 @@ export default async function RootLayout({
     const systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     const theme = stored === 'light' || stored === 'dark' ? stored : (systemDark ? 'dark' : 'light');
     document.documentElement.dataset.theme = theme;
-  } catch {}
-  // Locale detection for html lang attribute
-  try {
-    const path = window.location.pathname;
-    const localeMatch = path.match(/^\\/(en|vi)(\\/|$)/);
-    const locale = localeMatch ? localeMatch[1] : 'en';
-    document.documentElement.lang = locale;
   } catch {}
 })();`,
           }}
