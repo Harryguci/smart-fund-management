@@ -1,7 +1,7 @@
 import { apiRequest } from "@/lib/api/http";
 
 export type AdminCertificateMovementType = "Issuance" | "Redemption";
-export type AdminCertificateRequestStatus = "Submitted" | "Approved" | "Rejected" | "Executed";
+export type AdminCertificateRequestStatus = "Submitted" | "Approved" | "Rejected" | "Executed" | "Unknown";
 
 export type AdminCertificateRequest = {
   requestId: string;
@@ -103,7 +103,15 @@ function normalizeRequestStatus(value: unknown): AdminCertificateRequestStatus {
   if (value === 2 || value === "2" || value === "Approved") return "Approved";
   if (value === 3 || value === "3" || value === "Rejected") return "Rejected";
   if (value === 4 || value === "4" || value === "Executed") return "Executed";
-  return "Submitted";
+  if (typeof value === "string") {
+    const v = value.trim().toLowerCase();
+    if (v === "submitted") return "Submitted";
+    if (v === "approved") return "Approved";
+    if (v === "rejected") return "Rejected";
+    if (v === "executed") return "Executed";
+  }
+  // Do not default to Submitted — mislabels rows when the API sends an unmapped value and breaks approve UX.
+  return "Unknown";
 }
 
 function normalizeRequest(item: AdminCertificateRequest): AdminCertificateRequest {

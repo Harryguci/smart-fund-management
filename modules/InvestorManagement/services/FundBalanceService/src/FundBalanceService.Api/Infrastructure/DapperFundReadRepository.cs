@@ -1221,6 +1221,13 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             return request;
         }
 
+        // Idempotent: list cache can lag behind after a successful approve (client refetch window).
+        if (request.Status == CertificateRequestStatus.Approved)
+        {
+            await tx.CommitAsync(cancellationToken);
+            return request;
+        }
+
         if (request.Status != CertificateRequestStatus.Submitted)
         {
             throw new InvalidOperationException("Only submitted requests can be approved.");

@@ -7,11 +7,17 @@ import { Bell, CircleHelp, Menu, Moon, Plus, Search, Sun } from "lucide-react";
 import { Popover } from "antd";
 import { useMarkAllNotificationsRead, useMarkNotificationRead, useMyNotifications, useMyUnreadNotificationCount } from "@/features/investor/queries/use-notifications";
 import { NotificationPopoverContent } from "@/components/layout/notification-popover-content";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
+import { useOptionalAdminTopBarTitle } from "@/components/layout/admin-top-bar-title-context";
+import { isAdminInvestorDetailPath } from "@/lib/path/admin-investors-path";
+import { useTranslations } from "next-intl";
 
 type TopBarProps = {
   pageTitle?: string;
   userRole?: string;
   onMenuClick?: () => void;
+  /** When true, shows locale control (requires NextIntlClientProvider above this tree). */
+  showLanguageSwitcher?: boolean;
 };
 
 /** Derives a human-readable page title from the current URL path */
@@ -50,10 +56,28 @@ function deriveTitle(pathname: string): string {
   return labelMap[last] ?? last.charAt(0).toUpperCase() + last.slice(1);
 }
 
-export function TopBar({ pageTitle, userRole, onMenuClick }: TopBarProps) {
+/** Resolves title for admin shell only (inside NextIntlClientProvider). */
+function AdminTopBarResolvedTitle({
+  pageTitle,
+  derivedTitle,
+  pathname,
+}: {
+  pageTitle?: string;
+  derivedTitle: string;
+  pathname: string;
+}) {
+  const t = useTranslations("Investor");
+  const adminTopBar = useOptionalAdminTopBarTitle();
+  if (pageTitle) return pageTitle;
+  if (adminTopBar?.titleOverride) return adminTopBar.titleOverride;
+  if (isAdminInvestorDetailPath(pathname)) return t("topBarInvestorDetail");
+  return derivedTitle;
+}
+
+export function TopBar({ pageTitle, userRole, onMenuClick, showLanguageSwitcher }: TopBarProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const title = pageTitle ?? deriveTitle(pathname);
+  const derivedTitle = deriveTitle(pathname);
   const { data: session } = useSession();
   const unread = useMyUnreadNotificationCount();
   const notifications = useMyNotifications({ unreadOnly: false, limit: 8, offset: 0 });
@@ -110,7 +134,15 @@ export function TopBar({ pageTitle, userRole, onMenuClick }: TopBarProps) {
           <Menu className="w-5 h-5" />
         </button>
         <h2 className="text-[17px] font-semibold text-[var(--mg-text-primary)] tracking-[-0.01em] m-0">
-          {title}
+          {showLanguageSwitcher ? (
+            <AdminTopBarResolvedTitle
+              pageTitle={pageTitle}
+              derivedTitle={derivedTitle}
+              pathname={pathname}
+            />
+          ) : (
+            pageTitle ?? derivedTitle
+          )}
         </h2>
       </div>
 
@@ -196,6 +228,11 @@ export function TopBar({ pageTitle, userRole, onMenuClick }: TopBarProps) {
         >
           <CircleHelp size={16} />
         </button>
+        {showLanguageSwitcher ? (
+          <div className="shrink-0 flex items-center">
+            <LanguageSwitcher />
+          </div>
+        ) : null}
         <button
           type="button"
           onClick={toggleTheme}

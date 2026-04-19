@@ -115,8 +115,7 @@ const ADMIN_NAV: NavGroup[] = [
         label: "Broadcast",
         icon: Megaphone,
         requiredPermission: "SmartFund.Notifications.Admin",
-      },
-      // { href: "/admin/iam/roles", label: "Roles & Permissions", icon: ShieldCheck, requiredPermission: "SmartFund.Compliance.Risk" },
+      }
     ],
   },
 ];
@@ -153,14 +152,14 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
   const showPortalSwitch =
     role === "admin" || canAccessAdminConsole(sessionRoles);
 
-  const userName = session?.user?.name || session?.user.email || "N/A";
-  const userTitle = role === "admin" ? "Senior Fund Manager" : "Investor";
-  const userInitials = userName
-    .split(" ")
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2) || "SV";
+  // const userName = session?.user?.name || session?.user.email || "N/A";
+  // const userTitle = role === "admin" ? "Senior Fund Manager" : "Investor";
+  // const userInitials = userName
+  //   .split(" ")
+  //   .map((part) => part[0])
+  //   .join("")
+  //   .toUpperCase()
+  //   .slice(0, 2) || "SV";
 
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
 
@@ -363,16 +362,6 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
             <LogOut size={15} />
             <span>Sign out</span>
           </Link>
-
-          <div className="mt-2 px-3 py-2 rounded-xl border border-[var(--mg-border-ghost)] bg-[var(--mg-surface)] flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[var(--mg-accent-start)] to-[var(--mg-accent-end)] flex items-center justify-center text-[11px] font-bold text-[var(--mg-text-inverse)]">
-              {userInitials}
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-[var(--mg-text-primary)] truncate m-0">{userName}</p>
-              <p className="text-[10px] uppercase tracking-[0.08em] text-[var(--mg-text-muted)] truncate m-0">{userTitle}</p>
-            </div>
-          </div>
         </div>
       </aside>
     </>

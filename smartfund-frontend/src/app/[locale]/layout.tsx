@@ -1,5 +1,5 @@
 import { NextIntlClientProvider } from 'next-intl';
-import { getMessages, getTranslations } from 'next-intl/server';
+import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { routing, Link } from '../../../i18n/routing';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
@@ -13,15 +13,16 @@ export default async function LocaleLayout({
 }) {
   const { locale } = await params;
 
-  if (!routing.locales.includes(locale as any)) {
+  if (!(routing.locales as readonly string[]).includes(locale)) {
     notFound();
   }
 
+  setRequestLocale(locale);
   const messages = await getMessages();
   const t = await getTranslations('Layout');
 
   return (
-    <NextIntlClientProvider messages={messages}>
+    <NextIntlClientProvider locale={locale} messages={messages}>
       <div className="relative min-h-screen">
         <header className="sticky top-0 z-40 border-b border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]/80 backdrop-blur-md">
           <div className="container mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">

@@ -128,6 +128,7 @@ export default function AdminFundCertificatesPage() {
     Approved: "bg-sky-500/15 text-sky-300 border border-sky-500/30",
     Rejected: "bg-rose-500/15 text-rose-300 border border-rose-500/30",
     Executed: "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30",
+    Unknown: "bg-zinc-500/15 text-zinc-300 border border-zinc-500/30",
   };
 
   return (

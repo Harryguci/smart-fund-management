@@ -1,23 +1,27 @@
 'use client';
 
-import { useRouter, usePathname } from '../../../i18n/routing';
-import { routing } from '../../../i18n/routing';
+import { useLocale } from 'next-intl';
+import { useRouter } from 'next/navigation';
+import { useState, useTransition } from 'react';
+import { routing } from '../../i18n/routing';
+import { setNextIntlLocaleCookie } from '@/lib/i18n/set-locale-cookie';
 import { Globe } from 'lucide-react';
-import { useState } from 'react';
 
 export default function LanguageSwitcher() {
   const router = useRouter();
-  const pathname = usePathname();
+  const currentLocale = useLocale();
   const [isOpen, setIsOpen] = useState(false);
-
-  // Determine current locale from pathname (first segment)
-  const pathSegments = pathname.split('/').filter(Boolean);
-  const currentLocale = routing.locales.includes(pathSegments[0] as any)
-    ? pathSegments[0]
-    : routing.defaultLocale;
+  const [, startTransition] = useTransition();
 
   const handleLocaleChange = (newLocale: string) => {
-    router.replace(pathname, { locale: newLocale });
+    if (newLocale === currentLocale) {
+      setIsOpen(false);
+      return;
+    }
+    setNextIntlLocaleCookie(newLocale);
+    startTransition(() => {
+      router.refresh();
+    });
     setIsOpen(false);
   };
 
