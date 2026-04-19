@@ -27,5 +27,26 @@
     "dashboard": "Bảng điều khiển",
     "accounting": "Kế toán",
     "nav": "NAV"
+  },
+  "Investor": {
+    "pageTitle": "Quản lý nhà đầu tư",
+    "description": "Quản lý tất cả nhà đầu tư đã đăng ký trên nền tảng.",
+    "searchPlaceholder": "Tìm kiếm nhà đầu tư (Tên, Email, ID)...",
+    "createInvestor": "Tạo nhà đầu tư",
+    "totalCount": "{count} Tổng cộng",
+    "status": {
+      "Active": "Đang hoạt động",
+      "Inactive": "Không hoạt động",
+      "Pending": "Đang chờ xử lý",
+      "Suspended": "Tạm ngưng",
+      "Approved": "Đã phê duyệt",
+      "Rejected": "Đã từ chối"
+    },
+    "columns": {
+      "nameAndEmail": "Tên & Email",
+      "identityNumber": "Số định danh",
+      "status": "Trạng thái",
+      "actions": "Thao tác"
+    }
   }
 }
