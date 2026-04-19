@@ -4,6 +4,7 @@ using FundBalanceService.Api;
 using FundBalanceService.Api.Infrastructure;
 using FundBalanceService.Api.Options;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 
@@ -45,6 +46,10 @@ var connectionString = configuration.GetConnectionString("Default");
 builder.Services.AddSingleton<Func<NpgsqlConnection>>(_ =>
     () => new NpgsqlConnection(connectionString));
 
+// EF Core DbContext
+builder.Services.AddDbContext<FundBalanceDbContext>(options =>
+    options.UseNpgsql(connectionString));
+
 // Repositories
 builder.Services.AddScoped<IFundReadRepository, DapperFundReadRepository>();
 builder.Services.AddScoped<PaymentCreditRepository>();
@@ -81,7 +86,11 @@ app.MapGet("/", () => Results.Ok(new
 app.MapAdminFundsEndpoints();
 app.MapInvestorBalancesEndpoints();
 
-var connectionFactory = app.Services.GetRequiredService<Func<NpgsqlConnection>>();
-await DapperFundReadRepository.InitializeSchemaAsync(connectionFactory);
+// Apply EF Core migrations
+using (var scope = app.Services.CreateScope())
+{
+    var dbContext = scope.ServiceProvider.GetRequiredService<FundBalanceDbContext>();
+    await dbContext.Database.MigrateAsync();
+}
 
 app.Run();

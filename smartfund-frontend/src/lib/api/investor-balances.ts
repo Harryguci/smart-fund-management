@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/api/http";
+import { ApiError } from "@/lib/api/errors";
 import type {
   CertificateMovementType,
   InvestorCertificateIssueRedeemRequest,
@@ -89,14 +90,23 @@ export async function getInvestorCertificatePosition(
 }
 
 export async function getInvestorCertificatePositionsAllFunds(accessToken: string): Promise<InvestorCertificatePosition[]> {
-  const response = await apiRequest<InvestorCertificatePosition[]>(
-    "/api/fund-balance/v1/certificates/positions/me/all",
-    {
-      method: "GET",
-      accessToken,
+  try {
+    const response = await apiRequest<InvestorCertificatePosition[]>(
+      "/api/fund-balance/v1/certificates/positions/me/all",
+      {
+        method: "GET",
+        accessToken,
+      }
+    );
+    return response.map(normalizePosition);
+  } catch (error) {
+    // Some environments may not expose the /all route yet.
+    if (error instanceof ApiError && error.status === 404) {
+      const position = await getInvestorCertificatePosition(accessToken, "default-fund");
+      return [position];
     }
-  );
-  return response.map(normalizePosition);
+    throw error;
+  }
 }
 
 export async function getInvestorCertificateMovements(

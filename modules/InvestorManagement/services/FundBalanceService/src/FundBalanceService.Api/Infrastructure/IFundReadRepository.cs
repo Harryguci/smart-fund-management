@@ -101,5 +101,71 @@ public interface IFundReadRepository
         int page,
         int pageSize,
         CancellationToken cancellationToken);
+
+    // Investor Voting Methods
+    Task<VotingProposalDto> CreateVotingProposalAsync(
+        VotingProposalCreateDto request,
+        Guid createdBy,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<VotingProposalDto>> GetVotingProposalsAsync(
+        VotingProposalsQuery query,
+        CancellationToken cancellationToken);
+
+    Task<VotingProposalDto?> GetVotingProposalByIdAsync(
+        Guid proposalId,
+        CancellationToken cancellationToken);
+
+    Task<VotingProposalDto?> PublishVotingProposalAsync(
+        Guid proposalId,
+        Guid publisherId,
+        CancellationToken cancellationToken);
+
+    Task<VotingProposalDto?> CloseVotingProposalAsync(
+        Guid proposalId,
+        Guid closerId,
+        CancellationToken cancellationToken);
+
+    Task<VotingProposalResultDto?> GetVotingProposalResultsAsync(
+        Guid proposalId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<VoteDto>> GetVotingProposalVotesAsync(
+        Guid proposalId,
+        VotesQuery query,
+        CancellationToken cancellationToken);
+
+    Task<InvestorMeetingDto> CreateInvestorMeetingAsync(
+        InvestorMeetingCreateDto request,
+        Guid organizerId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<InvestorMeetingDto>> GetInvestorMeetingsAsync(
+        InvestorMeetingsQuery query,
+        CancellationToken cancellationToken);
+
+    Task<MeetingAttendanceDto?> UpdateMeetingAttendanceAsync(
+        Guid meetingId,
+        MeetingAttendanceUpdateDto request,
+        Guid updatedBy,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<InvestorVotingProposalDto>> GetInvestorVotingProposalsAsync(
+        Guid investorId,
+        InvestorVotingProposalsQuery query,
+        CancellationToken cancellationToken);
+
+    Task<InvestorVoteDto> CastVoteAsync(
+        Guid proposalId,
+        Guid investorId,
+        CastVoteDto request,
+        string? ipAddress,
+        string? userAgent,
+        CancellationToken cancellationToken);
+
+    Task<InvestorVoteDto?> GetInvestorVoteAsync(
+        Guid proposalId,
+        Guid investorId,
+        CancellationToken cancellationToken);
 }
 

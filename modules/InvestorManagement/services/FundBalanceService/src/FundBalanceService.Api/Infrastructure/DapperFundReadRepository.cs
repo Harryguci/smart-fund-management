@@ -1515,5 +1515,336 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         return await connection.QuerySingleAsync<InvestorCertificateMovementDto>(
             new CommandDefinition(selectByIdempotencySql, new { idempotencyKey }, transaction, cancellationToken: cancellationToken));
     }
+
+    // Investor Voting Methods Implementation
+    public async Task<VotingProposalDto> CreateVotingProposalAsync(
+        VotingProposalCreateDto request,
+        Guid createdBy,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = _connectionFactory();
+        await connection.OpenAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+
+        try
+        {
+            // First, create the proposal
+            const string insertProposalSql = """
+                INSERT INTO fund_balance.investor_voting_proposals (
+                    fund_id, title, description, proposal_type, voting_method, 
+                    voting_threshold_percent, quorum_percent, created_by, 
+                    voting_start_utc, voting_end_utc, status
+                ) VALUES (
+                    @FundId, @Title, @Description, @ProposalType, @VotingMethod,
+                    @VotingThresholdPercent, @QuorumPercent, @CreatedBy,
+                    @VotingStartUtc, @VotingEndUtc, 'DRAFT'
+                )
+                RETURNING 
+                    proposal_id as ProposalId,
+                    fund_id as FundId,
+                    title as Title,
+                    description as Description,
+                    proposal_type as ProposalType,
+                    voting_method as VotingMethod,
+                    voting_threshold_percent as VotingThresholdPercent,
+                    quorum_percent as QuorumPercent,
+                    created_by as CreatedBy,
+                    created_at_utc as CreatedAtUtc,
+                    voting_start_utc as VotingStartUtc,
+                    voting_end_utc as VotingEndUtc,
+                    status as Status,
+                    total_eligible_votes as TotalEligibleVotes,
+                    total_votes_cast as TotalVotesCast,
+                    votes_for as VotesFor,
+                    votes_against as VotesAgainst,
+                    votes_abstain as VotesAbstain,
+                    result_calculated_at_utc as ResultCalculatedAtUtc,
+                    decision_notes as DecisionNotes
+                """;
+
+            var proposal = await connection.QuerySingleAsync<VotingProposalDto>(
+                new CommandDefinition(
+                    insertProposalSql,
+                    new
+                    {
+                        request.FundId,
+                        request.Title,
+                        request.Description,
+                        request.ProposalType,
+                        request.VotingMethod,
+                        request.VotingThresholdPercent,
+                        request.QuorumPercent,
+                        CreatedBy = createdBy,
+                        request.VotingStartUtc,
+                        request.VotingEndUtc
+                    },
+                    transaction,
+                    cancellationToken: cancellationToken));
+
+            // Create default voting options (For, Against, Abstain)
+            const string insertOptionSql = """
+                INSERT INTO fund_balance.investor_voting_options (
+                    proposal_id, option_value, display_label, description, sort_order
+                ) VALUES 
+                    (@ProposalId, 'FOR', 'For', 'Vote in favor of the proposal', 1),
+                    (@ProposalId, 'AGAINST', 'Against', 'Vote against the proposal', 2),
+                    (@ProposalId, 'ABSTAIN', 'Abstain', 'Abstain from voting', 3)
+                """;
+
+            await connection.ExecuteAsync(
+                new CommandDefinition(
+                    insertOptionSql,
+                    new { ProposalId = proposal.ProposalId },
+                    transaction,
+                    cancellationToken: cancellationToken));
+
+            await transaction.CommitAsync(cancellationToken);
+            return proposal;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    public async Task<IReadOnlyList<VotingProposalDto>> GetVotingProposalsAsync(
+        VotingProposalsQuery query,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = _connectionFactory();
+        
+        var sql = """
+            SELECT 
+                proposal_id as ProposalId,
+                fund_id as FundId,
+                title as Title,
+                description as Description,
+                proposal_type as ProposalType,
+                voting_method as VotingMethod,
+                voting_threshold_percent as VotingThresholdPercent,
+                quorum_percent as QuorumPercent,
+                created_by as CreatedBy,
+                created_at_utc as CreatedAtUtc,
+                voting_start_utc as VotingStartUtc,
+                voting_end_utc as VotingEndUtc,
+                status as Status,
+                total_eligible_votes as TotalEligibleVotes,
+                total_votes_cast as TotalVotesCast,
+                votes_for as VotesFor,
+                votes_against as VotesAgainst,
+                votes_abstain as VotesAbstain,
+                result_calculated_at_utc as ResultCalculatedAtUtc,
+                decision_notes as DecisionNotes
+            FROM fund_balance.investor_voting_proposals
+            WHERE 1=1
+            """;
+
+        var parameters = new DynamicParameters();
+        
+        if (!string.IsNullOrWhiteSpace(query.FundId))
+        {
+            sql += " AND fund_id = @FundId";
+            parameters.Add("FundId", query.FundId);
+        }
+        
+        if (!string.IsNullOrWhiteSpace(query.Status))
+        {
+            sql += " AND status = @Status";
+            parameters.Add("Status", query.Status);
+        }
+        
+        if (query.FromDate.HasValue)
+        {
+            sql += " AND created_at_utc >= @FromDate";
+            parameters.Add("FromDate", query.FromDate.Value);
+        }
+        
+        if (query.ToDate.HasValue)
+        {
+            sql += " AND created_at_utc <= @ToDate";
+            parameters.Add("ToDate", query.ToDate.Value);
+        }
+
+        sql += " ORDER BY created_at_utc DESC";
+        sql += " LIMIT @PageSize OFFSET @Offset";
+        
+        parameters.Add("PageSize", query.PageSize);
+        parameters.Add("Offset", (query.Page - 1) * query.PageSize);
+
+        var proposals = await connection.QueryAsync<VotingProposalDto>(
+            new CommandDefinition(sql, parameters, cancellationToken: cancellationToken));
+        
+        return proposals.ToList();
+    }
+
+    public async Task<VotingProposalDto?> GetVotingProposalByIdAsync(
+        Guid proposalId,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = _connectionFactory();
+        
+        const string sql = """
+            SELECT 
+                proposal_id as ProposalId,
+                fund_id as FundId,
+                title as Title,
+                description as Description,
+                proposal_type as ProposalType,
+                voting_method as VotingMethod,
+                voting_threshold_percent as VotingThresholdPercent,
+                quorum_percent as QuorumPercent,
+                created_by as CreatedBy,
+                created_at_utc as CreatedAtUtc,
+                voting_start_utc as VotingStartUtc,
+                voting_end_utc as VotingEndUtc,
+                status as Status,
+                total_eligible_votes as TotalEligibleVotes,
+                total_votes_cast as TotalVotesCast,
+                votes_for as VotesFor,
+                votes_against as VotesAgainst,
+                votes_abstain as VotesAbstain,
+                result_calculated_at_utc as ResultCalculatedAtUtc,
+                decision_notes as DecisionNotes
+            FROM fund_balance.investor_voting_proposals
+            WHERE proposal_id = @ProposalId
+            """;
+
+        return await connection.QuerySingleOrDefaultAsync<VotingProposalDto>(
+            new CommandDefinition(sql, new { ProposalId = proposalId }, cancellationToken: cancellationToken));
+    }
+
+    public async Task<VotingProposalDto?> PublishVotingProposalAsync(
+        Guid proposalId,
+        Guid publisherId,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = _connectionFactory();
+        await connection.OpenAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+
+        try
+        {
+            // Check if proposal exists and is in DRAFT status
+            const string checkSql = """
+                SELECT status FROM fund_balance.investor_voting_proposals 
+                WHERE proposal_id = @ProposalId
+                """;
+            
+            var currentStatus = await connection.ExecuteScalarAsync<string>(
+                new CommandDefinition(checkSql, new { ProposalId = proposalId }, transaction, cancellationToken: cancellationToken));
+            
+            if (currentStatus == null)
+                return null;
+                
+            if (currentStatus != "DRAFT")
+                throw new InvalidOperationException($"Cannot publish proposal in {currentStatus} status.");
+
+            // Update proposal status to PUBLISHED
+            const string updateSql = """
+                UPDATE fund_balance.investor_voting_proposals
+                SET status = 'PUBLISHED'
+                WHERE proposal_id = @ProposalId
+                RETURNING 
+                    proposal_id as ProposalId,
+                    fund_id as FundId,
+                    title as Title,
+                    description as Description,
+                    proposal_type as ProposalType,
+                    voting_method as VotingMethod,
+                    voting_threshold_percent as VotingThresholdPercent,
+                    quorum_percent as QuorumPercent,
+                    created_by as CreatedBy,
+                    created_at_utc as CreatedAtUtc,
+                    voting_start_utc as VotingStartUtc,
+                    voting_end_utc as VotingEndUtc,
+                    status as Status,
+                    total_eligible_votes as TotalEligibleVotes,
+                    total_votes_cast as TotalVotesCast,
+                    votes_for as VotesFor,
+                    votes_against as VotesAgainst,
+                    votes_abstain as VotesAbstain,
+                    result_calculated_at_utc as ResultCalculatedAtUtc,
+                    decision_notes as DecisionNotes
+                """;
+
+            var updated = await connection.QuerySingleOrDefaultAsync<VotingProposalDto>(
+                new CommandDefinition(updateSql, new { ProposalId = proposalId }, transaction, cancellationToken: cancellationToken));
+
+            await transaction.CommitAsync(cancellationToken);
+            return updated;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    public async Task<InvestorVoteDto> CastVoteAsync(
+        Guid proposalId,
+        Guid investorId,
+        CastVoteDto request,
+        string? ipAddress,
+        string? userAgent,
+        CancellationToken cancellationToken)
+    {
+        // TODO: Implement vote casting with proper validation
+        // This is a placeholder implementation
+        throw new NotImplementedException("CastVoteAsync not implemented yet.");
+    }
+
+    public async Task<InvestorVoteDto?> GetInvestorVoteAsync(
+        Guid proposalId,
+        Guid investorId,
+        CancellationToken cancellationToken)
+    {
+        // TODO: Implement getting investor's vote
+        // This is a placeholder implementation
+        throw new NotImplementedException("GetInvestorVoteAsync not implemented yet.");
+    }
+
+    // Placeholder implementations for other voting methods
+    public async Task<VotingProposalDto?> CloseVotingProposalAsync(
+        Guid proposalId, Guid closerId, CancellationToken cancellationToken)
+    {
+        throw new NotImplementedException("CloseVotingProposalAsync not implemented yet.");
+    }
+
+    public async Task<VotingProposalResultDto?> GetVotingProposalResultsAsync(
+        Guid proposalId, CancellationToken cancellationToken)
+    {
+        throw new NotImplementedException("GetVotingProposalResultsAsync not implemented yet.");
+    }
+
+    public async Task<IReadOnlyList<VoteDto>> GetVotingProposalVotesAsync(
+        Guid proposalId, VotesQuery query, CancellationToken cancellationToken)
+    {
+        throw new NotImplementedException("GetVotingProposalVotesAsync not implemented yet.");
+    }
+
+    public async Task<InvestorMeetingDto> CreateInvestorMeetingAsync(
+        InvestorMeetingCreateDto request, Guid organizerId, CancellationToken cancellationToken)
+    {
+        throw new NotImplementedException("CreateInvestorMeetingAsync not implemented yet.");
+    }
+
+    public async Task<IReadOnlyList<InvestorMeetingDto>> GetInvestorMeetingsAsync(
+        InvestorMeetingsQuery query, CancellationToken cancellationToken)
+    {
+        throw new NotImplementedException("GetInvestorMeetingsAsync not implemented yet.");
+    }
+
+    public async Task<MeetingAttendanceDto?> UpdateMeetingAttendanceAsync(
+        Guid meetingId, MeetingAttendanceUpdateDto request, Guid updatedBy, CancellationToken cancellationToken)
+    {
+        throw new NotImplementedException("UpdateMeetingAttendanceAsync not implemented yet.");
+    }
+
+    public async Task<IReadOnlyList<InvestorVotingProposalDto>> GetInvestorVotingProposalsAsync(
+        Guid investorId, InvestorVotingProposalsQuery query, CancellationToken cancellationToken)
+    {
+        throw new NotImplementedException("GetInvestorVotingProposalsAsync not implemented yet.");
+    }
 }
 

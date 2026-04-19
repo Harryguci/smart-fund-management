@@ -122,6 +122,8 @@ const ADMIN_NAV: NavGroup[] = [
 
 const INVESTOR_NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/certificates", label: "My Investments", icon: Briefcase },
+  { href: "/certificates/request", label: "New Investment", icon: CirclePlus },
   { href: "/profile", label: "My Profile", icon: User },
   { href: "/deposit", label: "Deposit", icon: Banknote },
   { href: "/ekyc", label: "eKYC", icon: BadgeCheck },
