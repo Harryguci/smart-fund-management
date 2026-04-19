@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
+import { useTranslations } from 'next-intl';
 import {
   AlertCircle,
   BarChart3,
@@ -46,6 +47,7 @@ const inputClassName =
   'w-full rounded-md border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-3 py-2 text-[var(--mg-text-primary)] shadow-sm focus:outline-none focus:ring-2 focus:ring-[var(--mg-accent-start)]/35';
 
 export default function AccountingNavPage() {
+  const t = useTranslations('Nav');
   const queryClient = useQueryClient();
   const [selectedDate, setSelectedDate] = useState<string>(() => {
     const today = new Date();
@@ -124,20 +126,20 @@ export default function AccountingNavPage() {
       <div className="mg-card p-6">
         <div className="mb-4 flex items-center gap-2">
           <Calculator className="h-5 w-5 shrink-0 text-[var(--mg-text-muted)]" aria-hidden />
-          <h3 className="text-lg font-semibold text-[var(--mg-text-primary)]">Calculate NAV</h3>
+          <h3 className="text-lg font-semibold text-[var(--mg-text-primary)]">{t('calculate')}</h3>
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
             <label className="mb-1 flex items-center gap-1.5 text-sm font-medium text-[var(--mg-text-primary)]">
               <Calendar className="h-4 w-4 shrink-0 text-[var(--mg-text-muted)]" aria-hidden />
-              Trading date
+              {t('tradingDate')}
             </label>
             <input type="date" className={inputClassName} value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} />
           </div>
           <div>
             <label className="mb-1 flex items-center gap-1.5 text-sm font-medium text-[var(--mg-text-primary)]">
               <Building2 className="h-4 w-4 shrink-0 text-[var(--mg-text-muted)]" aria-hidden />
-              Fund
+              {t('fund')}
             </label>
             <select
               className={inputClassName}
@@ -166,7 +168,7 @@ export default function AccountingNavPage() {
             ) : (
               <Calculator className="h-4 w-4 shrink-0" aria-hidden />
             )}
-            {calculateMutation.isPending ? 'Calculating…' : 'Calculate NAV'}
+            {calculateMutation.isPending ? 'Calculating…' : t('calculate')}
           </button>
         </div>
         {error && (
@@ -224,12 +226,12 @@ export default function AccountingNavPage() {
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex items-center gap-2">
             <History className="h-5 w-5 shrink-0 text-[var(--mg-text-muted)]" aria-hidden />
-            <h3 className="text-lg font-semibold text-[var(--mg-text-primary)]">Recent NAV calculations</h3>
+            <h3 className="text-lg font-semibold text-[var(--mg-text-primary)]">{t('recentCalculations')}</h3>
           </div>
           <div>
             <label className="mb-1 flex items-center gap-1.5 text-sm font-medium text-[var(--mg-text-primary)]">
               <Filter className="h-4 w-4 shrink-0 text-[var(--mg-text-muted)]" aria-hidden />
-              Filter by fund
+              {t('filterByFund')}
             </label>
             <select
               className={`${inputClassName} min-w-[220px]`}
