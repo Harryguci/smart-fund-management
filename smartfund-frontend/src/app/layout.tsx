@@ -23,17 +23,25 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head />
       <body className={`${inter.variable} antialiased`} suppressHydrationWarning>
         <script
-          // Initialize theme before hydration to avoid flicker.
           dangerouslySetInnerHTML={{
             __html: `
 (() => {
+  // Theme detection
   try {
     const stored = localStorage.getItem('sf-theme');
     const systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     const theme = stored === 'light' || stored === 'dark' ? stored : (systemDark ? 'dark' : 'light');
     document.documentElement.dataset.theme = theme;
+  } catch {}
+  // Locale detection for html lang attribute
+  try {
+    const path = window.location.pathname;
+    const localeMatch = path.match(/^\\/(en|vi)(\\/|$)/);
+    const locale = localeMatch ? localeMatch[1] : 'en';
+    document.documentElement.lang = locale;
   } catch {}
 })();`,
           }}
