@@ -1,0 +1,26 @@
+{
+  "Index": {
+    "title": "SmartFund",
+    "description": "Investment platform"
+  },
+  "Common": {
+    "loading": "Loading...",
+    "error": "An error occurred",
+    "success": "Success"
+  },
+  "Nav": {
+    "calculate": "Calculate NAV",
+    "fund": "Fund",
+    "tradingDate": "Trading date",
+    "recentCalculations": "Recent NAV calculations",
+    "filterByFund": "Filter by fund",
+    "viewDetails": "View details",
+    "totalAssets": "Total assets",
+    "totalLiabilities": "Total liabilities",
+    "outstandingShares": "Outstanding shares",
+    "navPerShare": "NAV per share",
+    "calculationDetails": "Calculation details",
+    "financials": "Financials",
+    "close": "Close"
+  }
+}

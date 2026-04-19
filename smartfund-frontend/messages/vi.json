@@ -1,0 +1,26 @@
+{
+  "Index": {
+    "title": "SmartFund",
+    "description": "Nền tảng đầu tư"
+  },
+  "Common": {
+    "loading": "Đang tải...",
+    "error": "Đã xảy ra lỗi",
+    "success": "Thành công"
+  },
+  "Nav": {
+    "calculate": "Tính NAV",
+    "fund": "Quỹ",
+    "tradingDate": "Ngày giao dịch",
+    "recentCalculations": "Các tính toán NAV gần đây",
+    "filterByFund": "Lọc theo quỹ",
+    "viewDetails": "Xem chi tiết",
+    "totalAssets": "Tổng tài sản",
+    "totalLiabilities": "Tổng nợ phải trả",
+    "outstandingShares": "Cổ phần đang lưu hành",
+    "navPerShare": "NAV mỗi cổ phần",
+    "calculationDetails": "Chi tiết tính toán",
+    "financials": "Số liệu tài chính",
+    "close": "Đóng"
+  }
+}
