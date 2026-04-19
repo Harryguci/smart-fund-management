@@ -1,7 +1,7 @@
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
-import { routing, Link } from '@/i18n/routing';
+import { routing, Link } from '../../../i18n/routing';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 
 export default async function LocaleLayout({

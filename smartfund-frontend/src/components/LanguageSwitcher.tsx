@@ -1,7 +1,7 @@
 'use client';
 
-import { useRouter, usePathname } from '@/i18n/routing';
-import { routing } from '@/i18n/routing';
+import { useRouter, usePathname } from '../../../i18n/routing';
+import { routing } from '../../../i18n/routing';
 import { Globe } from 'lucide-react';
 import { useState } from 'react';
 
