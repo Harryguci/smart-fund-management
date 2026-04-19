@@ -4,6 +4,26 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
 import {
+  AlertCircle,
+  BarChart3,
+  Building2,
+  Calculator,
+  Calendar,
+  CalendarClock,
+  CheckCircle2,
+  ClipboardList,
+  Eye,
+  Filter,
+  History,
+  Inbox,
+  Layers,
+  Loader2,
+  Percent,
+  TrendingDown,
+  Wallet,
+  X,
+} from 'lucide-react';
+import {
   calculateNav,
   getNavResults,
   CalculateNavRequest,
@@ -15,6 +35,15 @@ const PageHeader = dynamic(
   () => import('@/components/layout/page-header').then((mod) => mod.PageHeader),
   { ssr: false }
 );
+
+function formatNavDate(iso: string | undefined | null): string {
+  if (iso == null || iso === '') return 'N/A';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? 'N/A' : d.toLocaleDateString();
+}
+
+const inputClassName =
+  'w-full rounded-md border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-3 py-2 text-[var(--mg-text-primary)] shadow-sm focus:outline-none focus:ring-2 focus:ring-[var(--mg-accent-start)]/35';
 
 export default function AccountingNavPage() {
   const queryClient = useQueryClient();
@@ -93,26 +122,30 @@ export default function AccountingNavPage() {
       />
 
       <div className="mg-card p-6">
-        <h3 className="text-lg font-semibold mb-4">Calculate NAV</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="mb-4 flex items-center gap-2">
+          <Calculator className="h-5 w-5 shrink-0 text-[var(--mg-text-muted)]" aria-hidden />
+          <h3 className="text-lg font-semibold text-[var(--mg-text-primary)]">Calculate NAV</h3>
+        </div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
-            <label className="block text-sm font-medium mb-1">Trading Date</label>
-            <input
-              type="date"
-              className="w-full px-3 py-2 border border-white/20 rounded-md bg-black/30 text-white"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-            />
+            <label className="mb-1 flex items-center gap-1.5 text-sm font-medium text-[var(--mg-text-primary)]">
+              <Calendar className="h-4 w-4 shrink-0 text-[var(--mg-text-muted)]" aria-hidden />
+              Trading date
+            </label>
+            <input type="date" className={inputClassName} value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Fund</label>
+            <label className="mb-1 flex items-center gap-1.5 text-sm font-medium text-[var(--mg-text-primary)]">
+              <Building2 className="h-4 w-4 shrink-0 text-[var(--mg-text-muted)]" aria-hidden />
+              Fund
+            </label>
             <select
-              className="w-full px-3 py-2 border border-white/20 rounded-md bg-black/30 text-white"
+              className={inputClassName}
               value={fundCode}
               onChange={(e) => setFundCode(e.target.value)}
               disabled={fundsLoading}
             >
-              <option value="">-- Select a fund --</option>
+              <option value="">— Select a fund —</option>
               {funds?.map((fund) => (
                 <option key={`${fund.code}-${fund.id}`} value={fund.code}>
                   {fund.code} - {fund.name}
@@ -123,88 +156,172 @@ export default function AccountingNavPage() {
         </div>
         <div className="mt-6">
           <button
+            type="button"
             onClick={handleCalculate}
             disabled={calculateMutation.isPending || !fundCode}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 rounded-md text-white font-medium"
+            className="mg-btn-primary inline-flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {calculateMutation.isPending ? 'Calculating...' : 'Calculate NAV'}
+            {calculateMutation.isPending ? (
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
+            ) : (
+              <Calculator className="h-4 w-4 shrink-0" aria-hidden />
+            )}
+            {calculateMutation.isPending ? 'Calculating…' : 'Calculate NAV'}
           </button>
         </div>
         {error && (
-          <div className="mt-4 p-3 bg-red-900/30 border border-red-700 rounded-md text-red-200">
-            {error}
+          <div className="mt-4 flex gap-3 rounded-md border border-red-600/40 bg-red-500/10 p-3 text-red-900 dark:border-red-700 dark:bg-red-950/40 dark:text-red-200">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600 dark:text-red-400" aria-hidden />
+            <span>{error}</span>
           </div>
         )}
         {calculationResult && (
-          <div className="mt-6 p-4 border border-green-700 rounded-md bg-green-900/20">
-            <h4 className="text-lg font-semibold text-green-300">Calculation Successful</h4>
-            <div className="grid grid-cols-2 gap-2 mt-2">
-              <div>Total Assets: <strong>{calculationResult.totalAssets.toLocaleString()}</strong></div>
-              <div>Total Liabilities: <strong>{calculationResult.totalLiabilities.toLocaleString()}</strong></div>
-              <div>Outstanding Shares: <strong>{calculationResult.outstandingShares.toLocaleString()}</strong></div>
-              <div>NAV per Share: <strong>{calculationResult.navPerShare.toLocaleString()}</strong></div>
+          <div className="mt-6 rounded-md border border-emerald-600/35 bg-emerald-500/[0.08] p-4 dark:border-green-700/60 dark:bg-green-950/25">
+            <h4 className="flex items-center gap-2 text-lg font-semibold text-emerald-900 dark:text-green-300">
+              <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden />
+              Calculation successful
+            </h4>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="flex items-start gap-2">
+                <Wallet className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-green-400" aria-hidden />
+                <div>
+                  <div className="text-xs text-[var(--mg-text-muted)]">Total assets</div>
+                  <strong className="mg-data text-[var(--mg-text-primary)]">{calculationResult.totalAssets.toLocaleString()}</strong>
+                </div>
+              </div>
+              <div className="flex items-start gap-2">
+                <TrendingDown className="mt-0.5 h-4 w-4 shrink-0 text-red-700 dark:text-red-400" aria-hidden />
+                <div>
+                  <div className="text-xs text-[var(--mg-text-muted)]">Total liabilities</div>
+                  <strong className="mg-data text-[var(--mg-text-primary)]">{calculationResult.totalLiabilities.toLocaleString()}</strong>
+                </div>
+              </div>
+              <div className="flex items-start gap-2">
+                <Layers className="mt-0.5 h-4 w-4 shrink-0 text-sky-700 dark:text-sky-400" aria-hidden />
+                <div>
+                  <div className="text-xs text-[var(--mg-text-muted)]">Outstanding shares</div>
+                  <strong className="mg-data text-[var(--mg-text-primary)]">{calculationResult.outstandingShares.toLocaleString()}</strong>
+                </div>
+              </div>
+              <div className="flex items-start gap-2">
+                <Percent className="mt-0.5 h-4 w-4 shrink-0 text-violet-700 dark:text-purple-400" aria-hidden />
+                <div>
+                  <div className="text-xs text-[var(--mg-text-muted)]">NAV per share</div>
+                  <strong className="mg-data text-[var(--mg-text-primary)]">{calculationResult.navPerShare.toLocaleString()}</strong>
+                </div>
+              </div>
             </div>
-            <p className="text-sm mt-3 text-green-200">ID: {calculationResult.id}</p>
+            <p className="mt-3 flex items-start gap-1.5 text-sm text-[var(--mg-text-secondary)]">
+              <ClipboardList className="mt-0.5 h-4 w-4 shrink-0 opacity-70" aria-hidden />
+              <span className="font-mono text-xs break-all">ID: {calculationResult.id}</span>
+            </p>
           </div>
         )}
       </div>
 
       {/* Recent Calculations Table with View Details */}
       <div className="mg-card p-6">
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="text-lg font-semibold">Recent NAV Calculations</h3>
-          <div className="flex items-center space-x-4">
-            <div>
-              <label className="block text-sm font-medium mb-1">Filter by Fund</label>
-              <select
-                className="px-3 py-2 border border-white/20 rounded-md bg-black/30 text-white"
-                value={historyFilterFundCode}
-                onChange={(e) => setHistoryFilterFundCode(e.target.value)}
-                disabled={fundsLoading}
-              >
-                <option value="">All funds</option>
-                {funds?.map((fund) => (
-                  <option key={fund.code} value={fund.code}>
-                    {fund.code}
-                  </option>
-                ))}
-              </select>
-            </div>
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex items-center gap-2">
+            <History className="h-5 w-5 shrink-0 text-[var(--mg-text-muted)]" aria-hidden />
+            <h3 className="text-lg font-semibold text-[var(--mg-text-primary)]">Recent NAV calculations</h3>
+          </div>
+          <div>
+            <label className="mb-1 flex items-center gap-1.5 text-sm font-medium text-[var(--mg-text-primary)]">
+              <Filter className="h-4 w-4 shrink-0 text-[var(--mg-text-muted)]" aria-hidden />
+              Filter by fund
+            </label>
+            <select
+              className={`${inputClassName} min-w-[220px]`}
+              value={historyFilterFundCode}
+              onChange={(e) => setHistoryFilterFundCode(e.target.value)}
+              disabled={fundsLoading}
+              aria-label="Filter NAV history by fund"
+            >
+              <option value="">All funds</option>
+              {funds?.map((fund) => (
+                <option key={fund.code} value={fund.code}>
+                  {fund.code}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
         {navResultsLoading ? (
-          <p>Loading...</p>
+          <div className="flex items-center gap-2 py-6 text-[var(--mg-text-secondary)]">
+            <Loader2 className="h-5 w-5 shrink-0 animate-spin" aria-hidden />
+            <span>Loading calculations…</span>
+          </div>
         ) : mergedRecentItems.length === 0 ? (
-          <p>No recent calculations.</p>
+          <div className="flex flex-col items-center gap-2 py-10 text-center">
+            <Inbox className="h-12 w-12 text-[var(--mg-text-muted)] opacity-50" aria-hidden />
+            <p className="text-[var(--mg-text-secondary)]">No recent calculations yet.</p>
+          </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-white/20">
+            <table className="min-w-full divide-y divide-[var(--mg-border)]">
               <thead>
-                <tr className="text-left text-sm font-semibold">
-                  <th className="py-3 px-4">Fund</th>
-                  <th className="py-3 px-4">Trading Date</th>
-                  <th className="py-3 px-4">Total Assets</th>
-                  <th className="py-3 px-4">Total Liabilities</th>
-                  <th className="py-3 px-4">Outstanding Shares</th>
-                  <th className="py-3 px-4">NAV/Share</th>
-                  <th className="py-3 px-4">Actions</th>
+                <tr className="text-left text-sm font-semibold text-[var(--mg-text-secondary)]">
+                  <th className="px-4 py-3">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Building2 className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden />
+                      Fund
+                    </span>
+                  </th>
+                  <th className="px-4 py-3">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Calendar className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden />
+                      Trading date
+                    </span>
+                  </th>
+                  <th className="px-4 py-3">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Wallet className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden />
+                      Total assets
+                    </span>
+                  </th>
+                  <th className="px-4 py-3">
+                    <span className="inline-flex items-center gap-1.5">
+                      <TrendingDown className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden />
+                      Total liabilities
+                    </span>
+                  </th>
+                  <th className="px-4 py-3">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Layers className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden />
+                      Shares
+                    </span>
+                  </th>
+                  <th className="px-4 py-3">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Percent className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden />
+                      NAV/share
+                    </span>
+                  </th>
+                  <th className="w-14 px-2 py-3 text-center" scope="col">
+                    <span className="sr-only">View details</span>
+                    <Eye className="mx-auto h-4 w-4 text-[var(--mg-text-muted)]" aria-hidden />
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/10">
+              <tbody className="divide-y divide-[var(--mg-border)] text-[var(--mg-text-primary)]">
                 {mergedRecentItems.map((item) => (
-                  <tr key={item.id} className="hover:bg-white/5">
-                    <td className="py-3 px-4">{item.fundCode}</td>
-                    <td className="py-3 px-4">{new Date(item.tradingDate).toLocaleDateString()}</td>
-                    <td className="py-3 px-4">{item.totalAssets.toLocaleString()}</td>
-                    <td className="py-3 px-4">{item.totalLiabilities.toLocaleString()}</td>
-                    <td className="py-3 px-4">{item.outstandingShares.toLocaleString()}</td>
-                    <td className="py-3 px-4">{item.navPerShare.toLocaleString()}</td>
-                    <td className="py-3 px-4">
+                  <tr key={item.id} className="hover:bg-[var(--mg-border-ghost)]/80">
+                    <td className="px-4 py-3">{item.fundCode}</td>
+                    <td className="px-4 py-3 mg-data">{formatNavDate(item.calculationDate)}</td>
+                    <td className="px-4 py-3 mg-data">{item.totalAssets.toLocaleString()}</td>
+                    <td className="px-4 py-3 mg-data">{item.totalLiabilities.toLocaleString()}</td>
+                    <td className="px-4 py-3 mg-data">{item.outstandingShares.toLocaleString()}</td>
+                    <td className="px-4 py-3 mg-data">{item.navPerShare.toLocaleString()}</td>
+                    <td className="px-2 py-2 text-center">
                       <button
+                        type="button"
                         onClick={() => handleViewDetails(item)}
-                        className="text-blue-400 hover:text-blue-300 underline"
+                        className="inline-flex items-center justify-center rounded-lg p-2 text-sky-700 hover:bg-sky-500/15 dark:text-sky-400 dark:hover:bg-sky-500/10"
+                        title="View details"
+                        aria-label={`View details for ${item.fundCode}`}
                       >
-                        View Details
+                        <Eye className="h-5 w-5" aria-hidden />
                       </button>
                     </td>
                   </tr>
@@ -217,73 +334,137 @@ export default function AccountingNavPage() {
 
       {/* Details Modal */}
       {selectedDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
-          <div className="mg-card max-w-2xl w-full p-6">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-xl font-bold">Calculation Details</h3>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--mg-overlay)]"
+          onClick={() => setSelectedDetail(null)}
+        >
+          <div
+            className="mg-card max-w-2xl w-full p-6 bg-[var(--mg-bg-elevated)] shadow-[var(--mg-shadow-float)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h3 className="flex items-center gap-2 text-xl font-bold text-[var(--mg-text-primary)]">
+                <ClipboardList className="h-6 w-6 shrink-0 text-[var(--mg-text-muted)]" aria-hidden />
+                Calculation details
+              </h3>
               <button
+                type="button"
                 onClick={() => setSelectedDetail(null)}
-                className="text-white/60 hover:text-white text-2xl leading-none"
+                className="rounded-md p-2 text-[var(--mg-text-muted)] hover:bg-[var(--mg-border-ghost)] hover:text-[var(--mg-text-primary)]"
+                aria-label="Close"
               >
-                &times;
+                <X className="h-5 w-5" aria-hidden />
               </button>
             </div>
             <div className="space-y-6">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="text-sm font-medium text-gray-400">ID</label>
-                  <p className="text-white font-mono text-sm truncate">{selectedDetail.id}</p>
+                  <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--mg-text-muted)]">
+                    <ClipboardList className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                    ID
+                  </p>
+                  <p className="truncate font-mono text-sm text-[var(--mg-text-primary)]">{selectedDetail.id}</p>
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-gray-400">Fund Code</label>
-                  <p className="text-white">{selectedDetail.fundCode}</p>
+                  <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--mg-text-muted)]">
+                    <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                    Fund code
+                  </p>
+                  <p className="text-[var(--mg-text-primary)]">{selectedDetail.fundCode}</p>
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-gray-400">Fund ID</label>
-                  <p className="text-white font-mono text-sm">{selectedDetail.fundId}</p>
+                  <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--mg-text-muted)]">
+                    <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                    Fund ID
+                  </p>
+                  <p className="font-mono text-sm text-[var(--mg-text-primary)]">{selectedDetail.fundId}</p>
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-gray-400">Calculation Date</label>
-                  <p className="text-white">{selectedDetail.calculationDate ? new Date(selectedDetail.calculationDate).toLocaleString() : 'N/A'}</p>
+                  <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--mg-text-muted)]">
+                    <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                    Calculation date
+                  </p>
+                  <p className="text-[var(--mg-text-primary)]">
+                    {selectedDetail.calculationDate ? new Date(selectedDetail.calculationDate).toLocaleString() : 'N/A'}
+                  </p>
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-gray-400">Trading Date</label>
-                  <p className="text-white">{selectedDetail.tradingDate ? new Date(selectedDetail.tradingDate).toLocaleDateString() : 'N/A'}</p>
+                  <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--mg-text-muted)]">
+                    <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                    Trading date
+                  </p>
+                  <p className="text-[var(--mg-text-primary)]">{formatNavDate(selectedDetail.calculationDate)}</p>
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-gray-400">Status</label>
-                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${selectedDetail.status === 'Completed' ? 'bg-green-900 text-green-300' : selectedDetail.status === 'Failed' ? 'bg-red-900 text-red-300' : 'bg-yellow-900 text-yellow-300'}`}>
+                  <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--mg-text-muted)]">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                    Status
+                  </p>
+                  <span
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                      selectedDetail.status === 'Completed'
+                        ? 'bg-emerald-500/15 text-emerald-800 dark:bg-green-900/80 dark:text-green-300'
+                        : selectedDetail.status === 'Failed'
+                          ? 'bg-red-500/15 text-red-800 dark:bg-red-900/80 dark:text-red-300'
+                          : 'bg-amber-500/15 text-amber-900 dark:bg-yellow-900/80 dark:text-yellow-200'
+                    }`}
+                  >
                     {selectedDetail.status}
                   </span>
                 </div>
               </div>
-              <div className="border-t border-white/20 pt-4">
-                <h4 className="text-lg font-semibold mb-2">Financials</h4>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <div className="bg-black/40 p-4 rounded">
-                    <label className="text-sm font-medium text-gray-400">Total Assets</label>
-                    <p className="text-2xl font-bold text-green-300">{selectedDetail.totalAssets.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</p>
+              <div className="border-t border-[var(--mg-border)] pt-4">
+                <h4 className="mb-3 flex items-center gap-2 text-lg font-semibold text-[var(--mg-text-primary)]">
+                  <BarChart3 className="h-5 w-5 shrink-0 text-[var(--mg-text-muted)]" aria-hidden />
+                  Financials
+                </h4>
+                <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+                  <div className="rounded border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] p-4">
+                    <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--mg-text-muted)]">
+                      <Wallet className="h-3.5 w-3.5 shrink-0 text-emerald-700 dark:text-green-400" aria-hidden />
+                      Total assets
+                    </p>
+                    <p className="text-2xl font-bold text-emerald-700 dark:text-green-300 mg-data">
+                      {selectedDetail.totalAssets.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </p>
                   </div>
-                  <div className="bg-black/40 p-4 rounded">
-                    <label className="text-sm font-medium text-gray-400">Total Liabilities</label>
-                    <p className="text-2xl font-bold text-red-300">{selectedDetail.totalLiabilities.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</p>
+                  <div className="rounded border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] p-4">
+                    <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--mg-text-muted)]">
+                      <TrendingDown className="h-3.5 w-3.5 shrink-0 text-red-700 dark:text-red-400" aria-hidden />
+                      Total liabilities
+                    </p>
+                    <p className="text-2xl font-bold text-red-700 dark:text-red-300 mg-data">
+                      {selectedDetail.totalLiabilities.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </p>
                   </div>
-                  <div className="bg-black/40 p-4 rounded">
-                    <label className="text-sm font-medium text-gray-400">Outstanding Shares</label>
-                    <p className="text-2xl font-bold text-blue-300">{selectedDetail.outstandingShares.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</p>
+                  <div className="rounded border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] p-4">
+                    <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--mg-text-muted)]">
+                      <Layers className="h-3.5 w-3.5 shrink-0 text-sky-700 dark:text-sky-400" aria-hidden />
+                      Outstanding shares
+                    </p>
+                    <p className="text-2xl font-bold text-sky-700 dark:text-blue-300 mg-data">
+                      {selectedDetail.outstandingShares.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </p>
                   </div>
-                  <div className="bg-black/40 p-4 rounded">
-                    <label className="text-sm font-medium text-gray-400">NAV per Share</label>
-                    <p className="text-2xl font-bold text-purple-300">{selectedDetail.navPerShare.toLocaleString(undefined, {minimumFractionDigits: 4, maximumFractionDigits: 4})}</p>
+                  <div className="rounded border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] p-4">
+                    <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--mg-text-muted)]">
+                      <Percent className="h-3.5 w-3.5 shrink-0 text-violet-700 dark:text-purple-400" aria-hidden />
+                      NAV per share
+                    </p>
+                    <p className="text-2xl font-bold text-violet-700 dark:text-purple-300 mg-data">
+                      {selectedDetail.navPerShare.toLocaleString(undefined, { minimumFractionDigits: 4, maximumFractionDigits: 4 })}
+                    </p>
                   </div>
                 </div>
               </div>
             </div>
             <div className="mt-6 flex justify-end">
               <button
+                type="button"
                 onClick={() => setSelectedDetail(null)}
-                className="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-md"
+                className="mg-btn-secondary inline-flex items-center gap-2 px-4 py-2"
               >
+                <X className="h-4 w-4" aria-hidden />
                 Close
               </button>
             </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -201,11 +202,18 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
 
       <aside className={`mg-sidebar ${isOpen ? "open" : ""}`}>
         <div className="px-5 pt-5 pb-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-[10px] bg-gradient-to-br from-[var(--mg-accent-start)] to-[var(--mg-accent-end)] flex items-center justify-center text-[var(--mg-text-inverse)] font-bold text-[15px] shadow-[0_6px_18px_var(--mg-accent-glow)] flex-shrink-0">
-              SF
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-white shadow-[0_4px_14px_rgba(0,0,0,0.12)] ring-1 ring-black/5 dark:ring-white/10">
+              <Image
+                src="/record.png"
+                alt="Record Tech & AI Solutions"
+                width={88}
+                height={88}
+                className="h-full w-full object-contain p-1"
+                priority
+              />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="text-[var(--mg-text-primary)] font-bold leading-none tracking-tight text-[15px]">
                 {brandTitle}
               </div>
