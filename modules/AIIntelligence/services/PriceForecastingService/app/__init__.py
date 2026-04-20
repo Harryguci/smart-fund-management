@@ -1,0 +1,1 @@
+# PriceForecastingService - AI-powered price forecasting and investment analysis

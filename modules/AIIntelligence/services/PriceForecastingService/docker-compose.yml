@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  price-forecasting-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8005:8000"
+    environment:
+      - DATABASE_URL=postgresql://user:password@postgres:5432/price_forecasting
+      - REDIS_URL=redis://redis:6379/0
+      - SENTIMENT_SERVICE_URL=http://sentiment-analysis-service:8000
+      - MARKET_DATA_SERVICE_URL=http://market-data-service:8000
+      - RAG_SERVICE_URL=http://financial-rag-service:8001
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - sfms-network
+    volumes:
+      - ./models:/app/models
+
+  # PostgreSQL for price forecasting data
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_DB=price_forecasting
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - sfms-network
+
+  # Redis for caching
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6380:6379"
+    networks:
+      - sfms-network
+
+volumes:
+  postgres_data:
+
+networks:
+  sfms-network:
+    driver: bridge
