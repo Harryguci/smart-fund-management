@@ -1,14 +1,17 @@
 import logging
 from datetime import datetime
 from contextlib import asynccontextmanager
+from typing import Optional
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.db.session import Base, engine
 from app.schemas.forecast import HealthResponse
+from app.ml.ensemble_forecaster import EnsembleForecaster
+from app.services.forecast_service import ForecastService
 
 # Configure logging
 logging.basicConfig(
@@ -16,6 +19,22 @@ logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 )
 logger = logging.getLogger(__name__)
+
+# Global ensemble forecaster singleton
+_ensemble_forecaster: Optional[EnsembleForecaster] = None
+
+def get_ensemble_forecaster() -> EnsembleForecaster:
+    """Singleton factory for EnsembleForecaster."""
+    global _ensemble_forecaster
+    if _ensemble_forecaster is None:
+        _ensemble_forecaster = EnsembleForecaster(device=settings.DEVICE)
+        _ensemble_forecaster.initialize_models()
+    return _ensemble_forecaster
+
+def get_forecast_service() -> ForecastService:
+    """Dependency factory for ForecastService."""
+    forecaster = get_ensemble_forecaster()
+    return ForecastService(forecaster=forecaster)
 
 
 @asynccontextmanager
@@ -34,24 +53,23 @@ async def lifespan(app: FastAPI):
 
     # Pre-load ML models at startup
     try:
-        from app.ml.price_lstm import PriceLSTMModel
-        from app.ml.finbert_model import FinBERTModel
-
-        logger.info("Pre-loading ML models...")
-        
-        # Load FinBERT for sentiment integration
-        finbert_model = FinBERTModel()
-        logger.info("FinBERT model loaded successfully")
-        
-        # Note: LSTM model will be loaded on-demand due to size
+        logger.info("Initializing ensemble forecaster...")
+        forecaster = get_ensemble_forecaster()
         app.state.models_loaded = True
+        logger.info("Ensemble forecaster initialized successfully")
     except Exception as e:
-        logger.error(f"Failed to load ML models: {e}")
+        logger.error(f"Failed to initialize ensemble forecaster: {e}", exc_info=True)
         app.state.models_loaded = False
 
     yield
 
     logger.info("Shutting down...")
+    # Cleanup ensemble forecaster if needed
+    if _ensemble_forecaster:
+        try:
+            _ensemble_forecaster.cleanup()
+        except Exception as e:
+            logger.warning(f"Error cleaning up ensemble forecaster: {e}")
 
 
 # Create FastAPI application

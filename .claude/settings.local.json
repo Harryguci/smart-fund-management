@@ -15,7 +15,8 @@
       "Bash(pnpm install:*)",
       "Bash(pnpm build:investor:*)",
       "Bash(pnpm lint:*)",
-      "Bash(pnpm --filter investor-portal build:*)"
+      "Bash(pnpm --filter investor-portal build:*)",
+      "Bash(grep -E \"\\\\.\\(ts|tsx\\)$\")"
     ]
   }
 }

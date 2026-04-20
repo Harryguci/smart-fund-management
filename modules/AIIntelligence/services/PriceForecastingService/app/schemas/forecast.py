@@ -6,8 +6,11 @@ from pydantic import BaseModel, Field
 class PriceForecastRequest(BaseModel):
     """Request for price forecasting."""
     symbol: str = Field(..., description="Stock ticker symbol (e.g., AAPL)")
-    horizon_days: int = Field(default=30, ge=1, le=365, description="Forecast horizon in days")
+    horizon: int = Field(default=30, ge=1, le=365, description="Forecast horizon in days")
     include_confidence: bool = Field(default=True, description="Include confidence intervals")
+    include_technicals: bool = Field(default=True, description="Include technical indicators in analysis")
+    include_sentiment: bool = Field(default=True, description="Include sentiment analysis")
+    use_ensemble: bool = Field(default=True, description="Use ensemble model (otherwise single model)")
 
 
 class PriceForecastPoint(BaseModel):
@@ -26,6 +29,8 @@ class PriceForecastResponse(BaseModel):
     model_version: str = Field(..., description="Model version used for forecasting")
     generated_at: str = Field(..., description="Forecast generation timestamp")
     confidence_score: float = Field(..., ge=0.0, le=1.0, description="Overall confidence score")
+    models_used: List[str] = Field(default_factory=list, description="List of models used in the ensemble")
+    model_weights: dict = Field(default_factory=dict, description="Weights assigned to each model in the ensemble")
 
 
 class FairValueRequest(BaseModel):
