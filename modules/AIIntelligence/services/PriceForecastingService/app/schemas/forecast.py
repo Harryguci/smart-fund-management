@@ -1,6 +1,12 @@
 from datetime import datetime
-from typing import List, Optional
-from pydantic import BaseModel, Field
+from typing import List, Optional, Dict, Any
+from pydantic import BaseModel, Field, ConfigDict
+
+
+def to_camel_case(snake_str: str) -> str:
+    """Convert snake_case to camelCase for frontend compatibility."""
+    components = snake_str.split('_')
+    return components[0] + ''.join(x.title() for x in components[1:])
 
 
 class PriceForecastRequest(BaseModel):
@@ -52,6 +58,31 @@ class FairValueResponse(BaseModel):
     analysis_date: str = Field(..., description="Analysis date")
 
 
+# Frontend-aligned schemas
+class FairValueRequestFrontend(BaseModel):
+    """Frontend-aligned request for fair value calculation."""
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel_case)
+    
+    symbol: str = Field(..., description="Stock ticker symbol")
+    method: Optional[str] = Field("ensemble", description="Valuation method to use")
+    include_sentiment_adjustment: Optional[bool] = Field(False, description="Include sentiment adjustment")
+
+
+class FairValueResponseFrontend(BaseModel):
+    """Frontend-aligned response for fair value calculation."""
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel_case)
+    
+    symbol: str = Field(..., description="Stock ticker symbol")
+    current_price: float = Field(..., alias="currentPrice", description="Current market price")
+    fair_value: float = Field(..., alias="fairValue", description="Calculated fair value")
+    method: str = Field(..., description="Method used for valuation")
+    upside: float = Field(..., description="Upside percentage")
+    recommendation: str = Field(..., description="Recommendation (BUY/SELL/HOLD)")
+    confidence_score: float = Field(..., alias="confidenceScore", ge=0.0, le=1.0, description="Confidence score")
+    assumptions: Dict[str, Any] = Field(default_factory=dict, description="Assumptions used in valuation")
+    generated_at: str = Field(..., alias="generatedAt", description="Analysis timestamp")
+
+
 class RecommendationRequest(BaseModel):
     """Request for trade recommendation."""
     symbol: str = Field(..., description="Stock ticker symbol")
@@ -69,6 +100,22 @@ class RecommendationResponse(BaseModel):
     generated_at: str = Field(..., description="Recommendation generation timestamp")
 
 
+# Frontend-aligned schemas for recommendations
+class RecommendationFrontend(BaseModel):
+    """Frontend-aligned recommendation schema."""
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel_case)
+    
+    symbol: str = Field(..., description="Stock ticker symbol")
+    recommendation: str = Field(..., description="Recommendation (BUY/SELL/HOLD)")
+    confidence: float = Field(..., ge=0.0, le=1.0, description="Confidence score")
+    targetPrice: float = Field(..., description="Target price")
+    stopLoss: Optional[float] = Field(None, description="Stop loss price")
+    reasoning: str = Field(..., description="Reasoning for recommendation")
+    riskFactors: List[str] = Field(default_factory=list, description="Risk factors")
+    timeHorizon: int = Field(30, description="Time horizon in days")
+    generatedAt: str = Field(..., description="Recommendation generation timestamp")
+
+
 class StressTestRequest(BaseModel):
     """Request for portfolio stress test."""
     portfolio: dict = Field(..., description="Portfolio holdings {symbol: weight}")
@@ -84,6 +131,40 @@ class StressTestResponse(BaseModel):
     var_95: float = Field(..., description="Value at Risk (95% confidence)")
     scenario_details: dict = Field(..., description="Detailed scenario results")
     generated_at: str = Field(..., description="Stress test generation timestamp")
+
+
+# Frontend-aligned schemas for stress testing
+class StressTestRequestFrontend(BaseModel):
+    """Frontend-aligned request for stress test."""
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel_case)
+    
+    portfolio_holdings: List[Dict[str, Any]] = Field(..., description="Portfolio holdings list")
+    scenarios: Optional[List[Dict[str, Any]]] = Field(default_factory=list, description="Stress test scenarios")
+
+
+class StressTestScenarioResultFrontend(BaseModel):
+    """Frontend-aligned stress test scenario result."""
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel_case)
+    
+    scenario_name: str = Field(..., alias="scenarioName", description="Scenario name")
+    portfolio_value_before: float = Field(..., alias="portfolioValueBefore", description="Portfolio value before")
+    portfolio_value_after: float = Field(..., alias="portfolioValueAfter", description="Portfolio value after")
+    loss: float = Field(..., description="Loss amount")
+    loss_percent: float = Field(..., alias="lossPercent", description="Loss percentage")
+    var_95: Optional[float] = Field(None, alias="var95", description="Value at Risk (95%)")
+    worst_case_loss: Optional[float] = Field(None, alias="worstCaseLoss", description="Worst case loss")
+    holdings_impact: List[Dict[str, Any]] = Field(..., alias="holdingsImpact", description="Impact per holding")
+
+
+class StressTestResponseFrontend(BaseModel):
+    """Frontend-aligned stress test response."""
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel_case)
+    
+    scenarios: List[StressTestScenarioResultFrontend] = Field(..., description="Scenario results")
+    current_portfolio_value: float = Field(..., alias="currentPortfolioValue", description="Current portfolio value")
+    total_risk_exposure: float = Field(..., alias="totalRiskExposure", description="Total risk exposure")
+    recommendations: List[str] = Field(default_factory=list, description="Risk mitigation recommendations")
+    generated_at: str = Field(..., alias="generatedAt", description="Analysis timestamp")
 
 
 class HealthResponse(BaseModel):

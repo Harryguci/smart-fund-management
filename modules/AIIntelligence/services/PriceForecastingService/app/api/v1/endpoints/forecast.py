@@ -144,17 +144,18 @@ async def forecast_price(
 async def get_forecast_history(
     symbol: str,
     days: int = Query(default=30, ge=1, le=365, description="Number of days of history"),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    tenant_id: Optional[str] = Query(None, description="Tenant ID for multi-tenancy")
 ):
     """
     Get historical forecasts for a symbol.
     """
     try:
-        # TODO: Implement actual historical data retrieval
+        repository = ForecastRepository(db)
+        records = await repository.get_forecast_history(symbol, limit=days, tenant_id=tenant_id)
         return {
             "symbol": symbol,
-            "history": [],
-            "message": "Historical forecast data will be available once forecasts are generated"
+            "history": [repository.to_dict(r) for r in records]
         }
         
     except Exception as e:
@@ -164,17 +165,21 @@ async def get_forecast_history(
 @router.get("/price/{symbol}/latest")
 async def get_latest_forecast(
     symbol: str,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    tenant_id: Optional[str] = Query(None, description="Tenant ID for multi-tenancy")
 ):
     """
     Get the latest forecast for a symbol.
     """
     try:
-        # TODO: Implement actual latest forecast retrieval
-        raise HTTPException(
-            status_code=404, 
-            detail=f"No forecast available for {symbol} yet"
-        )
+        repository = ForecastRepository(db)
+        record = await repository.get_latest_forecast(symbol, tenant_id=tenant_id)
+        if not record:
+            raise HTTPException(
+                status_code=404, 
+                detail=f"No forecast available for {symbol} yet"
+            )
+        return repository.to_dict(record)
         
     except HTTPException:
         raise

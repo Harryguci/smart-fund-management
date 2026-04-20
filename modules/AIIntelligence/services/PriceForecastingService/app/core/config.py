@@ -1,7 +1,14 @@
 import os
-import torch
 from pydantic_settings import BaseSettings
 from typing import Optional
+
+# Try to import torch, but make it optional for services that don't need it
+try:
+    import torch
+    TORCH_AVAILABLE = True
+except ImportError:
+    TORCH_AVAILABLE = False
+    torch = None  # Create a dummy module
 
 
 class Settings(BaseSettings):
@@ -56,7 +63,15 @@ class Settings(BaseSettings):
     VLLM_ENABLED: bool = os.getenv("VLLM_ENABLED", "False").lower() == "true"
     
     # Device
-    DEVICE: str = os.getenv("DEVICE", "cuda" if torch.cuda.is_available() else "cpu")
+    @property
+    def DEVICE(self) -> str:
+        """Get the device to use for ML models, handling missing torch."""
+        device_env = os.getenv("DEVICE")
+        if device_env:
+            return device_env
+        if TORCH_AVAILABLE and torch and torch.cuda.is_available():
+            return "cuda"
+        return "cpu"
     
     # Forecasting
     DEFAULT_FORECAST_HORIZON: int = int(os.getenv("DEFAULT_FORECAST_HORIZON", "30"))
