@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     MARKET_DATA_SERVICE_URL: str = os.getenv("MARKET_DATA_SERVICE_URL", "http://localhost:8001")
     RAG_SERVICE_URL: str = os.getenv("RAG_SERVICE_URL", "http://localhost:8002")
     
+    # Data Pipeline
+    DATA_STORAGE_PATH: str = os.getenv("DATA_STORAGE_PATH", "./data")
+    ALPHA_VANTAGE_API_KEY: Optional[str] = os.getenv("ALPHA_VANTAGE_API_KEY")
+    
     # Authentication
     JWT_PUBLIC_KEY: Optional[str] = os.getenv("JWT_PUBLIC_KEY")
     JWT_ALGORITHM: str = os.getenv("JWT_ALGORITHM", "RS256")
