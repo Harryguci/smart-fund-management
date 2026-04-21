@@ -56,6 +56,9 @@ builder.Services.AddScoped<ITradingRepository, DapperTradingRepository>();
 // Market data integration (for portfolio valuation previews)
 builder.Services.AddHttpClient<IMarketDataClient, MarketDataClient>();
 
+// Compliance service integration (for pre-trade validation)
+builder.Services.AddHttpClient<IComplianceClient, ComplianceClient>();
+
 // RabbitMQ publisher
 builder.Services.Configure<RabbitMqOptions>(configuration.GetSection("RabbitMQ"));
 builder.Services.AddSingleton<RabbitMqPublisher>();

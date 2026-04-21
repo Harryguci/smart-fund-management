@@ -181,23 +181,23 @@ PriceForecastingService/
 The Price Forecasting Service integrates with other SFMS services:
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                    Price Forecasting Service                     │
-├─────────────────────────────────────────────────────────────────┤
+┌───────────────────────────────────────────────────────────────────┐
+│                    Price Forecasting Service                      │
+├───────────────────────────────────────────────────────────────────┤
 │                                                                   │
-│  ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐│
-│  │  Market Data     │  │  Sentiment       │  │  Financial RAG   ││
-│  │  Service         │  │  Analysis        │  │  Service         ││
-│  │                  │  │  Service         │  │                  ││
-│  │  - Real-time     │  │  - Bullish/      │  │  - Financial     ││
-│  │    prices        │  │    Bearish       │  │    metrics       ││
-│  │  - Historical    │  │    sentiment     │  │  - DCF inputs    ││
-│  │    data          │  │                  │  │                  ││
-│  └──────────────────┘  └──────────────────┘  └──────────────────┘│
+│  ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐ │
+│  │  Market Data     │  │  Sentiment       │  │  Financial RAG   │ │
+│  │  Service         │  │  Analysis        │  │  Service         │ │
+│  │                  │  │  Service         │  │                  │ │
+│  │  - Real-time     │  │  - Bullish/      │  │  - Financial     │ │
+│  │    prices        │  │    Bearish       │  │    metrics       │ │
+│  │  - Historical    │  │    sentiment     │  │  - DCF inputs    │ │
+│  │    data          │  │                  │  │                  │ │
+│  └──────────────────┘  └──────────────────┘  └──────────────────┘ │
 │           │                     │                     │           │
 │           └─────────────────────┴─────────────────────┘           │
-│                                │                                  │
-│                                ▼                                  │
+│                                 │                                 │
+│                                 ▼                                 │
 │                    ┌──────────────────────┐                       │
 │                    │  Price Forecasting   │                       │
 │                    │  Service             │                       │
@@ -217,7 +217,7 @@ The Price Forecasting Service integrates with other SFMS services:
 │                    │  - Recommendations   │                       │
 │                    └──────────────────────┘                       │
 │                                                                   │
-└─────────────────────────────────────────────────────────────────┘
+└───────────────────────────────────────────────────────────────────┘
 ```
 
 ---
