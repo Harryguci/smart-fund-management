@@ -55,16 +55,29 @@ type NavGroup = {
 const ADMIN_NAV: NavGroup[] = [
   {
     label: null,
-    items: [
-      { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
-    ],
+    items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard }],
   },
   {
     label: "Investor Management",
     items: [
-      { href: "/admin/investors", label: "Investors", icon: Users, requiredPermission: "SmartFund.Investors.View" },
-      { href: "/admin/investors/ekyc", label: "eKYC Processing", icon: Fingerprint, requiredPermission: "SmartFund.Investors.Ekyc" },
-      { href: "/admin/investors/accounts", label: "Account Management", icon: User, requiredPermission: "SmartFund.Investors.Accounts" },
+      {
+        href: "/admin/investors",
+        label: "Investors",
+        icon: Users,
+        requiredPermission: "SmartFund.Investors.View",
+      },
+      {
+        href: "/admin/investors/ekyc",
+        label: "eKYC Processing",
+        icon: Fingerprint,
+        requiredPermission: "SmartFund.Investors.Ekyc",
+      },
+      {
+        href: "/admin/investors/accounts",
+        label: "Account Management",
+        icon: User,
+        requiredPermission: "SmartFund.Investors.Accounts",
+      },
       {
         href: "/admin/iam/specialists",
         label: "Specialist applications",
@@ -76,34 +89,105 @@ const ADMIN_NAV: NavGroup[] = [
   {
     label: "Portfolio & Trading",
     items: [
-      { href: "/admin/funds", label: "Fund Portfolios", icon: Briefcase, requiredPermission: "SmartFund.Portfolio.Funds" },
-      { href: "/admin/orders", label: "Order Management", icon: ArrowLeftRight, requiredPermission: "SmartFund.Portfolio.Orders" },
-      { href: "/admin/market", label: "Market Data", icon: LineChart, requiredPermission: "SmartFund.Portfolio.Market" },
+      {
+        href: "/admin/funds",
+        label: "Fund Portfolios",
+        icon: Briefcase,
+        requiredPermission: "SmartFund.Portfolio.Funds",
+      },
+      {
+        href: "/admin/orders",
+        label: "Order Management",
+        icon: ArrowLeftRight,
+        requiredPermission: "SmartFund.Portfolio.Orders",
+      },
+      {
+        href: "/admin/liquidation",
+        label: "Liquidation Plans",
+        icon: Zap,
+        requiredPermission: "SmartFund.Portfolio.Orders",
+      },
+      {
+        href: "/admin/market",
+        label: "Market Data",
+        icon: LineChart,
+        requiredPermission: "SmartFund.Portfolio.Market",
+      },
     ],
   },
   {
     label: "NAV & Accounting",
     items: [
-      { href: "/admin/accounting/nav", label: "NAV Calculation", icon: Calculator, requiredPermission: "SmartFund.Accounting.Nav" },
-      { href: "/admin/flows", label: "Cash Flows", icon: Banknote, requiredPermission: "SmartFund.Accounting.Flows" },
-      { href: "/admin/payments", label: "Deposit Approvals", icon: CheckCheck, requiredPermission: "SmartFund.Accounting.Flows" },
-      { href: "/admin/funds/certificates", label: "Fund Certificates", icon: ScrollText, requiredPermission: "SmartFund.Accounting.Flows" },
+      {
+        href: "/admin/accounting/nav",
+        label: "NAV Calculation",
+        icon: Calculator,
+        requiredPermission: "SmartFund.Accounting.Nav",
+      },
+      {
+        href: "/admin/flows",
+        label: "Cash Flows",
+        icon: Banknote,
+        requiredPermission: "SmartFund.Accounting.Flows",
+      },
+      {
+        href: "/admin/payments",
+        label: "Deposit Approvals",
+        icon: CheckCheck,
+        requiredPermission: "SmartFund.Accounting.Flows",
+      },
+      {
+        href: "/admin/funds/certificates",
+        label: "Fund Certificates",
+        icon: ScrollText,
+        requiredPermission: "SmartFund.Accounting.Flows",
+      },
     ],
   },
   {
     label: "AI Intelligence",
     items: [
-      { href: "/admin/ai/rag", label: "Financial RAG", icon: Search, requiredPermission: "SmartFund.AI.Rag" },
-      { href: "/admin/ai/sentiment", label: "Market Sentiment", icon: Zap, requiredPermission: "SmartFund.AI.Sentiment" },
-      { href: "/admin/ai/forecast", label: "Flow Forecast", icon: BrainCircuit, requiredPermission: "SmartFund.AI.Forecast" },
+      {
+        href: "/admin/ai/rag",
+        label: "Financial RAG",
+        icon: Search,
+        requiredPermission: "SmartFund.AI.Rag",
+      },
+      {
+        href: "/admin/ai/sentiment",
+        label: "Market Sentiment",
+        icon: Zap,
+        requiredPermission: "SmartFund.AI.Sentiment",
+      },
+      {
+        href: "/admin/ai/forecast",
+        label: "Flow Forecast",
+        icon: BrainCircuit,
+        requiredPermission: "SmartFund.AI.Forecast",
+      },
     ],
   },
   {
     label: "Compliance & Risk",
     items: [
-      { href: "/admin/risk", label: "Risk Limits", icon: ShieldCheck, requiredPermission: "SmartFund.Compliance.Risk" },
-      { href: "/admin/audit", label: "Audit Trails", icon: History, requiredPermission: "SmartFund.Compliance.Audit" },
-      { href: "/admin/risk/alerts", label: "Risk Alerts", icon: ShieldAlert, requiredPermission: "SmartFund.Compliance.Alerts" },
+      {
+        href: "/admin/risk",
+        label: "Risk Limits",
+        icon: ShieldCheck,
+        requiredPermission: "SmartFund.Compliance.Risk",
+      },
+      {
+        href: "/admin/audit",
+        label: "Audit Trails",
+        icon: History,
+        requiredPermission: "SmartFund.Compliance.Audit",
+      },
+      {
+        href: "/admin/risk/alerts",
+        label: "Risk Alerts",
+        icon: ShieldAlert,
+        requiredPermission: "SmartFund.Compliance.Alerts",
+      },
       {
         href: "/admin/notifications",
         label: "Notifications",
@@ -129,7 +213,12 @@ const INVESTOR_NAV: NavItem[] = [
   { href: "/ekyc", label: "eKYC", icon: BadgeCheck },
   { href: "/balances", label: "Balances", icon: Wallet },
   { href: "/sentiment", label: "Sentiment", icon: BrainCircuit },
-  { href: "/notifications", label: "Notifications", icon: Bell, requiredPermission: "SmartFund.Notifications.View" },
+  {
+    href: "/notifications",
+    label: "Notifications",
+    icon: Bell,
+    requiredPermission: "SmartFund.Notifications.View",
+  },
 ];
 
 type SidebarNavProps = {
@@ -141,7 +230,7 @@ type SidebarNavProps = {
 export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
-  
+
   const brandTitle = "SmartFund";
   const brandSubtitle = role === "admin" ? "Admin Console" : "Investor Portal";
   const switchPortalLabel =
@@ -150,20 +239,24 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
 
   const { hasPermission } = usePermissions();
   const unread = useMyUnreadNotificationCount();
-  const sessionRoles = (session?.user as { roles?: string[] } | undefined)?.roles;
+  const sessionRoles = (session?.user as { roles?: string[] } | undefined)
+    ?.roles;
   const showPortalSwitch =
     role === "admin" || canAccessAdminConsole(sessionRoles);
 
-  // const userName = session?.user?.name || session?.user.email || "N/A";
-  // const userTitle = role === "admin" ? "Senior Fund Manager" : "Investor";
-  // const userInitials = userName
-  //   .split(" ")
-  //   .map((part) => part[0])
-  //   .join("")
-  //   .toUpperCase()
-  //   .slice(0, 2) || "SV";
+  const userName = session?.user?.name || session?.user.email || "N/A";
+  const userTitle = role === "admin" ? "Senior Fund Manager" : "Investor";
+  const userInitials =
+    userName
+      .split(" ")
+      .map((part) => part[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2) || "SV";
 
-  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(
+    {},
+  );
 
   const isActive = (href: string) => {
     if (href === "/admin" || href === "/dashboard") {
@@ -238,14 +331,16 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
         <nav className="flex-1 px-2 pb-4 space-y-2 overflow-y-auto custom-scrollbar overflow-x-hidden">
           {role === "admin" ? (
             (ADMIN_NAV as NavGroup[]).map((group, idx) => {
-              const filteredItems = group.items.filter(item => 
-                !item.requiredPermission || hasPermission(item.requiredPermission)
+              const filteredItems = group.items.filter(
+                (item) =>
+                  !item.requiredPermission ||
+                  hasPermission(item.requiredPermission),
               );
 
               if (filteredItems.length === 0) return null;
 
               const isExpanded = !group.label || expandedGroups[group.label];
-              
+
               return (
                 <div key={idx} className="space-y-1">
                   {group.label && (
@@ -263,9 +358,11 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
                       )}
                     </button>
                   )}
-                  <div 
+                  <div
                     className={`space-y-1 overflow-hidden transition-all duration-300 ease-in-out ${
-                      isExpanded ? "max-h-[500px] opacity-100" : "max-h-0 opacity-0 pointer-events-none"
+                      isExpanded
+                        ? "max-h-[500px] opacity-100"
+                        : "max-h-0 opacity-0 pointer-events-none"
                     }`}
                   >
                     {filteredItems.map((item) => {
@@ -284,9 +381,10 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
                             className={`transition-all duration-200 ${active ? "scale-[1.06] drop-shadow-[0_0_8px_var(--mg-accent-glow)]" : ""}`}
                           />
                           <span className="flex-1 truncate">{item.label}</span>
-                          {item.href.endsWith("/notifications") && (unread.data?.unreadCount ?? 0) > 0 && (
-                            <span className="mg-nav-notification-dot" />
-                          )}
+                          {item.href.endsWith("/notifications") &&
+                            (unread.data?.unreadCount ?? 0) > 0 && (
+                              <span className="mg-nav-notification-dot" />
+                            )}
                         </Link>
                       );
                     })}
@@ -297,7 +395,11 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
           ) : (
             <div className="space-y-1">
               {(INVESTOR_NAV as NavItem[])
-                .filter((item) => !item.requiredPermission || hasPermission(item.requiredPermission))
+                .filter(
+                  (item) =>
+                    !item.requiredPermission ||
+                    hasPermission(item.requiredPermission),
+                )
                 .map((item) => {
                   const Icon = item.icon;
                   const active = isActive(item.href);
@@ -314,9 +416,10 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
                         className={`transition-all duration-200 ${active ? "scale-110 drop-shadow-[0_0_8px_var(--mg-accent-glow)]" : ""}`}
                       />
                       <span className="flex-1">{item.label}</span>
-                      {item.href === "/notifications" && (unread.data?.unreadCount ?? 0) > 0 && (
-                        <span className="mg-nav-notification-dot" />
-                      )}
+                      {item.href === "/notifications" &&
+                        (unread.data?.unreadCount ?? 0) > 0 && (
+                          <span className="mg-nav-notification-dot" />
+                        )}
                     </Link>
                   );
                 })}
@@ -364,6 +467,20 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
             <LogOut size={15} />
             <span>Sign out</span>
           </Link>
+
+          <div className="mt-2 px-3 py-2 rounded-xl border border-[var(--mg-border-ghost)] bg-[var(--mg-surface)] flex items-center gap-3">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[var(--mg-accent-start)] to-[var(--mg-accent-end)] flex items-center justify-center text-[11px] font-bold text-[var(--mg-text-inverse)]">
+              {userInitials}
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[var(--mg-text-primary)] truncate m-0">
+                {userName}
+              </p>
+              <p className="text-[10px] uppercase tracking-[0.08em] text-[var(--mg-text-muted)] truncate m-0">
+                {userTitle}
+              </p>
+            </div>
+          </div>
         </div>
       </aside>
     </>

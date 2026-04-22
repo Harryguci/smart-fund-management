@@ -271,4 +271,294 @@ export type PortfolioValuationPreview = {
   usedStaleQuotes: boolean;
 };
 
+// ──────────────────────────────────────────────
+// Liquidation Management (Phase 3.3)
+// ──────────────────────────────────────────────
+
+export type LiquidationPlanStatus =
+  | "Draft"
+  | "Submitted"
+  | "Approved"
+  | "Executing"
+  | "Completed"
+  | "Cancelled"
+  | "Failed"
+  | "Rejected";
+
+export type LiquidationTaskStatus =
+  | "Pending"
+  | "GeneratingOrders"
+  | "OrdersCreated"
+  | "Executing"
+  | "Completed"
+  | "Failed"
+  | "Cancelled";
+
+export type TaxLotSelectionStrategy =
+  | "FIFO"
+  | "LIFO"
+  | "HighestCost"
+  | "SpecificIdentification"
+  | "WeightedAverage";
+
+export type LiquidationType =
+  | "FullDivestment"
+  | "PartialDivestment"
+  | "Rebalancing"
+  | "ForcedLiquidation";
+
+export type LiquidationPlan = {
+  planId: string;
+  portfolioId: string;
+  portfolioName: string;
+  name: string;
+  description?: string | null;
+  liquidationType: LiquidationType;
+  status: LiquidationPlanStatus;
+  targetPercentage?: number | null;
+  targetAmount?: number | null;
+  currency: string;
+  targetCompletionDate?: string | null;
+  taxLotStrategy: TaxLotSelectionStrategy;
+  allowPartialExecution: boolean;
+  complianceStatus?: string | null;
+  complianceNotes?: string | null;
+  totalTasks: number;
+  completedTasks: number;
+  totalTargetValue?: number | null;
+  executedValue: number;
+  progressPercentage: number;
+  createdBy: string;
+  createdAt: string;
+  submittedBy?: string | null;
+  submittedAt?: string | null;
+  approvedBy?: string | null;
+  approvedAt?: string | null;
+  executedBy?: string | null;
+  executedAt?: string | null;
+  cancelledBy?: string | null;
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
+  updatedAt: string;
+  notes?: string | null;
+};
+
+export type LiquidationTask = {
+  taskId: string;
+  planId: string;
+  symbol: string;
+  targetQuantity: number;
+  executedQuantity: number;
+  targetPrice?: number | null;
+  status: LiquidationTaskStatus;
+  orderBatchId?: string | null;
+  generatedOrderCount: number;
+  completedOrderCount: number;
+  averageExecutionPrice?: number | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  errorMessage?: string | null;
+  retryCount: number;
+  createdAt: string;
+  updatedAt: string;
+  notes?: string | null;
+};
+
+export type TaxLot = {
+  lotId: string;
+  portfolioId: string;
+  symbol: string;
+  quantity: number;
+  availableQuantity: number;
+  reservedQuantity: number;
+  costBasis: number;
+  costPerUnit: number;
+  purchaseDate: string;
+  settlementDate: string;
+  holdingDays: number;
+  sourceExecutionId?: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  notes?: string | null;
+};
+
+export type TaxLotAssignment = {
+  assignmentId: string;
+  lotId: string;
+  taskId?: string | null;
+  orderId?: string | null;
+  assignedQuantity: number;
+  assignedAt: string;
+  assignedBy: string;
+  isReleased: boolean;
+  releasedAt?: string | null;
+  releaseReason?: string | null;
+};
+
+export type BulkOrderBatch = {
+  batchId: string;
+  planId: string;
+  totalOrders: number;
+  createdOrders: number;
+  failedOrders: number;
+  totalQuantity: number;
+  estimatedProceeds?: number | null;
+  status: string;
+  createdAt: string;
+  completedAt?: string | null;
+  createdBy: string;
+};
+
+export type LiquidationProgress = {
+  planId: string;
+  totalTasks: number;
+  completedTasks: number;
+  pendingTasks: number;
+  failedTasks: number;
+  totalTargetValue?: number | null;
+  executedValue: number;
+  progressPercentage: number;
+  estimatedCompletionTime?: string | null;
+  lastUpdated: string;
+};
+
+export type TaxLotStrategyInfo = {
+  strategy: TaxLotSelectionStrategy;
+  displayName: string;
+  description: string;
+};
+
+// ── Request types ──────────────────────────────
+
+export type LiquidationPlanFilters = {
+  portfolioId?: string;
+  status?: LiquidationPlanStatus;
+  liquidationType?: LiquidationType;
+  createdBy?: string;
+  fromDate?: string;
+  toDate?: string;
+  page?: number;
+  pageSize?: number;
+};
+
+export type TaxLotFilters = {
+  portfolioId: string;
+  symbol?: string;
+  isActive?: boolean;
+  hasAvailableQuantity?: boolean;
+  page?: number;
+  pageSize?: number;
+};
+
+export type CreateLiquidationPlanRequest = {
+  portfolioId: string;
+  name: string;
+  description?: string | null;
+  liquidationType: LiquidationType;
+  targetPercentage?: number | null;
+  targetAmount?: number | null;
+  targetCompletionDate?: string | null;
+  currency?: string;
+  taxLotStrategy?: TaxLotSelectionStrategy;
+  allowPartialExecution?: boolean;
+  notes?: string | null;
+};
+
+export type UpdateLiquidationPlanRequest = {
+  name?: string | null;
+  description?: string | null;
+  targetPercentage?: number | null;
+  targetAmount?: number | null;
+  targetCompletionDate?: string | null;
+  taxLotStrategy?: TaxLotSelectionStrategy | null;
+  allowPartialExecution?: boolean | null;
+  notes?: string | null;
+};
+
+export type SubmitLiquidationPlanRequest = {
+  notes?: string | null;
+};
+
+export type ApproveLiquidationPlanRequest = {
+  notes?: string | null;
+};
+
+export type RejectLiquidationPlanRequest = {
+  reason: string;
+};
+
+export type ExecuteLiquidationPlanRequest = {
+  executeImmediately?: boolean;
+  notes?: string | null;
+};
+
+export type CancelLiquidationPlanRequest = {
+  reason: string;
+};
+
+export type CreateTaxLotRequest = {
+  symbol: string;
+  quantity: number;
+  costBasis: number;
+  costPerUnit: number;
+  purchaseDate: string;
+  settlementDate?: string | null;
+  sourceExecutionId?: string | null;
+  notes?: string | null;
+};
+
+export type UpdateTaxLotRequest = {
+  quantity?: number | null;
+  costBasis?: number | null;
+  costPerUnit?: number | null;
+  purchaseDate?: string | null;
+  settlementDate?: string | null;
+  isActive?: boolean | null;
+  availableQuantity?: number | null;
+  notes?: string | null;
+};
+
+export type AssignTaxLotsRequest = {
+  planId: string;
+  symbol: string;
+  quantity: number;
+  strategy?: TaxLotSelectionStrategy;
+  dryRun?: boolean;
+};
+
+export type AssignTaxLotsResponse = {
+  success: boolean;
+  planId: string;
+  symbol: string;
+  requestedQuantity: number;
+  assignedQuantity: number;
+  assignedLotCount: number;
+  message: string;
+  assignments: TaxLotAssignment[];
+  assignedAt: string;
+};
+
+export type CreateBulkOrdersRequest = {
+  planId: string;
+  taskIds: string[];
+  orderSizeLimit?: number | null;
+  venueId?: string | null;
+  dryRun?: boolean;
+};
+
+export type RetryLiquidationTaskRequest = {
+  notes?: string | null;
+};
+
+export type CancelLiquidationTaskRequest = {
+  reason: string;
+};
+
+export type UpdateLiquidationTaskRequest = {
+  targetQuantity?: number | null;
+  targetPrice?: number | null;
+  notes?: string | null;
+};
+
 
