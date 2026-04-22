@@ -271,6 +271,778 @@ public static class TradingEndpoints
         })
         .WithName("PreviewPortfolioValuation");
 
+        // Asset Allocation Planning Endpoints
+        group.MapPost("/allocation-plans", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            CreateAllocationPlanRequest request,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            if (request.PortfolioId == Guid.Empty)
+            {
+                return Results.BadRequest(new { error = "portfolioId is required" });
+            }
+
+            if (string.IsNullOrWhiteSpace(request.Name))
+            {
+                return Results.BadRequest(new { error = "name is required" });
+            }
+
+            var actor = ResolveActor(httpContext);
+            var created = await repo.CreateAllocationPlanAsync(request, actor, ct);
+            return Results.Ok(created);
+        })
+        .WithName("CreateAllocationPlan");
+
+        group.MapGet("/allocation-plans", async (
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var q = httpContext.Request.Query;
+            Guid? portfolioId = Guid.TryParse(q["portfolioId"], out var pid) ? pid : null;
+            AllocationPlanStatus? status = Enum.TryParse<AllocationPlanStatus>(q["status"], true, out var s) ? s : null;
+            var includeTargets = bool.TryParse(q["includeTargets"], out var it) ? it : true;
+            var page = int.TryParse(q["page"], out var p) ? p : 1;
+            var pageSize = int.TryParse(q["pageSize"], out var ps) ? ps : 50;
+
+            var query = new AllocationPlanQuery(
+                PortfolioId: portfolioId,
+                Status: status,
+                IncludeTargets: includeTargets,
+                Page: page,
+                PageSize: pageSize);
+
+            var plans = await repo.GetAllocationPlansAsync(query, ct);
+            return Results.Ok(plans);
+        })
+        .WithName("GetAllocationPlans");
+
+        group.MapGet("/allocation-plans/{planId:guid}", async (
+            Guid planId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var plan = await repo.GetAllocationPlanAsync(planId, ct);
+            return plan is null ? Results.NotFound() : Results.Ok(plan);
+        })
+        .WithName("GetAllocationPlan");
+
+        group.MapPut("/allocation-plans/{planId:guid}", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid planId,
+            UpdateAllocationPlanRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var updated = await repo.UpdateAllocationPlanAsync(planId, request, ct);
+            return updated is null ? Results.NotFound() : Results.Ok(updated);
+        })
+        .WithName("UpdateAllocationPlan");
+
+        group.MapDelete("/allocation-plans/{planId:guid}", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid planId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var deleted = await repo.DeleteAllocationPlanAsync(planId, ct);
+            return deleted ? Results.NoContent() : Results.NotFound();
+        })
+        .WithName("DeleteAllocationPlan");
+
+        group.MapPost("/allocation-plans/{planId:guid}/targets", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid planId,
+            AddAllocationTargetRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            if (request.TargetPercentage <= 0 || request.TargetPercentage > 100)
+            {
+                return Results.BadRequest(new { error = "targetPercentage must be between 0 and 100" });
+            }
+
+            try
+            {
+                var created = await repo.AddAllocationTargetAsync(planId, request, ct);
+                return Results.Ok(created);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+        })
+        .WithName("AddAllocationTarget");
+
+        group.MapGet("/allocation-plans/{planId:guid}/targets", async (
+            Guid planId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var targets = await repo.GetAllocationTargetsAsync(planId, ct);
+            return Results.Ok(targets);
+        })
+        .WithName("GetAllocationTargets");
+
+        group.MapPut("/allocation-targets/{targetId:guid}", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid targetId,
+            UpdateAllocationTargetRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var updated = await repo.UpdateAllocationTargetAsync(targetId, request, ct);
+            return updated is null ? Results.NotFound() : Results.Ok(updated);
+        })
+        .WithName("UpdateAllocationTarget");
+
+        group.MapDelete("/allocation-targets/{targetId:guid}", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid targetId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var deleted = await repo.DeleteAllocationTargetAsync(targetId, ct);
+            return deleted ? Results.NoContent() : Results.NotFound();
+        })
+        .WithName("DeleteAllocationTarget");
+
+        group.MapPost("/allocation-plans/{planId:guid}/analyses", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid planId,
+            RunAllocationAnalysisRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var analysis = await repo.RunAllocationAnalysisAsync(planId, request, ct);
+                return Results.Ok(analysis);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+        })
+        .WithName("RunAllocationAnalysis");
+
+        group.MapGet("/allocation-analyses/{analysisId:guid}", async (
+            Guid analysisId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var analysis = await repo.GetAllocationAnalysisAsync(analysisId, ct);
+            return analysis is null ? Results.NotFound() : Results.Ok(analysis);
+        })
+        .WithName("GetAllocationAnalysis");
+
+        group.MapGet("/allocation-plans/{planId:guid}/analyses", async (
+            Guid planId,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var q = httpContext.Request.Query;
+            DateTimeOffset? fromDate = DateTimeOffset.TryParse(q["fromDate"], out var fd) ? fd : null;
+            DateTimeOffset? toDate = DateTimeOffset.TryParse(q["toDate"], out var td) ? td : null;
+            var page = int.TryParse(q["page"], out var p) ? p : 1;
+            var pageSize = int.TryParse(q["pageSize"], out var ps) ? ps : 20;
+
+            var query = new AllocationAnalysisQuery(
+                PlanId: planId,
+                FromDate: fromDate,
+                ToDate: toDate,
+                Page: page,
+                PageSize: pageSize);
+
+            var analyses = await repo.GetAllocationAnalysesAsync(query, ct);
+            return Results.Ok(analyses);
+        })
+        .WithName("GetAllocationAnalyses");
+
+        // Fund Certificate Type Endpoints
+        group.MapPost("/certificate-types", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            CreateCertificateTypeRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(request.FundId) || string.IsNullOrWhiteSpace(request.CertificateCode))
+            {
+                return Results.BadRequest(new { error = "fundId and certificateCode are required" });
+            }
+
+            var created = await repo.CreateCertificateTypeAsync(request, ct);
+            return Results.Ok(created);
+        })
+        .WithName("CreateCertificateType");
+
+        group.MapGet("/certificate-types/{typeId:guid}", async (
+            Guid typeId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var certificateType = await repo.GetCertificateTypeAsync(typeId, ct);
+            return certificateType is null ? Results.NotFound() : Results.Ok(certificateType);
+        })
+        .WithName("GetCertificateType");
+
+        group.MapPut("/certificate-types/{typeId:guid}", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid typeId,
+            UpdateCertificateTypeRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var updated = await repo.UpdateCertificateTypeAsync(typeId, request, ct);
+            return updated is null ? Results.NotFound() : Results.Ok(updated);
+        })
+        .WithName("UpdateCertificateType");
+
+        group.MapGet("/certificate-types", async (
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var q = httpContext.Request.Query;
+            string? fundId = q["fundId"];
+            bool? isActive = bool.TryParse(q["isActive"], out var active) ? active : null;
+            var page = int.TryParse(q["page"], out var p) ? p : 1;
+            var pageSize = int.TryParse(q["pageSize"], out var ps) ? ps : 50;
+
+            var query = new CertificateTypeQuery(
+                FundId: fundId,
+                IsActive: isActive,
+                Page: page,
+                PageSize: pageSize);
+
+            var certificateTypes = await repo.GetCertificateTypesAsync(query, ct);
+            return Results.Ok(certificateTypes);
+        })
+        .WithName("GetCertificateTypes");
+
+        // Fund Certificate Balance Endpoints
+        group.MapGet("/portfolios/{portfolioId:guid}/certificate-balances", async (
+            Guid portfolioId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var balances = await repo.GetCertificateBalancesByPortfolioAsync(portfolioId, ct);
+            return Results.Ok(balances);
+        })
+        .WithName("GetCertificateBalancesByPortfolio");
+
+        group.MapGet("/portfolios/{portfolioId:guid}/certificate-balances/{certificateTypeId:guid}", async (
+            Guid portfolioId,
+            Guid certificateTypeId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var balance = await repo.GetCertificateBalanceAsync(portfolioId, certificateTypeId, ct);
+            return balance is null ? Results.NotFound() : Results.Ok(balance);
+        })
+        .WithName("GetCertificateBalance");
+
+        group.MapPost("/portfolios/{portfolioId:guid}/certificate-balances/{certificateTypeId:guid}/adjust", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid portfolioId,
+            Guid certificateTypeId,
+            AdjustCertificateBalanceRequest request,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            if (request.QuantityDelta == 0)
+            {
+                return Results.BadRequest(new { error = "quantityDelta cannot be zero" });
+            }
+
+            var actor = ResolveActor(httpContext);
+            var adjusted = await repo.AdjustCertificateBalanceAsync(portfolioId, certificateTypeId, request, actor, ct);
+            return adjusted is null ? Results.NotFound() : Results.Ok(adjusted);
+        })
+        .WithName("AdjustCertificateBalance");
+
+        // Fund Certificate Transfer Endpoints
+        group.MapPost("/certificate-transfers", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            CreateCertificateTransferRequest request,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            if (request.CertificateTypeId == Guid.Empty)
+            {
+                return Results.BadRequest(new { error = "certificateTypeId is required" });
+            }
+
+            if (request.Quantity <= 0)
+            {
+                return Results.BadRequest(new { error = "quantity must be > 0" });
+            }
+
+            var actor = ResolveActor(httpContext);
+            var created = await repo.CreateCertificateTransferAsync(request, actor, ct);
+            return Results.Ok(created);
+        })
+        .WithName("CreateCertificateTransfer");
+
+        group.MapGet("/certificate-transfers/{transferId:guid}", async (
+            Guid transferId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var transfer = await repo.GetCertificateTransferAsync(transferId, ct);
+            return transfer is null ? Results.NotFound() : Results.Ok(transfer);
+        })
+        .WithName("GetCertificateTransfer");
+
+        group.MapPut("/certificate-transfers/{transferId:guid}", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid transferId,
+            UpdateCertificateTransferRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var updated = await repo.UpdateCertificateTransferAsync(transferId, request, ct);
+            return updated is null ? Results.NotFound() : Results.Ok(updated);
+        })
+        .WithName("UpdateCertificateTransfer");
+
+        group.MapPost("/certificate-transfers/{transferId:guid}/submit", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid transferId,
+            SubmitTransferRequest request,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var actor = ResolveActor(httpContext);
+            var submitted = await repo.SubmitCertificateTransferAsync(transferId, actor, request, ct);
+            return submitted is null ? Results.NotFound() : Results.Ok(submitted);
+        })
+        .WithName("SubmitCertificateTransfer");
+
+        group.MapPost("/certificate-transfers/{transferId:guid}/approve", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            Guid transferId,
+            ApproveTransferRequest request,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var actor = ResolveActor(httpContext);
+            var approved = await repo.ApproveCertificateTransferAsync(transferId, actor, request, ct);
+            return approved is null ? Results.NotFound() : Results.Ok(approved);
+        })
+        .WithName("ApproveCertificateTransfer");
+
+        group.MapPost("/certificate-transfers/{transferId:guid}/reject", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            Guid transferId,
+            RejectTransferRequest request,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var actor = ResolveActor(httpContext);
+            var rejected = await repo.RejectCertificateTransferAsync(transferId, actor, request, ct);
+            return rejected is null ? Results.NotFound() : Results.Ok(rejected);
+        })
+        .WithName("RejectCertificateTransfer");
+
+        group.MapPost("/certificate-transfers/{transferId:guid}/settle", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid transferId,
+            SettleTransferRequest request,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var actor = ResolveActor(httpContext);
+            var settled = await repo.SettleCertificateTransferAsync(transferId, actor, request, ct);
+            return settled is null ? Results.NotFound() : Results.Ok(settled);
+        })
+        .WithName("SettleCertificateTransfer");
+
+        group.MapPost("/certificate-transfers/{transferId:guid}/cancel", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid transferId,
+            CancelTransferRequest request,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var actor = ResolveActor(httpContext);
+            var cancelled = await repo.CancelCertificateTransferAsync(transferId, actor, request, ct);
+            return cancelled is null ? Results.NotFound() : Results.Ok(cancelled);
+        })
+        .WithName("CancelCertificateTransfer");
+
+        group.MapGet("/certificate-transfers", async (
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var q = httpContext.Request.Query;
+            FundCertificateTransferType? transferType = Enum.TryParse<FundCertificateTransferType>(q["transferType"], true, out var tt) ? tt : null;
+            Guid? certificateTypeId = Guid.TryParse(q["certificateTypeId"], out var cid) ? cid : null;
+            Guid? portfolioId = Guid.TryParse(q["portfolioId"], out var pid) ? pid : null;
+            FundCertificateTransferStatus? status = Enum.TryParse<FundCertificateTransferStatus>(q["status"], true, out var st) ? st : null;
+            DateOnly? fromDate = DateOnly.TryParse(q["fromDate"], out var fd) ? fd : null;
+            DateOnly? toDate = DateOnly.TryParse(q["toDate"], out var td) ? td : null;
+            var page = int.TryParse(q["page"], out var p) ? p : 1;
+            var pageSize = int.TryParse(q["pageSize"], out var ps) ? ps : 50;
+
+            var query = new CertificateTransferQuery(
+                TransferType: transferType,
+                CertificateTypeId: certificateTypeId,
+                PortfolioId: portfolioId,
+                Status: status,
+                FromDate: fromDate,
+                ToDate: toDate,
+                Page: page,
+                PageSize: pageSize);
+
+            var transfers = await repo.GetCertificateTransfersAsync(query, ct);
+            return Results.Ok(transfers);
+        })
+        .WithName("GetCertificateTransfers");
+
+        group.MapGet("/certificate-transfers/{transferId:guid}/history", async (
+            Guid transferId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var history = await repo.GetCertificateTransferHistoryAsync(transferId, ct);
+            return Results.Ok(history);
+        })
+        .WithName("GetCertificateTransferHistory");
+
+        // Phase 3.2: Real-time Order Matching Status Tracking Endpoints
+
+        // Venue Management
+        group.MapPost("/venues", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            CreateVenueRequest request,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var actor = ResolveActor(httpContext);
+            var created = await repo.CreateVenueAsync(request, actor, ct);
+            return Results.Ok(created);
+        })
+        .WithName("CreateVenue");
+
+        group.MapGet("/venues", async (
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var q = httpContext.Request.Query;
+            VenueType? venueType = Enum.TryParse<VenueType>(q["venueType"], true, out var vt) ? vt : null;
+            bool? isActive = bool.TryParse(q["isActive"], out var ia) ? ia : null;
+            ConnectionStatus? connectionStatus = Enum.TryParse<ConnectionStatus>(q["connectionStatus"], true, out var cs) ? cs : null;
+            var page = int.TryParse(q["page"], out var p) ? p : 1;
+            var pageSize = int.TryParse(q["pageSize"], out var ps) ? ps : 50;
+
+            var query = new VenueQuery(
+                VenueType: venueType,
+                IsActive: isActive,
+                ConnectionStatus: connectionStatus,
+                Page: page,
+                PageSize: pageSize);
+
+            var venues = await repo.GetVenuesAsync(query, ct);
+            return Results.Ok(venues);
+        })
+        .WithName("GetVenues");
+
+        group.MapGet("/venues/{venueId:guid}", async (
+            Guid venueId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var venue = await repo.GetVenueAsync(venueId, ct);
+            return venue is null ? Results.NotFound() : Results.Ok(venue);
+        })
+        .WithName("GetVenue");
+
+        group.MapPut("/venues/{venueId:guid}", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            Guid venueId,
+            UpdateVenueRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var updated = await repo.UpdateVenueAsync(venueId, request, ct);
+            return updated is null ? Results.NotFound() : Results.Ok(updated);
+        })
+        .WithName("UpdateVenue");
+
+        group.MapDelete("/venues/{venueId:guid}", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid venueId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var deleted = await repo.DeleteVenueAsync(venueId, ct);
+            return deleted ? Results.NoContent() : Results.NotFound();
+        })
+        .WithName("DeleteVenue");
+
+        group.MapGet("/venues/{venueId:guid}/status", async (
+            Guid venueId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var status = await repo.GetVenueConnectionStatusAsync(venueId, ct);
+            return status is null ? Results.NotFound() : Results.Ok(status);
+        })
+        .WithName("GetVenueConnectionStatus");
+
+        group.MapPost("/venues/{venueId:guid}/test-connection", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            Guid venueId,
+            TestVenueConnectionRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var result = await repo.TestVenueConnectionAsync(venueId, request, ct);
+            return Results.Ok(result);
+        })
+        .WithName("TestVenueConnection");
+
+        // External Order Mapping
+        group.MapPost("/external-order-mappings", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            CreateExternalOrderMappingRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var created = await repo.CreateExternalOrderMappingAsync(request, ct);
+            return Results.Ok(created);
+        })
+        .WithName("CreateExternalOrderMapping");
+
+        group.MapGet("/external-order-mappings", async (
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var q = httpContext.Request.Query;
+            Guid? orderId = Guid.TryParse(q["orderId"], out var oid) ? oid : null;
+            Guid? venueId = Guid.TryParse(q["venueId"], out var vid) ? vid : null;
+            StatusSyncStatus? statusSyncStatus = Enum.TryParse<StatusSyncStatus>(q["statusSyncStatus"], true, out var ss) ? ss : null;
+            var page = int.TryParse(q["page"], out var p) ? p : 1;
+            var pageSize = int.TryParse(q["pageSize"], out var ps) ? ps : 50;
+
+            var query = new ExternalOrderMappingQuery(
+                OrderId: orderId,
+                VenueId: venueId,
+                StatusSyncStatus: statusSyncStatus,
+                Page: page,
+                PageSize: pageSize);
+
+            var mappings = await repo.GetExternalOrderMappingsAsync(query, ct);
+            return Results.Ok(mappings);
+        })
+        .WithName("GetExternalOrderMappings");
+
+        group.MapGet("/external-order-mappings/{mappingId:guid}", async (
+            Guid mappingId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var mapping = await repo.GetExternalOrderMappingAsync(mappingId, ct);
+            return mapping is null ? Results.NotFound() : Results.Ok(mapping);
+        })
+        .WithName("GetExternalOrderMapping");
+
+        group.MapPut("/external-order-mappings/{mappingId:guid}", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            Guid mappingId,
+            UpdateExternalOrderMappingRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var updated = await repo.UpdateExternalOrderMappingAsync(mappingId, request, ct);
+            return updated is null ? Results.NotFound() : Results.Ok(updated);
+        })
+        .WithName("UpdateExternalOrderMapping");
+
+        group.MapDelete("/external-order-mappings/{mappingId:guid}", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid mappingId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var deleted = await repo.DeleteExternalOrderMappingAsync(mappingId, ct);
+            return deleted ? Results.NoContent() : Results.NotFound();
+        })
+        .WithName("DeleteExternalOrderMapping");
+
+        group.MapPost("/external-order-mappings/{mappingId:guid}/sync", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            Guid mappingId,
+            SyncExternalOrderStatusRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var result = await repo.SyncExternalOrderStatusAsync(mappingId, request, ct);
+            return Results.Ok(result);
+        })
+        .WithName("SyncExternalOrderStatus");
+
+        group.MapPost("/external-order-mappings/batch-sync", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            BatchSyncExternalOrdersRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var result = await repo.BatchSyncExternalOrdersAsync(request, ct);
+            return Results.Ok(result);
+        })
+        .WithName("BatchSyncExternalOrders");
+
+        // Order Status Updates
+        group.MapPost("/order-status-updates", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            CreateOrderStatusUpdateRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var created = await repo.CreateOrderStatusUpdateAsync(request, ct);
+            return Results.Ok(created);
+        })
+        .WithName("CreateOrderStatusUpdate");
+
+        group.MapGet("/order-status-updates", async (
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var q = httpContext.Request.Query;
+            Guid? orderId = Guid.TryParse(q["orderId"], out var oid) ? oid : null;
+            Guid? venueId = Guid.TryParse(q["venueId"], out var vid) ? vid : null;
+            UpdateSource? updateSource = Enum.TryParse<UpdateSource>(q["updateSource"], true, out var us) ? us : null;
+            DateTimeOffset? from = DateTimeOffset.TryParse(q["from"], out var f) ? f : null;
+            DateTimeOffset? to = DateTimeOffset.TryParse(q["to"], out var t) ? t : null;
+            bool? processedSuccessfully = bool.TryParse(q["processedSuccessfully"], out var ps) ? ps : null;
+            var page = int.TryParse(q["page"], out var p) ? p : 1;
+            var pageSize = int.TryParse(q["pageSize"], out var ps2) ? ps2 : 50;
+
+            var query = new OrderStatusUpdateQuery(
+                OrderId: orderId,
+                VenueId: venueId,
+                UpdateSource: updateSource,
+                From: from,
+                To: to,
+                ProcessedSuccessfully: processedSuccessfully,
+                Page: page,
+                PageSize: pageSize);
+
+            var updates = await repo.GetOrderStatusUpdatesAsync(query, ct);
+            return Results.Ok(updates);
+        })
+        .WithName("GetOrderStatusUpdates");
+
+        group.MapGet("/order-status-updates/{updateId:guid}", async (
+            Guid updateId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var update = await repo.GetOrderStatusUpdateAsync(updateId, ct);
+            return update is null ? Results.NotFound() : Results.Ok(update);
+        })
+        .WithName("GetOrderStatusUpdate");
+
+        group.MapPost("/order-status-updates/{updateId:guid}/process", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            Guid updateId,
+            ProcessOrderStatusUpdateRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var result = await repo.ProcessOrderStatusUpdateAsync(updateId, request, ct);
+            return Results.Ok(result);
+        })
+        .WithName("ProcessOrderStatusUpdate");
+
+        group.MapGet("/order-status-updates/pending", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var updates = await repo.GetPendingOrderStatusUpdatesAsync(ct);
+            return Results.Ok(updates);
+        })
+        .WithName("GetPendingOrderStatusUpdates");
+
+        // Venue Adapters
+        group.MapPost("/venue-adapters", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            CreateVenueAdapterRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var created = await repo.CreateVenueAdapterAsync(request, ct);
+            return Results.Ok(created);
+        })
+        .WithName("CreateVenueAdapter");
+
+        group.MapGet("/venue-adapters/{adapterId:guid}", async (
+            Guid adapterId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var adapter = await repo.GetVenueAdapterAsync(adapterId, ct);
+            return adapter is null ? Results.NotFound() : Results.Ok(adapter);
+        })
+        .WithName("GetVenueAdapter");
+
+        group.MapPut("/venue-adapters/{adapterId:guid}", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid adapterId,
+            UpdateVenueAdapterRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var updated = await repo.UpdateVenueAdapterAsync(adapterId, request, ct);
+            return updated is null ? Results.NotFound() : Results.Ok(updated);
+        })
+        .WithName("UpdateVenueAdapter");
+
+        group.MapDelete("/venue-adapters/{adapterId:guid}", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid adapterId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var deleted = await repo.DeleteVenueAdapterAsync(adapterId, ct);
+            return deleted ? Results.NoContent() : Results.NotFound();
+        })
+        .WithName("DeleteVenueAdapter");
+
+        group.MapGet("/venues/{venueId:guid}/adapters", async (
+            Guid venueId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var adapters = await repo.GetVenueAdaptersByVenueAsync(venueId, ct);
+            return Results.Ok(adapters);
+        })
+        .WithName("GetVenueAdaptersByVenue");
+
+        group.MapGet("/venue-adapters/enabled", async (
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var adapters = await repo.GetEnabledVenueAdaptersAsync(ct);
+            return Results.Ok(adapters);
+        })
+        .WithName("GetEnabledVenueAdapters");
+
+        // Webhook/Integration Endpoints (public, no auth required for webhooks)
+        var webhookGroup = routes.MapGroup("/api/webhooks/trading")
+            .WithTags("TradingWebhooks");
+
+        webhookGroup.MapPost("/venue/{venueId:guid}", async (
+            Guid venueId,
+            HttpContext httpContext,
+            VenueWebhookNotification notification,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            // Validate webhook signature
+            var validateRequest = new ValidateWebhookRequest(
+                VenueId: venueId,
+                Payload: notification.RawPayload,
+                Signature: notification.Signature,
+                Timestamp: notification.Timestamp);
+
+            var validation = await repo.ValidateWebhookAsync(validateRequest, ct);
+            if (!validation.IsValid)
+            {
+                return Results.Unauthorized();
+            }
+
+            var update = await repo.ProcessVenueWebhookAsync(notification, ct);
+            return update is null ? Results.BadRequest() : Results.Ok(update);
+        })
+        .WithName("ProcessVenueWebhook");
+
         return routes;
     }
 

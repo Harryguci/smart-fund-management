@@ -12,6 +12,17 @@ internal sealed class TradingDbContext : DbContext
     public DbSet<Execution> Executions => Set<Execution>();
     public DbSet<Position> Positions => Set<Position>();
     public DbSet<CashLedger> CashLedger => Set<CashLedger>();
+    public DbSet<AllocationPlan> AllocationPlans => Set<AllocationPlan>();
+    public DbSet<AllocationTarget> AllocationTargets => Set<AllocationTarget>();
+    public DbSet<AllocationAnalysis> AllocationAnalyses => Set<AllocationAnalysis>();
+    public DbSet<FundCertificateType> FundCertificateTypes => Set<FundCertificateType>();
+    public DbSet<FundCertificateBalance> FundCertificateBalances => Set<FundCertificateBalance>();
+    public DbSet<FundCertificateTransfer> FundCertificateTransfers => Set<FundCertificateTransfer>();
+    public DbSet<FundCertificateTransferHistory> FundCertificateTransferHistory => Set<FundCertificateTransferHistory>();
+    public DbSet<VenueConnection> VenueConnections => Set<VenueConnection>();
+    public DbSet<ExternalOrderMapping> ExternalOrderMappings => Set<ExternalOrderMapping>();
+    public DbSet<OrderStatusUpdate> OrderStatusUpdates => Set<OrderStatusUpdate>();
+    public DbSet<VenueAdapter> VenueAdapters => Set<VenueAdapter>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -130,6 +141,340 @@ internal sealed class TradingDbContext : DbContext
             b.Property(x => x.Balance).HasColumnName("balance").HasPrecision(19, 4).IsRequired();
             b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
         });
+
+        modelBuilder.Entity<AllocationPlan>(b =>
+        {
+            b.ToTable("allocation_plans");
+            b.HasKey(x => x.PlanId);
+            b.Property(x => x.PlanId).HasColumnName("plan_id");
+            b.Property(x => x.PortfolioId).HasColumnName("portfolio_id").IsRequired();
+            b.Property(x => x.Name).HasColumnName("name").HasMaxLength(255).IsRequired();
+            b.Property(x => x.Description).HasColumnName("description");
+            b.Property(x => x.Status).HasColumnName("status").HasMaxLength(50).IsRequired();
+            b.Property(x => x.TargetDate).HasColumnName("target_date");
+            b.Property(x => x.CurrentDeviation).HasColumnName("current_deviation").HasPrecision(5, 2);
+            b.Property(x => x.TotalTargetPercentage).HasColumnName("total_target_percentage").HasPrecision(5, 2).IsRequired();
+            b.Property(x => x.Notes).HasColumnName("notes");
+            b.Property(x => x.CreatedBy).HasColumnName("created_by").IsRequired();
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+            b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+
+            b.HasOne<Portfolio>()
+                .WithMany()
+                .HasForeignKey(x => x.PortfolioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasIndex(x => x.PortfolioId).HasDatabaseName("ix_allocation_plans_portfolio");
+            b.HasIndex(x => x.Status).HasDatabaseName("ix_allocation_plans_status");
+            b.HasIndex(x => new { x.PortfolioId, x.Status }).HasDatabaseName("ix_allocation_plans_portfolio_status");
+        });
+
+        modelBuilder.Entity<AllocationTarget>(b =>
+        {
+            b.ToTable("allocation_targets");
+            b.HasKey(x => x.TargetId);
+            b.Property(x => x.TargetId).HasColumnName("target_id");
+            b.Property(x => x.PlanId).HasColumnName("plan_id").IsRequired();
+            b.Property(x => x.Category).HasColumnName("category").HasMaxLength(50).IsRequired();
+            b.Property(x => x.Symbol).HasColumnName("symbol").HasMaxLength(50);
+            b.Property(x => x.TargetPercentage).HasColumnName("target_percentage").HasPrecision(5, 2).IsRequired();
+            b.Property(x => x.MinPercentage).HasColumnName("min_percentage").HasPrecision(5, 2);
+            b.Property(x => x.MaxPercentage).HasColumnName("max_percentage").HasPrecision(5, 2);
+            b.Property(x => x.CurrentPercentage).HasColumnName("current_percentage").HasPrecision(5, 2);
+            b.Property(x => x.Deviation).HasColumnName("deviation").HasPrecision(5, 2);
+            b.Property(x => x.Notes).HasColumnName("notes");
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+            b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+
+            b.HasOne<AllocationPlan>()
+                .WithMany()
+                .HasForeignKey(x => x.PlanId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasIndex(x => x.PlanId).HasDatabaseName("ix_allocation_targets_plan");
+            b.HasIndex(x => x.Category).HasDatabaseName("ix_allocation_targets_category");
+            b.HasIndex(x => new { x.PlanId, x.Category }).HasDatabaseName("ix_allocation_targets_plan_category");
+        });
+
+        modelBuilder.Entity<AllocationAnalysis>(b =>
+        {
+            b.ToTable("allocation_analyses");
+            b.HasKey(x => x.AnalysisId);
+            b.Property(x => x.AnalysisId).HasColumnName("analysis_id");
+            b.Property(x => x.PlanId).HasColumnName("plan_id").IsRequired();
+            b.Property(x => x.AnalysisDate).HasColumnName("analysis_date").IsRequired();
+            b.Property(x => x.TotalPortfolioValue).HasColumnName("total_portfolio_value").HasPrecision(19, 4).IsRequired();
+            b.Property(x => x.Currency).HasColumnName("currency").HasMaxLength(10).IsRequired();
+            b.Property(x => x.TotalDeviation).HasColumnName("total_deviation").HasPrecision(5, 2).IsRequired();
+            b.Property(x => x.IsWithinTolerance).HasColumnName("is_within_tolerance").IsRequired();
+            b.Property(x => x.ToleranceThreshold).HasColumnName("tolerance_threshold").HasPrecision(5, 2).IsRequired();
+            b.Property(x => x.RecommendationsJson).HasColumnName("recommendations_json");
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+
+            b.HasOne<AllocationPlan>()
+                .WithMany()
+                .HasForeignKey(x => x.PlanId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasIndex(x => x.PlanId).HasDatabaseName("ix_allocation_analyses_plan");
+            b.HasIndex(x => x.AnalysisDate).HasDatabaseName("ix_allocation_analyses_date");
+        });
+
+        // Fund Certificate Type Configuration
+        modelBuilder.Entity<FundCertificateType>(b =>
+        {
+            b.ToTable("fund_certificate_types");
+            b.HasKey(x => x.TypeId);
+            b.Property(x => x.TypeId).HasColumnName("type_id");
+            b.Property(x => x.FundId).HasColumnName("fund_id").HasMaxLength(50).IsRequired();
+            b.Property(x => x.CertificateCode).HasColumnName("certificate_code").HasMaxLength(50).IsRequired();
+            b.Property(x => x.CertificateName).HasColumnName("certificate_name").HasMaxLength(255).IsRequired();
+            b.Property(x => x.Currency).HasColumnName("currency").HasMaxLength(10).IsRequired();
+            b.Property(x => x.UnitNav).HasColumnName("unit_nav").HasPrecision(19, 6).IsRequired();
+            b.Property(x => x.IsActive).HasColumnName("is_active").IsRequired();
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+            b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+
+            b.HasIndex(x => x.FundId).HasDatabaseName("ix_fund_certificate_types_fund_id");
+            b.HasIndex(x => x.CertificateCode).HasDatabaseName("ix_fund_certificate_types_code").IsUnique();
+            b.HasIndex(x => x.IsActive).HasDatabaseName("ix_fund_certificate_types_active");
+        });
+
+        // Fund Certificate Balance Configuration
+        modelBuilder.Entity<FundCertificateBalance>(b =>
+        {
+            b.ToTable("fund_certificate_balances");
+            b.HasKey(x => x.BalanceId);
+            b.Property(x => x.BalanceId).HasColumnName("balance_id");
+            b.Property(x => x.PortfolioId).HasColumnName("portfolio_id").IsRequired();
+            b.Property(x => x.CertificateTypeId).HasColumnName("certificate_type_id").IsRequired();
+            b.Property(x => x.Quantity).HasColumnName("quantity").HasPrecision(19, 6).IsRequired();
+            b.Property(x => x.AvailableQuantity).HasColumnName("available_quantity").HasPrecision(19, 6).IsRequired();
+            b.Property(x => x.PendingInQuantity).HasColumnName("pending_in_quantity").HasPrecision(19, 6).IsRequired();
+            b.Property(x => x.PendingOutQuantity).HasColumnName("pending_out_quantity").HasPrecision(19, 6).IsRequired();
+            b.Property(x => x.LastValuationDate).HasColumnName("last_valuation_date");
+            b.Property(x => x.LastValuationPrice).HasColumnName("last_valuation_price").HasPrecision(19, 6);
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+            b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+
+            b.HasOne<Portfolio>()
+                .WithMany()
+                .HasForeignKey(x => x.PortfolioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne<FundCertificateType>()
+                .WithMany()
+                .HasForeignKey(x => x.CertificateTypeId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasIndex(x => new { x.PortfolioId, x.CertificateTypeId })
+                .HasDatabaseName("ix_fund_certificate_balances_portfolio_certificate")
+                .IsUnique();
+            b.HasIndex(x => x.PortfolioId).HasDatabaseName("ix_fund_certificate_balances_portfolio");
+            b.HasIndex(x => x.CertificateTypeId).HasDatabaseName("ix_fund_certificate_balances_certificate");
+        });
+
+        // Fund Certificate Transfer Configuration
+        modelBuilder.Entity<FundCertificateTransfer>(b =>
+        {
+            b.ToTable("fund_certificate_transfers");
+            b.HasKey(x => x.TransferId);
+            b.Property(x => x.TransferId).HasColumnName("transfer_id");
+            b.Property(x => x.TransferType).HasColumnName("transfer_type").HasMaxLength(30).IsRequired();
+            b.Property(x => x.CertificateTypeId).HasColumnName("certificate_type_id").IsRequired();
+            b.Property(x => x.SourcePortfolioId).HasColumnName("source_portfolio_id");
+            b.Property(x => x.TargetPortfolioId).HasColumnName("target_portfolio_id");
+            b.Property(x => x.Quantity).HasColumnName("quantity").HasPrecision(19, 6).IsRequired();
+            b.Property(x => x.UnitPrice).HasColumnName("unit_price").HasPrecision(19, 6);
+            b.Property(x => x.TotalAmount).HasColumnName("total_amount").HasPrecision(19, 4);
+            b.Property(x => x.Currency).HasColumnName("currency").HasMaxLength(10).IsRequired();
+            b.Property(x => x.Status).HasColumnName("status").HasMaxLength(30).IsRequired();
+            b.Property(x => x.TransferDate).HasColumnName("transfer_date").IsRequired();
+            b.Property(x => x.SettlementDate).HasColumnName("settlement_date");
+            b.Property(x => x.ReferenceNumber).HasColumnName("reference_number").HasMaxLength(100);
+            b.Property(x => x.Notes).HasColumnName("notes");
+            b.Property(x => x.CreatedBy).HasColumnName("created_by").IsRequired();
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+            b.Property(x => x.SubmittedBy).HasColumnName("submitted_by");
+            b.Property(x => x.SubmittedAt).HasColumnName("submitted_at");
+            b.Property(x => x.ApprovedBy).HasColumnName("approved_by");
+            b.Property(x => x.ApprovedAt).HasColumnName("approved_at");
+            b.Property(x => x.SettledBy).HasColumnName("settled_by");
+            b.Property(x => x.SettledAt).HasColumnName("settled_at");
+            b.Property(x => x.CancelledBy).HasColumnName("cancelled_by");
+            b.Property(x => x.CancelledAt).HasColumnName("cancelled_at");
+            b.Property(x => x.CancelReason).HasColumnName("cancel_reason");
+            b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+
+            b.HasOne<FundCertificateType>()
+                .WithMany()
+                .HasForeignKey(x => x.CertificateTypeId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne<Portfolio>()
+                .WithMany()
+                .HasForeignKey(x => x.SourcePortfolioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne<Portfolio>()
+                .WithMany()
+                .HasForeignKey(x => x.TargetPortfolioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasIndex(x => new { x.CertificateTypeId, x.Status }).HasDatabaseName("ix_fund_certificate_transfers_certificate_status");
+            b.HasIndex(x => new { x.TransferDate, x.Status }).HasDatabaseName("ix_fund_certificate_transfers_date_status");
+            b.HasIndex(x => x.SourcePortfolioId).HasDatabaseName("ix_fund_certificate_transfers_source");
+            b.HasIndex(x => x.TargetPortfolioId).HasDatabaseName("ix_fund_certificate_transfers_target");
+            b.HasIndex(x => x.ReferenceNumber).HasDatabaseName("ix_fund_certificate_transfers_reference").IsUnique();
+            b.HasIndex(x => x.CreatedAt).HasDatabaseName("ix_fund_certificate_transfers_created");
+        });
+
+        // Fund Certificate Transfer History Configuration
+        modelBuilder.Entity<FundCertificateTransferHistory>(b =>
+        {
+            b.ToTable("fund_certificate_transfer_history");
+            b.HasKey(x => x.HistoryId);
+            b.Property(x => x.HistoryId).HasColumnName("history_id");
+            b.Property(x => x.TransferId).HasColumnName("transfer_id").IsRequired();
+            b.Property(x => x.FromStatus).HasColumnName("from_status").HasMaxLength(30);
+            b.Property(x => x.ToStatus).HasColumnName("to_status").HasMaxLength(30).IsRequired();
+            b.Property(x => x.ChangedBy).HasColumnName("changed_by").IsRequired();
+            b.Property(x => x.ChangedAt).HasColumnName("changed_at").IsRequired();
+            b.Property(x => x.Note).HasColumnName("note");
+            b.Property(x => x.Metadata).HasColumnName("metadata");
+
+            b.HasOne<FundCertificateTransfer>()
+                .WithMany()
+                .HasForeignKey(x => x.TransferId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasIndex(x => new { x.TransferId, x.ChangedAt }).HasDatabaseName("ix_fund_certificate_transfer_history_transfer_time");
+        });
+
+        // Phase 3.2: Real-time Order Matching Status Tracking Configuration
+
+        // Venue Connection Configuration
+        modelBuilder.Entity<VenueConnection>(b =>
+        {
+            b.ToTable("venue_connections");
+            b.HasKey(x => x.VenueId);
+            b.Property(x => x.VenueId).HasColumnName("venue_id");
+            b.Property(x => x.VenueName).HasColumnName("venue_name").HasMaxLength(100).IsRequired();
+            b.Property(x => x.VenueType).HasColumnName("venue_type").HasMaxLength(50).IsRequired();
+            b.Property(x => x.BaseUrl).HasColumnName("base_url").HasMaxLength(500);
+            b.Property(x => x.ApiKey).HasColumnName("api_key").HasMaxLength(500);
+            b.Property(x => x.SecretKey).HasColumnName("secret_key").HasMaxLength(500);
+            b.Property(x => x.ApiVersion).HasColumnName("api_version").HasMaxLength(50);
+            b.Property(x => x.IsActive).HasColumnName("is_active").IsRequired();
+            b.Property(x => x.ConnectionStatus).HasColumnName("connection_status").HasMaxLength(50).IsRequired();
+            b.Property(x => x.LastConnectedAt).HasColumnName("last_connected_at");
+            b.Property(x => x.LastErrorAt).HasColumnName("last_error_at");
+            b.Property(x => x.LastErrorMessage).HasColumnName("last_error_message");
+            b.Property(x => x.RateLimitPerMinute).HasColumnName("rate_limit_per_minute").IsRequired();
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+            b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+            b.Property(x => x.CreatedBy).HasColumnName("created_by").HasMaxLength(100);
+            b.Property(x => x.UpdatedBy).HasColumnName("updated_by").HasMaxLength(100);
+
+            b.HasIndex(x => x.VenueType).HasDatabaseName("ix_venue_connections_type");
+            b.HasIndex(x => x.IsActive).HasDatabaseName("ix_venue_connections_active");
+            b.HasIndex(x => x.ConnectionStatus).HasDatabaseName("ix_venue_connections_status");
+        });
+
+        // External Order Mapping Configuration
+        modelBuilder.Entity<ExternalOrderMapping>(b =>
+        {
+            b.ToTable("external_order_mappings");
+            b.HasKey(x => x.MappingId);
+            b.Property(x => x.MappingId).HasColumnName("mapping_id");
+            b.Property(x => x.OrderId).HasColumnName("order_id").IsRequired();
+            b.Property(x => x.VenueId).HasColumnName("venue_id").IsRequired();
+            b.Property(x => x.ExternalOrderId).HasColumnName("external_order_id").HasMaxLength(200).IsRequired();
+            b.Property(x => x.ExternalOrderReference).HasColumnName("external_order_reference").HasMaxLength(200);
+            b.Property(x => x.StatusSyncStatus).HasColumnName("status_sync_status").HasMaxLength(50).IsRequired();
+            b.Property(x => x.LastSyncedAt).HasColumnName("last_synced_at");
+            b.Property(x => x.LastSyncError).HasColumnName("last_sync_error");
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+            b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+
+            b.HasOne<Order>()
+                .WithMany()
+                .HasForeignKey(x => x.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasOne<VenueConnection>()
+                .WithMany()
+                .HasForeignKey(x => x.VenueId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasIndex(x => x.OrderId).HasDatabaseName("ix_external_order_mappings_order_id");
+            b.HasIndex(x => x.VenueId).HasDatabaseName("ix_external_order_mappings_venue_id");
+            b.HasIndex(x => x.ExternalOrderId).HasDatabaseName("ix_external_order_mappings_external_order_id");
+            b.HasIndex(x => new { x.VenueId, x.ExternalOrderId })
+                .HasDatabaseName("ix_external_order_mappings_venue_external")
+                .IsUnique();
+        });
+
+        // Order Status Update Configuration
+        modelBuilder.Entity<OrderStatusUpdate>(b =>
+        {
+            b.ToTable("order_status_updates");
+            b.HasKey(x => x.UpdateId);
+            b.Property(x => x.UpdateId).HasColumnName("update_id");
+            b.Property(x => x.OrderId).HasColumnName("order_id").IsRequired();
+            b.Property(x => x.ExternalOrderId).HasColumnName("external_order_id").HasMaxLength(200);
+            b.Property(x => x.VenueId).HasColumnName("venue_id");
+            b.Property(x => x.Status).HasColumnName("status").HasMaxLength(50).IsRequired();
+            b.Property(x => x.ExternalStatus).HasColumnName("external_status").HasMaxLength(100);
+            b.Property(x => x.StatusReason).HasColumnName("status_reason");
+            b.Property(x => x.FilledQuantity).HasColumnName("filled_quantity").HasPrecision(20, 8);
+            b.Property(x => x.RemainingQuantity).HasColumnName("remaining_quantity").HasPrecision(20, 8);
+            b.Property(x => x.AveragePrice).HasColumnName("average_price").HasPrecision(20, 8);
+            b.Property(x => x.UpdateSource).HasColumnName("update_source").HasMaxLength(50).IsRequired();
+            b.Property(x => x.ReceivedAt).HasColumnName("received_at").IsRequired();
+            b.Property(x => x.ProcessedAt).HasColumnName("processed_at");
+            b.Property(x => x.ProcessedSuccessfully).HasColumnName("processed_successfully");
+            b.Property(x => x.ErrorMessage).HasColumnName("error_message");
+            b.Property(x => x.RawUpdateData).HasColumnName("raw_update_data");
+
+            b.HasOne<Order>()
+                .WithMany()
+                .HasForeignKey(x => x.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasOne<VenueConnection>()
+                .WithMany()
+                .HasForeignKey(x => x.VenueId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            b.HasIndex(x => x.OrderId).HasDatabaseName("ix_order_status_updates_order_id");
+            b.HasIndex(x => x.ReceivedAt).HasDatabaseName("ix_order_status_updates_received_at");
+            b.HasIndex(x => x.VenueId).HasDatabaseName("ix_order_status_updates_venue_id");
+            b.HasIndex(x => new { x.OrderId, x.ReceivedAt }).HasDatabaseName("ix_order_status_updates_order_time");
+        });
+
+        // Venue Adapter Configuration
+        modelBuilder.Entity<VenueAdapter>(b =>
+        {
+            b.ToTable("venue_adapters");
+            b.HasKey(x => x.AdapterId);
+            b.Property(x => x.AdapterId).HasColumnName("adapter_id");
+            b.Property(x => x.VenueId).HasColumnName("venue_id").IsRequired();
+            b.Property(x => x.AdapterType).HasColumnName("adapter_type").HasMaxLength(50).IsRequired();
+            b.Property(x => x.Configuration).HasColumnName("configuration").IsRequired();
+            b.Property(x => x.IsEnabled).HasColumnName("is_enabled").IsRequired();
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+            b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+
+            b.HasOne<VenueConnection>()
+                .WithMany()
+                .HasForeignKey(x => x.VenueId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasIndex(x => x.VenueId).HasDatabaseName("ix_venue_adapters_venue");
+            b.HasIndex(x => x.AdapterType).HasDatabaseName("ix_venue_adapters_type");
+            b.HasIndex(x => x.IsEnabled).HasDatabaseName("ix_venue_adapters_enabled");
+        });
     }
 }
 
@@ -206,6 +551,189 @@ internal sealed class CashLedger
     public Guid PortfolioId { get; set; }
     public string Currency { get; set; } = "USD";
     public decimal Balance { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+internal sealed class AllocationPlan
+{
+    public Guid PlanId { get; set; }
+    public Guid PortfolioId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string Status { get; set; } = "Draft";
+    public DateTimeOffset? TargetDate { get; set; }
+    public decimal? CurrentDeviation { get; set; }
+    public decimal TotalTargetPercentage { get; set; }
+    public string? Notes { get; set; }
+    public string CreatedBy { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+internal sealed class AllocationTarget
+{
+    public Guid TargetId { get; set; }
+    public Guid PlanId { get; set; }
+    public string Category { get; set; } = string.Empty;
+    public string? Symbol { get; set; }
+    public decimal TargetPercentage { get; set; }
+    public decimal? MinPercentage { get; set; }
+    public decimal? MaxPercentage { get; set; }
+    public decimal? CurrentPercentage { get; set; }
+    public decimal? Deviation { get; set; }
+    public string? Notes { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+internal sealed class AllocationAnalysis
+{
+    public Guid AnalysisId { get; set; }
+    public Guid PlanId { get; set; }
+    public DateTimeOffset AnalysisDate { get; set; }
+    public decimal TotalPortfolioValue { get; set; }
+    public string Currency { get; set; } = "USD";
+    public decimal TotalDeviation { get; set; }
+    public bool IsWithinTolerance { get; set; }
+    public decimal ToleranceThreshold { get; set; } = 5.0m;
+    public string? RecommendationsJson { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+internal sealed class FundCertificateType
+{
+    public Guid TypeId { get; set; }
+    public string FundId { get; set; } = string.Empty;
+    public string CertificateCode { get; set; } = string.Empty;
+    public string CertificateName { get; set; } = string.Empty;
+    public string Currency { get; set; } = "USD";
+    public decimal UnitNav { get; set; } = 1.0m;
+    public bool IsActive { get; set; } = true;
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+internal sealed class FundCertificateBalance
+{
+    public Guid BalanceId { get; set; }
+    public Guid PortfolioId { get; set; }
+    public Guid CertificateTypeId { get; set; }
+    public decimal Quantity { get; set; }
+    public decimal AvailableQuantity { get; set; }
+    public decimal PendingInQuantity { get; set; }
+    public decimal PendingOutQuantity { get; set; }
+    public DateOnly? LastValuationDate { get; set; }
+    public decimal? LastValuationPrice { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+internal sealed class FundCertificateTransfer
+{
+    public Guid TransferId { get; set; }
+    public string TransferType { get; set; } = string.Empty; // "ISSUANCE", "REDEMPTION", "INTERNAL_TRANSFER"
+    public Guid CertificateTypeId { get; set; }
+    public Guid? SourcePortfolioId { get; set; }
+    public Guid? TargetPortfolioId { get; set; }
+    public decimal Quantity { get; set; }
+    public decimal? UnitPrice { get; set; }
+    public decimal? TotalAmount { get; set; }
+    public string Currency { get; set; } = "USD";
+    public string Status { get; set; } = "DRAFT";
+    public DateOnly TransferDate { get; set; }
+    public DateOnly? SettlementDate { get; set; }
+    public string? ReferenceNumber { get; set; }
+    public string? Notes { get; set; }
+    public string CreatedBy { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; }
+    public string? SubmittedBy { get; set; }
+    public DateTimeOffset? SubmittedAt { get; set; }
+    public string? ApprovedBy { get; set; }
+    public DateTimeOffset? ApprovedAt { get; set; }
+    public string? SettledBy { get; set; }
+    public DateTimeOffset? SettledAt { get; set; }
+    public string? CancelledBy { get; set; }
+    public DateTimeOffset? CancelledAt { get; set; }
+    public string? CancelReason { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+internal sealed class FundCertificateTransferHistory
+{
+    public Guid HistoryId { get; set; }
+    public Guid TransferId { get; set; }
+    public string? FromStatus { get; set; }
+    public string ToStatus { get; set; } = string.Empty;
+    public string ChangedBy { get; set; } = string.Empty;
+    public DateTimeOffset ChangedAt { get; set; }
+    public string? Note { get; set; }
+    public string? Metadata { get; set; }
+}
+
+// Phase 3.2: Real-time Order Matching Status Tracking Entities
+internal sealed class VenueConnection
+{
+    public Guid VenueId { get; set; }
+    public string VenueName { get; set; } = string.Empty;
+    public string VenueType { get; set; } = string.Empty; // "MOCK", "REST", "FIX", "WEBSOCKET"
+    public string? BaseUrl { get; set; }
+    public string? ApiKey { get; set; }
+    public string? SecretKey { get; set; }
+    public string? ApiVersion { get; set; }
+    public bool IsActive { get; set; } = true;
+    public string ConnectionStatus { get; set; } = "DISCONNECTED"; // "CONNECTED", "DISCONNECTED", "ERROR"
+    public DateTimeOffset? LastConnectedAt { get; set; }
+    public DateTimeOffset? LastErrorAt { get; set; }
+    public string? LastErrorMessage { get; set; }
+    public int RateLimitPerMinute { get; set; } = 60;
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public string? CreatedBy { get; set; }
+    public string? UpdatedBy { get; set; }
+}
+
+internal sealed class ExternalOrderMapping
+{
+    public Guid MappingId { get; set; }
+    public Guid OrderId { get; set; }
+    public Guid VenueId { get; set; }
+    public string ExternalOrderId { get; set; } = string.Empty;
+    public string? ExternalOrderReference { get; set; }
+    public string StatusSyncStatus { get; set; } = "PENDING"; // "SYNCED", "PENDING", "FAILED"
+    public DateTimeOffset? LastSyncedAt { get; set; }
+    public string? LastSyncError { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+internal sealed class OrderStatusUpdate
+{
+    public Guid UpdateId { get; set; }
+    public Guid OrderId { get; set; }
+    public string? ExternalOrderId { get; set; }
+    public Guid? VenueId { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public string? ExternalStatus { get; set; }
+    public string? StatusReason { get; set; }
+    public decimal? FilledQuantity { get; set; }
+    public decimal? RemainingQuantity { get; set; }
+    public decimal? AveragePrice { get; set; }
+    public string UpdateSource { get; set; } = string.Empty; // "VENUE", "MANUAL", "SYSTEM"
+    public DateTimeOffset ReceivedAt { get; set; }
+    public DateTimeOffset? ProcessedAt { get; set; }
+    public bool? ProcessedSuccessfully { get; set; }
+    public string? ErrorMessage { get; set; }
+    public string? RawUpdateData { get; set; } // JSON data
+}
+
+internal sealed class VenueAdapter
+{
+    public Guid AdapterId { get; set; }
+    public Guid VenueId { get; set; }
+    public string AdapterType { get; set; } = string.Empty;
+    public string Configuration { get; set; } = "{}"; // JSON configuration
+    public bool IsEnabled { get; set; } = true;
+    public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }
 

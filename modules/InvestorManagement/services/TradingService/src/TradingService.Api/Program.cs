@@ -32,6 +32,9 @@ builder.Services
 
 builder.Services.AddAuthorization(options => options.AddTradingPolicies());
 
+// SignalR for real-time notifications
+builder.Services.AddSignalR();
+
 // Respect proxy headers (ApiGateway/YARP)
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
@@ -52,6 +55,7 @@ builder.Services.AddDbContext<TradingDbContext>(options =>
 
 // Repositories
 builder.Services.AddScoped<ITradingRepository, DapperTradingRepository>();
+builder.Services.AddScoped<CertificateRepository>();
 
 // Market data integration (for portfolio valuation previews)
 builder.Services.AddHttpClient<IMarketDataClient, MarketDataClient>();
@@ -98,6 +102,9 @@ using (var scope = app.Services.CreateScope())
 
 // API endpoints
 app.MapTradingEndpoints();
+
+// SignalR Hub endpoint
+app.MapHub<TradingHub>("/hubs/trading");
 
 app.Run();
 

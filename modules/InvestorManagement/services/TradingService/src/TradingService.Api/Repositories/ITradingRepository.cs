@@ -24,5 +24,81 @@ internal interface ITradingRepository
     Task<PortfolioAnalyticsResponseDto> GetPortfolioAnalyticsAsync(PortfolioAnalyticsRequestDto request, CancellationToken ct);
     Task<PortfolioSnapshotDto> CreatePortfolioSnapshotAsync(CreateSnapshotRequestDto request, CancellationToken ct);
     Task<IReadOnlyList<PortfolioSnapshotDto>> GetPortfolioSnapshotsAsync(SnapshotQueryDto query, CancellationToken ct);
+
+    // Asset Allocation Planning
+    Task<AllocationPlanDto> CreateAllocationPlanAsync(CreateAllocationPlanRequest request, string actor, CancellationToken ct);
+    Task<AllocationPlanDto?> GetAllocationPlanAsync(Guid planId, CancellationToken ct);
+    Task<AllocationPlanDto?> UpdateAllocationPlanAsync(Guid planId, UpdateAllocationPlanRequest request, CancellationToken ct);
+    Task<bool> DeleteAllocationPlanAsync(Guid planId, CancellationToken ct);
+    Task<IReadOnlyList<AllocationPlanDto>> GetAllocationPlansAsync(AllocationPlanQuery query, CancellationToken ct);
+
+    Task<AllocationTargetDto> AddAllocationTargetAsync(Guid planId, AddAllocationTargetRequest request, CancellationToken ct);
+    Task<AllocationTargetDto?> UpdateAllocationTargetAsync(Guid targetId, UpdateAllocationTargetRequest request, CancellationToken ct);
+    Task<bool> DeleteAllocationTargetAsync(Guid targetId, CancellationToken ct);
+    Task<IReadOnlyList<AllocationTargetDto>> GetAllocationTargetsAsync(Guid planId, CancellationToken ct);
+
+    Task<AllocationAnalysisDto> RunAllocationAnalysisAsync(Guid planId, RunAllocationAnalysisRequest request, CancellationToken ct);
+    Task<AllocationAnalysisDto?> GetAllocationAnalysisAsync(Guid analysisId, CancellationToken ct);
+    Task<IReadOnlyList<AllocationAnalysisDto>> GetAllocationAnalysesAsync(AllocationAnalysisQuery query, CancellationToken ct);
+
+    // Fund Certificate Management
+    Task<CertificateTypeDto> CreateCertificateTypeAsync(CreateCertificateTypeRequest request, CancellationToken ct);
+    Task<CertificateTypeDto?> GetCertificateTypeAsync(Guid typeId, CancellationToken ct);
+    Task<CertificateTypeDto?> UpdateCertificateTypeAsync(Guid typeId, UpdateCertificateTypeRequest request, CancellationToken ct);
+    Task<IReadOnlyList<CertificateTypeDto>> GetCertificateTypesAsync(CertificateTypeQuery query, CancellationToken ct);
+
+    Task<CertificateBalanceDto?> GetCertificateBalanceAsync(Guid portfolioId, Guid certificateTypeId, CancellationToken ct);
+    Task<IReadOnlyList<CertificateBalanceDto>> GetCertificateBalancesByPortfolioAsync(Guid portfolioId, CancellationToken ct);
+    Task<CertificateBalanceDto?> AdjustCertificateBalanceAsync(Guid portfolioId, Guid certificateTypeId, AdjustCertificateBalanceRequest request, string actor, CancellationToken ct);
+
+    Task<CertificateTransferDto> CreateCertificateTransferAsync(CreateCertificateTransferRequest request, string actor, CancellationToken ct);
+    Task<CertificateTransferDto?> GetCertificateTransferAsync(Guid transferId, CancellationToken ct);
+    Task<CertificateTransferDto?> UpdateCertificateTransferAsync(Guid transferId, UpdateCertificateTransferRequest request, CancellationToken ct);
+    Task<CertificateTransferDto?> SubmitCertificateTransferAsync(Guid transferId, string actor, SubmitTransferRequest request, CancellationToken ct);
+    Task<CertificateTransferDto?> ApproveCertificateTransferAsync(Guid transferId, string actor, ApproveTransferRequest request, CancellationToken ct);
+    Task<CertificateTransferDto?> RejectCertificateTransferAsync(Guid transferId, string actor, RejectTransferRequest request, CancellationToken ct);
+    Task<CertificateTransferDto?> SettleCertificateTransferAsync(Guid transferId, string actor, SettleTransferRequest request, CancellationToken ct);
+    Task<CertificateTransferDto?> CancelCertificateTransferAsync(Guid transferId, string actor, CancelTransferRequest request, CancellationToken ct);
+    Task<IReadOnlyList<CertificateTransferDto>> GetCertificateTransfersAsync(CertificateTransferQuery query, CancellationToken ct);
+    Task<IReadOnlyList<TransferStatusHistoryDto>> GetCertificateTransferHistoryAsync(Guid transferId, CancellationToken ct);
+
+    // Venue Management
+    Task<VenueDto> CreateVenueAsync(CreateVenueRequest request, string? actor, CancellationToken ct);
+    Task<VenueDto?> GetVenueAsync(Guid venueId, CancellationToken ct);
+    Task<VenueDto?> UpdateVenueAsync(Guid venueId, UpdateVenueRequest request, CancellationToken ct);
+    Task<bool> DeleteVenueAsync(Guid venueId, CancellationToken ct);
+    Task<IReadOnlyList<VenueDto>> GetVenuesAsync(VenueQuery query, CancellationToken ct);
+    Task<VenueConnectionStatusDto?> GetVenueConnectionStatusAsync(Guid venueId, CancellationToken ct);
+    Task<TestVenueConnectionResponse> TestVenueConnectionAsync(Guid venueId, TestVenueConnectionRequest request, CancellationToken ct);
+    Task<VenueDto?> UpdateVenueConnectionStatusAsync(Guid venueId, ConnectionStatus connectionStatus, string? errorMessage, CancellationToken ct);
+
+    // External Order Mapping
+    Task<ExternalOrderMappingDto> CreateExternalOrderMappingAsync(CreateExternalOrderMappingRequest request, CancellationToken ct);
+    Task<ExternalOrderMappingDto?> GetExternalOrderMappingAsync(Guid mappingId, CancellationToken ct);
+    Task<ExternalOrderMappingDto?> GetExternalOrderMappingByExternalIdAsync(Guid venueId, string externalOrderId, CancellationToken ct);
+    Task<ExternalOrderMappingDto?> UpdateExternalOrderMappingAsync(Guid mappingId, UpdateExternalOrderMappingRequest request, CancellationToken ct);
+    Task<bool> DeleteExternalOrderMappingAsync(Guid mappingId, CancellationToken ct);
+    Task<IReadOnlyList<ExternalOrderMappingDto>> GetExternalOrderMappingsAsync(ExternalOrderMappingQuery query, CancellationToken ct);
+    Task<SyncExternalOrderStatusResponse> SyncExternalOrderStatusAsync(Guid mappingId, SyncExternalOrderStatusRequest request, CancellationToken ct);
+    Task<BatchSyncExternalOrdersResponse> BatchSyncExternalOrdersAsync(BatchSyncExternalOrdersRequest request, CancellationToken ct);
+
+    // Order Status Updates
+    Task<OrderStatusUpdateDto> CreateOrderStatusUpdateAsync(CreateOrderStatusUpdateRequest request, CancellationToken ct);
+    Task<OrderStatusUpdateDto?> GetOrderStatusUpdateAsync(Guid updateId, CancellationToken ct);
+    Task<IReadOnlyList<OrderStatusUpdateDto>> GetOrderStatusUpdatesAsync(OrderStatusUpdateQuery query, CancellationToken ct);
+    Task<ProcessOrderStatusUpdateResponse> ProcessOrderStatusUpdateAsync(Guid updateId, ProcessOrderStatusUpdateRequest request, CancellationToken ct);
+    Task<IReadOnlyList<OrderStatusUpdateDto>> GetPendingOrderStatusUpdatesAsync(CancellationToken ct);
+
+    // Venue Adapters
+    Task<VenueAdapterDto> CreateVenueAdapterAsync(CreateVenueAdapterRequest request, CancellationToken ct);
+    Task<VenueAdapterDto?> GetVenueAdapterAsync(Guid adapterId, CancellationToken ct);
+    Task<VenueAdapterDto?> UpdateVenueAdapterAsync(Guid adapterId, UpdateVenueAdapterRequest request, CancellationToken ct);
+    Task<bool> DeleteVenueAdapterAsync(Guid adapterId, CancellationToken ct);
+    Task<IReadOnlyList<VenueAdapterDto>> GetVenueAdaptersByVenueAsync(Guid venueId, CancellationToken ct);
+    Task<IReadOnlyList<VenueAdapterDto>> GetEnabledVenueAdaptersAsync(CancellationToken ct);
+
+    // Webhook/Integration
+    Task<ValidateWebhookResponse> ValidateWebhookAsync(ValidateWebhookRequest request, CancellationToken ct);
+    Task<OrderStatusUpdateDto?> ProcessVenueWebhookAsync(VenueWebhookNotification notification, CancellationToken ct);
 }
 
