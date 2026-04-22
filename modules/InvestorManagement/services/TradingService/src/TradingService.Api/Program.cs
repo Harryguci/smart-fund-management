@@ -57,6 +57,9 @@ builder.Services.AddDbContext<TradingDbContext>(options =>
 builder.Services.AddScoped<ITradingRepository, DapperTradingRepository>();
 builder.Services.AddScoped<CertificateRepository>();
 
+// Tax lot selection service for Phase 3.3 liquidation management
+builder.Services.AddScoped<TaxLotSelectionService>();
+
 // Market data integration (for portfolio valuation previews)
 builder.Services.AddHttpClient<IMarketDataClient, MarketDataClient>();
 

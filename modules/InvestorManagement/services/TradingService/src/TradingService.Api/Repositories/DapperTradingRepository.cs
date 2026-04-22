@@ -14,11 +14,13 @@ internal sealed class DapperTradingRepository : ITradingRepository
     private readonly IComplianceClient? _complianceClient;
     private readonly IConfiguration? _configuration;
     private readonly CertificateRepository _certificateRepository;
+    private readonly TaxLotSelectionService _taxLotSelectionService;
 
-    public DapperTradingRepository(Func<NpgsqlConnection> connectionFactory, CertificateRepository certificateRepository, IComplianceClient? complianceClient = null, IConfiguration? configuration = null)
+    public DapperTradingRepository(Func<NpgsqlConnection> connectionFactory, CertificateRepository certificateRepository, TaxLotSelectionService taxLotSelectionService, IComplianceClient? complianceClient = null, IConfiguration? configuration = null)
     {
         _connectionFactory = connectionFactory;
         _certificateRepository = certificateRepository;
+        _taxLotSelectionService = taxLotSelectionService;
         _complianceClient = complianceClient;
         _configuration = configuration;
     }
@@ -2727,6 +2729,1459 @@ internal sealed class DapperTradingRepository : ITradingRepository
 
         var update = await CreateOrderStatusUpdateAsync(request, ct);
         return update;
+    }
+
+    // Phase 3.3: Divestment & Asset Liquidation Management Implementation
+
+    private const string LiquidationPlanSelectColumns = """
+        lp.plan_id as PlanId,
+        lp.portfolio_id as PortfolioId,
+        p.name as PortfolioName,
+        lp.name as Name,
+        lp.description as Description,
+        lp.liquidation_type as LiquidationType,
+        lp.status as Status,
+        lp.target_percentage as TargetPercentage,
+        lp.target_amount as TargetAmount,
+        lp.currency as Currency,
+        lp.target_completion_date as TargetCompletionDate,
+        lp.tax_lot_strategy as TaxLotStrategy,
+        lp.allow_partial_execution as AllowPartialExecution,
+        lp.compliance_status as ComplianceStatus,
+        lp.compliance_notes as ComplianceNotes,
+        coalesce(lt.total_tasks, 0) as TotalTasks,
+        coalesce(lt.completed_tasks, 0) as CompletedTasks,
+        lp.total_target_value as TotalTargetValue,
+        coalesce(lp.executed_value, 0) as ExecutedValue,
+        case when coalesce(lp.total_target_value, 0) > 0
+            then (coalesce(lp.executed_value, 0) / lp.total_target_value) * 100
+            else 0
+        end as ProgressPercentage,
+        lp.created_by as CreatedBy,
+        lp.created_at as CreatedAt,
+        lp.submitted_by as SubmittedBy,
+        lp.submitted_at as SubmittedAt,
+        lp.approved_by as ApprovedBy,
+        lp.approved_at as ApprovedAt,
+        lp.executed_by as ExecutedBy,
+        lp.executed_at as ExecutedAt,
+        lp.cancelled_by as CancelledBy,
+        lp.cancelled_at as CancelledAt,
+        lp.cancel_reason as CancelReason,
+        lp.updated_at as UpdatedAt,
+        lp.notes as Notes
+        """;
+
+    public async Task<LiquidationPlanDto> CreateLiquidationPlanAsync(CreateLiquidationPlanRequest request, string actor, CancellationToken ct)
+    {
+        const string sql = """
+            insert into trading.liquidation_plans (
+                plan_id, portfolio_id, name, description, liquidation_type, status,
+                target_percentage, target_amount, currency, target_completion_date,
+                tax_lot_strategy, allow_partial_execution, created_by, created_at, updated_at, notes
+            )
+            values (
+                gen_random_uuid(), @portfolioId, @name, @description, @liquidationType, 'Draft',
+                @targetPercentage, @targetAmount, @currency, @targetCompletionDate,
+                @taxLotStrategy, @allowPartialExecution, @actor, now(), now(), @notes
+            )
+            returning
+                plan_id as PlanId,
+                portfolio_id as PortfolioId,
+                (select name from trading.portfolios where portfolio_id = @portfolioId) as PortfolioName,
+                name as Name,
+                description as Description,
+                liquidation_type as LiquidationType,
+                status as Status,
+                target_percentage as TargetPercentage,
+                target_amount as TargetAmount,
+                currency as Currency,
+                target_completion_date as TargetCompletionDate,
+                tax_lot_strategy as TaxLotStrategy,
+                allow_partial_execution as AllowPartialExecution,
+                compliance_status as ComplianceStatus,
+                compliance_notes as ComplianceNotes,
+                0 as TotalTasks,
+                0 as CompletedTasks,
+                total_target_value as TotalTargetValue,
+                coalesce(executed_value, 0) as ExecutedValue,
+                0 as ProgressPercentage,
+                created_by as CreatedBy,
+                created_at as CreatedAt,
+                submitted_by as SubmittedBy,
+                submitted_at as SubmittedAt,
+                approved_by as ApprovedBy,
+                approved_at as ApprovedAt,
+                executed_by as ExecutedBy,
+                executed_at as ExecutedAt,
+                cancelled_by as CancelledBy,
+                cancelled_at as CancelledAt,
+                cancel_reason as CancelReason,
+                updated_at as UpdatedAt,
+                notes as Notes;
+            """;
+
+        await using var conn = _connectionFactory();
+        var created = await conn.QuerySingleAsync<LiquidationPlanDto>(
+            new CommandDefinition(sql, new
+            {
+                portfolioId = request.PortfolioId,
+                name = request.Name,
+                description = request.Description,
+                liquidationType = request.LiquidationType.ToString(),
+                targetPercentage = request.TargetPercentage,
+                targetAmount = request.TargetAmount,
+                currency = request.Currency,
+                targetCompletionDate = request.TargetCompletionDate,
+                taxLotStrategy = request.TaxLotStrategy.ToString(),
+                allowPartialExecution = request.AllowPartialExecution,
+                notes = request.Notes,
+                actor
+            }, cancellationToken: ct));
+
+        return created;
+    }
+
+    public async Task<LiquidationPlanDto?> GetLiquidationPlanAsync(Guid planId, CancellationToken ct)
+    {
+        var sql = $"""
+            select {LiquidationPlanSelectColumns}
+            from trading.liquidation_plans lp
+            left join trading.portfolios p on lp.portfolio_id = p.portfolio_id
+            left join (
+                select plan_id,
+                    count(*) as total_tasks,
+                    count(case when status = 'Completed' then 1 end) as completed_tasks
+                from trading.liquidation_tasks
+                group by plan_id
+            ) lt on lp.plan_id = lt.plan_id
+            where lp.plan_id = @planId;
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleOrDefaultAsync<LiquidationPlanDto>(
+            new CommandDefinition(sql, new { planId }, cancellationToken: ct));
+    }
+
+    public async Task<LiquidationPlanDto?> UpdateLiquidationPlanAsync(Guid planId, UpdateLiquidationPlanRequest request, CancellationToken ct)
+    {
+        var plan = await GetLiquidationPlanAsync(planId, ct);
+        if (plan is null) return null;
+
+        // Only allow updates on Draft plans
+        if (plan.Status != LiquidationPlanStatus.Draft)
+        {
+            return null;
+        }
+
+        var updates = new List<string>();
+        var args = new DynamicParameters();
+        args.Add("planId", planId);
+
+        if (request.Name is not null) { updates.Add("name = @name"); args.Add("name", request.Name); }
+        if (request.Description is not null) { updates.Add("description = @description"); args.Add("description", request.Description); }
+        if (request.TargetPercentage is not null) { updates.Add("target_percentage = @targetPercentage"); args.Add("targetPercentage", request.TargetPercentage); }
+        if (request.TargetAmount is not null) { updates.Add("target_amount = @targetAmount"); args.Add("targetAmount", request.TargetAmount); }
+        if (request.TargetCompletionDate is not null) { updates.Add("target_completion_date = @targetCompletionDate"); args.Add("targetCompletionDate", request.TargetCompletionDate); }
+        if (request.TaxLotStrategy is not null) { updates.Add("tax_lot_strategy = @taxLotStrategy"); args.Add("taxLotStrategy", request.TaxLotStrategy.Value.ToString()); }
+        if (request.AllowPartialExecution is not null) { updates.Add("allow_partial_execution = @allowPartialExecution"); args.Add("allowPartialExecution", request.AllowPartialExecution.Value); }
+        if (request.Notes is not null) { updates.Add("notes = @notes"); args.Add("notes", request.Notes); }
+
+        if (updates.Count == 0) return plan;
+
+        updates.Add("updated_at = now()");
+
+        var sql = $"""
+            update trading.liquidation_plans
+            set {string.Join(", ", updates)}
+            where plan_id = @planId
+            returning
+                plan_id as PlanId,
+                portfolio_id as PortfolioId,
+                (select name from trading.portfolios where portfolio_id = plan_id) as PortfolioName,
+                name as Name,
+                description as Description,
+                liquidation_type as LiquidationType,
+                status as Status,
+                target_percentage as TargetPercentage,
+                target_amount as TargetAmount,
+                currency as Currency,
+                target_completion_date as TargetCompletionDate,
+                tax_lot_strategy as TaxLotStrategy,
+                allow_partial_execution as AllowPartialExecution,
+                compliance_status as ComplianceStatus,
+                compliance_notes as ComplianceNotes,
+                0 as TotalTasks,
+                0 as CompletedTasks,
+                total_target_value as TotalTargetValue,
+                coalesce(executed_value, 0) as ExecutedValue,
+                0 as ProgressPercentage,
+                created_by as CreatedBy,
+                created_at as CreatedAt,
+                submitted_by as SubmittedBy,
+                submitted_at as SubmittedAt,
+                approved_by as ApprovedBy,
+                approved_at as ApprovedAt,
+                executed_by as ExecutedBy,
+                executed_at as ExecutedAt,
+                cancelled_by as CancelledBy,
+                cancelled_at as CancelledAt,
+                cancel_reason as CancelReason,
+                updated_at as UpdatedAt,
+                notes as Notes;
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleOrDefaultAsync<LiquidationPlanDto>(
+            new CommandDefinition(sql, args, cancellationToken: ct));
+    }
+
+    public async Task<bool> DeleteLiquidationPlanAsync(Guid planId, CancellationToken ct)
+    {
+        // Only allow deletion of Draft plans
+        const string sql = """
+            delete from trading.liquidation_plans
+            where plan_id = @planId and status = 'Draft';
+            """;
+
+        await using var conn = _connectionFactory();
+        var affected = await conn.ExecuteAsync(
+            new CommandDefinition(sql, new { planId }, cancellationToken: ct));
+        return affected > 0;
+    }
+
+    public async Task<IReadOnlyList<LiquidationPlanDto>> GetLiquidationPlansAsync(LiquidationPlanQuery query, CancellationToken ct)
+    {
+        var sb = new StringBuilder();
+        sb.Append($"""
+            select {LiquidationPlanSelectColumns}
+            from trading.liquidation_plans lp
+            left join trading.portfolios p on lp.portfolio_id = p.portfolio_id
+            left join (
+                select plan_id,
+                    count(*) as total_tasks,
+                    count(case when status = 'Completed' then 1 end) as completed_tasks
+                from trading.liquidation_tasks
+                group by plan_id
+            ) lt on lp.plan_id = lt.plan_id
+            where 1=1
+            """);
+
+        var args = new DynamicParameters();
+
+        if (query.PortfolioId is not null)
+        {
+            sb.AppendLine("  and lp.portfolio_id = @portfolioId");
+            args.Add("portfolioId", query.PortfolioId);
+        }
+
+        if (query.Status is not null)
+        {
+            sb.AppendLine("  and lp.status = @status");
+            args.Add("status", query.Status.Value.ToString());
+        }
+
+        if (query.LiquidationType is not null)
+        {
+            sb.AppendLine("  and lp.liquidation_type = @liquidationType");
+            args.Add("liquidationType", query.LiquidationType.Value.ToString());
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.CreatedBy))
+        {
+            sb.AppendLine("  and lp.created_by = @createdBy");
+            args.Add("createdBy", query.CreatedBy);
+        }
+
+        if (query.FromDate is not null)
+        {
+            sb.AppendLine("  and lp.created_at >= @fromDate");
+            args.Add("fromDate", query.FromDate);
+        }
+
+        if (query.ToDate is not null)
+        {
+            sb.AppendLine("  and lp.created_at <= @toDate");
+            args.Add("toDate", query.ToDate);
+        }
+
+        sb.AppendLine("order by lp.created_at desc");
+        sb.AppendLine("limit @limit offset @offset");
+
+        var limit = Math.Clamp(query.PageSize, 1, 200);
+        var offset = Math.Max(0, (query.Page - 1) * limit);
+        args.Add("limit", limit);
+        args.Add("offset", offset);
+
+        await using var conn = _connectionFactory();
+        var rows = await conn.QueryAsync<LiquidationPlanDto>(
+            new CommandDefinition(sb.ToString(), args, cancellationToken: ct));
+        return rows.ToList();
+    }
+
+    public async Task<LiquidationPlanDto?> SubmitLiquidationPlanAsync(Guid planId, string actor, SubmitLiquidationPlanRequest request, CancellationToken ct)
+    {
+        return await TransitionLiquidationPlanAsync(planId, "Draft", "Submitted",
+            updateSql: """
+                update trading.liquidation_plans
+                set status = 'Submitted',
+                    submitted_by = @actor,
+                    submitted_at = now(),
+                    notes = coalesce(@notes, notes),
+                    updated_at = now()
+                where plan_id = @planId and status = @fromStatus
+                """,
+            actor, request.Notes, ct);
+    }
+
+    public async Task<LiquidationPlanDto?> ApproveLiquidationPlanAsync(Guid planId, string actor, ApproveLiquidationPlanRequest request, CancellationToken ct)
+    {
+        return await TransitionLiquidationPlanAsync(planId, "Submitted", "Approved",
+            updateSql: """
+                update trading.liquidation_plans
+                set status = 'Approved',
+                    approved_by = @actor,
+                    approved_at = now(),
+                    notes = coalesce(@notes, notes),
+                    updated_at = now()
+                where plan_id = @planId and status = @fromStatus
+                """,
+            actor, request.Notes, ct);
+    }
+
+    public async Task<LiquidationPlanDto?> RejectLiquidationPlanAsync(Guid planId, string actor, RejectLiquidationPlanRequest request, CancellationToken ct)
+    {
+        return await TransitionLiquidationPlanAsync(planId, "Submitted", "Rejected",
+            updateSql: """
+                update trading.liquidation_plans
+                set status = 'Rejected',
+                    approved_by = @actor,
+                    approved_at = now(),
+                    cancel_reason = @reason,
+                    updated_at = now()
+                where plan_id = @planId and status = @fromStatus
+                """,
+            actor, request.Reason, ct,
+            extraArgs: new { reason = request.Reason });
+    }
+
+    public async Task<LiquidationPlanDto?> ExecuteLiquidationPlanAsync(Guid planId, string actor, ExecuteLiquidationPlanRequest request, CancellationToken ct)
+    {
+        return await TransitionLiquidationPlanAsync(planId, "Approved", "Executing",
+            updateSql: """
+                update trading.liquidation_plans
+                set status = 'Executing',
+                    executed_by = @actor,
+                    executed_at = now(),
+                    notes = coalesce(@notes, notes),
+                    updated_at = now()
+                where plan_id = @planId and status = @fromStatus
+                """,
+            actor, request.Notes, ct);
+    }
+
+    public async Task<LiquidationPlanDto?> CancelLiquidationPlanAsync(Guid planId, string actor, CancelLiquidationPlanRequest request, CancellationToken ct)
+    {
+        // Allow cancellation from Draft, Submitted, or Approved status
+        return await TransitionLiquidationPlanAsync(planId, new[] { "Draft", "Submitted", "Approved" }, "Cancelled",
+            updateSql: """
+                update trading.liquidation_plans
+                set status = 'Cancelled',
+                    cancelled_by = @actor,
+                    cancelled_at = now(),
+                    cancel_reason = @reason,
+                    updated_at = now()
+                where plan_id = @planId and status = @fromStatus
+                """,
+            actor, request.Reason, ct,
+            extraArgs: new { reason = request.Reason });
+    }
+
+    private async Task<LiquidationPlanDto?> TransitionLiquidationPlanAsync(
+        Guid planId,
+        string fromStatus,
+        string toStatus,
+        string updateSql,
+        string actor,
+        string? note,
+        CancellationToken ct,
+        object? extraArgs = null)
+    {
+        return await TransitionLiquidationPlanAsync(planId, new[] { fromStatus }, toStatus, updateSql, actor, note, ct, extraArgs);
+    }
+
+    private async Task<LiquidationPlanDto?> TransitionLiquidationPlanAsync(
+        Guid planId,
+        string[] allowedFrom,
+        string toStatus,
+        string updateSql,
+        string actor,
+        string? note,
+        CancellationToken ct,
+        object? extraArgs = null)
+    {
+        await using var conn = _connectionFactory();
+        await conn.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        // Lock and check current status
+        const string lockSql = """
+            select status
+            from trading.liquidation_plans
+            where plan_id = @planId
+            for update;
+            """;
+
+        var currentStatus = await conn.QuerySingleOrDefaultAsync<string>(
+            new CommandDefinition(lockSql, new { planId }, transaction: tx, cancellationToken: ct));
+
+        if (currentStatus is null || !allowedFrom.Contains(currentStatus, StringComparer.OrdinalIgnoreCase))
+        {
+            await tx.RollbackAsync(ct);
+            return null;
+        }
+
+        var args = new DynamicParameters(extraArgs);
+        args.Add("planId", planId);
+        args.Add("actor", actor);
+        args.Add("fromStatus", currentStatus);
+        args.Add("notes", note);
+
+        await conn.ExecuteAsync(
+            new CommandDefinition(updateSql, args, transaction: tx, cancellationToken: ct));
+
+        await tx.CommitAsync(ct);
+
+        // Fetch and return updated plan
+        return await GetLiquidationPlanAsync(planId, ct);
+    }
+
+    public async Task<LiquidationTaskDto> CreateLiquidationTaskAsync(Guid planId, string symbol, decimal targetQuantity, decimal? targetPrice, string actor, CancellationToken ct)
+    {
+        const string sql = """
+            insert into trading.liquidation_tasks (
+                task_id, plan_id, symbol, target_quantity, target_price, status, created_at, updated_at
+            )
+            values (
+                gen_random_uuid(), @planId, upper(trim(@symbol)), @targetQuantity, @targetPrice, 'Pending', now(), now()
+            )
+            returning
+                task_id as TaskId,
+                plan_id as PlanId,
+                symbol as Symbol,
+                target_quantity as TargetQuantity,
+                executed_quantity as ExecutedQuantity,
+                target_price as TargetPrice,
+                status as Status,
+                order_batch_id as OrderBatchId,
+                generated_order_count as GeneratedOrderCount,
+                completed_order_count as CompletedOrderCount,
+                average_execution_price as AverageExecutionPrice,
+                started_at as StartedAt,
+                completed_at as CompletedAt,
+                error_message as ErrorMessage,
+                retry_count as RetryCount,
+                created_at as CreatedAt,
+                updated_at as UpdatedAt,
+                notes as Notes;
+            """;
+
+        await using var conn = _connectionFactory();
+        var created = await conn.QuerySingleAsync<LiquidationTaskDto>(
+            new CommandDefinition(sql, new
+            {
+                planId,
+                symbol,
+                targetQuantity,
+                targetPrice
+            }, cancellationToken: ct));
+
+        return created;
+    }
+
+    public async Task<LiquidationTaskDto?> GetLiquidationTaskAsync(Guid taskId, CancellationToken ct)
+    {
+        const string sql = """
+            select
+                task_id as TaskId,
+                plan_id as PlanId,
+                symbol as Symbol,
+                target_quantity as TargetQuantity,
+                executed_quantity as ExecutedQuantity,
+                target_price as TargetPrice,
+                status as Status,
+                order_batch_id as OrderBatchId,
+                generated_order_count as GeneratedOrderCount,
+                completed_order_count as CompletedOrderCount,
+                average_execution_price as AverageExecutionPrice,
+                started_at as StartedAt,
+                completed_at as CompletedAt,
+                error_message as ErrorMessage,
+                retry_count as RetryCount,
+                created_at as CreatedAt,
+                updated_at as UpdatedAt,
+                notes as Notes
+            from trading.liquidation_tasks
+            where task_id = @taskId;
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleOrDefaultAsync<LiquidationTaskDto>(
+            new CommandDefinition(sql, new { taskId }, cancellationToken: ct));
+    }
+
+    public async Task<LiquidationTaskDto?> UpdateLiquidationTaskAsync(Guid taskId, UpdateLiquidationTaskRequest request, CancellationToken ct)
+    {
+        var task = await GetLiquidationTaskAsync(taskId, ct);
+        if (task is null) return null;
+
+        var updates = new List<string>();
+        var args = new DynamicParameters();
+        args.Add("taskId", taskId);
+
+        if (request.TargetQuantity is not null) { updates.Add("target_quantity = @targetQuantity"); args.Add("targetQuantity", request.TargetQuantity); }
+        if (request.TargetPrice is not null) { updates.Add("target_price = @targetPrice"); args.Add("targetPrice", request.TargetPrice); }
+        if (request.Notes is not null) { updates.Add("notes = @notes"); args.Add("notes", request.Notes); }
+
+        if (updates.Count == 0) return task;
+
+        updates.Add("updated_at = now()");
+
+        var sql = $"""
+            update trading.liquidation_tasks
+            set {string.Join(", ", updates)}
+            where task_id = @taskId
+            returning
+                task_id as TaskId,
+                plan_id as PlanId,
+                symbol as Symbol,
+                target_quantity as TargetQuantity,
+                executed_quantity as ExecutedQuantity,
+                target_price as TargetPrice,
+                status as Status,
+                order_batch_id as OrderBatchId,
+                generated_order_count as GeneratedOrderCount,
+                completed_order_count as CompletedOrderCount,
+                average_execution_price as AverageExecutionPrice,
+                started_at as StartedAt,
+                completed_at as CompletedAt,
+                error_message as ErrorMessage,
+                retry_count as RetryCount,
+                created_at as CreatedAt,
+                updated_at as UpdatedAt,
+                notes as Notes;
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleOrDefaultAsync<LiquidationTaskDto>(
+            new CommandDefinition(sql, args, cancellationToken: ct));
+    }
+
+    public async Task<IReadOnlyList<LiquidationTaskDto>> GetLiquidationTasksAsync(Guid planId, CancellationToken ct)
+    {
+        const string sql = """
+            select
+                task_id as TaskId,
+                plan_id as PlanId,
+                symbol as Symbol,
+                target_quantity as TargetQuantity,
+                executed_quantity as ExecutedQuantity,
+                target_price as TargetPrice,
+                status as Status,
+                order_batch_id as OrderBatchId,
+                generated_order_count as GeneratedOrderCount,
+                completed_order_count as CompletedOrderCount,
+                average_execution_price as AverageExecutionPrice,
+                started_at as StartedAt,
+                completed_at as CompletedAt,
+                error_message as ErrorMessage,
+                retry_count as RetryCount,
+                created_at as CreatedAt,
+                updated_at as UpdatedAt,
+                notes as Notes
+            from trading.liquidation_tasks
+            where plan_id = @planId
+            order by symbol asc, created_at asc;
+            """;
+
+        await using var conn = _connectionFactory();
+        var rows = await conn.QueryAsync<LiquidationTaskDto>(
+            new CommandDefinition(sql, new { planId }, cancellationToken: ct));
+        return rows.ToList();
+    }
+
+    public async Task<IReadOnlyList<LiquidationTaskDto>> GetLiquidationTasksByStatusAsync(Guid planId, LiquidationTaskStatus status, CancellationToken ct)
+    {
+        const string sql = """
+            select
+                task_id as TaskId,
+                plan_id as PlanId,
+                symbol as Symbol,
+                target_quantity as TargetQuantity,
+                executed_quantity as ExecutedQuantity,
+                target_price as TargetPrice,
+                status as Status,
+                order_batch_id as OrderBatchId,
+                generated_order_count as GeneratedOrderCount,
+                completed_order_count as CompletedOrderCount,
+                average_execution_price as AverageExecutionPrice,
+                started_at as StartedAt,
+                completed_at as CompletedAt,
+                error_message as ErrorMessage,
+                retry_count as RetryCount,
+                created_at as CreatedAt,
+                updated_at as UpdatedAt,
+                notes as Notes
+            from trading.liquidation_tasks
+            where plan_id = @planId and status = @status
+            order by created_at asc;
+            """;
+
+        await using var conn = _connectionFactory();
+        var rows = await conn.QueryAsync<LiquidationTaskDto>(
+            new CommandDefinition(sql, new { planId, status = status.ToString() }, cancellationToken: ct));
+        return rows.ToList();
+    }
+
+    public async Task<AssignTaxLotsResponse> AssignTaxLotsAsync(AssignTaxLotsRequest request, string actor, CancellationToken ct)
+    {
+        // 1. Get the liquidation plan to validate
+        const string getPlanSql = """
+            select plan_id, portfolio_id, status, tax_lot_strategy
+            from trading.liquidation_plans
+            where plan_id = @planId;
+            """;
+
+        await using var conn = _connectionFactory();
+        var plan = await conn.QuerySingleOrDefaultAsync<dynamic>(
+            new CommandDefinition(getPlanSql, new { planId = request.PlanId }, cancellationToken: ct));
+
+        if (plan is null)
+        {
+            return new AssignTaxLotsResponse(
+                Success: false,
+                PlanId: request.PlanId,
+                Symbol: request.Symbol,
+                RequestedQuantity: request.Quantity,
+                AssignedQuantity: 0m,
+                AssignedLotCount: 0,
+                Message: $"Liquidation plan {request.PlanId} not found",
+                Assignments: Array.Empty<TaxLotAssignmentDto>(),
+                AssignedAt: DateTimeOffset.UtcNow);
+        }
+
+        // Check if plan is in a state that allows tax lot assignment
+        string planStatus = plan.status;
+        if (planStatus != "Draft" && planStatus != "Approved")
+        {
+            return new AssignTaxLotsResponse(
+                Success: false,
+                PlanId: request.PlanId,
+                Symbol: request.Symbol,
+                RequestedQuantity: request.Quantity,
+                AssignedQuantity: 0m,
+                AssignedLotCount: 0,
+                Message: $"Cannot assign tax lots to plan in status '{planStatus}'",
+                Assignments: Array.Empty<TaxLotAssignmentDto>(),
+                AssignedAt: DateTimeOffset.UtcNow);
+        }
+
+        // 2. Get available tax lots for the portfolio and symbol
+        var taxLotQuery = new TaxLotQuery(
+            PortfolioId: (Guid)plan.portfolio_id,
+            Symbol: request.Symbol,
+            IsActive: true,
+            HasAvailableQuantity: true,
+            Page: 1,
+            PageSize: 1000);
+
+        var availableLots = await GetTaxLotsAsync(taxLotQuery, ct);
+
+        if (availableLots.Count == 0)
+        {
+            return new AssignTaxLotsResponse(
+                Success: false,
+                PlanId: request.PlanId,
+                Symbol: request.Symbol,
+                RequestedQuantity: request.Quantity,
+                AssignedQuantity: 0m,
+                AssignedLotCount: 0,
+                Message: $"No available tax lots found for symbol {request.Symbol}",
+                Assignments: Array.Empty<TaxLotAssignmentDto>(),
+                AssignedAt: DateTimeOffset.UtcNow);
+        }
+
+        // 3. Validate if requested quantity can be satisfied
+        var validationResult = _taxLotSelectionService.ValidateQuantity(availableLots, request.Quantity);
+        if (!validationResult.CanSatisfy)
+        {
+            return new AssignTaxLotsResponse(
+                Success: false,
+                PlanId: request.PlanId,
+                Symbol: request.Symbol,
+                RequestedQuantity: request.Quantity,
+                AssignedQuantity: 0m,
+                AssignedLotCount: 0,
+                Message: $"Insufficient available quantity. Requested: {request.Quantity}, Available: {validationResult.AvailableQuantity}",
+                Assignments: Array.Empty<TaxLotAssignmentDto>(),
+                AssignedAt: DateTimeOffset.UtcNow);
+        }
+
+        // 4. Select tax lots based on strategy (use plan's strategy if not overridden in request)
+        var strategy = request.Strategy;
+        var selectedLots = _taxLotSelectionService.SelectTaxLots(
+            availableLots,
+            request.Quantity,
+            strategy);
+
+        if (selectedLots.Count == 0)
+        {
+            return new AssignTaxLotsResponse(
+                Success: false,
+                PlanId: request.PlanId,
+                Symbol: request.Symbol,
+                RequestedQuantity: request.Quantity,
+                AssignedQuantity: 0m,
+                AssignedLotCount: 0,
+                Message: "Tax lot selection returned no results",
+                Assignments: Array.Empty<TaxLotAssignmentDto>(),
+                AssignedAt: DateTimeOffset.UtcNow);
+        }
+
+        // 5. If dry run, return the selection without saving
+        if (request.DryRun)
+        {
+            var dryRunAssignments = selectedLots.Select(lot => new TaxLotAssignmentDto(
+                AssignmentId: Guid.NewGuid(),
+                LotId: lot.LotId,
+                TaskId: null,
+                OrderId: null,
+                AssignedQuantity: lot.AssignedQuantity,
+                AssignedAt: DateTimeOffset.UtcNow,
+                AssignedBy: actor,
+                IsReleased: false,
+                ReleasedAt: null,
+                ReleaseReason: null)).ToList();
+
+            return new AssignTaxLotsResponse(
+                Success: true,
+                PlanId: request.PlanId,
+                Symbol: request.Symbol,
+                RequestedQuantity: request.Quantity,
+                AssignedQuantity: selectedLots.Sum(lot => lot.AssignedQuantity),
+                AssignedLotCount: selectedLots.Count,
+                Message: $"Dry run: {selectedLots.Count} lots selected for {selectedLots.Sum(lot => lot.AssignedQuantity)} quantity",
+                Assignments: dryRunAssignments,
+                AssignedAt: DateTimeOffset.UtcNow);
+        }
+
+        // 6. Create liquidation task for this symbol if it doesn't exist
+        const string getOrCreateTaskSql = """
+            insert into trading.liquidation_tasks (
+                task_id, plan_id, symbol, target_quantity, status, created_at, updated_at
+            )
+            values (
+                gen_random_uuid(), @planId, @symbol, @targetQuantity, 'Pending', now(), now()
+            )
+            on conflict (plan_id, symbol) do update set
+                target_quantity = excluded.target_quantity,
+                updated_at = now()
+            returning task_id;
+            """;
+
+        var taskId = await conn.QuerySingleAsync<Guid>(
+            new CommandDefinition(getOrCreateTaskSql, new
+            {
+                planId = request.PlanId,
+                symbol = request.Symbol,
+                targetQuantity = request.Quantity
+            }, cancellationToken: ct));
+
+        // 7. Create tax lot assignments in database
+        var assignments = new List<TaxLotAssignmentDto>();
+        var assignedAt = DateTimeOffset.UtcNow;
+
+        foreach (var selectedLot in selectedLots)
+        {
+            // Reserve the quantity from the tax lot
+            const string updateTaxLotSql = """
+                update trading.tax_lots
+                set available_quantity = available_quantity - @assignedQuantity,
+                    reserved_quantity = reserved_quantity + @assignedQuantity,
+                    updated_at = now()
+                where lot_id = @lotId and available_quantity >= @assignedQuantity;
+                """;
+
+            var rowsAffected = await conn.ExecuteAsync(
+                new CommandDefinition(updateTaxLotSql, new
+                {
+                    lotId = selectedLot.LotId,
+                    assignedQuantity = selectedLot.AssignedQuantity
+                }, cancellationToken: ct));
+
+            if (rowsAffected == 0)
+            {
+                // Failed to reserve quantity - this shouldn't happen if validation passed
+                continue;
+            }
+
+            // Create tax lot assignment
+            const string insertAssignmentSql = """
+                insert into trading.tax_lot_assignments (
+                    assignment_id, lot_id, task_id, assigned_quantity, assigned_at, assigned_by,
+                    is_released, created_at
+                )
+                values (
+                    gen_random_uuid(), @lotId, @taskId, @assignedQuantity, @assignedAt, @assignedBy,
+                    false, now()
+                )
+                returning
+                    assignment_id as AssignmentId,
+                    lot_id as LotId,
+                    task_id as TaskId,
+                    null as OrderId,
+                    assigned_quantity as AssignedQuantity,
+                    assigned_at as AssignedAt,
+                    assigned_by as AssignedBy,
+                    is_released as IsReleased,
+                    released_at as ReleasedAt,
+                    release_reason as ReleaseReason;
+                """;
+
+            var assignment = await conn.QuerySingleAsync<TaxLotAssignmentDto>(
+                new CommandDefinition(insertAssignmentSql, new
+                {
+                    lotId = selectedLot.LotId,
+                    taskId = taskId,
+                    assignedQuantity = selectedLot.AssignedQuantity,
+                    assignedAt = assignedAt,
+                    assignedBy = actor
+                }, cancellationToken: ct));
+
+            assignments.Add(assignment);
+        }
+
+        // 8. Update liquidation task status if we have assignments
+        if (assignments.Count > 0)
+        {
+            const string updateTaskSql = """
+                update trading.liquidation_tasks
+                set status = 'Pending',
+                    updated_at = now()
+                where task_id = @taskId;
+                """;
+
+            await conn.ExecuteAsync(
+                new CommandDefinition(updateTaskSql, new { taskId }, cancellationToken: ct));
+        }
+
+        // 9. Return response
+        var totalAssigned = assignments.Sum(a => a.AssignedQuantity);
+        var success = totalAssigned > 0;
+
+        return new AssignTaxLotsResponse(
+            Success: success,
+            PlanId: request.PlanId,
+            Symbol: request.Symbol,
+            RequestedQuantity: request.Quantity,
+            AssignedQuantity: totalAssigned,
+            AssignedLotCount: assignments.Count,
+            Message: success
+                ? $"Successfully assigned {totalAssigned} quantity from {assignments.Count} lots"
+                : "Failed to assign any tax lots",
+            Assignments: assignments,
+            AssignedAt: assignedAt);
+    }
+
+    public async Task<IReadOnlyList<TaxLotDto>> GetTaxLotsAsync(TaxLotQuery query, CancellationToken ct)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("""
+            select
+                lot_id as LotId,
+                portfolio_id as PortfolioId,
+                symbol as Symbol,
+                quantity as Quantity,
+                available_quantity as AvailableQuantity,
+                reserved_quantity as ReservedQuantity,
+                cost_basis as CostBasis,
+                cost_per_unit as CostPerUnit,
+                purchase_date as PurchaseDate,
+                settlement_date as SettlementDate,
+                source_execution_id as SourceExecutionId,
+                is_active as IsActive,
+                created_at as CreatedAt,
+                updated_at as UpdatedAt,
+                notes as Notes
+            from trading.tax_lots
+            where portfolio_id = @portfolioId
+            """);
+
+        var args = new DynamicParameters();
+        args.Add("portfolioId", query.PortfolioId);
+
+        if (!string.IsNullOrWhiteSpace(query.Symbol))
+        {
+            sb.AppendLine("  and symbol = upper(trim(@symbol))");
+            args.Add("symbol", query.Symbol);
+        }
+
+        if (query.IsActive is not null)
+        {
+            sb.AppendLine("  and is_active = @isActive");
+            args.Add("isActive", query.IsActive.Value);
+        }
+
+        if (query.HasAvailableQuantity is true)
+        {
+            sb.AppendLine("  and available_quantity > 0");
+        }
+        else if (query.HasAvailableQuantity is false)
+        {
+            sb.AppendLine("  and available_quantity <= 0");
+        }
+
+        sb.AppendLine("order by purchase_date asc");
+        sb.AppendLine("limit @pageSize offset @offset");
+
+        var pageSize = Math.Clamp(query.PageSize, 1, 1000);
+        var offset = Math.Max(0, (query.Page - 1) * pageSize);
+        args.Add("pageSize", pageSize);
+        args.Add("offset", offset);
+
+        await using var conn = _connectionFactory();
+        var rows = await conn.QueryAsync<TaxLotDto>(
+            new CommandDefinition(sb.ToString(), args, cancellationToken: ct));
+        return rows.ToList();
+    }
+
+    public async Task<TaxLotDto> CreateTaxLotAsync(Guid portfolioId, CreateTaxLotRequest request, string actor, CancellationToken ct)
+    {
+        const string sql = """
+            insert into trading.tax_lots (
+                lot_id, portfolio_id, symbol, quantity, cost_basis, cost_per_unit,
+                purchase_date, settlement_date, source_execution_id,
+                available_quantity, reserved_quantity, is_active, created_at, updated_at, notes
+            )
+            values (
+                gen_random_uuid(), @portfolioId, upper(trim(@symbol)), @quantity, @costBasis, @costPerUnit,
+                @purchaseDate, coalesce(@settlementDate, @purchaseDate), @sourceExecutionId,
+                @quantity, 0, true, now(), now(), @notes
+            )
+            returning
+                lot_id as LotId,
+                portfolio_id as PortfolioId,
+                symbol as Symbol,
+                quantity as Quantity,
+                available_quantity as AvailableQuantity,
+                reserved_quantity as ReservedQuantity,
+                cost_basis as CostBasis,
+                cost_per_unit as CostPerUnit,
+                purchase_date as PurchaseDate,
+                settlement_date as SettlementDate,
+                extract(epoch from (now() - purchase_date)) / 86400 as HoldingDays,
+                source_execution_id as SourceExecutionId,
+                is_active as IsActive,
+                created_at as CreatedAt,
+                updated_at as UpdatedAt,
+                notes as Notes;
+            """;
+
+        await using var conn = _connectionFactory();
+        var created = await conn.QuerySingleAsync<TaxLotDto>(
+            new CommandDefinition(sql, new
+            {
+                portfolioId,
+                symbol = request.Symbol,
+                quantity = request.Quantity,
+                costBasis = request.CostBasis,
+                costPerUnit = request.CostPerUnit,
+                purchaseDate = request.PurchaseDate,
+                settlementDate = request.SettlementDate,
+                sourceExecutionId = request.SourceExecutionId,
+                notes = request.Notes
+            }, cancellationToken: ct));
+
+        return created;
+    }
+
+    public async Task<TaxLotDto?> UpdateTaxLotAsync(Guid lotId, UpdateTaxLotRequest request, CancellationToken ct)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("update trading.tax_lots set updated_at = now()");
+        var args = new DynamicParameters();
+        args.Add("lotId", lotId);
+
+        if (request.Quantity.HasValue)
+        {
+            sb.AppendLine(", quantity = @quantity");
+            args.Add("quantity", request.Quantity.Value);
+        }
+        if (request.CostBasis.HasValue)
+        {
+            sb.AppendLine(", cost_basis = @costBasis");
+            args.Add("costBasis", request.CostBasis.Value);
+        }
+        if (request.CostPerUnit.HasValue)
+        {
+            sb.AppendLine(", cost_per_unit = @costPerUnit");
+            args.Add("costPerUnit", request.CostPerUnit.Value);
+        }
+        if (request.PurchaseDate.HasValue)
+        {
+            sb.AppendLine(", purchase_date = @purchaseDate");
+            args.Add("purchaseDate", request.PurchaseDate.Value);
+        }
+        if (request.SettlementDate.HasValue)
+        {
+            sb.AppendLine(", settlement_date = @settlementDate");
+            args.Add("settlementDate", request.SettlementDate.Value);
+        }
+        if (request.IsActive.HasValue)
+        {
+            sb.AppendLine(", is_active = @isActive");
+            args.Add("isActive", request.IsActive.Value);
+        }
+        if (request.AvailableQuantity.HasValue)
+        {
+            sb.AppendLine(", available_quantity = @availableQuantity");
+            args.Add("availableQuantity", request.AvailableQuantity.Value);
+        }
+        if (request.Notes is not null)
+        {
+            sb.AppendLine(", notes = @notes");
+            args.Add("notes", request.Notes);
+        }
+
+        sb.AppendLine("""
+            where lot_id = @lotId
+            returning
+                lot_id as LotId,
+                portfolio_id as PortfolioId,
+                symbol as Symbol,
+                quantity as Quantity,
+                available_quantity as AvailableQuantity,
+                reserved_quantity as ReservedQuantity,
+                cost_basis as CostBasis,
+                cost_per_unit as CostPerUnit,
+                purchase_date as PurchaseDate,
+                settlement_date as SettlementDate,
+                extract(epoch from (now() - purchase_date)) / 86400 as HoldingDays,
+                source_execution_id as SourceExecutionId,
+                is_active as IsActive,
+                created_at as CreatedAt,
+                updated_at as UpdatedAt,
+                notes as Notes;
+            """);
+
+        await using var conn = _connectionFactory();
+        var updated = await conn.QuerySingleOrDefaultAsync<TaxLotDto>(
+            new CommandDefinition(sb.ToString(), args, cancellationToken: ct));
+
+        return updated;
+    }
+
+    public async Task<IReadOnlyList<TaxLotAssignmentDto>> GetTaxLotAssignmentsAsync(Guid taskId, CancellationToken ct)
+    {
+        const string sql = """
+            select
+                assignment_id as AssignmentId,
+                lot_id as LotId,
+                task_id as TaskId,
+                order_id as OrderId,
+                assigned_quantity as AssignedQuantity,
+                assigned_at as AssignedAt,
+                assigned_by as AssignedBy,
+                is_released as IsReleased,
+                released_at as ReleasedAt,
+                release_reason as ReleaseReason
+            from trading.tax_lot_assignments
+            where task_id = @taskId
+            order by assigned_at desc;
+            """;
+
+        await using var conn = _connectionFactory();
+        var rows = await conn.QueryAsync<TaxLotAssignmentDto>(
+            new CommandDefinition(sql, new { taskId }, cancellationToken: ct));
+
+        return rows.ToList();
+    }
+
+    public async Task<bool> ReleaseTaxLotAssignmentAsync(Guid assignmentId, string releaseReason, string actor, CancellationToken ct)
+    {
+        await using var conn = _connectionFactory();
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        try
+        {
+            // 1. Get the assignment details with row-level lock
+            const string getAssignmentSql = """
+                select
+                    a.assignment_id as AssignmentId,
+                    a.lot_id as LotId,
+                    a.assigned_quantity as AssignedQuantity,
+                    a.is_released as IsReleased
+                from trading.tax_lot_assignments a
+                where a.assignment_id = @assignmentId
+                for update of a skip locked;
+                """;
+
+            var assignment = await conn.QuerySingleOrDefaultAsync(
+                new CommandDefinition(getAssignmentSql, new { assignmentId }, cancellationToken: ct, transaction: tx));
+
+            if (assignment is null)
+                return false;
+
+            if (assignment.IsReleased)
+                return false; // Already released
+
+            var lotId = (Guid)assignment.LotId;
+            var assignedQuantity = (decimal)assignment.AssignedQuantity;
+
+            // 2. Release the reserved quantity back to available
+            const string updateTaxLotSql = """
+                update trading.tax_lots
+                set available_quantity = available_quantity + @assignedQuantity,
+                    reserved_quantity = reserved_quantity - @assignedQuantity,
+                    updated_at = now()
+                where lot_id = @lotId;
+                """;
+
+            await conn.ExecuteAsync(
+                new CommandDefinition(updateTaxLotSql, new { lotId, assignedQuantity }, cancellationToken: ct, transaction: tx));
+
+            // 3. Mark assignment as released
+            const string releaseAssignmentSql = """
+                update trading.tax_lot_assignments
+                set is_released = true,
+                    released_at = now(),
+                    release_reason = @releaseReason
+                where assignment_id = @assignmentId;
+                """;
+
+            await conn.ExecuteAsync(
+                new CommandDefinition(releaseAssignmentSql, new { assignmentId, releaseReason }, cancellationToken: ct, transaction: tx));
+
+            await tx.CommitAsync(ct);
+            return true;
+        }
+        catch
+        {
+            await tx.RollbackAsync(ct);
+            throw;
+        }
+    }
+
+    public async Task<BulkOrderBatchDto> CreateBulkOrdersAsync(CreateBulkOrdersRequest request, string actor, CancellationToken ct)
+    {
+        await using var conn = _connectionFactory();
+        await conn.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        try
+        {
+            // 1. Get the liquidation plan to verify
+            const string getPlanSql = """
+                select plan_id, portfolio_id, status, total_target_value, executed_value
+                from trading.liquidation_plans
+                where plan_id = @planId
+                for update;
+                """;
+
+            var plan = await conn.QuerySingleOrDefaultAsync<dynamic>(
+                new CommandDefinition(getPlanSql, new { planId = request.PlanId }, transaction: tx, cancellationToken: ct));
+
+            if (plan is null)
+                throw new InvalidOperationException($"Liquidation plan {request.PlanId} not found");
+
+            string planStatus = plan.status;
+            if (planStatus != "Executing" && planStatus != "Approved")
+                throw new InvalidOperationException($"Cannot create orders for plan in status '{planStatus}'");
+
+            var portfolioId = (Guid)plan.portfolio_id;
+
+            // 2. Get the specified tasks with their tax lot assignments
+            const string getTasksSql = """
+                select
+                    t.task_id as TaskId,
+                    t.plan_id as PlanId,
+                    t.symbol as Symbol,
+                    t.target_quantity as TargetQuantity,
+                    t.executed_quantity as ExecutedQuantity,
+                    t.status as Status
+                from trading.liquidation_tasks t
+                where t.plan_id = @planId and t.task_id = any(@taskIds)
+                for update of t;
+                """;
+
+            var tasks = (await conn.QueryAsync<dynamic>(
+                new CommandDefinition(getTasksSql, new { planId = request.PlanId, taskIds = request.TaskIds.ToArray() }, transaction: tx, cancellationToken: ct))).ToList();
+
+            if (tasks.Count == 0)
+                throw new InvalidOperationException("No valid tasks found for the given task IDs");
+
+            // 3. Get assignments for each task
+            const string getAssignmentsSql = """
+                select
+                    a.assignment_id as AssignmentId,
+                    a.lot_id as LotId,
+                    a.task_id as TaskId,
+                    a.assigned_quantity as AssignedQuantity,
+                    a.is_released as IsReleased,
+                    tl.cost_per_unit as CostPerUnit
+                from trading.tax_lot_assignments a
+                join trading.tax_lots tl on a.lot_id = tl.lot_id
+                where a.task_id = any(@taskIds)
+                  and a.is_released = false
+                  and a.order_id is null
+                for update of a;
+                """;
+
+            var assignments = (await conn.QueryAsync<dynamic>(
+                new CommandDefinition(getAssignmentsSql, new { taskIds = request.TaskIds.ToArray() }, transaction: tx, cancellationToken: ct))).ToList();
+
+            if (assignments.Count == 0)
+                throw new InvalidOperationException("No unassigned tax lot assignments found for the specified tasks");
+
+            // 4. Create Sell orders for each assignment
+            var orderIds = new List<Guid>();
+            var totalQuantity = 0m;
+            var totalEstimatedProceeds = 0m;
+            var createdOrderCount = 0;
+            var failedOrderCount = 0;
+
+            const string createOrderSql = """
+                insert into trading.orders (
+                    portfolio_id, side, symbol, order_type, quantity, limit_price, status, notes, created_by, created_at, updated_at
+                )
+                values (
+                    @portfolioId, 'Sell', @symbol, 'Market', @quantity, @limitPrice, 'Draft', @notes, @actor, now(), now()
+                )
+                returning order_id as OrderId;
+                """;
+
+            const string updateAssignmentSql = """
+                update trading.tax_lot_assignments
+                set order_id = @orderId
+                where assignment_id = @assignmentId;
+                """;
+
+            // Group assignments by task to get symbol info
+            var taskLookup = tasks.ToDictionary(t => (Guid)t.TaskId, t => (string)t.Symbol);
+
+            foreach (var assignment in assignments)
+            {
+                var taskId = (Guid)assignment.TaskId;
+                if (!taskLookup.TryGetValue(taskId, out var symbol))
+                    continue;
+
+                var quantity = (decimal)assignment.AssignedQuantity;
+                var costPerUnit = (decimal)assignment.CostPerUnit;
+
+                // Check order size limit
+                var orderQuantity = quantity;
+                if (request.OrderSizeLimit.HasValue && quantity > request.OrderSizeLimit.Value)
+                {
+                    orderQuantity = request.OrderSizeLimit.Value;
+                    // For simplicity, we'll split into multiple orders in a future enhancement
+                    // For now, cap at the limit
+                }
+
+                try
+                {
+                    var orderId = await conn.QuerySingleAsync<Guid>(
+                        new CommandDefinition(createOrderSql, new
+                        {
+                            portfolioId,
+                            symbol,
+                            quantity = orderQuantity,
+                            limitPrice = request.DryRun ? (decimal?)null : costPerUnit,
+                            notes = $"Auto-generated from liquidation plan {request.PlanId}, task {taskId}",
+                            actor
+                        }, transaction: tx, cancellationToken: ct));
+
+                    // Update assignment with order ID
+                    await conn.ExecuteAsync(
+                        new CommandDefinition(updateAssignmentSql, new { orderId, assignmentId = (Guid)assignment.AssignmentId }, transaction: tx, cancellationToken: ct));
+
+                    orderIds.Add(orderId);
+                    totalQuantity += orderQuantity;
+                    totalEstimatedProceeds += orderQuantity * costPerUnit;
+                    createdOrderCount++;
+                }
+                catch
+                {
+                    failedOrderCount++;
+                }
+            }
+
+            // 5. Create bulk order batch record
+            var batchId = Guid.NewGuid();
+            var batchStatus = failedOrderCount > 0 && createdOrderCount > 0 ? "COMPLETED" : failedOrderCount > 0 ? "FAILED" : "COMPLETED";
+            var now = DateTimeOffset.UtcNow;
+
+            const string insertBatchSql = """
+                insert into trading.bulk_order_batches (
+                    batch_id, plan_id, total_orders, created_orders, failed_orders,
+                    total_quantity, estimated_proceeds, status, created_at, completed_at, created_by
+                )
+                values (
+                    @batchId, @planId, @totalOrders, @createdOrders, @failedOrders,
+                    @totalQuantity, @estimatedProceeds, @status, @createdAt, @completedAt, @createdBy
+                )
+                returning
+                    batch_id as BatchId,
+                    plan_id as PlanId,
+                    total_orders as TotalOrders,
+                    created_orders as CreatedOrders,
+                    failed_orders as FailedOrders,
+                    total_quantity as TotalQuantity,
+                    estimated_proceeds as EstimatedProceeds,
+                    status as Status,
+                    created_at as CreatedAt,
+                    completed_at as CompletedAt,
+                    created_by as CreatedBy;
+                """;
+
+            var batch = await conn.QuerySingleAsync<BulkOrderBatchDto>(
+                new CommandDefinition(insertBatchSql, new
+                {
+                    batchId,
+                    planId = request.PlanId,
+                    totalOrders = createdOrderCount + failedOrderCount,
+                    createdOrders = createdOrderCount,
+                    failedOrders = failedOrderCount,
+                    totalQuantity,
+                    estimatedProceeds = totalEstimatedProceeds,
+                    status = batchStatus,
+                    createdAt = now,
+                    completedAt = now,
+                    createdBy = actor
+                }, transaction: tx, cancellationToken: ct));
+
+            // 6. Update tasks with batch info
+            const string updateTaskBatchSql = """
+                update trading.liquidation_tasks
+                set order_batch_id = @orderBatchId,
+                    generated_order_count = @generatedOrderCount,
+                    status = case when @generatedOrderCount > 0 then 'OrdersCreated' else status end,
+                    updated_at = now()
+                where task_id = @taskId;
+                """;
+
+            foreach (var task in tasks)
+            {
+                var taskId = (Guid)task.TaskId;
+                var taskAssignments = assignments.Where(a => (Guid)a.TaskId == taskId).ToList();
+                await conn.ExecuteAsync(
+                    new CommandDefinition(updateTaskBatchSql, new
+                    {
+                        orderBatchId = batchId.ToString(),
+                        generatedOrderCount = taskAssignments.Count,
+                        taskId
+                    }, transaction: tx, cancellationToken: ct));
+            }
+
+            await tx.CommitAsync(ct);
+            return batch;
+        }
+        catch
+        {
+            await tx.RollbackAsync(ct);
+            throw;
+        }
+    }
+
+    public async Task<BulkOrderBatchDto?> GetBulkOrderBatchAsync(Guid batchId, CancellationToken ct)
+    {
+        const string sql = """
+            select
+                batch_id as BatchId,
+                plan_id as PlanId,
+                total_orders as TotalOrders,
+                created_orders as CreatedOrders,
+                failed_orders as FailedOrders,
+                total_quantity as TotalQuantity,
+                estimated_proceeds as EstimatedProceeds,
+                status as Status,
+                created_at as CreatedAt,
+                completed_at as CompletedAt,
+                created_by as CreatedBy
+            from trading.bulk_order_batches
+            where batch_id = @batchId;
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleOrDefaultAsync<BulkOrderBatchDto>(
+            new CommandDefinition(sql, new { batchId }, cancellationToken: ct));
+    }
+
+    public async Task<IReadOnlyList<TaxLotSelectionStrategy>> GetAvailableTaxLotStrategiesAsync(CancellationToken ct)
+    {
+        return new List<TaxLotSelectionStrategy>
+        {
+            TaxLotSelectionStrategy.FIFO,
+            TaxLotSelectionStrategy.LIFO,
+            TaxLotSelectionStrategy.HighestCost,
+            TaxLotSelectionStrategy.SpecificIdentification,
+            TaxLotSelectionStrategy.WeightedAverage
+        };
+    }
+
+    public async Task<LiquidationProgressDto> GetLiquidationProgressAsync(Guid planId, CancellationToken ct)
+    {
+        const string sql = """
+            select
+                lp.plan_id as PlanId,
+                coalesce(lt.total_tasks, 0) as TotalTasks,
+                coalesce(lt.completed_tasks, 0) as CompletedTasks,
+                coalesce(lt.pending_tasks, 0) as PendingTasks,
+                coalesce(lt.failed_tasks, 0) as FailedTasks,
+                lp.total_target_value as TotalTargetValue,
+                coalesce(lp.executed_value, 0) as ExecutedValue,
+                case when coalesce(lp.total_target_value, 0) > 0
+                    then (coalesce(lp.executed_value, 0) / lp.total_target_value) * 100
+                    else coalesce(lt.completed_pct, 0)
+                end as ProgressPercentage,
+                lp.updated_at as LastUpdated
+            from trading.liquidation_plans lp
+            left join (
+                select
+                    plan_id,
+                    count(*) as total_tasks,
+                    count(case when status = 'Completed' then 1 end) as completed_tasks,
+                    count(case when status = 'Pending' or status = 'GeneratingOrders' or status = 'OrdersCreated' or status = 'Executing' then 1 end) as pending_tasks,
+                    count(case when status = 'Failed' then 1 end) as failed_tasks,
+                    case when count(*) > 0
+                        then (count(case when status = 'Completed' then 1 end)::decimal / count(*)) * 100
+                        else 0
+                    end as completed_pct
+                from trading.liquidation_tasks
+                group by plan_id
+            ) lt on lp.plan_id = lt.plan_id
+            where lp.plan_id = @planId;
+            """;
+
+        await using var conn = _connectionFactory();
+        var progress = await conn.QuerySingleOrDefaultAsync<LiquidationProgressDto>(
+            new CommandDefinition(sql, new { planId }, cancellationToken: ct));
+
+        if (progress is null)
+        {
+            return new LiquidationProgressDto(
+                PlanId: planId,
+                TotalTasks: 0,
+                CompletedTasks: 0,
+                PendingTasks: 0,
+                FailedTasks: 0,
+                TotalTargetValue: null,
+                ExecutedValue: 0m,
+                ProgressPercentage: 0m,
+                EstimatedCompletionTime: null,
+                LastUpdated: DateTimeOffset.UtcNow);
+        }
+
+        return progress;
     }
 }
 

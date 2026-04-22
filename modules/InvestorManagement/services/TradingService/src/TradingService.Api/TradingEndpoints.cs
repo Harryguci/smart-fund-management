@@ -1043,6 +1043,416 @@ public static class TradingEndpoints
         })
         .WithName("ProcessVenueWebhook");
 
+        // ====================================================================
+        // Phase 3.3: Divestment & Asset Liquidation Management Endpoints
+        // ====================================================================
+        var liquidationGroup = routes.MapGroup("/api/admin/trading/liquidation")
+            .WithTags("LiquidationManagement")
+            .RequireAuthorization();
+
+        // --- Liquidation Plan CRUD ---
+
+        liquidationGroup.MapPost("/plans", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            CreateLiquidationPlanRequest request,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            if (request.PortfolioId == Guid.Empty)
+            {
+                return Results.BadRequest(new { error = "portfolioId is required" });
+            }
+
+            if (string.IsNullOrWhiteSpace(request.Name))
+            {
+                return Results.BadRequest(new { error = "name is required" });
+            }
+
+            var actor = ResolveActor(httpContext);
+            var created = await repo.CreateLiquidationPlanAsync(request, actor, ct);
+            return Results.Ok(created);
+        })
+        .WithName("CreateLiquidationPlan");
+
+        liquidationGroup.MapGet("/plans", async (
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var q = httpContext.Request.Query;
+            Guid? portfolioId = Guid.TryParse(q["portfolioId"], out var pid) ? pid : null;
+            LiquidationPlanStatus? status = Enum.TryParse<LiquidationPlanStatus>(q["status"], true, out var s) ? s : null;
+            LiquidationType? liquidationType = Enum.TryParse<LiquidationType>(q["liquidationType"], true, out var lt) ? lt : null;
+            var createdBy = q["createdBy"].FirstOrDefault();
+            DateTimeOffset? fromDate = DateTimeOffset.TryParse(q["fromDate"], out var fd) ? fd : null;
+            DateTimeOffset? toDate = DateTimeOffset.TryParse(q["toDate"], out var td) ? td : null;
+            var page = int.TryParse(q["page"], out var p) ? p : 1;
+            var pageSize = int.TryParse(q["pageSize"], out var ps) ? ps : 50;
+
+            var query = new LiquidationPlanQuery(
+                PortfolioId: portfolioId,
+                Status: status,
+                LiquidationType: liquidationType,
+                CreatedBy: createdBy,
+                FromDate: fromDate,
+                ToDate: toDate,
+                Page: page,
+                PageSize: pageSize);
+
+            var plans = await repo.GetLiquidationPlansAsync(query, ct);
+            return Results.Ok(plans);
+        })
+        .WithName("GetLiquidationPlans");
+
+        liquidationGroup.MapGet("/plans/{planId:guid}", async (
+            Guid planId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var plan = await repo.GetLiquidationPlanAsync(planId, ct);
+            return plan is null ? Results.NotFound() : Results.Ok(plan);
+        })
+        .WithName("GetLiquidationPlan");
+
+        liquidationGroup.MapPut("/plans/{planId:guid}", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid planId,
+            UpdateLiquidationPlanRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var updated = await repo.UpdateLiquidationPlanAsync(planId, request, ct);
+            return updated is null ? Results.NotFound() : Results.Ok(updated);
+        })
+        .WithName("UpdateLiquidationPlan");
+
+        liquidationGroup.MapDelete("/plans/{planId:guid}", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid planId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var deleted = await repo.DeleteLiquidationPlanAsync(planId, ct);
+            return deleted ? Results.NoContent() : Results.NotFound();
+        })
+        .WithName("DeleteLiquidationPlan");
+
+        // --- Liquidation Plan Status Transitions ---
+
+        liquidationGroup.MapPost("/plans/{planId:guid}/submit", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid planId,
+            SubmitLiquidationPlanRequest request,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var actor = ResolveActor(httpContext);
+            var updated = await repo.SubmitLiquidationPlanAsync(planId, actor, request, ct);
+            return updated is null ? Results.Conflict(new { error = "Plan cannot be submitted in its current state." }) : Results.Ok(updated);
+        })
+        .WithName("SubmitLiquidationPlan");
+
+        liquidationGroup.MapPost("/plans/{planId:guid}/approve", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            Guid planId,
+            ApproveLiquidationPlanRequest request,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var actor = ResolveActor(httpContext);
+            var updated = await repo.ApproveLiquidationPlanAsync(planId, actor, request, ct);
+            return updated is null ? Results.Conflict(new { error = "Plan cannot be approved in its current state." }) : Results.Ok(updated);
+        })
+        .WithName("ApproveLiquidationPlan");
+
+        liquidationGroup.MapPost("/plans/{planId:guid}/reject", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            Guid planId,
+            RejectLiquidationPlanRequest request,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(request.Reason))
+            {
+                return Results.BadRequest(new { error = "reason is required for rejection" });
+            }
+
+            var actor = ResolveActor(httpContext);
+            var updated = await repo.RejectLiquidationPlanAsync(planId, actor, request, ct);
+            return updated is null ? Results.Conflict(new { error = "Plan cannot be rejected in its current state." }) : Results.Ok(updated);
+        })
+        .WithName("RejectLiquidationPlan");
+
+        liquidationGroup.MapPost("/plans/{planId:guid}/execute", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid planId,
+            ExecuteLiquidationPlanRequest request,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var actor = ResolveActor(httpContext);
+            var updated = await repo.ExecuteLiquidationPlanAsync(planId, actor, request, ct);
+            return updated is null ? Results.Conflict(new { error = "Plan cannot be executed in its current state." }) : Results.Ok(updated);
+        })
+        .WithName("ExecuteLiquidationPlan");
+
+        liquidationGroup.MapPost("/plans/{planId:guid}/cancel", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid planId,
+            CancelLiquidationPlanRequest request,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(request.Reason))
+            {
+                return Results.BadRequest(new { error = "reason is required for cancellation" });
+            }
+
+            var actor = ResolveActor(httpContext);
+            var updated = await repo.CancelLiquidationPlanAsync(planId, actor, request, ct);
+            return updated is null ? Results.Conflict(new { error = "Plan cannot be cancelled in its current state." }) : Results.Ok(updated);
+        })
+        .WithName("CancelLiquidationPlan");
+
+        // --- Liquidation Task Endpoints ---
+
+        liquidationGroup.MapGet("/plans/{planId:guid}/tasks", async (
+            Guid planId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var tasks = await repo.GetLiquidationTasksAsync(planId, ct);
+            return Results.Ok(tasks);
+        })
+        .WithName("GetLiquidationTasks");
+
+        liquidationGroup.MapGet("/plans/{planId:guid}/tasks/status/{status}", async (
+            Guid planId,
+            LiquidationTaskStatus status,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var tasks = await repo.GetLiquidationTasksByStatusAsync(planId, status, ct);
+            return Results.Ok(tasks);
+        })
+        .WithName("GetLiquidationTasksByStatus");
+
+        liquidationGroup.MapPost("/tasks/{taskId:guid}/retry", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid taskId,
+            RetryLiquidationTaskRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var updated = await repo.UpdateLiquidationTaskAsync(taskId, new UpdateLiquidationTaskRequest(
+                TargetQuantity: null,
+                TargetPrice: null,
+                Notes: request.Notes), ct);
+            if (updated is null)
+            {
+                return Results.NotFound(new { error = "Task not found." });
+            }
+            return Results.Ok(updated);
+        })
+        .WithName("RetryLiquidationTask");
+
+        liquidationGroup.MapPost("/tasks/{taskId:guid}/cancel", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid taskId,
+            CancelLiquidationTaskRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(request.Reason))
+            {
+                return Results.BadRequest(new { error = "reason is required for cancellation" });
+            }
+
+            var updated = await repo.UpdateLiquidationTaskAsync(taskId, new UpdateLiquidationTaskRequest(
+                TargetQuantity: null,
+                TargetPrice: null,
+                Notes: request.Reason), ct);
+            if (updated is null)
+            {
+                return Results.NotFound(new { error = "Task not found." });
+            }
+            return Results.Ok(updated);
+        })
+        .WithName("CancelLiquidationTask");
+
+        // --- Tax Lot Management Endpoints ---
+
+        liquidationGroup.MapGet("/plans/{planId:guid}/tax-lots", async (
+            Guid planId,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            // First get the plan to find the portfolioId
+            var plan = await repo.GetLiquidationPlanAsync(planId, ct);
+            if (plan is null)
+            {
+                return Results.NotFound(new { error = "Plan not found." });
+            }
+
+            var q = httpContext.Request.Query;
+            var symbol = q["symbol"].FirstOrDefault();
+            var page = int.TryParse(q["page"], out var p) ? p : 1;
+            var pageSize = int.TryParse(q["pageSize"], out var ps) ? ps : 100;
+
+            var query = new TaxLotQuery(
+                PortfolioId: plan.PortfolioId,
+                Symbol: symbol,
+                IsActive: true,
+                HasAvailableQuantity: true,
+                Page: page,
+                PageSize: pageSize);
+
+            var lots = await repo.GetTaxLotsAsync(query, ct);
+            return Results.Ok(lots);
+        })
+        .WithName("GetLiquidationPlanTaxLots");
+
+        liquidationGroup.MapPost("/tax-lots", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            // Read the request body manually since CreateTaxLotRequest requires portfolioId from query
+            var portfolioIdStr = httpContext.Request.Query["portfolioId"].FirstOrDefault();
+            if (!Guid.TryParse(portfolioIdStr, out var portfolioId))
+            {
+                return Results.BadRequest(new { error = "portfolioId query parameter is required" });
+            }
+
+            var request = await httpContext.Request.ReadFromJsonAsync<CreateTaxLotRequest>(ct);
+            if (request is null)
+            {
+                return Results.BadRequest(new { error = "Invalid request body" });
+            }
+
+            if (string.IsNullOrWhiteSpace(request.Symbol) || request.Quantity <= 0 || request.CostBasis <= 0)
+            {
+                return Results.BadRequest(new { error = "symbol, quantity (>0), and costBasis (>0) are required" });
+            }
+
+            var actor = ResolveActor(httpContext);
+            var created = await repo.CreateTaxLotAsync(portfolioId, request, actor, ct);
+            return Results.Ok(created);
+        })
+        .WithName("CreateTaxLot");
+
+        liquidationGroup.MapPut("/tax-lots/{lotId:guid}", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid lotId,
+            UpdateTaxLotRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var updated = await repo.UpdateTaxLotAsync(lotId, request, ct);
+            return updated is null ? Results.NotFound() : Results.Ok(updated);
+        })
+        .WithName("UpdateTaxLot");
+
+        liquidationGroup.MapPost("/plans/{planId:guid}/tax-lots/assign", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid planId,
+            AssignTaxLotsRequest request,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            if (request.PlanId == Guid.Empty)
+            {
+                // Use planId from route
+                request = request with { PlanId = planId };
+            }
+
+            if (string.IsNullOrWhiteSpace(request.Symbol) || request.Quantity <= 0)
+            {
+                return Results.BadRequest(new { error = "symbol and quantity (>0) are required" });
+            }
+
+            var actor = ResolveActor(httpContext);
+            var result = await repo.AssignTaxLotsAsync(request, actor, ct);
+            return Results.Ok(result);
+        })
+        .WithName("AssignTaxLots");
+
+        liquidationGroup.MapGet("/tasks/{taskId:guid}/assignments", async (
+            Guid taskId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var assignments = await repo.GetTaxLotAssignmentsAsync(taskId, ct);
+            return Results.Ok(assignments);
+        })
+        .WithName("GetTaskTaxLotAssignments");
+
+        liquidationGroup.MapPost("/assignments/{assignmentId:guid}/release", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid assignmentId,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var actor = ResolveActor(httpContext);
+            var released = await repo.ReleaseTaxLotAssignmentAsync(assignmentId, "Manual release", actor, ct);
+            return released ? Results.Ok(new { success = true }) : Results.NotFound();
+        })
+        .WithName("ReleaseTaxLotAssignment");
+
+        // --- Bulk Order Operations ---
+
+        liquidationGroup.MapPost("/plans/{planId:guid}/bulk-orders", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid planId,
+            CreateBulkOrdersRequest request,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            if (request.PlanId == Guid.Empty)
+            {
+                request = request with { PlanId = planId };
+            }
+
+            if (request.TaskIds.Count == 0)
+            {
+                return Results.BadRequest(new { error = "taskIds must contain at least one task" });
+            }
+
+            var actor = ResolveActor(httpContext);
+            var batch = await repo.CreateBulkOrdersAsync(request, actor, ct);
+            return Results.Ok(batch);
+        })
+        .WithName("CreateBulkOrders");
+
+        liquidationGroup.MapGet("/bulk-orders/{batchId:guid}", async (
+            Guid batchId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var batch = await repo.GetBulkOrderBatchAsync(batchId, ct);
+            return batch is null ? Results.NotFound() : Results.Ok(batch);
+        })
+        .WithName("GetBulkOrderBatch");
+
+        // --- Progress Tracking ---
+
+        liquidationGroup.MapGet("/plans/{planId:guid}/progress", async (
+            Guid planId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var progress = await repo.GetLiquidationProgressAsync(planId, ct);
+            return Results.Ok(progress);
+        })
+        .WithName("GetLiquidationProgress");
+
+        // --- Strategy Info ---
+
+        liquidationGroup.MapGet("/tax-lot-strategies", async (
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var strategies = await repo.GetAvailableTaxLotStrategiesAsync(ct);
+            return Results.Ok(strategies);
+        })
+        .WithName("GetAvailableTaxLotStrategies");
+
         return routes;
     }
 

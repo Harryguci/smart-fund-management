@@ -161,7 +161,8 @@ public sealed record OrderStatusUpdateDto(
     [property: JsonPropertyName("receivedAt")] DateTimeOffset ReceivedAt,
     [property: JsonPropertyName("processedAt")] DateTimeOffset? ProcessedAt,
     [property: JsonPropertyName("processedSuccessfully")] bool? ProcessedSuccessfully,
-    [property: JsonPropertyName("errorMessage")] string? ErrorMessage);
+    [property: JsonPropertyName("errorMessage")] string? ErrorMessage,
+    [property: JsonPropertyName("rawUpdateData")] string? RawUpdateData = null);
 
 public sealed record CreateOrderStatusUpdateRequest(
     [property: JsonPropertyName("orderId")] Guid OrderId,

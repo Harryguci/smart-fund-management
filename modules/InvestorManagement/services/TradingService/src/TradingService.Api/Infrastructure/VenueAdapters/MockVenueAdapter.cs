@@ -196,6 +196,7 @@ public sealed class MockVenueAdapter : IVenueAdapter
                     OrderId: Guid.Empty, // This would be mapped by the repository
                     ExternalOrderId: order.ExternalOrderId,
                     VenueId: VenueId,
+                    VenueName: null,
                     Status: order.Status,
                     ExternalStatus: order.Status,
                     StatusReason: null,
@@ -244,6 +245,7 @@ public sealed class MockVenueAdapter : IVenueAdapter
             OrderId: Guid.Empty, // This would be mapped by the repository
             ExternalOrderId: notification.ExternalOrderId,
             VenueId: VenueId,
+            VenueName: null,
             Status: notification.Status,
             ExternalStatus: notification.Status,
             StatusReason: null,

@@ -23,6 +23,11 @@ internal sealed class TradingDbContext : DbContext
     public DbSet<ExternalOrderMapping> ExternalOrderMappings => Set<ExternalOrderMapping>();
     public DbSet<OrderStatusUpdate> OrderStatusUpdates => Set<OrderStatusUpdate>();
     public DbSet<VenueAdapter> VenueAdapters => Set<VenueAdapter>();
+    public DbSet<LiquidationPlan> LiquidationPlans => Set<LiquidationPlan>();
+    public DbSet<LiquidationTask> LiquidationTasks => Set<LiquidationTask>();
+    public DbSet<TaxLot> TaxLots => Set<TaxLot>();
+    public DbSet<TaxLotAssignment> TaxLotAssignments => Set<TaxLotAssignment>();
+    public DbSet<BulkOrderBatch> BulkOrderBatches => Set<BulkOrderBatch>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -475,6 +480,177 @@ internal sealed class TradingDbContext : DbContext
             b.HasIndex(x => x.AdapterType).HasDatabaseName("ix_venue_adapters_type");
             b.HasIndex(x => x.IsEnabled).HasDatabaseName("ix_venue_adapters_enabled");
         });
+
+        // Phase 3.3: Divestment & Asset Liquidation Management Configuration
+        modelBuilder.Entity<LiquidationPlan>(b =>
+        {
+            b.ToTable("liquidation_plans");
+            b.HasKey(x => x.PlanId);
+            b.Property(x => x.PlanId).HasColumnName("plan_id");
+            b.Property(x => x.PortfolioId).HasColumnName("portfolio_id").IsRequired();
+            b.Property(x => x.Name).HasColumnName("name").HasMaxLength(255).IsRequired();
+            b.Property(x => x.Description).HasColumnName("description");
+            b.Property(x => x.LiquidationType).HasColumnName("liquidation_type").HasMaxLength(50).IsRequired();
+            b.Property(x => x.Status).HasColumnName("status").HasMaxLength(50).IsRequired();
+            b.Property(x => x.TargetPercentage).HasColumnName("target_percentage").HasPrecision(5, 2);
+            b.Property(x => x.TargetAmount).HasColumnName("target_amount").HasPrecision(19, 4);
+            b.Property(x => x.Currency).HasColumnName("currency").HasMaxLength(10).IsRequired();
+            b.Property(x => x.TargetCompletionDate).HasColumnName("target_completion_date");
+            b.Property(x => x.TaxLotStrategy).HasColumnName("tax_lot_strategy").HasMaxLength(50).IsRequired();
+            b.Property(x => x.AllowPartialExecution).HasColumnName("allow_partial_execution").IsRequired();
+            b.Property(x => x.ComplianceStatus).HasColumnName("compliance_status").HasMaxLength(50);
+            b.Property(x => x.ComplianceNotes).HasColumnName("compliance_notes");
+            b.Property(x => x.CreatedBy).HasColumnName("created_by").HasMaxLength(100).IsRequired();
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+            b.Property(x => x.SubmittedBy).HasColumnName("submitted_by").HasMaxLength(100);
+            b.Property(x => x.SubmittedAt).HasColumnName("submitted_at");
+            b.Property(x => x.ApprovedBy).HasColumnName("approved_by").HasMaxLength(100);
+            b.Property(x => x.ApprovedAt).HasColumnName("approved_at");
+            b.Property(x => x.ExecutedBy).HasColumnName("executed_by").HasMaxLength(100);
+            b.Property(x => x.ExecutedAt).HasColumnName("executed_at");
+            b.Property(x => x.CancelledBy).HasColumnName("cancelled_by").HasMaxLength(100);
+            b.Property(x => x.CancelledAt).HasColumnName("cancelled_at");
+            b.Property(x => x.CancelReason).HasColumnName("cancel_reason");
+            b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+            b.Property(x => x.Notes).HasColumnName("notes");
+            b.Property(x => x.TotalTargetValue).HasColumnName("total_target_value").HasPrecision(19, 4);
+            b.Property(x => x.ExecutedValue).HasColumnName("executed_value").HasPrecision(19, 4).IsRequired();
+
+            b.HasOne<Portfolio>()
+                .WithMany()
+                .HasForeignKey(x => x.PortfolioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasIndex(x => x.PortfolioId).HasDatabaseName("ix_liquidation_plans_portfolio");
+            b.HasIndex(x => x.Status).HasDatabaseName("ix_liquidation_plans_status");
+            b.HasIndex(x => x.LiquidationType).HasDatabaseName("ix_liquidation_plans_type");
+            b.HasIndex(x => x.CreatedAt).HasDatabaseName("ix_liquidation_plans_created");
+            b.HasIndex(x => new { x.PortfolioId, x.Status }).HasDatabaseName("ix_liquidation_plans_portfolio_status");
+        });
+
+        modelBuilder.Entity<LiquidationTask>(b =>
+        {
+            b.ToTable("liquidation_tasks");
+            b.HasKey(x => x.TaskId);
+            b.Property(x => x.TaskId).HasColumnName("task_id");
+            b.Property(x => x.PlanId).HasColumnName("plan_id").IsRequired();
+            b.Property(x => x.Symbol).HasColumnName("symbol").HasMaxLength(50).IsRequired();
+            b.Property(x => x.TargetQuantity).HasColumnName("target_quantity").HasPrecision(18, 6).IsRequired();
+            b.Property(x => x.ExecutedQuantity).HasColumnName("executed_quantity").HasPrecision(18, 6).IsRequired();
+            b.Property(x => x.TargetPrice).HasColumnName("target_price").HasPrecision(18, 6);
+            b.Property(x => x.Status).HasColumnName("status").HasMaxLength(50).IsRequired();
+            b.Property(x => x.OrderBatchId).HasColumnName("order_batch_id").HasMaxLength(100);
+            b.Property(x => x.GeneratedOrderCount).HasColumnName("generated_order_count").IsRequired();
+            b.Property(x => x.CompletedOrderCount).HasColumnName("completed_order_count").IsRequired();
+            b.Property(x => x.AverageExecutionPrice).HasColumnName("average_execution_price").HasPrecision(18, 6);
+            b.Property(x => x.StartedAt).HasColumnName("started_at");
+            b.Property(x => x.CompletedAt).HasColumnName("completed_at");
+            b.Property(x => x.ErrorMessage).HasColumnName("error_message");
+            b.Property(x => x.RetryCount).HasColumnName("retry_count").IsRequired();
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+            b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+            b.Property(x => x.Notes).HasColumnName("notes");
+
+            b.HasOne<LiquidationPlan>()
+                .WithMany()
+                .HasForeignKey(x => x.PlanId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasIndex(x => x.PlanId).HasDatabaseName("ix_liquidation_tasks_plan");
+            b.HasIndex(x => x.Symbol).HasDatabaseName("ix_liquidation_tasks_symbol");
+            b.HasIndex(x => x.Status).HasDatabaseName("ix_liquidation_tasks_status");
+            b.HasIndex(x => new { x.PlanId, x.Status }).HasDatabaseName("ix_liquidation_tasks_plan_status");
+        });
+
+        modelBuilder.Entity<TaxLot>(b =>
+        {
+            b.ToTable("tax_lots");
+            b.HasKey(x => x.LotId);
+            b.Property(x => x.LotId).HasColumnName("lot_id");
+            b.Property(x => x.PortfolioId).HasColumnName("portfolio_id").IsRequired();
+            b.Property(x => x.Symbol).HasColumnName("symbol").HasMaxLength(50).IsRequired();
+            b.Property(x => x.Quantity).HasColumnName("quantity").HasPrecision(18, 6).IsRequired();
+            b.Property(x => x.CostBasis).HasColumnName("cost_basis").HasPrecision(19, 4).IsRequired();
+            b.Property(x => x.CostPerUnit).HasColumnName("cost_per_unit").HasPrecision(18, 6).IsRequired();
+            b.Property(x => x.PurchaseDate).HasColumnName("purchase_date").IsRequired();
+            b.Property(x => x.SettlementDate).HasColumnName("settlement_date").IsRequired();
+            b.Property(x => x.SourceExecutionId).HasColumnName("source_execution_id").HasMaxLength(100);
+            b.Property(x => x.AvailableQuantity).HasColumnName("available_quantity").HasPrecision(18, 6).IsRequired();
+            b.Property(x => x.ReservedQuantity).HasColumnName("reserved_quantity").HasPrecision(18, 6).IsRequired();
+            b.Property(x => x.IsActive).HasColumnName("is_active").IsRequired();
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+            b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+            b.Property(x => x.Notes).HasColumnName("notes");
+
+            b.HasOne<Portfolio>()
+                .WithMany()
+                .HasForeignKey(x => x.PortfolioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasIndex(x => x.PortfolioId).HasDatabaseName("ix_tax_lots_portfolio");
+            b.HasIndex(x => x.Symbol).HasDatabaseName("ix_tax_lots_symbol");
+            b.HasIndex(x => x.IsActive).HasDatabaseName("ix_tax_lots_active");
+            b.HasIndex(x => new { x.PortfolioId, x.Symbol, x.IsActive }).HasDatabaseName("ix_tax_lots_portfolio_symbol_active");
+        });
+
+        modelBuilder.Entity<TaxLotAssignment>(b =>
+        {
+            b.ToTable("tax_lot_assignments");
+            b.HasKey(x => x.AssignmentId);
+            b.Property(x => x.AssignmentId).HasColumnName("assignment_id");
+            b.Property(x => x.LotId).HasColumnName("lot_id").IsRequired();
+            b.Property(x => x.TaskId).HasColumnName("task_id");
+            b.Property(x => x.OrderId).HasColumnName("order_id");
+            b.Property(x => x.AssignedQuantity).HasColumnName("assigned_quantity").HasPrecision(18, 6).IsRequired();
+            b.Property(x => x.AssignedAt).HasColumnName("assigned_at").IsRequired();
+            b.Property(x => x.AssignedBy).HasColumnName("assigned_by").HasMaxLength(100).IsRequired();
+            b.Property(x => x.IsReleased).HasColumnName("is_released").IsRequired();
+            b.Property(x => x.ReleasedAt).HasColumnName("released_at");
+            b.Property(x => x.ReleaseReason).HasColumnName("release_reason");
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+
+            b.HasOne<TaxLot>()
+                .WithMany()
+                .HasForeignKey(x => x.LotId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne<LiquidationTask>()
+                .WithMany()
+                .HasForeignKey(x => x.TaskId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            b.HasIndex(x => x.LotId).HasDatabaseName("ix_tax_lot_assignments_lot");
+            b.HasIndex(x => x.TaskId).HasDatabaseName("ix_tax_lot_assignments_task");
+            b.HasIndex(x => x.OrderId).HasDatabaseName("ix_tax_lot_assignments_order");
+            b.HasIndex(x => x.IsReleased).HasDatabaseName("ix_tax_lot_assignments_released");
+        });
+
+        // Bulk Order Batch Configuration
+        modelBuilder.Entity<BulkOrderBatch>(b =>
+        {
+            b.ToTable("bulk_order_batches");
+            b.HasKey(x => x.BatchId);
+            b.Property(x => x.BatchId).HasColumnName("batch_id");
+            b.Property(x => x.PlanId).HasColumnName("plan_id").IsRequired();
+            b.Property(x => x.TotalOrders).HasColumnName("total_orders").IsRequired();
+            b.Property(x => x.CreatedOrders).HasColumnName("created_orders").IsRequired();
+            b.Property(x => x.FailedOrders).HasColumnName("failed_orders").IsRequired();
+            b.Property(x => x.TotalQuantity).HasColumnName("total_quantity").HasPrecision(18, 6).IsRequired();
+            b.Property(x => x.EstimatedProceeds).HasColumnName("estimated_proceeds").HasPrecision(19, 4);
+            b.Property(x => x.Status).HasColumnName("status").HasMaxLength(50).IsRequired();
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+            b.Property(x => x.CompletedAt).HasColumnName("completed_at");
+            b.Property(x => x.CreatedBy).HasColumnName("created_by").HasMaxLength(100).IsRequired();
+
+            b.HasOne<LiquidationPlan>()
+                .WithMany()
+                .HasForeignKey(x => x.PlanId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasIndex(x => x.PlanId).HasDatabaseName("ix_bulk_order_batches_plan");
+            b.HasIndex(x => x.Status).HasDatabaseName("ix_bulk_order_batches_status");
+            b.HasIndex(x => new { x.PlanId, x.Status }).HasDatabaseName("ix_bulk_order_batches_plan_status");
+        });
     }
 }
 
@@ -487,6 +663,96 @@ internal sealed class Portfolio
     public string Status { get; set; } = "Active";
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+}
+
+// Phase 3.3: Divestment & Asset Liquidation Management Entities
+internal sealed class LiquidationPlan
+{
+    public Guid PlanId { get; set; }
+    public Guid PortfolioId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string LiquidationType { get; set; } = string.Empty; // "FULL_DIVESTMENT", "PARTIAL_DIVESTMENT", "REBALANCING"
+    public string Status { get; set; } = "DRAFT"; // "DRAFT", "SUBMITTED", "APPROVED", "EXECUTING", "COMPLETED", "CANCELLED", "FAILED"
+    public decimal? TargetPercentage { get; set; } // Percentage of portfolio to liquidate
+    public decimal? TargetAmount { get; set; } // Absolute amount to liquidate
+    public string Currency { get; set; } = "USD";
+    public DateTimeOffset? TargetCompletionDate { get; set; }
+    public string TaxLotStrategy { get; set; } = "FIFO"; // "FIFO", "LIFO", "HIGHEST_COST", "SPECIFIC_IDENTIFICATION"
+    public bool AllowPartialExecution { get; set; } = true;
+    public string? ComplianceStatus { get; set; } // "PENDING", "APPROVED", "REJECTED"
+    public string? ComplianceNotes { get; set; }
+    public decimal? TotalTargetValue { get; set; }
+    public decimal ExecutedValue { get; set; }
+    public string CreatedBy { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; }
+    public string? SubmittedBy { get; set; }
+    public DateTimeOffset? SubmittedAt { get; set; }
+    public string? ApprovedBy { get; set; }
+    public DateTimeOffset? ApprovedAt { get; set; }
+    public string? ExecutedBy { get; set; }
+    public DateTimeOffset? ExecutedAt { get; set; }
+    public string? CancelledBy { get; set; }
+    public DateTimeOffset? CancelledAt { get; set; }
+    public string? CancelReason { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public string? Notes { get; set; }
+}
+
+internal sealed class LiquidationTask
+{
+    public Guid TaskId { get; set; }
+    public Guid PlanId { get; set; }
+    public string Symbol { get; set; } = string.Empty;
+    public decimal TargetQuantity { get; set; }
+    public decimal ExecutedQuantity { get; set; }
+    public decimal? TargetPrice { get; set; }
+    public string Status { get; set; } = "PENDING"; // "PENDING", "GENERATING_ORDERS", "ORDERS_CREATED", "EXECUTING", "COMPLETED", "FAILED"
+    public string? OrderBatchId { get; set; }
+    public int GeneratedOrderCount { get; set; }
+    public int CompletedOrderCount { get; set; }
+    public decimal? AverageExecutionPrice { get; set; }
+    public DateTimeOffset? StartedAt { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
+    public string? ErrorMessage { get; set; }
+    public int RetryCount { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public string? Notes { get; set; }
+}
+
+internal sealed class TaxLot
+{
+    public Guid LotId { get; set; }
+    public Guid PortfolioId { get; set; }
+    public string Symbol { get; set; } = string.Empty;
+    public decimal Quantity { get; set; }
+    public decimal CostBasis { get; set; }
+    public decimal CostPerUnit { get; set; }
+    public DateTimeOffset PurchaseDate { get; set; }
+    public DateTimeOffset SettlementDate { get; set; }
+    public string? SourceExecutionId { get; set; }
+    public decimal AvailableQuantity { get; set; }
+    public decimal ReservedQuantity { get; set; }
+    public bool IsActive { get; set; } = true;
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public string? Notes { get; set; }
+}
+
+internal sealed class TaxLotAssignment
+{
+    public Guid AssignmentId { get; set; }
+    public Guid LotId { get; set; }
+    public Guid? TaskId { get; set; }
+    public Guid? OrderId { get; set; }
+    public decimal AssignedQuantity { get; set; }
+    public DateTimeOffset AssignedAt { get; set; }
+    public string AssignedBy { get; set; } = string.Empty;
+    public bool IsReleased { get; set; } = false;
+    public DateTimeOffset? ReleasedAt { get; set; }
+    public string? ReleaseReason { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 internal sealed class Order
@@ -735,5 +1001,20 @@ internal sealed class VenueAdapter
     public bool IsEnabled { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+}
+
+internal sealed class BulkOrderBatch
+{
+    public Guid BatchId { get; set; }
+    public Guid PlanId { get; set; }
+    public int TotalOrders { get; set; }
+    public int CreatedOrders { get; set; }
+    public int FailedOrders { get; set; }
+    public decimal TotalQuantity { get; set; }
+    public decimal? EstimatedProceeds { get; set; }
+    public string Status { get; set; } = "PROCESSING"; // "PROCESSING", "COMPLETED", "FAILED"
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
+    public string CreatedBy { get; set; } = string.Empty;
 }
 

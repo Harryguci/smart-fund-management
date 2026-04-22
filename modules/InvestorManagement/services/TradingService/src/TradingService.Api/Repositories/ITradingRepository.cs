@@ -100,5 +100,38 @@ internal interface ITradingRepository
     // Webhook/Integration
     Task<ValidateWebhookResponse> ValidateWebhookAsync(ValidateWebhookRequest request, CancellationToken ct);
     Task<OrderStatusUpdateDto?> ProcessVenueWebhookAsync(VenueWebhookNotification notification, CancellationToken ct);
+
+    // Phase 3.3: Divestment & Asset Liquidation Management
+    Task<LiquidationPlanDto> CreateLiquidationPlanAsync(CreateLiquidationPlanRequest request, string actor, CancellationToken ct);
+    Task<LiquidationPlanDto?> GetLiquidationPlanAsync(Guid planId, CancellationToken ct);
+    Task<LiquidationPlanDto?> UpdateLiquidationPlanAsync(Guid planId, UpdateLiquidationPlanRequest request, CancellationToken ct);
+    Task<bool> DeleteLiquidationPlanAsync(Guid planId, CancellationToken ct);
+    Task<IReadOnlyList<LiquidationPlanDto>> GetLiquidationPlansAsync(LiquidationPlanQuery query, CancellationToken ct);
+    Task<LiquidationPlanDto?> SubmitLiquidationPlanAsync(Guid planId, string actor, SubmitLiquidationPlanRequest request, CancellationToken ct);
+    Task<LiquidationPlanDto?> ApproveLiquidationPlanAsync(Guid planId, string actor, ApproveLiquidationPlanRequest request, CancellationToken ct);
+    Task<LiquidationPlanDto?> RejectLiquidationPlanAsync(Guid planId, string actor, RejectLiquidationPlanRequest request, CancellationToken ct);
+    Task<LiquidationPlanDto?> ExecuteLiquidationPlanAsync(Guid planId, string actor, ExecuteLiquidationPlanRequest request, CancellationToken ct);
+    Task<LiquidationPlanDto?> CancelLiquidationPlanAsync(Guid planId, string actor, CancelLiquidationPlanRequest request, CancellationToken ct);
+
+    Task<LiquidationTaskDto> CreateLiquidationTaskAsync(Guid planId, string symbol, decimal targetQuantity, decimal? targetPrice, string actor, CancellationToken ct);
+    Task<LiquidationTaskDto?> GetLiquidationTaskAsync(Guid taskId, CancellationToken ct);
+    Task<LiquidationTaskDto?> UpdateLiquidationTaskAsync(Guid taskId, UpdateLiquidationTaskRequest request, CancellationToken ct);
+    Task<IReadOnlyList<LiquidationTaskDto>> GetLiquidationTasksAsync(Guid planId, CancellationToken ct);
+    Task<IReadOnlyList<LiquidationTaskDto>> GetLiquidationTasksByStatusAsync(Guid planId, LiquidationTaskStatus status, CancellationToken ct);
+
+    Task<AssignTaxLotsResponse> AssignTaxLotsAsync(AssignTaxLotsRequest request, string actor, CancellationToken ct);
+    Task<IReadOnlyList<TaxLotDto>> GetTaxLotsAsync(TaxLotQuery query, CancellationToken ct);
+    Task<TaxLotDto> CreateTaxLotAsync(Guid portfolioId, CreateTaxLotRequest request, string actor, CancellationToken ct);
+    Task<TaxLotDto?> UpdateTaxLotAsync(Guid lotId, UpdateTaxLotRequest request, CancellationToken ct);
+    Task<IReadOnlyList<TaxLotAssignmentDto>> GetTaxLotAssignmentsAsync(Guid taskId, CancellationToken ct);
+    Task<bool> ReleaseTaxLotAssignmentAsync(Guid assignmentId, string releaseReason, string actor, CancellationToken ct);
+
+    Task<BulkOrderBatchDto> CreateBulkOrdersAsync(CreateBulkOrdersRequest request, string actor, CancellationToken ct);
+    Task<BulkOrderBatchDto?> GetBulkOrderBatchAsync(Guid batchId, CancellationToken ct);
+    Task<LiquidationProgressDto> GetLiquidationProgressAsync(Guid planId, CancellationToken ct);
+
+    // Tax lot strategy info
+    Task<IReadOnlyList<TaxLotSelectionStrategy>> GetAvailableTaxLotStrategiesAsync(CancellationToken ct);
+
 }
 
