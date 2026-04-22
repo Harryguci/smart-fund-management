@@ -31,6 +31,14 @@ public class EfCoreInvestorRepository :
             .FirstOrDefaultAsync(cancellationToken);
     }
 
+    public Task<Investor?> FindByUserIdAndTenantAsync(
+        Guid userId,
+        Guid? tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        return FindByUserIdAsync(userId, cancellationToken);
+    }
+
     public async Task<Investor?> FindByEmailAsync(
         string email,
         CancellationToken cancellationToken = default)
@@ -40,6 +48,14 @@ public class EfCoreInvestorRepository :
         return await dbSet
             .Where(x => x.Email.ToLower() == normalized)
             .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public Task<Investor?> FindByEmailAndTenantAsync(
+        string email,
+        Guid? tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        return FindByEmailAsync(email, cancellationToken);
     }
 
     public async Task<Investor?> FindByIdentityNumberAsync(
@@ -52,8 +68,17 @@ public class EfCoreInvestorRepository :
             .FirstOrDefaultAsync(cancellationToken);
     }
 
+    public Task<Investor?> FindByIdentityNumberAndTenantAsync(
+        string identityNumber,
+        Guid? tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        return FindByIdentityNumberAsync(identityNumber, cancellationToken);
+    }
+
     public async Task<bool> IsEmailUniqueAsync(
         string email,
+        Guid? tenantId = null,
         Guid? excludeInvestorId = null,
         CancellationToken cancellationToken = default)
     {
@@ -71,6 +96,7 @@ public class EfCoreInvestorRepository :
 
     public async Task<bool> IsIdentityNumberUniqueAsync(
         string identityNumber,
+        Guid? tenantId = null,
         Guid? excludeInvestorId = null,
         CancellationToken cancellationToken = default)
     {
@@ -94,6 +120,7 @@ public class EfCoreInvestorRepository :
     public async Task<List<Investor>> GetListAsync(
         string? filter = null,
         InvestorStatus? status = null,
+        Guid? tenantId = null,
         string? sorting = null,
         int skipCount = 0,
         int maxResultCount = int.MaxValue,
@@ -108,6 +135,7 @@ public class EfCoreInvestorRepository :
     public async Task<long> GetCountAsync(
         string? filter = null,
         InvestorStatus? status = null,
+        Guid? tenantId = null,
         CancellationToken cancellationToken = default)
     {
         var dbSet = await GetDbSetAsync();

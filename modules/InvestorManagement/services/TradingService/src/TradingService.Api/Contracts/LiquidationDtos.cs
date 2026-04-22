@@ -59,40 +59,42 @@ public sealed record CreateLiquidationPlanRequest(
     [property: JsonPropertyName("allowPartialExecution")] bool AllowPartialExecution = true,
     [property: JsonPropertyName("notes")] string? Notes = null);
 
-public sealed record LiquidationPlanDto(
-    [property: JsonPropertyName("planId")] Guid PlanId,
-    [property: JsonPropertyName("portfolioId")] Guid PortfolioId,
-    [property: JsonPropertyName("portfolioName")] string PortfolioName,
-    [property: JsonPropertyName("name")] string Name,
-    [property: JsonPropertyName("description")] string? Description,
-    [property: JsonPropertyName("liquidationType")] LiquidationType LiquidationType,
-    [property: JsonPropertyName("status")] LiquidationPlanStatus Status,
-    [property: JsonPropertyName("targetPercentage")] decimal? TargetPercentage,
-    [property: JsonPropertyName("targetAmount")] decimal? TargetAmount,
-    [property: JsonPropertyName("currency")] string Currency,
-    [property: JsonPropertyName("targetCompletionDate")] DateTimeOffset? TargetCompletionDate,
-    [property: JsonPropertyName("taxLotStrategy")] TaxLotSelectionStrategy TaxLotStrategy,
-    [property: JsonPropertyName("allowPartialExecution")] bool AllowPartialExecution,
-    [property: JsonPropertyName("complianceStatus")] string? ComplianceStatus,
-    [property: JsonPropertyName("complianceNotes")] string? ComplianceNotes,
-    [property: JsonPropertyName("totalTasks")] int TotalTasks,
-    [property: JsonPropertyName("completedTasks")] int CompletedTasks,
-    [property: JsonPropertyName("totalTargetValue")] decimal? TotalTargetValue,
-    [property: JsonPropertyName("executedValue")] decimal ExecutedValue,
-    [property: JsonPropertyName("progressPercentage")] decimal ProgressPercentage,
-    [property: JsonPropertyName("createdBy")] string CreatedBy,
-    [property: JsonPropertyName("createdAt")] DateTimeOffset CreatedAt,
-    [property: JsonPropertyName("submittedBy")] string? SubmittedBy,
-    [property: JsonPropertyName("submittedAt")] DateTimeOffset? SubmittedAt,
-    [property: JsonPropertyName("approvedBy")] string? ApprovedBy,
-    [property: JsonPropertyName("approvedAt")] DateTimeOffset? ApprovedAt,
-    [property: JsonPropertyName("executedBy")] string? ExecutedBy,
-    [property: JsonPropertyName("executedAt")] DateTimeOffset? ExecutedAt,
-    [property: JsonPropertyName("cancelledBy")] string? CancelledBy,
-    [property: JsonPropertyName("cancelledAt")] DateTimeOffset? CancelledAt,
-    [property: JsonPropertyName("cancelReason")] string? CancelReason,
-    [property: JsonPropertyName("updatedAt")] DateTimeOffset UpdatedAt,
-    [property: JsonPropertyName("notes")] string? Notes);
+public sealed class LiquidationPlanDto
+{
+    [JsonPropertyName("planId")] public Guid PlanId { get; set; }
+    [JsonPropertyName("portfolioId")] public Guid PortfolioId { get; set; }
+    [JsonPropertyName("portfolioName")] public string PortfolioName { get; set; } = string.Empty;
+    [JsonPropertyName("name")] public string Name { get; set; } = string.Empty;
+    [JsonPropertyName("description")] public string? Description { get; set; }
+    [JsonPropertyName("liquidationType")] public LiquidationType LiquidationType { get; set; }
+    [JsonPropertyName("status")] public LiquidationPlanStatus Status { get; set; }
+    [JsonPropertyName("targetPercentage")] public decimal? TargetPercentage { get; set; }
+    [JsonPropertyName("targetAmount")] public decimal? TargetAmount { get; set; }
+    [JsonPropertyName("currency")] public string Currency { get; set; } = string.Empty;
+    [JsonPropertyName("targetCompletionDate")] public DateTimeOffset? TargetCompletionDate { get; set; }
+    [JsonPropertyName("taxLotStrategy")] public TaxLotSelectionStrategy TaxLotStrategy { get; set; }
+    [JsonPropertyName("allowPartialExecution")] public bool AllowPartialExecution { get; set; }
+    [JsonPropertyName("complianceStatus")] public string? ComplianceStatus { get; set; }
+    [JsonPropertyName("complianceNotes")] public string? ComplianceNotes { get; set; }
+    [JsonPropertyName("totalTasks")] public int TotalTasks { get; set; }
+    [JsonPropertyName("completedTasks")] public int CompletedTasks { get; set; }
+    [JsonPropertyName("totalTargetValue")] public decimal? TotalTargetValue { get; set; }
+    [JsonPropertyName("executedValue")] public decimal ExecutedValue { get; set; }
+    [JsonPropertyName("progressPercentage")] public decimal ProgressPercentage { get; set; }
+    [JsonPropertyName("createdBy")] public string CreatedBy { get; set; } = string.Empty;
+    [JsonPropertyName("createdAt")] public DateTimeOffset CreatedAt { get; set; }
+    [JsonPropertyName("submittedBy")] public string? SubmittedBy { get; set; }
+    [JsonPropertyName("submittedAt")] public DateTimeOffset? SubmittedAt { get; set; }
+    [JsonPropertyName("approvedBy")] public string? ApprovedBy { get; set; }
+    [JsonPropertyName("approvedAt")] public DateTimeOffset? ApprovedAt { get; set; }
+    [JsonPropertyName("executedBy")] public string? ExecutedBy { get; set; }
+    [JsonPropertyName("executedAt")] public DateTimeOffset? ExecutedAt { get; set; }
+    [JsonPropertyName("cancelledBy")] public string? CancelledBy { get; set; }
+    [JsonPropertyName("cancelledAt")] public DateTimeOffset? CancelledAt { get; set; }
+    [JsonPropertyName("cancelReason")] public string? CancelReason { get; set; }
+    [JsonPropertyName("updatedAt")] public DateTimeOffset UpdatedAt { get; set; }
+    [JsonPropertyName("notes")] public string? Notes { get; set; }
+}
 
 public sealed record LiquidationTaskDto(
     [property: JsonPropertyName("taskId")] Guid TaskId,

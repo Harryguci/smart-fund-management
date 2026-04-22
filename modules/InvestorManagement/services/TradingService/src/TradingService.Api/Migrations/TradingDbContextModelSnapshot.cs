@@ -227,6 +227,73 @@ namespace TradingService.Api.Migrations
                     b.ToTable("allocation_targets", "trading");
                 });
 
+            modelBuilder.Entity("TradingService.Api.Infrastructure.BulkOrderBatch", b =>
+                {
+                    b.Property<Guid>("BatchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("CreatedOrders")
+                        .HasColumnType("integer")
+                        .HasColumnName("created_orders");
+
+                    b.Property<decimal?>("EstimatedProceeds")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("estimated_proceeds");
+
+                    b.Property<int>("FailedOrders")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_orders");
+
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("plan_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("TotalOrders")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_orders");
+
+                    b.Property<decimal>("TotalQuantity")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("total_quantity");
+
+                    b.HasKey("BatchId");
+
+                    b.HasIndex("PlanId")
+                        .HasDatabaseName("ix_bulk_order_batches_plan");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_bulk_order_batches_status");
+
+                    b.HasIndex("PlanId", "Status")
+                        .HasDatabaseName("ix_bulk_order_batches_plan_status");
+
+                    b.ToTable("bulk_order_batches", "trading");
+                });
+
             modelBuilder.Entity("TradingService.Api.Infrastructure.CashLedger", b =>
                 {
                     b.Property<Guid>("PortfolioId")
@@ -755,6 +822,11 @@ namespace TradingService.Api.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("executed_by");
 
+                    b.Property<decimal>("ExecutedValue")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("executed_value");
+
                     b.Property<string>("LiquidationType")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -809,6 +881,11 @@ namespace TradingService.Api.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("tax_lot_strategy");
+
+                    b.Property<decimal?>("TotalTargetValue")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("total_target_value");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1586,6 +1663,15 @@ namespace TradingService.Api.Migrations
             modelBuilder.Entity("TradingService.Api.Infrastructure.AllocationTarget", b =>
                 {
                     b.HasOne("TradingService.Api.Infrastructure.AllocationPlan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TradingService.Api.Infrastructure.BulkOrderBatch", b =>
+                {
+                    b.HasOne("TradingService.Api.Infrastructure.LiquidationPlan", null)
                         .WithMany()
                         .HasForeignKey("PlanId")
                         .OnDelete(DeleteBehavior.Cascade)
