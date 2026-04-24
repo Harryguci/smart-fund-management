@@ -43,7 +43,7 @@ export default function CertificateRequestPage() {
       defaultFundId: positionsQuery.data[0].fundId 
     };
   }, [positionsQuery.data, t]);
-  
+
   const handleNextStep = () => {
     if (step === 1 && (!units || !amount)) {
       alert(t("pleaseFillRequired"));

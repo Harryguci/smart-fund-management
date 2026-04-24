@@ -13,6 +13,7 @@ function SignInForm() {
   const searchParams = useSearchParams();
   const { status } = useSession();
   const redirectedRef = useRef(false);
+  const signInTriggeredRef = useRef(false);
   const registered = searchParams.get("registered");
   const isRegistered = registered === "true";
   const isSpecialistPending = registered === "specialist-pending";
@@ -29,6 +30,15 @@ function SignInForm() {
     }
   }, [pathname, router, status]);
 
+  useEffect(() => {
+    if (status !== "unauthenticated" || signInTriggeredRef.current) {
+      return;
+    }
+
+    signInTriggeredRef.current = true;
+    void signIn("abp", { callbackUrl: "/dashboard" });
+  }, [status]);
+
   return (
     <div className="mx-auto flex min-h-[calc(100vh-6rem)] max-w-md items-center justify-center">
       <div className="w-full rounded-xl border bg-white p-8 shadow-sm">
@@ -44,17 +54,13 @@ function SignInForm() {
         )}
         <h1 className="text-2xl font-semibold">{t("title")}</h1>
         <p className="mt-2 text-sm text-slate-600">{t("subtitle")}</p>
-        <button
-          type="button"
-          onClick={() => signIn("abp", { callbackUrl: "/dashboard" })}
-          className="mt-6 w-full rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-        >
-          {t("button")}
-        </button>
+        <div className="mt-6 rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-center text-sm text-slate-700">
+          {t("loading")}
+        </div>
 
         <div className="mt-6 text-center text-sm text-slate-600">
           {t("noAccount")}{" "}
-          <Link href={"/auth/register" as any} className="font-medium text-slate-900 hover:underline">
+          <Link href="/auth/register" className="font-medium text-slate-900 hover:underline">
             {t("signUp")}
           </Link>
         </div>

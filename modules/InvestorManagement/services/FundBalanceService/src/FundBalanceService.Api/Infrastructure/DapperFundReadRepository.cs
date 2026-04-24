@@ -575,20 +575,26 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         CancellationToken cancellationToken)
     {
         const string sql = """
-            SELECT
-                p.investor_id AS "InvestorId",
-                p.fund_id AS "FundId",
-                p.units_balance AS "UnitsBalance",
-                p.updated_at_utc AS "UpdatedAtUtc",
-                ft.total_units AS "TotalFundUnits"
-            FROM fund_balance.investor_certificate_positions p
-            INNER JOIN (
-                SELECT fund_id, COALESCE(SUM(units_balance), 0) AS total_units
+            WITH fund_totals AS (
+                SELECT
+                    fund_id,
+                    COALESCE(SUM(units_balance), 0) AS total_units
                 FROM fund_balance.investor_certificate_positions
                 GROUP BY fund_id
-            ) ft ON ft.fund_id = p.fund_id
-            WHERE p.investor_id = @investorId
-            ORDER BY p.fund_id
+            )
+            SELECT
+                @investorId AS "InvestorId",
+                f.fund_id AS "FundId",
+                COALESCE(p.units_balance, 0) AS "UnitsBalance",
+                COALESCE(p.updated_at_utc, NOW() AT TIME ZONE 'utc') AS "UpdatedAtUtc",
+                COALESCE(ft.total_units, 0) AS "TotalFundUnits"
+            FROM fund_balance.fund_admin_summaries f
+            LEFT JOIN fund_balance.investor_certificate_positions p
+                ON p.investor_id = @investorId AND p.fund_id = f.fund_id
+            LEFT JOIN fund_totals ft
+                ON ft.fund_id = f.fund_id
+            WHERE f.is_deleted = false
+            ORDER BY f.fund_id
             """;
 
         await using var connection = _connectionFactory();

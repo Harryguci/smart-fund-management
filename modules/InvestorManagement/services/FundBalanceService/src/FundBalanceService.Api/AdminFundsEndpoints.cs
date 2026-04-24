@@ -429,8 +429,172 @@ public static class AdminFundsEndpoints
         })
         .WithName("GetInvestorVote");
 
-        // Existing certificate endpoints (kept for reference)
-        // ... (existing certificate endpoints remain unchanged)
+        group.MapPost("/certificates/requests", async (
+            HttpContext httpContext,
+            AdminCertificateRequestCreateDto request,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            var actorId = ResolveUserId(httpContext.User);
+            if (actorId is null) return Results.Forbid();
+            if (request.Units <= 0 || request.Amount <= 0)
+            {
+                return Results.BadRequest(new { error = "Units and amount must be positive." });
+            }
+
+            var normalized = new AdminCertificateRequestCreateDto
+            {
+                InvestorId = request.InvestorId,
+                FundId = string.IsNullOrWhiteSpace(request.FundId) ? "default-fund" : request.FundId.Trim(),
+                Type = request.Type,
+                Units = request.Units,
+                Amount = request.Amount,
+                Currency = string.IsNullOrWhiteSpace(request.Currency) ? "VND" : request.Currency.Trim().ToUpperInvariant(),
+                ReferenceId = request.ReferenceId,
+                Note = request.Note,
+                IdempotencyKey = string.IsNullOrWhiteSpace(request.IdempotencyKey) ? Guid.NewGuid().ToString("N") : request.IdempotencyKey.Trim()
+            };
+
+            var created = await repo.CreateCertificateRequestAsync(normalized, actorId.Value, ct);
+            return Results.Ok(created);
+        })
+        .WithName("CreateAdminCertificateRequest");
+
+        group.MapGet("/certificates/requests", async (
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            [AsParameters] AdminCertificateRequestsQuery query,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            var requests = await repo.GetCertificateRequestsAsync(query, ct);
+            return Results.Ok(requests);
+        })
+        .WithName("GetAdminCertificateRequests");
+
+        group.MapPost("/certificates/requests/{requestId:guid}/approve", async (
+            HttpContext httpContext,
+            Guid requestId,
+            AdminCertificateRequestDecisionDto request,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            var reviewerId = ResolveUserId(httpContext.User);
+            if (reviewerId is null) return Results.Forbid();
+
+            var updated = await repo.ApproveCertificateRequestAsync(requestId, reviewerId.Value, request.Note?.Trim(), ct);
+            return updated is null ? Results.NotFound() : Results.Ok(updated);
+        })
+        .WithName("ApproveAdminCertificateRequest");
+
+        group.MapPost("/certificates/requests/{requestId:guid}/reject", async (
+            HttpContext httpContext,
+            Guid requestId,
+            AdminCertificateRequestDecisionDto request,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            var reviewerId = ResolveUserId(httpContext.User);
+            if (reviewerId is null) return Results.Forbid();
+            if (string.IsNullOrWhiteSpace(request.Note))
+            {
+                return Results.BadRequest(new { error = "Rejection note is required." });
+            }
+
+            var updated = await repo.RejectCertificateRequestAsync(requestId, reviewerId.Value, request.Note.Trim(), ct);
+            return updated is null ? Results.NotFound() : Results.Ok(updated);
+        })
+        .WithName("RejectAdminCertificateRequest");
+
+        group.MapPost("/certificates/requests/{requestId:guid}/execute", async (
+            HttpContext httpContext,
+            Guid requestId,
+            AdminCertificateRequestDecisionDto request,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            var executorId = ResolveUserId(httpContext.User);
+            if (executorId is null) return Results.Forbid();
+
+            var updated = await repo.ExecuteCertificateRequestAsync(requestId, executorId.Value, request.Note?.Trim(), ct);
+            return updated is null ? Results.NotFound() : Results.Ok(updated);
+        })
+        .WithName("ExecuteAdminCertificateRequest");
+
+        group.MapGet("/certificates/positions", async (
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            if (!Guid.TryParse(httpContext.Request.Query["investorId"], out var investorId))
+            {
+                return Results.BadRequest(new { error = "investorId is required and must be a valid GUID." });
+            }
+
+            var fundId = string.IsNullOrWhiteSpace(httpContext.Request.Query["fundId"])
+                ? "default-fund"
+                : httpContext.Request.Query["fundId"].ToString().Trim();
+            var position = await repo.GetInvestorCertificatePositionForAdminAsync(investorId, fundId, ct);
+            return Results.Ok(position);
+        })
+        .WithName("GetAdminCertificatePosition");
+
+        group.MapGet("/certificates/movements", async (
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            if (!Guid.TryParse(httpContext.Request.Query["investorId"], out var investorId))
+            {
+                return Results.BadRequest(new { error = "investorId is required and must be a valid GUID." });
+            }
+
+            var fundId = string.IsNullOrWhiteSpace(httpContext.Request.Query["fundId"])
+                ? "default-fund"
+                : httpContext.Request.Query["fundId"].ToString().Trim();
+            var page = int.TryParse(httpContext.Request.Query["page"], out var parsedPage) ? Math.Max(1, parsedPage) : 1;
+            var pageSize = int.TryParse(httpContext.Request.Query["pageSize"], out var parsedPageSize) ? Math.Clamp(parsedPageSize, 1, 100) : 20;
+
+            var movements = await repo.GetInvestorCertificateMovementsForAdminAsync(investorId, fundId, page, pageSize, ct);
+            return Results.Ok(movements);
+        })
+        .WithName("GetAdminCertificateMovements");
+
+        group.MapGet("/certificates/cap-table", async (
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            [AsParameters] FundCapTableQuery query,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            query.FundId = string.IsNullOrWhiteSpace(query.FundId) ? "default-fund" : query.FundId.Trim();
+            query.Page = Math.Max(1, query.Page);
+            query.PageSize = Math.Clamp(query.PageSize, 1, 500);
+
+            var response = await repo.GetFundCertificateCapTableAsync(query, ct);
+            return Results.Ok(response);
+        })
+        .WithName("GetAdminCertificateCapTable");
+
+        group.MapGet("/certificates/ledger-reconciliation", async (
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            var fundId = string.IsNullOrWhiteSpace(httpContext.Request.Query["fundId"])
+                ? null
+                : httpContext.Request.Query["fundId"].ToString().Trim();
+            var rows = await repo.GetCertificateLedgerReconciliationAsync(fundId, ct);
+            return Results.Ok(rows);
+        })
+        .WithName("GetAdminCertificateLedgerReconciliation");
 
         return routes;
     }
