@@ -1795,9 +1795,210 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         string? userAgent,
         CancellationToken cancellationToken)
     {
-        // TODO: Implement vote casting with proper validation
-        // This is a placeholder implementation
-        throw new NotImplementedException("CastVoteAsync not implemented yet.");
+        await using var connection = _connectionFactory();
+        await connection.OpenAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+
+        try
+        {
+            // 1. Check if proposal exists and is open for voting
+            const string checkProposalSql = """
+                SELECT status, voting_start_utc, voting_end_utc, fund_id, voting_method
+                FROM fund_balance.investor_voting_proposals
+                WHERE proposal_id = @ProposalId
+                """;
+
+            var proposal = await connection.QuerySingleOrDefaultAsync<dynamic>(
+                new CommandDefinition(checkProposalSql, new { ProposalId = proposalId }, transaction, cancellationToken: cancellationToken));
+
+            if (proposal == null)
+                throw new InvalidOperationException("Proposal not found.");
+
+            var status = (string)proposal.status;
+            if (status != "PUBLISHED" && status != "VOTING_OPEN")
+                throw new InvalidOperationException($"Voting is closed for this proposal. Current status: {status}");
+
+            var nowUtc = DateTime.UtcNow;
+            var votingStartUtc = (DateTime)proposal.voting_start_utc;
+            var votingEndUtc = (DateTime)proposal.voting_end_utc;
+
+            if (nowUtc < votingStartUtc)
+                throw new InvalidOperationException("Voting has not started yet.");
+
+            if (nowUtc > votingEndUtc)
+                throw new InvalidOperationException("Voting period has ended.");
+
+            // 2. Check if investor already voted
+            const string checkExistingVoteSql = """
+                SELECT vote_id FROM fund_balance.investor_votes
+                WHERE proposal_id = @ProposalId AND investor_id = @InvestorId
+                """;
+
+            var existingVote = await connection.QuerySingleOrDefaultAsync<Guid?>(
+                new CommandDefinition(checkExistingVoteSql, new { ProposalId = proposalId, InvestorId = investorId }, transaction, cancellationToken: cancellationToken));
+
+            if (existingVote.HasValue)
+                throw new InvalidOperationException("You have already voted on this proposal.");
+
+            // 3. Check/calculate eligibility and vote weight
+            const string checkEligibilitySql = """
+                SELECT eligibility_id, is_eligible, vote_weight, certificate_units
+                FROM fund_balance.investor_voting_eligibility
+                WHERE proposal_id = @ProposalId AND investor_id = @InvestorId
+                """;
+
+            var eligibility = await connection.QuerySingleOrDefaultAsync<dynamic>(
+                new CommandDefinition(checkEligibilitySql, new { ProposalId = proposalId, InvestorId = investorId }, transaction, cancellationToken: cancellationToken));
+
+            decimal voteWeight;
+            string votingMethod = (string)proposal.voting_method;
+
+            if (votingMethod == "CERTIFICATE_WEIGHTED")
+            {
+                // Check eligibility record first
+                if (eligibility != null)
+                {
+                    if (!(bool)eligibility.is_eligible)
+                        throw new InvalidOperationException("You are not eligible to vote on this proposal.");
+
+                    voteWeight = (decimal)eligibility.vote_weight;
+                }
+                else
+                {
+                    // Calculate weight from certificate position
+                    const string calcWeightSql = """
+                        WITH fund_info AS (
+                            SELECT fund_id FROM fund_balance.investor_voting_proposals
+                            WHERE proposal_id = @ProposalId
+                        ),
+                        investor_units AS (
+                            SELECT COALESCE(units_balance, 0) AS units
+                            FROM fund_balance.investor_certificate_positions p
+                            CROSS JOIN fund_info f
+                            WHERE p.investor_id = @InvestorId AND p.fund_id = f.fund_id
+                        ),
+                        total_units AS (
+                            SELECT COALESCE(SUM(units_balance), 0) AS total
+                            FROM fund_balance.investor_certificate_positions p
+                            CROSS JOIN fund_info f
+                            WHERE p.fund_id = f.fund_id
+                        )
+                        SELECT i.units AS investor_units, t.total AS total_units
+                        FROM investor_units i, total_units t
+                        """;
+
+                    var weightRow = await connection.QuerySingleAsync<dynamic>(
+                        new CommandDefinition(calcWeightSql, new { ProposalId = proposalId, InvestorId = investorId }, transaction, cancellationToken: cancellationToken));
+
+                    decimal investorUnits = (decimal)weightRow.investor_units;
+                    decimal totalUnits = (decimal)weightRow.total_units;
+
+                    if (investorUnits <= 0)
+                        throw new InvalidOperationException("You are not eligible to vote. No certificate units found.");
+
+                    voteWeight = totalUnits > 0 ? investorUnits : 0;
+
+                    // Record eligibility snapshot
+                    const string insertEligibilitySql = """
+                        INSERT INTO fund_balance.investor_voting_eligibility
+                            (proposal_id, investor_id, is_eligible, certificate_units, vote_weight, snapshot_taken_utc)
+                        VALUES
+                            (@ProposalId, @InvestorId, true, @Units, @Weight, @Now)
+                        """;
+
+                    await connection.ExecuteAsync(
+                        new CommandDefinition(insertEligibilitySql,
+                            new { ProposalId = proposalId, InvestorId = investorId, Units = investorUnits, Weight = voteWeight, Now = nowUtc },
+                            transaction, cancellationToken: cancellationToken));
+                }
+            }
+            else // ONE_INVESTOR_ONE_VOTE or HYBRID_QUORUM
+            {
+                voteWeight = 1.0m;
+            }
+
+            // 4. Find the voting option
+            const string findOptionSql = """
+                SELECT option_id FROM fund_balance.investor_voting_options
+                WHERE proposal_id = @ProposalId AND option_value = @OptionValue
+                """;
+
+            var optionId = await connection.QuerySingleOrDefaultAsync<Guid?>(
+                new CommandDefinition(findOptionSql,
+                    new { ProposalId = proposalId, OptionValue = request.OptionValue.ToUpperInvariant() },
+                    transaction, cancellationToken: cancellationToken));
+
+            if (optionId == null)
+                throw new InvalidOperationException($"Invalid vote option '{request.OptionValue}'.");
+
+            // 5. Insert the vote
+            var voteId = Guid.NewGuid();
+            var idempotencyKey = $"vote:{proposalId}:{investorId}:{Guid.NewGuid():N}";
+
+            const string insertVoteSql = """
+                INSERT INTO fund_balance.investor_votes
+                    (vote_id, proposal_id, investor_id, option_id, vote_value, vote_weight,
+                     vote_reason, submitted_at_utc, ip_address, user_agent, idempotency_key)
+                VALUES
+                    (@VoteId, @ProposalId, @InvestorId, @OptionId, @VoteValue, @VoteWeight,
+                     @VoteReason, @SubmittedAt, @IpAddress, @UserAgent, @IdempotencyKey)
+                """;
+
+            await connection.ExecuteAsync(
+                new CommandDefinition(insertVoteSql,
+                    new
+                    {
+                        VoteId = voteId,
+                        ProposalId = proposalId,
+                        InvestorId = investorId,
+                        OptionId = optionId.Value,
+                        VoteValue = request.OptionValue.ToUpperInvariant(),
+                        VoteWeight = voteWeight,
+                        VoteReason = request.VoteReason,
+                        SubmittedAt = nowUtc,
+                        IpAddress = ipAddress,
+                        UserAgent = userAgent,
+                        IdempotencyKey = idempotencyKey
+                    },
+                    transaction, cancellationToken: cancellationToken));
+
+            // 6. Update proposal vote counts if status is VOTING_OPEN (auto-update)
+            // For PUBLISHED, we don't update counts until close
+            if (status == "VOTING_OPEN")
+            {
+                const string updateCountsSql = """
+                    UPDATE fund_balance.investor_voting_proposals
+                    SET
+                        total_votes_cast = COALESCE(total_votes_cast, 0) + @VoteWeight,
+                        votes_for = CASE WHEN @VoteValue = 'FOR' THEN COALESCE(votes_for, 0) + @VoteWeight ELSE votes_for END,
+                        votes_against = CASE WHEN @VoteValue = 'AGAINST' THEN COALESCE(votes_against, 0) + @VoteWeight ELSE votes_against END,
+                        votes_abstain = CASE WHEN @VoteValue = 'ABSTAIN' THEN COALESCE(votes_abstain, 0) + @VoteWeight ELSE votes_abstain END
+                    WHERE proposal_id = @ProposalId
+                    """;
+
+                await connection.ExecuteAsync(
+                    new CommandDefinition(updateCountsSql,
+                        new { ProposalId = proposalId, VoteWeight = voteWeight, VoteValue = request.OptionValue.ToUpperInvariant() },
+                        transaction, cancellationToken: cancellationToken));
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+
+            return new InvestorVoteDto
+            {
+                VoteId = voteId,
+                ProposalId = proposalId,
+                VoteValue = request.OptionValue.ToUpperInvariant(),
+                VoteWeight = voteWeight,
+                VoteReason = request.VoteReason,
+                SubmittedAtUtc = nowUtc
+            };
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
     }
 
     public async Task<InvestorVoteDto?> GetInvestorVoteAsync(
@@ -1805,52 +2006,752 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         Guid investorId,
         CancellationToken cancellationToken)
     {
-        // TODO: Implement getting investor's vote
-        // This is a placeholder implementation
-        throw new NotImplementedException("GetInvestorVoteAsync not implemented yet.");
+        const string sql = """
+            SELECT
+                v.vote_id AS VoteId,
+                v.proposal_id AS ProposalId,
+                v.vote_value AS VoteValue,
+                v.vote_weight AS VoteWeight,
+                v.vote_reason AS VoteReason,
+                v.submitted_at_utc AS SubmittedAtUtc
+            FROM fund_balance.investor_votes v
+            WHERE v.proposal_id = @ProposalId AND v.investor_id = @InvestorId
+            """;
+
+        await using var connection = _connectionFactory();
+        return await connection.QuerySingleOrDefaultAsync<InvestorVoteDto>(
+            new CommandDefinition(sql, new { ProposalId = proposalId, InvestorId = investorId }, cancellationToken: cancellationToken));
     }
 
-    // Placeholder implementations for other voting methods
     public async Task<VotingProposalDto?> CloseVotingProposalAsync(
         Guid proposalId, Guid closerId, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException("CloseVotingProposalAsync not implemented yet.");
+        await using var connection = _connectionFactory();
+        await connection.OpenAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+
+        try
+        {
+            // Check proposal exists and can be closed
+            const string getProposalSql = """
+                SELECT
+                    proposal_id as ProposalId,
+                    fund_id as FundId,
+                    title as Title,
+                    description as Description,
+                    proposal_type as ProposalType,
+                    voting_method as VotingMethod,
+                    voting_threshold_percent as VotingThresholdPercent,
+                    quorum_percent as QuorumPercent,
+                    created_by as CreatedBy,
+                    created_at_utc as CreatedAtUtc,
+                    voting_start_utc as VotingStartUtc,
+                    voting_end_utc as VotingEndUtc,
+                    status as Status,
+                    total_eligible_votes as TotalEligibleVotes,
+                    total_votes_cast as TotalVotesCast,
+                    votes_for as VotesFor,
+                    votes_against as VotesAgainst,
+                    votes_abstain as VotesAbstain,
+                    result_calculated_at_utc as ResultCalculatedAtUtc,
+                    decision_notes as DecisionNotes
+                FROM fund_balance.investor_voting_proposals
+                WHERE proposal_id = @ProposalId
+                """;
+
+            var proposal = await connection.QuerySingleOrDefaultAsync<VotingProposalDto>(
+                new CommandDefinition(getProposalSql, new { ProposalId = proposalId }, transaction, cancellationToken: cancellationToken));
+
+            if (proposal == null)
+                return null;
+
+            if (proposal.Status == "VOTING_CLOSED" || proposal.Status == "PASSED" || proposal.Status == "FAILED" || proposal.Status == "CANCELLED")
+                return proposal; // Already closed
+
+            if (proposal.Status != "PUBLISHED" && proposal.Status != "VOTING_OPEN")
+                throw new InvalidOperationException($"Cannot close proposal in '{proposal.Status}' status.");
+
+            // Calculate results from votes table
+            const string calculateResultsSql = """
+                SELECT
+                    COALESCE(SUM(vote_weight), 0) AS total_cast,
+                    COALESCE(SUM(CASE WHEN vote_value = 'FOR' THEN vote_weight ELSE 0 END), 0) AS votes_for,
+                    COALESCE(SUM(CASE WHEN vote_value = 'AGAINST' THEN vote_weight ELSE 0 END), 0) AS votes_against,
+                    COALESCE(SUM(CASE WHEN vote_value = 'ABSTAIN' THEN vote_weight ELSE 0 END), 0) AS votes_abstain
+                FROM fund_balance.investor_votes
+                WHERE proposal_id = @ProposalId
+                """;
+
+            var results = await connection.QuerySingleAsync<dynamic>(
+                new CommandDefinition(calculateResultsSql, new { ProposalId = proposalId }, transaction, cancellationToken: cancellationToken));
+
+            decimal totalCast = (decimal)results.total_cast;
+            decimal votesFor = (decimal)results.votes_for;
+            decimal votesAgainst = (decimal)results.votes_against;
+            decimal votesAbstain = (decimal)results.votes_abstain;
+
+            // Calculate total eligible votes if not already recorded
+            decimal totalEligibleVotes = proposal.TotalEligibleVotes ?? 0;
+            if (totalEligibleVotes == 0)
+            {
+                const string calcEligibleSql = """
+                    SELECT COALESCE(SUM(vote_weight), 0) AS total
+                    FROM fund_balance.investor_voting_eligibility
+                    WHERE proposal_id = @ProposalId AND is_eligible = true
+                    """;
+
+                var eligibleTotal = await connection.ExecuteScalarAsync<decimal>(
+                    new CommandDefinition(calcEligibleSql, new { ProposalId = proposalId }, transaction, cancellationToken: cancellationToken));
+
+                if (eligibleTotal > 0)
+                    totalEligibleVotes = eligibleTotal;
+                else
+                {
+                    // Fallback: use total certificate units for the fund
+                    const string fallbackEligibleSql = """
+                        SELECT COALESCE(SUM(units_balance), 0)
+                        FROM fund_balance.investor_certificate_positions p
+                        WHERE p.fund_id = (SELECT fund_id FROM fund_balance.investor_voting_proposals WHERE proposal_id = @ProposalId)
+                        """;
+
+                    totalEligibleVotes = await connection.ExecuteScalarAsync<decimal>(
+                        new CommandDefinition(fallbackEligibleSql, new { ProposalId = proposalId }, transaction, cancellationToken: cancellationToken));
+                }
+            }
+
+            // Determine if quorum is met
+            decimal quorumPercent = proposal.QuorumPercent;
+            bool meetsQuorum = totalEligibleVotes > 0
+                ? (totalCast / totalEligibleVotes * 100m) >= quorumPercent
+                : totalCast > 0;
+
+            // Determine if threshold is met (for percentage-based)
+            decimal thresholdPercent = proposal.VotingThresholdPercent;
+            bool meetsThreshold = totalCast > 0
+                ? (votesFor / totalCast * 100m) >= thresholdPercent
+                : false;
+
+            // Determine result
+            string newStatus;
+            string decisionNotes;
+
+            if (!meetsQuorum)
+            {
+                newStatus = "FAILED";
+                decisionNotes = $"Proposal failed: Quorum not met. Cast votes {totalCast:F2} of {totalEligibleVotes:F2} eligible ({totalCast / (totalEligibleVotes > 0 ? totalEligibleVotes : 1) * 100:F2}%), required {quorumPercent}%.";
+            }
+            else if (!meetsThreshold)
+            {
+                newStatus = "FAILED";
+                decisionNotes = $"Proposal failed: Threshold not met. For {votesFor:F2} of {totalCast:F2} cast ({votesFor / (totalCast > 0 ? totalCast : 1) * 100:F2}%), required {thresholdPercent}%.";
+            }
+            else
+            {
+                newStatus = "PASSED";
+                decisionNotes = $"Proposal passed. For: {votesFor:F2}, Against: {votesAgainst:F2}, Abstain: {votesAbstain:F2}. Threshold: {thresholdPercent}%, Quorum: {quorumPercent}%.";
+            }
+
+            var nowUtc = DateTime.UtcNow;
+
+            // First add updated_at_utc column if not exists
+            const string alterTableSql = """
+                ALTER TABLE fund_balance.investor_voting_proposals
+                ADD COLUMN IF NOT EXISTS updated_at_utc TIMESTAMPTZ NULL;
+                """;
+
+            await connection.ExecuteAsync(
+                new CommandDefinition(alterTableSql, cancellationToken: cancellationToken));
+
+            const string updateSql = """
+                UPDATE fund_balance.investor_voting_proposals
+                SET
+                    status = @NewStatus,
+                    total_eligible_votes = @TotalEligible,
+                    total_votes_cast = @TotalCast,
+                    votes_for = @VotesFor,
+                    votes_against = @VotesAgainst,
+                    votes_abstain = @VotesAbstain,
+                    result_calculated_at_utc = @CalculatedAt,
+                    decision_notes = @DecisionNotes,
+                    updated_at_utc = @Now
+                WHERE proposal_id = @ProposalId
+                """;
+
+            await connection.ExecuteAsync(
+                new CommandDefinition(updateSql,
+                    new
+                    {
+                        ProposalId = proposalId,
+                        NewStatus = newStatus,
+                        TotalEligible = totalEligibleVotes,
+                        TotalCast = totalCast,
+                        VotesFor = votesFor,
+                        VotesAgainst = votesAgainst,
+                        VotesAbstain = votesAbstain,
+                        CalculatedAt = nowUtc,
+                        DecisionNotes = decisionNotes,
+                        Now = nowUtc
+                    },
+                    transaction, cancellationToken: cancellationToken));
+
+            // Reload the updated proposal
+            var updated = await connection.QuerySingleOrDefaultAsync<VotingProposalDto>(
+                new CommandDefinition(getProposalSql, new { ProposalId = proposalId }, transaction, cancellationToken: cancellationToken));
+
+            await transaction.CommitAsync(cancellationToken);
+            return updated;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
     }
 
     public async Task<VotingProposalResultDto?> GetVotingProposalResultsAsync(
         Guid proposalId, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException("GetVotingProposalResultsAsync not implemented yet.");
+        const string sql = """
+            SELECT
+                proposal_id as ProposalId,
+                total_eligible_votes as TotalEligibleVotes,
+                total_votes_cast as TotalVotesCast,
+                votes_for as VotesFor,
+                votes_against as VotesAgainst,
+                votes_abstain as VotesAbstain,
+                voting_threshold_percent as VotingThresholdPercent,
+                quorum_percent as QuorumPercent,
+                status,
+                result_calculated_at_utc as ResultCalculatedAtUtc,
+                decision_notes as DecisionNotes
+            FROM fund_balance.investor_voting_proposals
+            WHERE proposal_id = @ProposalId
+            """;
+
+        await using var connection = _connectionFactory();
+        var row = await connection.QuerySingleOrDefaultAsync<dynamic>(
+            new CommandDefinition(sql, new { ProposalId = proposalId }, cancellationToken: cancellationToken));
+
+        if (row == null)
+            return null;
+
+        decimal totalEligible = row.TotalEligibleVotes ?? 0m;
+        decimal totalCast = row.TotalVotesCast ?? 0m;
+        decimal votesFor = row.VotesFor ?? 0m;
+        decimal votesAgainst = row.VotesAgainst ?? 0m;
+        decimal votesAbstain = row.VotesAbstain ?? 0m;
+        decimal quorumPercent = row.QuorumPercent ?? 50m;
+        decimal thresholdPercent = row.VotingThresholdPercent ?? 50m;
+        string status = (string)row.status;
+
+        decimal participationRate = totalEligible > 0 ? Math.Round(totalCast / totalEligible * 100m, 2) : 0;
+        decimal forPct = totalCast > 0 ? Math.Round(votesFor / totalCast * 100m, 2) : 0;
+        decimal againstPct = totalCast > 0 ? Math.Round(votesAgainst / totalCast * 100m, 2) : 0;
+        decimal abstainPct = totalCast > 0 ? Math.Round(votesAbstain / totalCast * 100m, 2) : 0;
+
+        bool meetsQuorum = participationRate >= quorumPercent;
+        bool meetsThreshold = forPct >= thresholdPercent;
+
+        string result = status switch
+        {
+            "PASSED" => "PASSED",
+            "FAILED" => "FAILED",
+            "CANCELLED" => "CANCELLED",
+            "VOTING_CLOSED" => meetsThreshold && meetsQuorum ? "PASSED" : "FAILED",
+            _ => "PENDING"
+        };
+
+        return new VotingProposalResultDto
+        {
+            ProposalId = row.ProposalId,
+            TotalEligibleVotes = totalEligible,
+            TotalVotesCast = totalCast,
+            VotesFor = votesFor,
+            VotesAgainst = votesAgainst,
+            VotesAbstain = votesAbstain,
+            ParticipationRate = participationRate,
+            ForPercentage = forPct,
+            AgainstPercentage = againstPct,
+            AbstainPercentage = abstainPct,
+            MeetsQuorum = meetsQuorum,
+            MeetsThreshold = meetsThreshold,
+            Result = result,
+            CalculatedAtUtc = row.ResultCalculatedAtUtc ?? DateTime.UtcNow
+        };
     }
 
     public async Task<IReadOnlyList<VoteDto>> GetVotingProposalVotesAsync(
         Guid proposalId, VotesQuery query, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException("GetVotingProposalVotesAsync not implemented yet.");
+        const string sql = """
+            SELECT
+                v.vote_id as VoteId,
+                v.proposal_id as ProposalId,
+                v.investor_id as InvestorId,
+                v.option_id as OptionId,
+                v.vote_value as VoteValue,
+                v.vote_weight as VoteWeight,
+                v.vote_reason as VoteReason,
+                v.submitted_at_utc as SubmittedAtUtc
+            FROM fund_balance.investor_votes v
+            WHERE v.proposal_id = @ProposalId
+              AND (@InvestorId IS NULL OR v.investor_id = @InvestorId)
+              AND (@VoteValue IS NULL OR v.vote_value = @VoteValue)
+            ORDER BY v.submitted_at_utc DESC, v.vote_id
+            LIMIT @Limit OFFSET @Offset
+            """;
+
+        var page = Math.Max(1, query.Page);
+        var pageSize = Math.Clamp(query.PageSize, 1, 100);
+        var offset = (page - 1) * pageSize;
+
+        await using var connection = _connectionFactory();
+        var rows = await connection.QueryAsync<VoteDto>(
+            new CommandDefinition(sql,
+                new
+                {
+                    ProposalId = proposalId,
+                    InvestorId = query.InvestorId,
+                    VoteValue = query.VoteValue?.ToUpperInvariant(),
+                    Limit = pageSize,
+                    Offset = offset
+                },
+                cancellationToken: cancellationToken));
+        return rows.ToList();
     }
 
     public async Task<InvestorMeetingDto> CreateInvestorMeetingAsync(
         InvestorMeetingCreateDto request, Guid organizerId, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException("CreateInvestorMeetingAsync not implemented yet.");
+        const string insertSql = """
+            INSERT INTO fund_balance.investor_voting_meetings
+                (meeting_id, fund_id, title, description, meeting_type, meeting_date_utc,
+                 duration_minutes, location_details, virtual_meeting_link, organizer_id,
+                 created_at_utc, status)
+            VALUES
+                (@MeetingId, @FundId, @Title, @Description, @MeetingType, @MeetingDateUtc,
+                 @DurationMinutes, @LocationDetails, @VirtualMeetingLink, @OrganizerId,
+                 @CreatedAt, @Status)
+            RETURNING
+                meeting_id as MeetingId,
+                fund_id as FundId,
+                title as Title,
+                description as Description,
+                meeting_type as MeetingType,
+                meeting_date_utc as MeetingDateUtc,
+                duration_minutes as DurationMinutes,
+                location_details as LocationDetails,
+                virtual_meeting_link as VirtualMeetingLink,
+                organizer_id as OrganizerId,
+                created_at_utc as CreatedAtUtc,
+                status as Status,
+                total_invited as TotalInvited,
+                total_attended as TotalAttended
+            """;
+
+        await using var connection = _connectionFactory();
+        var meetingId = Guid.NewGuid();
+        var nowUtc = DateTime.UtcNow;
+
+        return await connection.QuerySingleAsync<InvestorMeetingDto>(
+            new CommandDefinition(insertSql,
+                new
+                {
+                    MeetingId = meetingId,
+                    FundId = request.FundId,
+                    Title = request.Title,
+                    Description = request.Description,
+                    MeetingType = request.MeetingType,
+                    MeetingDateUtc = request.MeetingDateUtc,
+                    DurationMinutes = request.DurationMinutes,
+                    LocationDetails = request.LocationDetails,
+                    VirtualMeetingLink = request.VirtualMeetingLink,
+                    OrganizerId = organizerId,
+                    CreatedAt = nowUtc,
+                    Status = "SCHEDULED"
+                },
+                cancellationToken: cancellationToken));
     }
 
     public async Task<IReadOnlyList<InvestorMeetingDto>> GetInvestorMeetingsAsync(
         InvestorMeetingsQuery query, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException("GetInvestorMeetingsAsync not implemented yet.");
+        var sql = """
+            SELECT
+                meeting_id as MeetingId,
+                fund_id as FundId,
+                title as Title,
+                description as Description,
+                meeting_type as MeetingType,
+                meeting_date_utc as MeetingDateUtc,
+                duration_minutes as DurationMinutes,
+                location_details as LocationDetails,
+                virtual_meeting_link as VirtualMeetingLink,
+                organizer_id as OrganizerId,
+                created_at_utc as CreatedAtUtc,
+                status as Status,
+                total_invited as TotalInvited,
+                total_attended as TotalAttended
+            FROM fund_balance.investor_voting_meetings
+            WHERE 1=1
+            """;
+
+        var parameters = new DynamicParameters();
+
+        if (!string.IsNullOrWhiteSpace(query.FundId))
+        {
+            sql += " AND fund_id = @FundId";
+            parameters.Add("FundId", query.FundId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Status))
+        {
+            sql += " AND status = @Status";
+            parameters.Add("Status", query.Status);
+        }
+
+        if (query.FromDate.HasValue)
+        {
+            sql += " AND meeting_date_utc >= @FromDate";
+            parameters.Add("FromDate", query.FromDate.Value);
+        }
+
+        if (query.ToDate.HasValue)
+        {
+            sql += " AND meeting_date_utc <= @ToDate";
+            parameters.Add("ToDate", query.ToDate.Value);
+        }
+
+        var page = Math.Max(1, query.Page);
+        var pageSize = Math.Clamp(query.PageSize, 1, 100);
+        var offset = (page - 1) * pageSize;
+
+        sql += " ORDER BY meeting_date_utc DESC";
+        sql += " LIMIT @PageSize OFFSET @Offset";
+        parameters.Add("PageSize", pageSize);
+        parameters.Add("Offset", offset);
+
+        await using var connection = _connectionFactory();
+        var rows = await connection.QueryAsync<InvestorMeetingDto>(
+            new CommandDefinition(sql, parameters, cancellationToken: cancellationToken));
+        return rows.ToList();
     }
 
     public async Task<MeetingAttendanceDto?> UpdateMeetingAttendanceAsync(
         Guid meetingId, MeetingAttendanceUpdateDto request, Guid updatedBy, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException("UpdateMeetingAttendanceAsync not implemented yet.");
+        await using var connection = _connectionFactory();
+        await connection.OpenAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+
+        try
+        {
+            // Check if meeting exists
+            const string checkMeetingSql = """
+                SELECT meeting_id FROM fund_balance.investor_voting_meetings
+                WHERE meeting_id = @MeetingId
+                """;
+
+            var meetingExists = await connection.QuerySingleOrDefaultAsync<Guid?>(
+                new CommandDefinition(checkMeetingSql, new { MeetingId = meetingId }, transaction, cancellationToken: cancellationToken));
+
+            if (meetingExists == null)
+                return null;
+
+            var nowUtc = DateTime.UtcNow;
+            var attendanceStatus = request.AttendanceStatus.ToUpperInvariant();
+            DateTime? confirmedAtUtc = attendanceStatus == "CONFIRMED" ? nowUtc : null;
+            DateTime? attendedAtUtc = attendanceStatus == "ATTENDED" ? nowUtc : null;
+
+            const string upsertSql = """
+                INSERT INTO fund_balance.investor_meeting_attendance
+                    (attendance_id, meeting_id, investor_id, attendance_status,
+                     confirmed_at_utc, attended_at_utc, check_in_method, proxy_investor_id, notes)
+                VALUES
+                    (@AttendanceId, @MeetingId, @InvestorId, @AttendanceStatus,
+                     @ConfirmedAt, @AttendedAt, @CheckInMethod, @ProxyInvestorId, @Notes)
+                ON CONFLICT (meeting_id, investor_id)
+                DO UPDATE SET
+                    attendance_status = EXCLUDED.attendance_status,
+                    confirmed_at_utc = COALESCE(EXCLUDED.confirmed_at_utc, fund_balance.investor_meeting_attendance.confirmed_at_utc),
+                    attended_at_utc = COALESCE(EXCLUDED.attended_at_utc, fund_balance.investor_meeting_attendance.attended_at_utc),
+                    check_in_method = COALESCE(EXCLUDED.check_in_method, fund_balance.investor_meeting_attendance.check_in_method),
+                    proxy_investor_id = EXCLUDED.proxy_investor_id,
+                    notes = COALESCE(EXCLUDED.notes, fund_balance.investor_meeting_attendance.notes)
+                RETURNING
+                    attendance_id as AttendanceId,
+                    meeting_id as MeetingId,
+                    investor_id as InvestorId,
+                    attendance_status as AttendanceStatus,
+                    confirmed_at_utc as ConfirmedAtUtc,
+                    attended_at_utc as AttendedAtUtc,
+                    check_in_method as CheckInMethod,
+                    proxy_investor_id as ProxyInvestorId,
+                    notes as Notes
+                """;
+
+            var attendanceId = Guid.NewGuid();
+
+            var result = await connection.QuerySingleAsync<MeetingAttendanceDto>(
+                new CommandDefinition(upsertSql,
+                    new
+                    {
+                        AttendanceId = attendanceId,
+                        MeetingId = meetingId,
+                        InvestorId = request.InvestorId,
+                        AttendanceStatus = attendanceStatus,
+                        ConfirmedAt = confirmedAtUtc,
+                        AttendedAt = attendedAtUtc,
+                        CheckInMethod = request.CheckInMethod?.ToUpperInvariant(),
+                        ProxyInvestorId = request.ProxyInvestorId,
+                        Notes = request.Notes
+                    },
+                    transaction, cancellationToken: cancellationToken));
+
+            // Update meeting aggregated counts
+            const string updateMeetingCountsSql = """
+                UPDATE fund_balance.investor_voting_meetings
+                SET
+                    total_invited = (SELECT COUNT(*) FROM fund_balance.investor_meeting_attendance WHERE meeting_id = @MeetingId),
+                    total_attended = (SELECT COUNT(*) FROM fund_balance.investor_meeting_attendance WHERE meeting_id = @MeetingId AND attendance_status = 'ATTENDED')
+                WHERE meeting_id = @MeetingId
+                """;
+
+            await connection.ExecuteAsync(
+                new CommandDefinition(updateMeetingCountsSql, new { MeetingId = meetingId }, transaction, cancellationToken: cancellationToken));
+
+            await transaction.CommitAsync(cancellationToken);
+            return result;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
     }
 
     public async Task<IReadOnlyList<InvestorVotingProposalDto>> GetInvestorVotingProposalsAsync(
         Guid investorId, InvestorVotingProposalsQuery query, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException("GetInvestorVotingProposalsAsync not implemented yet.");
+        var sql = """
+            SELECT
+                p.proposal_id as ProposalId,
+                p.fund_id as FundId,
+                p.title as Title,
+                p.description as Description,
+                p.proposal_type as ProposalType,
+                p.voting_method as VotingMethod,
+                p.voting_threshold_percent as VotingThresholdPercent,
+                p.quorum_percent as QuorumPercent,
+                p.voting_start_utc as VotingStartUtc,
+                p.voting_end_utc as VotingEndUtc,
+                p.status as Status,
+                v.vote_value as MyVote,
+                v.vote_weight as MyVoteWeight,
+                CASE WHEN v.vote_id IS NOT NULL THEN true ELSE false END as HasVoted
+            FROM fund_balance.investor_voting_proposals p
+            LEFT JOIN fund_balance.investor_votes v
+                ON v.proposal_id = p.proposal_id AND v.investor_id = @InvestorId
+            WHERE 1=1
+            """;
+
+        var parameters = new DynamicParameters();
+        parameters.Add("InvestorId", investorId);
+
+        if (!string.IsNullOrWhiteSpace(query.FundId))
+        {
+            sql += " AND p.fund_id = @FundId";
+            parameters.Add("FundId", query.FundId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Status))
+        {
+            sql += " AND p.status = @Status";
+            parameters.Add("Status", query.Status);
+        }
+
+        var page = Math.Max(1, query.Page);
+        var pageSize = Math.Clamp(query.PageSize, 1, 100);
+        var offset = (page - 1) * pageSize;
+
+        sql += " ORDER BY p.created_at_utc DESC";
+        sql += " LIMIT @PageSize OFFSET @Offset";
+        parameters.Add("PageSize", pageSize);
+        parameters.Add("Offset", offset);
+
+        await using var connection = _connectionFactory();
+        var rows = await connection.QueryAsync<InvestorVotingProposalQueryRow>(
+            new CommandDefinition(sql, parameters, cancellationToken: cancellationToken));
+
+        return rows.Select(r => new InvestorVotingProposalDto
+        {
+            ProposalId = r.ProposalId,
+            FundId = r.FundId,
+            Title = r.Title,
+            Description = r.Description,
+            ProposalType = r.ProposalType,
+            VotingMethod = r.VotingMethod,
+            VotingThresholdPercent = r.VotingThresholdPercent,
+            QuorumPercent = r.QuorumPercent,
+            VotingStartUtc = r.VotingStartUtc,
+            VotingEndUtc = r.VotingEndUtc,
+            Status = r.Status,
+            HasVoted = r.HasVoted,
+            MyVote = r.MyVote,
+            MyVoteWeight = r.MyVoteWeight,
+            TimeRemaining = r.VotingEndUtc > DateTime.UtcNow
+                ? r.VotingEndUtc - DateTime.UtcNow
+                : TimeSpan.Zero
+        }).ToList();
+    }
+
+    // Helper class for investor voting proposal query results
+    private sealed class InvestorVotingProposalQueryRow
+    {
+        public Guid ProposalId { get; set; }
+        public string FundId { get; set; } = "";
+        public string Title { get; set; } = "";
+        public string Description { get; set; } = "";
+        public string ProposalType { get; set; } = "";
+        public string VotingMethod { get; set; } = "";
+        public decimal VotingThresholdPercent { get; set; }
+        public decimal QuorumPercent { get; set; }
+        public DateTime VotingStartUtc { get; set; }
+        public DateTime VotingEndUtc { get; set; }
+        public string Status { get; set; } = "";
+        public bool HasVoted { get; set; }
+        public string? MyVote { get; set; }
+        public decimal MyVoteWeight { get; set; }
+    }
+
+    // ──────────────────────────────────────────────
+    //  NAV History
+    // ──────────────────────────────────────────────
+
+    public async Task<IReadOnlyList<NavHistoryEntryDto>> GetNavHistoryAsync(
+        string fundId,
+        NavHistoryQueryDto query,
+        CancellationToken cancellationToken)
+    {
+        const string baseSql = """
+            SELECT
+                id                  as Id,
+                fund_id             as FundId,
+                calculation_date    as CalculationDate,
+                status              as Status,
+                total_assets        as TotalAssets,
+                total_liabilities   as TotalLiabilities,
+                outstanding_shares  as OutstandingShares,
+                nav_per_share       as NavPerShare,
+                calculated_at_utc   as CalculatedAtUtc
+            FROM fund_balance.nav_calculation_runs
+            WHERE fund_id = @FundId
+            """;
+
+        var parameters = new DynamicParameters();
+        parameters.Add("FundId", fundId);
+
+        var sql = new System.Text.StringBuilder(baseSql);
+
+        if (query.FromDate.HasValue)
+        {
+            sql.Append(" AND calculation_date >= @FromDate");
+            parameters.Add("FromDate", DateTime.SpecifyKind(query.FromDate.Value, DateTimeKind.Utc));
+        }
+
+        if (query.ToDate.HasValue)
+        {
+            // Make the end date exclusive (end of day + 1 day)
+            var toDateExclusive = DateTime.SpecifyKind(query.ToDate.Value.Date, DateTimeKind.Utc).AddDays(1);
+            sql.Append(" AND calculation_date < @ToDateExclusive");
+            parameters.Add("ToDateExclusive", toDateExclusive);
+        }
+
+        var page = Math.Max(1, query.Page);
+        var pageSize = Math.Clamp(query.PageSize, 1, 200);
+        var offset = (page - 1) * pageSize;
+
+        sql.Append(" ORDER BY calculated_at_utc DESC");
+        sql.Append(" LIMIT @PageSize OFFSET @Offset");
+        parameters.Add("PageSize", pageSize);
+        parameters.Add("Offset", offset);
+
+        await using var connection = _connectionFactory();
+        var rows = await connection.QueryAsync<NavHistoryEntryDto>(
+            new CommandDefinition(sql.ToString(), parameters, cancellationToken: cancellationToken));
+
+        return rows.ToList();
+    }
+
+    public async Task<FundFlowAnalyticsDto> GetFundFlowAnalyticsAsync(
+        string fundId,
+        CancellationToken cancellationToken)
+    {
+        const string breakdownSql = """
+            SELECT
+                created_at::date                    as Date,
+                COALESCE(SUM(CASE WHEN type = 'Subscription' THEN amount ELSE 0 END), 0) as Subscriptions,
+                COALESCE(SUM(CASE WHEN type = 'Redemption' THEN amount ELSE 0 END), 0)   as Redemptions,
+                COALESCE(SUM(CASE WHEN type = 'Subscription' THEN amount ELSE 0 END), 0)
+                    - COALESCE(SUM(CASE WHEN type = 'Redemption' THEN amount ELSE 0 END), 0) as NetFlow
+            FROM fund_balance.fund_flows
+            WHERE fund_id = @FundId
+              AND created_at >= @YearStart
+            GROUP BY created_at::date
+            ORDER BY created_at::date
+            """;
+
+        var now = DateTime.UtcNow;
+        var todayStart = now.Date;
+        var weekStart = now.AddDays(-(int)now.DayOfWeek).Date;
+        var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var yearStart = new DateTime(now.Year, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        await using var connection = _connectionFactory();
+
+        var dailyRows = (await connection.QueryAsync<DailyFlowPointQueryRow>(
+            new CommandDefinition(breakdownSql, new { FundId = fundId, YearStart = yearStart },
+                cancellationToken: cancellationToken)))
+            .ToList();
+
+        var todayNetFlow = dailyRows
+            .Where(r => r.Date == DateOnly.FromDateTime(todayStart))
+            .Sum(r => r.NetFlow);
+
+        var weekNetFlow = dailyRows
+            .Where(r => r.Date >= DateOnly.FromDateTime(weekStart))
+            .Sum(r => r.NetFlow);
+
+        var monthNetFlow = dailyRows
+            .Where(r => r.Date >= DateOnly.FromDateTime(monthStart))
+            .Sum(r => r.NetFlow);
+
+        var ytdNetFlow = dailyRows.Sum(r => r.NetFlow);
+
+        return new FundFlowAnalyticsDto
+        {
+            FundId = fundId,
+            TodayNetFlow = todayNetFlow,
+            WeekNetFlow = weekNetFlow,
+            MonthNetFlow = monthNetFlow,
+            YtdNetFlow = ytdNetFlow,
+            DailyBreakdown = dailyRows.Select(r => new DailyFlowPointDto
+            {
+                Date = r.Date,
+                Subscriptions = r.Subscriptions,
+                Redemptions = r.Redemptions,
+                NetFlow = r.NetFlow
+            }).ToList()
+        };
+    }
+
+    private sealed class DailyFlowPointQueryRow
+    {
+        public DateOnly Date { get; set; }
+        public decimal Subscriptions { get; set; }
+        public decimal Redemptions { get; set; }
+        public decimal NetFlow { get; set; }
     }
 }
+
 

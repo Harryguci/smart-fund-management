@@ -3,11 +3,33 @@
 import * as React from "react";
 import { useTranslations } from "next-intl";
 import { useSession } from "next-auth/react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Filter, History } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus, Filter, History, Banknote, Clock,AlertTriangle, XCircle, ClipboardList, Wallet } from "lucide-react";
 import { usePermissions } from "@/lib/auth/permissions";
-import { approveTradingOrder, cancelTradingOrder, createTradingOrder, rejectTradingOrder, submitTradingOrder } from "@/lib/api/admin/trading";
-import type { TradingOrder, TradingOrderStatus } from "@/lib/api/admin/types";
+import {
+  amendTradingOrder,
+  approveTradingOrder,
+  cancelTradingOrder,
+  createTradingOrder,
+  getTradingOrderAmendments,
+  getTradingOrderCommissions,
+  addTradingOrderCommission,
+  rejectTradingOrder,
+  submitTradingOrder,
+  getSettlementBatches,
+  cancelExpiredTifOrders,
+  getUnsettledOrders,
+} from "@/lib/api/admin/trading";
+import type {
+  TradingOrder,
+  TradingOrderStatus,
+  AmendmentDto,
+  OrderCommissionDto,
+  TimeInForce,
+  SettlementBatchDto,
+  SettlementBatchItemDto,
+} from "@/lib/api/admin/types";
+
 import { useTradingOrderHistory, useTradingOrders } from "@/features/trading/queries/use-trading-orders";
 import { useRecordTradingExecutionMutation, useTradingExecutions } from "@/features/trading/queries/use-trading-executions";
 import { useTradingPositions } from "@/features/trading/queries/use-trading-positions";
@@ -43,6 +65,21 @@ function formatStatusBadge(status: TradingOrderStatus) {
   }
 }
 
+function formatTifBadge(tif?: string | null) {
+  switch (tif) {
+    case "Day":
+      return "bg-blue-500/10 text-blue-400 border border-blue-500/20";
+    case "GTC":
+      return "bg-purple-500/10 text-purple-400 border border-purple-500/20";
+    case "IOC":
+      return "bg-amber-500/10 text-amber-400 border border-amber-500/20";
+    case "FOK":
+      return "bg-rose-500/10 text-rose-400 border border-rose-500/20";
+    default:
+      return "bg-white/5 text-[var(--mg-text-muted)] border border-white/10";
+  }
+}
+
 export default function AdminOrdersPage() {
   const t = useTranslations("AdminOrders");
   const tc = useTranslations("Common");
@@ -65,6 +102,11 @@ export default function AdminOrdersPage() {
   const [portfolioId, setPortfolioId] = React.useState<string>("");
   const [selectedOrder, setSelectedOrder] = React.useState<TradingOrder | null>(null);
   const [isCreateOpen, setIsCreateOpen] = React.useState(false);
+  const [isAmendOpen, setIsAmendOpen] = React.useState(false);
+  const [isAddCommissionOpen, setIsAddCommissionOpen] = React.useState(false);
+  const [detailTab, setDetailTab] = React.useState<"details" | "amendments" | "commissions">("details");
+  const [showSettlements, setShowSettlements] = React.useState(false);
+  const [showUnsettled, setShowUnsettled] = React.useState(false);
 
   const ordersQuery = useTradingOrders({
     status: status || undefined,
@@ -84,16 +126,47 @@ export default function AdminOrdersPage() {
     selectedOrder && canViewPositions ? selectedOrder.portfolioId : null,
   );
 
+  // Phase 4 queries
+  const amendmentsQuery = useQuery({
+    queryKey: ["admin", "trading", "orders", selectedOrder?.orderId, "amendments"],
+    queryFn: () => getTradingOrderAmendments(accessToken ?? "", selectedOrder!.orderId),
+    enabled: !!selectedOrder && !!accessToken && detailTab === "amendments",
+  });
+
+  const commissionsQuery = useQuery({
+    queryKey: ["admin", "trading", "orders", selectedOrder?.orderId, "commissions"],
+    queryFn: () => getTradingOrderCommissions(accessToken ?? "", selectedOrder!.orderId),
+    enabled: !!selectedOrder && !!accessToken && detailTab === "commissions",
+  });
+
+  const settlementBatchesQuery = useQuery({
+    queryKey: ["admin", "trading", "settlement-batches"],
+    queryFn: () => getSettlementBatches(accessToken ?? ""),
+    enabled: showSettlements && !!accessToken,
+  });
+
+  const unsettledOrdersQuery = useQuery({
+    queryKey: ["admin", "trading", "orders", "unsettled"],
+    queryFn: () => getUnsettledOrders(accessToken ?? ""),
+    enabled: showUnsettled && !!accessToken,
+  });
+
+  type CreatePayload = {
+    portfolioId: string;
+    side: "Buy" | "Sell";
+    symbol: string;
+    orderType: "Market" | "Limit" | "Stop" | "StopLimit" | "TrailingStop";
+    quantity: number;
+    limitPrice?: number | null;
+    notes?: string | null;
+    timeInForce?: string | null;
+    stopPrice?: number | null;
+    trailingStopPercent?: number | null;
+    settlementDate?: string | null;
+  };
+
   const createMutation = useMutation({
-    mutationFn: async (payload: {
-      portfolioId: string;
-      side: "Buy" | "Sell";
-      symbol: string;
-      orderType: "Market" | "Limit";
-      quantity: number;
-      limitPrice?: number | null;
-      notes?: string | null;
-    }) => createTradingOrder(accessToken ?? "", payload),
+    mutationFn: async (payload: CreatePayload) => createTradingOrder(accessToken ?? "", payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "trading", "orders"] });
       setIsCreateOpen(false);
@@ -121,6 +194,35 @@ export default function AdminOrdersPage() {
     },
   });
 
+  const amendMutation = useMutation({
+    mutationFn: async (payload: { orderId: string; data: Parameters<typeof amendTradingOrder>[2] }) =>
+      amendTradingOrder(accessToken ?? "", payload.orderId, payload.data),
+    onSuccess: (updated) => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "trading", "orders"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "trading", "orders", updated.orderId, "amendments"] });
+      setSelectedOrder(updated);
+      setIsAmendOpen(false);
+    },
+  });
+
+  const addCommissionMutation = useMutation({
+    mutationFn: async (payload: { orderId: string; data: Parameters<typeof addTradingOrderCommission>[2] }) =>
+      addTradingOrderCommission(accessToken ?? "", payload.orderId, payload.data),
+    onSuccess: () => {
+      if (selectedOrder) {
+        queryClient.invalidateQueries({ queryKey: ["admin", "trading", "orders", selectedOrder.orderId, "commissions"] });
+      }
+      setIsAddCommissionOpen(false);
+    },
+  });
+
+  const cancelExpiredTifMutation = useMutation({
+    mutationFn: () => cancelExpiredTifOrders(accessToken ?? ""),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "trading", "orders"] });
+    },
+  });
+
   return (
     <section className="space-y-8">
       <div className="flex flex-col gap-1">
@@ -129,15 +231,45 @@ export default function AdminOrdersPage() {
             <h2 className="text-2xl font-bold text-white tracking-tight">{t("title")}</h2>
             <p className="text-sm text-[var(--mg-text-secondary)]">{t("subtitle")}</p>
           </div>
-          {canCreate && (
+          <div className="flex items-center gap-2">
+            {canCreate && (
+              <button
+                onClick={() => setIsCreateOpen(true)}
+                className="mg-button mg-button-primary h-10 px-4 text-sm font-bold inline-flex items-center gap-2"
+              >
+                <Plus className="w-4 h-4" />
+                {t("newOrder")}
+              </button>
+            )}
             <button
-              onClick={() => setIsCreateOpen(true)}
-              className="mg-button mg-button-primary h-10 px-4 text-sm font-bold inline-flex items-center gap-2"
+              onClick={() => setShowSettlements(!showSettlements)}
+              className={`mg-button h-10 px-4 text-sm font-bold inline-flex items-center gap-2 ${showSettlements ? "bg-[var(--mg-accent-start)]/20 text-[var(--mg-accent-start)]" : ""}`}
             >
-              <Plus className="w-4 h-4" />
-              {t("newOrder")}
+              <Wallet className="w-4 h-4" />
+              {t("settlements") ?? "Settlements"}
             </button>
-          )}
+            <button
+              onClick={() => {
+                showUnsettled ? setShowUnsettled(false) : setShowUnsettled(true);
+              }}
+              className={`mg-button h-10 px-4 text-sm font-bold inline-flex items-center gap-2 ${showUnsettled ? "bg-amber-500/20 text-amber-400" : ""}`}
+            >
+              <AlertTriangle className="w-4 h-4" />
+              {t("unsettledOrders") ?? "Unsettled"}
+            </button>
+            <button
+              className="mg-button h-10 px-4 text-sm font-bold inline-flex items-center gap-2 disabled:opacity-50"
+              disabled={cancelExpiredTifMutation.isPending}
+              onClick={() => {
+                if (window.confirm(t("confirmCancelExpired") ?? "Cancel all expired Day orders?")) {
+                  cancelExpiredTifMutation.mutate();
+                }
+              }}
+            >
+              <XCircle className="w-4 h-4" />
+              {t("cancelExpired") ?? "Cancel Expired"}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -147,47 +279,149 @@ export default function AdminOrdersPage() {
         </div>
       )}
 
-      {canView && (
-        <div className="flex flex-wrap items-center gap-4 bg-white/5 p-5 rounded-2xl border border-white/5">
-          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--mg-text-muted)]">
-            <Filter className="w-3 h-3" />
-            {t("filters")}
+      {/* Settlement Batches Panel */}
+      {showSettlements && (
+        <div className="mg-card">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <Wallet className="w-4 h-4 text-[var(--mg-text-muted)]" />
+              <h3 className="text-sm font-bold text-white tracking-tight">{t("settlementBatches") ?? "Settlement Batches"}</h3>
+            </div>
+            {settlementBatchesQuery.isLoading && (
+              <div className="w-5 h-5 rounded-full border-2 border-[var(--mg-accent-start)]/20 border-t-[var(--mg-accent-start)] animate-spin" />
+            )}
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <select
-              className="h-10 bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
-              value={status}
-              onChange={(e) => setStatus((e.target.value as TradingOrderStatus) || "")}
+          {settlementBatchesQuery.error && (
+            <p className="text-xs text-rose-400">{t("failedSettlementBatches") ?? "Failed to load settlement batches"}</p>
+          )}
+          {settlementBatchesQuery.data && settlementBatchesQuery.data.length === 0 && (
+            <p className="text-xs text-[var(--mg-text-muted)]">{t("noSettlementBatches") ?? "No settlement batches found"}</p>
+          )}
+          {settlementBatchesQuery.data && settlementBatchesQuery.data.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-white/5">
+                <thead className="bg-white/[0.01]">
+                  <tr>
+                    <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Batch ID</th>
+                    <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Type</th>
+                    <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Settlement Date</th>
+                    <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Total Amount</th>
+                    <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Items</th>
+                    <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Settled</th>
+                    <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5 bg-transparent">
+                  {settlementBatchesQuery.data.slice(0, 10).map((batch: SettlementBatchDto) => (
+                    <tr key={batch.batchId} className="hover:bg-white/[0.03] transition-colors">
+                      <td className="px-4 py-3 text-xs font-bold text-white">
+                        {batch.batchId.slice(0, 8)}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-[var(--mg-text-secondary)]">
+                        {batch.batchType}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-[var(--mg-text-secondary)]">
+                        {new Date(batch.settlementDate).toLocaleDateString()}
+                      </td>
+                      <td className="px-4 py-3 text-right text-xs font-bold text-white mg-data">
+                        {batch.totalSettlementAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="px-4 py-3 text-right text-xs text-[var(--mg-text-secondary)]">
+                        {batch.totalItems}
+                      </td>
+                      <td className="px-4 py-3 text-right text-xs text-[var(--mg-text-secondary)]">
+                        {batch.settledItems}/{batch.totalItems}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <span className={`mg-badge ${
+                          batch.status === "Settled" ? "mg-badge-success" :
+                          batch.status === "Failed" ? "bg-rose-500/10 text-rose-400" :
+                          batch.status === "PartiallySettled" ? "bg-amber-500/10 text-amber-400" :
+                          "mg-badge-accent"
+                        }`}>
+                          {batch.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Unsettled Orders Panel */}
+      {showUnsettled && (
+        <div className="mg-card border border-amber-500/20">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-400" />
+              <h3 className="text-sm font-bold text-white tracking-tight">{t("unsettledOrders") ?? "Unsettled Orders"}</h3>
+            </div>
+            <button
+              className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)] hover:text-white transition-colors"
+              onClick={() => setShowUnsettled(false)}
             >
-              <option value="">{t("allStatuses")}</option>
-              {STATUS_OPTIONS.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-
-            <input
-              type="text"
-              placeholder={t("placeholderSymbol")}
-              className="h-10 w-[200px] bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
-              value={symbol}
-              onChange={(e) => setSymbol(e.target.value)}
-            />
-
-            <input
-              type="text"
-              placeholder={t("placeholderPortfolio")}
-              className="h-10 w-[260px] bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
-              value={portfolioId}
-              onChange={(e) => setPortfolioId(e.target.value)}
-            />
+              {tc("close")}
+            </button>
           </div>
+          {unsettledOrdersQuery.isLoading && (
+            <div className="w-8 h-8 mx-auto rounded-full border-2 border-[var(--mg-accent-start)]/20 border-t-[var(--mg-accent-start)] animate-spin" />
+          )}
+          {unsettledOrdersQuery.error && (
+            <p className="text-xs text-rose-400">{t("failedUnsettledOrders") ?? "Failed to load unsettled orders"}</p>
+          )}
+          {unsettledOrdersQuery.data && unsettledOrdersQuery.data.length === 0 && (
+            <p className="text-xs text-[var(--mg-text-muted)]">{t("noUnsettledOrders") ?? "No unsettled orders found"}</p>
+          )}
+          {unsettledOrdersQuery.data && unsettledOrdersQuery.data.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-white/5">
+                <thead className="bg-white/[0.01]">
+                  <tr>
+                    <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Order</th>
+                    <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Side</th>
+                    <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Qty</th>
+                    <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Status</th>
+                    <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Settlement</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5 bg-transparent">
+                  {unsettledOrdersQuery.data.map((order: TradingOrder) => (
+                    <tr
+                      key={order.orderId}
+                      className="hover:bg-white/[0.03] transition-colors cursor-pointer"
+                      onClick={() => {
+                        setSelectedOrder(order);
+                        setShowUnsettled(false);
+                      }}
+                    >
+                      <td className="px-4 py-3 text-xs font-bold text-white">
+                        {order.symbol}
+                        <div className="text-[10px] text-[var(--mg-text-muted)]">{order.orderId.slice(0, 8)}</div>
+                      </td>
+                      <td className="px-4 py-3 text-right">{order.side}</td>
+                      <td className="px-4 py-3 text-right text-xs font-bold text-white mg-data">
+                        {order.quantity.toLocaleString()}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <span className={`mg-badge ${formatStatusBadge(order.status)}`}>{order.status}</span>
+                      </td>
+                      <td className="px-4 py-3 text-right text-xs text-[var(--mg-text-secondary)]">
+                        {order.settlementDate ? new Date(order.settlementDate).toLocaleDateString() : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
       {canView && (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_420px]">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_480px]">
           <div className="mg-card p-0 overflow-hidden">
             <div className="bg-white/[0.02] px-6 py-3 border-b border-white/5 flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--mg-text-muted)]">
@@ -218,6 +452,9 @@ export default function AdminOrdersPage() {
                       {t("colType")}
                     </th>
                     <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
+                      TIF
+                    </th>
+                    <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
                       {t("colStatus")}
                     </th>
                   </tr>
@@ -225,7 +462,7 @@ export default function AdminOrdersPage() {
                 <tbody className="divide-y divide-white/5 bg-transparent">
                   {ordersQuery.isLoading && (
                     <tr>
-                      <td colSpan={6} className="px-6 py-20 text-center">
+                      <td colSpan={7} className="px-6 py-20 text-center">
                         <div className="w-8 h-8 mx-auto rounded-full border-2 border-[var(--mg-accent-start)]/20 border-t-[var(--mg-accent-start)] animate-spin mb-3" />
                         <span className="text-xs text-[var(--mg-text-muted)] font-bold uppercase tracking-widest">
                           {t("loading")}
@@ -235,14 +472,14 @@ export default function AdminOrdersPage() {
                   )}
                   {ordersQuery.error && (
                     <tr>
-                      <td colSpan={6} className="px-6 py-20 text-center text-sm text-rose-400 font-medium">
+                      <td colSpan={7} className="px-6 py-20 text-center text-sm text-rose-400 font-medium">
                         {t("failedOrders")}
                       </td>
                     </tr>
                   )}
                   {!ordersQuery.isLoading && ordersQuery.data?.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="px-6 py-20 text-center text-sm text-[var(--mg-text-muted)] font-medium">
+                      <td colSpan={7} className="px-6 py-20 text-center text-sm text-[var(--mg-text-muted)] font-medium">
                         {t("noOrders")}
                       </td>
                     </tr>
@@ -291,6 +528,21 @@ export default function AdminOrdersPage() {
                               @ {order.limitPrice.toLocaleString()}
                             </div>
                           )}
+                          {(order.orderType === "Stop" || order.orderType === "StopLimit") && order.stopPrice != null && (
+                            <div className="text-[10px] text-[var(--mg-text-muted)] font-semibold mt-1 mg-data">
+                              Stop {order.stopPrice.toLocaleString()}
+                            </div>
+                          )}
+                          {order.orderType === "TrailingStop" && order.trailingStopPercent != null && (
+                            <div className="text-[10px] text-[var(--mg-text-muted)] font-semibold mt-1 mg-data">
+                              Trail {order.trailingStopPercent}%
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-6 py-5 text-right align-middle">
+                          <span className={`mg-badge text-[10px] ${formatTifBadge(order.timeInForce)}`}>
+                            {order.timeInForce ?? "—"}
+                          </span>
                         </td>
                         <td className="px-6 py-5 text-right align-middle">
                           <span className={`mg-badge ${formatStatusBadge(order.status)}`}>
@@ -310,7 +562,9 @@ export default function AdminOrdersPage() {
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
                   <History className="w-4 h-4 text-[var(--mg-text-muted)]" />
-                  <h3 className="text-sm font-bold text-white tracking-tight">{t("orderHistory")}</h3>
+                  <h3 className="text-sm font-bold text-white tracking-tight">
+                    {selectedOrder ? t("orderDetail") ?? "Order Detail" : t("orderHistory")}
+                  </h3>
                 </div>
                 {selectedOrder && (
                   <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
@@ -319,7 +573,29 @@ export default function AdminOrdersPage() {
                 )}
               </div>
 
+              {/* Tab Bar for Detail Panel */}
               {selectedOrder && (
+                <div className="flex gap-1 mb-4 border-b border-white/5 pb-2">
+                  {(["details", "amendments", "commissions"] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      onClick={() => setDetailTab(tab)}
+                      className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest rounded-lg transition-all ${
+                        detailTab === tab
+                          ? "bg-[var(--mg-accent-start)]/20 text-[var(--mg-accent-start)]"
+                          : "text-[var(--mg-text-muted)] hover:text-white"
+                      }`}
+                    >
+                      {tab === "details" ? t("details") ?? "Details" :
+                       tab === "amendments" ? t("amendments") ?? "Amendments" :
+                       t("commissions") ?? "Commissions"}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* ── DETAILS TAB ── */}
+              {selectedOrder && detailTab === "details" && (
                 <div className="mb-4 p-4 rounded-2xl bg-white/5 border border-white/10 space-y-3">
                   <div className="grid grid-cols-2 gap-3">
                     <div>
@@ -358,6 +634,12 @@ export default function AdminOrdersPage() {
                         {selectedOrder.orderType === "Limit" && selectedOrder.limitPrice != null
                           ? ` @ ${selectedOrder.limitPrice.toLocaleString()}`
                           : ""}
+                        {(selectedOrder.orderType === "Stop" || selectedOrder.orderType === "StopLimit") && selectedOrder.stopPrice != null
+                          ? ` | Stop ${selectedOrder.stopPrice.toLocaleString()}`
+                          : ""}
+                        {selectedOrder.orderType === "TrailingStop" && selectedOrder.trailingStopPercent != null
+                          ? ` | Trail ${selectedOrder.trailingStopPercent}%`
+                          : ""}
                       </p>
                     </div>
                     <div className="text-right">
@@ -373,7 +655,70 @@ export default function AdminOrdersPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between">
+                  {/* Phase 4: TIF, Settlement, Stop info */}
+                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-white/10">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
+                        {t("timeInForce") ?? "Time in Force"}
+                      </p>
+                      <p className="mt-1">
+                        <span className={`mg-badge text-[10px] ${formatTifBadge(selectedOrder.timeInForce)}`}>
+                          {selectedOrder.timeInForce ?? "—"}
+                        </span>
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
+                        {t("settlementDate") ?? "Settlement Date"}
+                      </p>
+                      <p className="mt-1 text-xs text-white/90">
+                        {selectedOrder.settlementDate
+                          ? new Date(selectedOrder.settlementDate).toLocaleDateString()
+                          : "—"}
+                      </p>
+                    </div>
+                  </div>
+
+                  {(selectedOrder.orderType === "Stop" || selectedOrder.orderType === "StopLimit" || selectedOrder.orderType === "TrailingStop") && (
+                    <div className="grid grid-cols-2 gap-3 pt-2 border-t border-white/10">
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
+                          {t("stopStatus") ?? "Stop Status"}
+                        </p>
+                        <p className="mt-1 text-xs text-white/90">
+                          {selectedOrder.stopTriggered ? (
+                            <span className="text-[var(--mg-success)] font-bold">
+                              {t("triggered") ?? "Triggered"}
+                              {selectedOrder.stopTriggeredAt ? ` • ${new Date(selectedOrder.stopTriggeredAt).toLocaleString()}` : ""}
+                            </span>
+                          ) : (
+                            <span className="text-[var(--mg-text-muted)]">{t("notTriggered") ?? "Not triggered"}</span>
+                          )}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
+                          {t("commission") ?? "Commission"}
+                        </p>
+                        <p className="mt-1 text-xs text-white/90 mg-data">
+                          {selectedOrder.commissionAmount != null
+                            ? `${selectedOrder.commissionAmount.toLocaleString()} ${selectedOrder.commissionCurrency ?? ""}`
+                            : "—"}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedOrder.notes && (
+                    <div className="pt-2 border-t border-white/10">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)] mb-1">
+                        {t("notes")}
+                      </p>
+                      <p className="text-xs text-[var(--mg-text-secondary)]">{selectedOrder.notes}</p>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between pt-2 border-t border-white/10">
                     <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                       {t("actions")}
                     </span>
@@ -432,8 +777,150 @@ export default function AdminOrdersPage() {
                     </button>
                   </div>
 
+                  {/* Phase 4: Amend Button */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      className="mg-button mg-button-primary h-10 px-4 text-xs font-bold disabled:opacity-50"
+                      disabled={!["Draft", "Submitted", "Approved"].includes(selectedOrder.status)}
+                      onClick={() => setIsAmendOpen(true)}
+                    >
+                      {t("amendOrder") ?? "Amend Order"}
+                    </button>
+                    <button
+                      className="mg-button h-10 px-4 text-xs font-bold disabled:opacity-50"
+                      disabled={!["Approved", "PartiallyExecuted", "Completed"].includes(selectedOrder.status)}
+                      onClick={() => setIsAddCommissionOpen(true)}
+                    >
+                      {t("addCommission") ?? "Add Commission"}
+                    </button>
+                  </div>
+
                   {transitionMutation.error && (
                     <p className="text-xs text-rose-400 font-medium">{t("actionFailed")}</p>
+                  )}
+                </div>
+              )}
+
+              {/* ── AMENDMENTS TAB ── */}
+              {selectedOrder && detailTab === "amendments" && (
+                <div className="mb-4 space-y-3">
+                  {amendmentsQuery.isLoading && (
+                    <div className="h-16 w-full animate-pulse rounded-xl bg-white/5" />
+                  )}
+                  {amendmentsQuery.error && (
+                    <p className="text-xs text-rose-400">{t("failedAmendments") ?? "Failed to load amendments"}</p>
+                  )}
+                  {amendmentsQuery.data && amendmentsQuery.data.length === 0 && (
+                    <p className="text-xs text-[var(--mg-text-muted)]">{t("noAmendments") ?? "No amendments found"}</p>
+                  )}
+                  {amendmentsQuery.data && amendmentsQuery.data.length > 0 && (
+                    <div className="space-y-2">
+                      {amendmentsQuery.data.map((amendment: AmendmentDto) => (
+                        <div key={amendment.amendmentId} className="p-3 rounded-xl bg-white/5 border border-white/10">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
+                              {amendment.amendmentType}
+                            </span>
+                            <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
+                              {new Date(amendment.changedAt).toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
+                            {amendment.oldQuantity != null && (
+                              <>
+                                <span className="text-rose-400 line-through">{amendment.oldQuantity}</span>
+                                <span className="text-[var(--mg-success)]">{amendment.newQuantity}</span>
+                              </>
+                            )}
+                            {amendment.oldLimitPrice != null && (
+                              <>
+                                <span className="text-rose-400 line-through">@{amendment.oldLimitPrice}</span>
+                                <span className="text-[var(--mg-success)]">@{amendment.newLimitPrice}</span>
+                              </>
+                            )}
+                            {amendment.oldStopPrice != null && (
+                              <>
+                                <span className="text-rose-400 line-through">Stop {amendment.oldStopPrice}</span>
+                                <span className="text-[var(--mg-success)]">Stop {amendment.newStopPrice}</span>
+                              </>
+                            )}
+                            {amendment.oldTimeInForce != null && (
+                              <>
+                                <span className="text-rose-400 line-through">{amendment.oldTimeInForce}</span>
+                                <span className="text-[var(--mg-success)]">{amendment.newTimeInForce}</span>
+                              </>
+                            )}
+                            {amendment.oldTrailingStopPercent != null && (
+                              <>
+                                <span className="text-rose-400 line-through">Trail {amendment.oldTrailingStopPercent}%</span>
+                                <span className="text-[var(--mg-success)]">Trail {amendment.newTrailingStopPercent}%</span>
+                              </>
+                            )}
+                          </div>
+                          {amendment.reason && (
+                            <div className="mt-1 text-[10px] text-[var(--mg-text-muted)]">
+                              {t("reason") ?? "Reason"}: {amendment.reason}
+                            </div>
+                          )}
+                          <div className="mt-1 text-[10px] text-[var(--mg-text-muted)]">
+                            {t("changedBy") ?? "Changed by"}: {amendment.changedBy}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ── COMMISSIONS TAB ── */}
+              {selectedOrder && detailTab === "commissions" && (
+                <div className="mb-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
+                      {t("orderCommissions") ?? "Order Commissions"}
+                    </span>
+                    <button
+                      className="mg-button mg-button-primary h-8 px-3 text-[11px] font-bold disabled:opacity-50"
+                      disabled={!["Approved", "PartiallyExecuted", "Completed"].includes(selectedOrder.status)}
+                      onClick={() => setIsAddCommissionOpen(true)}
+                    >
+                      {t("addCommission") ?? "Add Commission"}
+                    </button>
+                  </div>
+
+                  {commissionsQuery.isLoading && (
+                    <div className="h-16 w-full animate-pulse rounded-xl bg-white/5" />
+                  )}
+                  {commissionsQuery.error && (
+                    <p className="text-xs text-rose-400">{t("failedCommissions") ?? "Failed to load commissions"}</p>
+                  )}
+                  {commissionsQuery.data && commissionsQuery.data.length === 0 && (
+                    <p className="text-xs text-[var(--mg-text-muted)]">{t("noCommissions") ?? "No commissions recorded"}</p>
+                  )}
+                  {commissionsQuery.data && commissionsQuery.data.length > 0 && (
+                    <div className="space-y-2">
+                      {commissionsQuery.data.map((commission: OrderCommissionDto) => (
+                        <div key={commission.commissionId} className="p-3 rounded-xl bg-white/5 border border-white/10">
+                          <div className="flex items-center justify-between">
+                            <span className="mg-badge mg-badge-accent text-[10px]">
+                              {commission.commissionType}
+                            </span>
+                            <span className="text-xs font-bold text-white mg-data">
+                              {commission.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                              <span className="text-[var(--mg-text-muted)] ml-1">{commission.currency}</span>
+                            </span>
+                          </div>
+                          {commission.description && (
+                            <div className="mt-1 text-[10px] text-[var(--mg-text-muted)]">
+                              {commission.description}
+                            </div>
+                          )}
+                          <div className="mt-1 text-[10px] text-[var(--mg-text-muted)]">
+                            {new Date(commission.createdAt).toLocaleString()}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
               )}
@@ -442,7 +929,8 @@ export default function AdminOrdersPage() {
                 <p className="text-xs text-[var(--mg-text-muted)]">{t("selectOrderHint")}</p>
               )}
 
-              {selectedOrder && (
+              {/* Executions - shown when in details tab */}
+              {selectedOrder && detailTab === "details" && (
                 <div className="mb-5">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
@@ -460,11 +948,14 @@ export default function AdminOrdersPage() {
                             const executedPrice = Number(priceRaw);
                             if (!Number.isFinite(executedQty) || executedQty <= 0) return;
                             if (!Number.isFinite(executedPrice) || executedPrice <= 0) return;
-                            recordExecutionMutation.mutate({
+                            const executionPayload = {
                               executedQty,
                               executedPrice,
                               executedAt: new Date().toISOString(),
                               venue: null,
+                            } as const;
+                            recordExecutionMutation.mutate({
+                              ...executionPayload,
                             });
                           }}
                         >
@@ -502,12 +993,16 @@ export default function AdminOrdersPage() {
                     </div>
                   )}
                   {recordExecutionMutation.error && (
-                    <p className="mt-2 text-xs text-rose-400">{t("failedRecordExecution")}</p>
+                    <p className="mt-2 text-xs text-rose-400">
+                      {recordExecutionMutation.error instanceof Error
+                        ? recordExecutionMutation.error.message
+                        : t("failedRecordExecution")}
+                    </p>
                   )}
                 </div>
               )}
 
-              {selectedOrder && canViewPositions && (
+              {selectedOrder && canViewPositions && detailTab === "details" && (
                 <div className="mb-6">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
@@ -642,48 +1137,97 @@ export default function AdminOrdersPage() {
           onSubmit={(payload) => createMutation.mutate(payload)}
         />
       )}
+
+      {isAmendOpen && selectedOrder && (
+        <AmendOrderModal
+          order={selectedOrder}
+          isLoading={amendMutation.isPending}
+          errorMessage={amendMutation.error ? t("failedAmend") ?? "Failed to amend order" : null}
+          onClose={() => setIsAmendOpen(false)}
+          onSubmit={(data) => amendMutation.mutate({ orderId: selectedOrder.orderId, data })}
+        />
+      )}
+
+      {isAddCommissionOpen && selectedOrder && (
+        <AddCommissionModal
+          orderId={selectedOrder.orderId}
+          isLoading={addCommissionMutation.isPending}
+          errorMessage={addCommissionMutation.error ? t("failedAddCommission") ?? "Failed to add commission" : null}
+          onClose={() => setIsAddCommissionOpen(false)}
+          onSubmit={(data) => addCommissionMutation.mutate({ orderId: selectedOrder.orderId, data })}
+        />
+      )}
     </section>
   );
 }
+
+type CreatePayload = {
+  portfolioId: string;
+  side: "Buy" | "Sell";
+  symbol: string;
+  orderType: "Market" | "Limit" | "Stop" | "StopLimit" | "TrailingStop";
+  quantity: number;
+  limitPrice?: number | null;
+  notes?: string | null;
+  timeInForce?: string | null;
+  stopPrice?: number | null;
+  trailingStopPercent?: number | null;
+  settlementDate?: string | null;
+};
 
 function CreateOrderModal(props: {
   isLoading: boolean;
   errorMessage: string | null;
   onClose: () => void;
-  onSubmit: (payload: {
-    portfolioId: string;
-    side: "Buy" | "Sell";
-    symbol: string;
-    orderType: "Market" | "Limit";
-    quantity: number;
-    limitPrice?: number | null;
-    notes?: string | null;
-  }) => void;
+  onSubmit: (payload: CreatePayload) => void;
 }) {
   const t = useTranslations("AdminOrders");
   const tc = useTranslations("Common");
-  const [portfolioId, setPortfolioId] = React.useState("");
   const [fundId, setFundId] = React.useState<string | null>(null);
   const [side, setSide] = React.useState<"Buy" | "Sell">("Buy");
   const [symbol, setSymbol] = React.useState("");
-  const [orderType, setOrderType] = React.useState<"Market" | "Limit">("Market");
+  const [orderType, setOrderType] = React.useState<"Market" | "Limit" | "Stop" | "StopLimit" | "TrailingStop">("Market");
   const [quantity, setQuantity] = React.useState<number>(0);
   const [limitPrice, setLimitPrice] = React.useState<number | "">("");
+  const [stopPrice, setStopPrice] = React.useState<number | "">("");
+  const [trailingStopPercent, setTrailingStopPercent] = React.useState<number | "">("");
+  const [timeInForce, setTimeInForce] = React.useState<string>("Day");
+  const [settlementDate, setSettlementDate] = React.useState<string>("");
   const [notes, setNotes] = React.useState<string>("");
 
   const fundsQuery = useFundsSummary();
   const portfoliosQuery = useTradingPortfolios(fundId);
 
+  const portfolioCount = portfoliosQuery.data?.length ?? 0;
+  const hasExactlyOnePortfolio = portfolioCount === 1;
+  // 1 Fund = exactly 1 Portfolio — only auto-select when the invariant is met.
+  const selectedPortfolioId = hasExactlyOnePortfolio ? portfoliosQuery.data?.[0]?.portfolioId ?? "" : "";
+
+  const needsLimitPrice = orderType === "Limit" || orderType === "StopLimit";
+  const needsStopPrice = orderType === "Stop" || orderType === "StopLimit" || orderType === "TrailingStop";
+  const needsTrailingPercent = orderType === "TrailingStop";
+
   const canSubmit =
-    portfolioId.trim().length > 0 &&
+    selectedPortfolioId.length > 0 &&
     symbol.trim().length > 0 &&
     quantity > 0 &&
-    (orderType === "Market" || limitPrice !== "");
+    (!needsLimitPrice || limitPrice !== "") &&
+    (!needsStopPrice || stopPrice !== "") &&
+    (!needsTrailingPercent || trailingStopPercent !== "");
+
+  const portfolioConstraintMessage =
+    !fundId || portfoliosQuery.isLoading
+      ? null
+      : portfolioCount === 0
+        ? (t("noPortfoliosFund") ?? "This fund does not have a portfolio.")
+        : portfolioCount > 1
+          ? (t("multiplePortfoliosFund") ?? "This fund has multiple portfolios. Fix data integrity before creating orders.")
+          : null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60" onClick={props.onClose} />
-      <div className="relative w-full max-w-lg mg-card border border-white/10 shadow-2xl">
+      <div className="relative w-full max-w-xl mg-card border border-white/10 shadow-2xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
             <h3 className="text-lg font-bold text-white tracking-tight">{t("modalTitle")}</h3>
@@ -698,20 +1242,18 @@ function CreateOrderModal(props: {
         </div>
 
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5 min-w-0">
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
                 {t("labelFund")}
               </label>
-              <div className="sf-antd-select">
+              <div className="sf-antd-select min-w-0">
                 <Select
+                  className="w-full"
                   showSearch
                   placeholder={fundsQuery.isLoading ? t("loadingFunds") : t("selectFund")}
                   value={fundId ?? undefined}
-                  onChange={(value) => {
-                    setFundId(value);
-                    setPortfolioId("");
-                  }}
+                  onChange={setFundId}
                   optionFilterProp="label"
                   filterOption={(input, option) => {
                     const label = String(option?.label ?? "").toLowerCase();
@@ -725,44 +1267,30 @@ function CreateOrderModal(props: {
               </div>
             </div>
 
-            <div className="space-y-1.5">
+            {/* Portfolio is auto-selected — 1 Fund = exactly 1 Portfolio */}
+            <div className="space-y-1.5 min-w-0">
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
                 {t("labelPortfolio")}
               </label>
-              <div className="sf-antd-select">
-                <Select
-                  showSearch
-                  placeholder={!fundId ? t("selectFundFirst") : portfoliosQuery.isLoading ? t("loadingPortfolios") : t("selectPortfolio")}
-                  value={portfolioId || undefined}
-                  disabled={!fundId}
-                  onChange={(value) => setPortfolioId(value)}
-                  optionFilterProp="label"
-                  notFoundContent={
-                    fundId && !portfoliosQuery.isLoading ? (
-                      <span className="text-xs text-[var(--mg-text-muted)]">{t("noPortfoliosFund")}</span>
-                    ) : null
-                  }
-                  filterOption={(input, option) => {
-                    const label = String(option?.label ?? "").toLowerCase();
-                    const search = input.toLowerCase();
-                    const extra = String((option as { id?: string } | undefined)?.id ?? "").toLowerCase();
-                    return label.includes(search) || extra.includes(search);
-                  }}
-                  options={(portfoliosQuery.data ?? []).map((p) => ({
-                    value: p.portfolioId,
-                    label: `${p.fundId} • ${p.name}`,
-                    id: p.portfolioId,
-                  }))}
-                  optionRender={(option) => (
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-xs font-semibold">{option.label}</span>
-                      <span className="text-[10px] text-[var(--mg-text-muted)] mg-data">
-                        {String((option.data as { id?: string } | undefined)?.id ?? "").slice(0, 8)}
-                      </span>
-                    </div>
-                  )}
-                />
+              <div className="h-10 flex items-center gap-2 w-full min-w-0 bg-black/20 border border-white/10 rounded-xl px-4">
+                {fundId && portfoliosQuery.isLoading ? (
+                  <div className="w-4 h-4 rounded-full border-2 border-white/20 border-t-white animate-spin" />
+                ) : selectedPortfolioId ? (
+                  <>
+                    <span className="text-xs text-white font-bold shrink-0">{selectedPortfolioId.slice(0, 8)}</span>
+                    <span className="text-[10px] text-[var(--mg-text-muted)] truncate">auto-selected</span>
+                  </>
+                ) : (
+                  <span className="text-xs text-[var(--mg-text-muted)] truncate">
+                    {fundId ? t("noPortfoliosFund") : t("selectFundFirst")}
+                  </span>
+                )}
               </div>
+              {portfolioConstraintMessage && (
+                <p className={`text-[10px] mt-1 ${portfolioCount > 1 ? "text-rose-400" : "text-amber-400"}`}>
+                  {portfolioConstraintMessage}
+                </p>
+              )}
             </div>
           </div>
 
@@ -800,10 +1328,13 @@ function CreateOrderModal(props: {
               <select
                 className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={orderType}
-                onChange={(e) => setOrderType(e.target.value as "Market" | "Limit")}
+                onChange={(e) => setOrderType(e.target.value as "Market" | "Limit" | "Stop" | "StopLimit" | "TrailingStop")}
               >
                 <option value="Market">{t("orderTypeMarket")}</option>
                 <option value="Limit">{t("orderTypeLimit")}</option>
+                <option value="Stop">{t("orderTypeStop") ?? "Stop"}</option>
+                <option value="StopLimit">{t("orderTypeStopLimit") ?? "Stop Limit"}</option>
+                <option value="TrailingStop">{t("orderTypeTrailingStop") ?? "Trailing Stop"}</option>
               </select>
             </div>
 
@@ -821,20 +1352,86 @@ function CreateOrderModal(props: {
             </div>
           </div>
 
-          {orderType === "Limit" && (
+          {/* Phase 4: Limit Price / Stop Price / Trailing Stop */}
+          <div className="grid grid-cols-2 gap-3">
+            {needsLimitPrice && (
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
+                  {t("limitPrice")}
+                </label>
+                <input
+                  type="number"
+                  className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                  value={limitPrice === "" ? "" : String(limitPrice)}
+                  onChange={(e) => setLimitPrice(e.target.value === "" ? "" : Number(e.target.value))}
+                  min={0}
+                  step={0.01}
+                />
+              </div>
+            )}
+            {needsStopPrice && (
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
+                  {t("stopPrice") ?? "Stop Price"}
+                </label>
+                <input
+                  type="number"
+                  className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                  value={stopPrice === "" ? "" : String(stopPrice)}
+                  onChange={(e) => setStopPrice(e.target.value === "" ? "" : Number(e.target.value))}
+                  min={0}
+                  step={0.01}
+                />
+              </div>
+            )}
+            {needsTrailingPercent && (
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
+                  {t("trailingStopPercent") ?? "Trail %"}
+                </label>
+                <input
+                  type="number"
+                  className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                  value={trailingStopPercent === "" ? "" : String(trailingStopPercent)}
+                  onChange={(e) => setTrailingStopPercent(e.target.value === "" ? "" : Number(e.target.value))}
+                  min={0}
+                  max={100}
+                  step={0.1}
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Phase 4: Time-in-Force & Settlement Date */}
+          <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
-                {t("limitPrice")}
+                {t("labelTimeInForce") ?? "Time in Force"}
+              </label>
+              <select
+                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                value={timeInForce}
+                onChange={(e) => setTimeInForce(e.target.value)}
+              >
+                <option value="Day">{t("tifDay") ?? "Day"}</option>
+                <option value="GTC">{t("tifGTC") ?? "GTC"}</option>
+                <option value="IOC">{t("tifIOC") ?? "IOC"}</option>
+                <option value="FOK">{t("tifFOK") ?? "FOK"}</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
+                {t("labelSettlementDate") ?? "Settlement Date"}
               </label>
               <input
-                type="number"
+                type="date"
                 className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
-                value={limitPrice === "" ? "" : String(limitPrice)}
-                onChange={(e) => setLimitPrice(e.target.value === "" ? "" : Number(e.target.value))}
-                min={0}
+                value={settlementDate}
+                onChange={(e) => setSettlementDate(e.target.value)}
               />
             </div>
-          )}
+          </div>
 
           <div className="space-y-1.5">
             <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
@@ -865,13 +1462,17 @@ function CreateOrderModal(props: {
               disabled={!canSubmit || props.isLoading}
               onClick={() =>
                 props.onSubmit({
-                  portfolioId,
+                  portfolioId: selectedPortfolioId,
                   side,
                   symbol,
                   orderType,
                   quantity,
-                  limitPrice: orderType === "Limit" ? (limitPrice === "" ? null : limitPrice) : null,
+                  limitPrice: needsLimitPrice ? (limitPrice === "" ? null : limitPrice) : null,
                   notes: notes.trim() ? notes : null,
+                  timeInForce,
+                  stopPrice: needsStopPrice ? (stopPrice === "" ? null : stopPrice) : null,
+                  trailingStopPercent: needsTrailingPercent ? (trailingStopPercent === "" ? null : trailingStopPercent) : null,
+                  settlementDate: settlementDate || null,
                 })
               }
             >
@@ -884,3 +1485,348 @@ function CreateOrderModal(props: {
   );
 }
 
+// ──────────────────────────────────────────────
+// Phase 4: Amend Order Modal
+// ──────────────────────────────────────────────
+
+function AmendOrderModal(props: {
+  order: TradingOrder;
+  isLoading: boolean;
+  errorMessage: string | null;
+  onClose: () => void;
+  onSubmit: (data: {
+    newQuantity?: number | null;
+    newLimitPrice?: number | null;
+    newStopPrice?: number | null;
+    newTimeInForce?: string | null;
+    newTrailingStopPercent?: number | null;
+    reason?: string | null;
+  }) => void;
+}) {
+  const t = useTranslations("AdminOrders");
+  const tc = useTranslations("Common");
+  const order = props.order;
+
+  const [newQuantity, setNewQuantity] = React.useState<number | "">(order.quantity);
+  const [newLimitPrice, setNewLimitPrice] = React.useState<number | "">(order.limitPrice ?? "");
+  const [newStopPrice, setNewStopPrice] = React.useState<number | "">(order.stopPrice ?? "");
+  const [newTimeInForce, setNewTimeInForce] = React.useState<string>(order.timeInForce ?? "Day");
+  const [newTrailingStopPercent, setNewTrailingStopPercent] = React.useState<number | "">(order.trailingStopPercent ?? "");
+  const [reason, setReason] = React.useState("");
+
+  const isLimitType = order.orderType === "Limit" || order.orderType === "StopLimit";
+  const isStopType = order.orderType === "Stop" || order.orderType === "StopLimit" || order.orderType === "TrailingStop";
+  const isTrailingType = order.orderType === "TrailingStop";
+
+  const canSubmit =
+    (newQuantity !== "" && Number(newQuantity) > 0) &&
+    reason.trim().length > 0;
+
+  const handleSubmit = () => {
+    if (!canSubmit) return;
+    props.onSubmit({
+      newQuantity: typeof newQuantity !== "number" ? null : Number(newQuantity),
+      newLimitPrice: isLimitType ? (newLimitPrice === "" ? null : Number(newLimitPrice)) : null,
+      newStopPrice: isStopType ? (newStopPrice === "" ? null : Number(newStopPrice)) : null,
+      newTimeInForce: order.timeInForce !== newTimeInForce ? newTimeInForce : null,
+      newTrailingStopPercent: isTrailingType ? (newTrailingStopPercent === "" ? null : Number(newTrailingStopPercent)) : null,
+      reason: reason.trim() || null,
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/60" onClick={props.onClose} />
+      <div className="relative w-full max-w-lg mg-card border border-white/10 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="flex items-start justify-between gap-4 mb-5">
+          <div>
+            <h3 className="text-lg font-bold text-white tracking-tight">
+              {t("amendOrderTitle") ?? "Amend Order"}
+            </h3>
+            <p className="text-xs text-[var(--mg-text-secondary)] mt-1">
+              {order.symbol} • {order.side} • {order.orderType}
+            </p>
+          </div>
+          <button
+            className="text-[var(--mg-text-muted)] hover:text-white transition-colors text-sm font-bold"
+            onClick={props.onClose}
+          >
+            {tc("close")}
+          </button>
+        </div>
+
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
+              {t("labelQuantity")}
+            </label>
+            <input
+              type="number"
+              className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              value={newQuantity === "" ? "" : String(newQuantity)}
+              onChange={(e) => setNewQuantity(e.target.value === "" ? "" : Number(e.target.value))}
+              min={0}
+            />
+            <p className="text-[10px] text-[var(--mg-text-muted)]">
+              {t("currentValue") ?? "Current"}: {order.quantity.toLocaleString()}
+            </p>
+          </div>
+
+          {isLimitType && (
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
+                {t("limitPrice")}
+              </label>
+              <input
+                type="number"
+                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                value={newLimitPrice === "" ? "" : String(newLimitPrice)}
+                onChange={(e) => setNewLimitPrice(e.target.value === "" ? "" : Number(e.target.value))}
+                min={0}
+                step={0.01}
+              />
+              {order.limitPrice != null && (
+                <p className="text-[10px] text-[var(--mg-text-muted)]">
+                  {t("currentValue") ?? "Current"}: {order.limitPrice.toLocaleString()}
+                </p>
+              )}
+            </div>
+          )}
+
+          {isStopType && (
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
+                {t("stopPrice") ?? "Stop Price"}
+              </label>
+              <input
+                type="number"
+                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                value={newStopPrice === "" ? "" : String(newStopPrice)}
+                onChange={(e) => setNewStopPrice(e.target.value === "" ? "" : Number(e.target.value))}
+                min={0}
+                step={0.01}
+              />
+              {order.stopPrice != null && (
+                <p className="text-[10px] text-[var(--mg-text-muted)]">
+                  {t("currentValue") ?? "Current"}: {order.stopPrice.toLocaleString()}
+                </p>
+              )}
+            </div>
+          )}
+
+          {isTrailingType && (
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
+                {t("trailingStopPercent") ?? "Trail %"}
+              </label>
+              <input
+                type="number"
+                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                value={newTrailingStopPercent === "" ? "" : String(newTrailingStopPercent)}
+                onChange={(e) => setNewTrailingStopPercent(e.target.value === "" ? "" : Number(e.target.value))}
+                min={0}
+                max={100}
+                step={0.1}
+              />
+              {order.trailingStopPercent != null && (
+                <p className="text-[10px] text-[var(--mg-text-muted)]">
+                  {t("currentValue") ?? "Current"}: {order.trailingStopPercent}%
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
+              {t("labelTimeInForce") ?? "Time in Force"}
+            </label>
+            <select
+              className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              value={newTimeInForce}
+              onChange={(e) => setNewTimeInForce(e.target.value)}
+            >
+              <option value="Day">{t("tifDay") ?? "Day"}</option>
+              <option value="GTC">{t("tifGTC") ?? "GTC"}</option>
+              <option value="IOC">{t("tifIOC") ?? "IOC"}</option>
+              <option value="FOK">{t("tifFOK") ?? "FOK"}</option>
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
+              {t("reason") ?? "Reason"} <span className="text-rose-400">*</span>
+            </label>
+            <textarea
+              className="min-h-16 w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all resize-none"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder={t("reasonPlaceholder") ?? "Enter reason for amendment"}
+            />
+          </div>
+
+          {props.errorMessage && (
+            <p className="text-xs text-rose-400 font-medium">{props.errorMessage}</p>
+          )}
+
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <button
+              className="mg-button h-10 px-4 text-sm font-bold"
+              onClick={props.onClose}
+              disabled={props.isLoading}
+            >
+              {tc("cancel")}
+            </button>
+            <button
+              className="mg-button mg-button-primary h-10 px-5 text-sm font-bold disabled:opacity-50"
+              disabled={!canSubmit || props.isLoading}
+              onClick={handleSubmit}
+            >
+              {props.isLoading ? (t("amending") ?? "Amending...") : (t("amendOrder") ?? "Amend Order")}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ──────────────────────────────────────────────
+// Phase 4: Add Commission Modal
+// ──────────────────────────────────────────────
+
+function AddCommissionModal(props: {
+  orderId: string;
+  isLoading: boolean;
+  errorMessage: string | null;
+  onClose: () => void;
+  onSubmit: (data: {
+    commissionType: string;
+    amount: number;
+    currency?: string;
+    executionId?: string | null;
+    description?: string | null;
+  }) => void;
+}) {
+  const t = useTranslations("AdminOrders");
+  const tc = useTranslations("Common");
+
+  const [commissionType, setCommissionType] = React.useState("Broker");
+  const [amount, setAmount] = React.useState<number>(0);
+  const [currency, setCurrency] = React.useState("USD");
+  const [description, setDescription] = React.useState("");
+
+  const canSubmit = amount > 0;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/60" onClick={props.onClose} />
+      <div className="relative w-full max-w-md mg-card border border-white/10 shadow-2xl">
+        <div className="flex items-start justify-between gap-4 mb-5">
+          <div>
+            <h3 className="text-lg font-bold text-white tracking-tight">
+              {t("addCommissionTitle") ?? "Add Commission"}
+            </h3>
+            <p className="text-xs text-[var(--mg-text-secondary)] mt-1">
+              {t("addCommissionSubtitle") ?? "Record a commission for order #"}
+              {props.orderId.slice(0, 8)}
+            </p>
+          </div>
+          <button
+            className="text-[var(--mg-text-muted)] hover:text-white transition-colors text-sm font-bold"
+            onClick={props.onClose}
+          >
+            {tc("close")}
+          </button>
+        </div>
+
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
+                {t("commissionType") ?? "Type"}
+              </label>
+              <select
+                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                value={commissionType}
+                onChange={(e) => setCommissionType(e.target.value)}
+              >
+                <option value="Broker">{t("commissionBroker") ?? "Broker"}</option>
+                <option value="Exchange">{t("commissionExchange") ?? "Exchange"}</option>
+                <option value="Tax">{t("commissionTax") ?? "Tax"}</option>
+                <option value="Fee">{t("commissionFee") ?? "Fee"}</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
+                {t("currency") ?? "Currency"}
+              </label>
+              <input
+                type="text"
+                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
+              {t("amount") ?? "Amount"} <span className="text-rose-400">*</span>
+            </label>
+            <input
+              type="number"
+              className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              value={amount || ""}
+              onChange={(e) => setAmount(Number(e.target.value))}
+              min={0}
+              step={0.01}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
+              {t("description") ?? "Description"}
+            </label>
+            <input
+              type="text"
+              className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder={t("descriptionPlaceholder") ?? "Optional description"}
+            />
+          </div>
+
+          {props.errorMessage && (
+            <p className="text-xs text-rose-400 font-medium">{props.errorMessage}</p>
+          )}
+
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <button
+              className="mg-button h-10 px-4 text-sm font-bold"
+              onClick={props.onClose}
+              disabled={props.isLoading}
+            >
+              {tc("cancel")}
+            </button>
+            <button
+              className="mg-button mg-button-primary h-10 px-5 text-sm font-bold disabled:opacity-50"
+              disabled={!canSubmit || props.isLoading}
+              onClick={() =>
+                props.onSubmit({
+                  commissionType,
+                  amount,
+                  currency: currency || "USD",
+                  executionId: null,
+                  description: description.trim() || null,
+                })
+              }
+            >
+              {props.isLoading ? (t("adding") ?? "Adding...") : (t("addCommission") ?? "Add Commission")}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

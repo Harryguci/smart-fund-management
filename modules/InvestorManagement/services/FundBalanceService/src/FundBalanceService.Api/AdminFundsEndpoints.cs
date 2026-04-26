@@ -596,6 +596,88 @@ public static class AdminFundsEndpoints
         })
         .WithName("GetAdminCertificateLedgerReconciliation");
 
+        // ──────────────────────────────────────────────
+        //  NAV & Fund Flow Analytics Endpoints
+        // ──────────────────────────────────────────────
+
+        // GET /api/admin/funds/{fundId}/nav/history
+        group.MapGet("/{fundId}/nav/history", async (
+            HttpContext httpContext,
+            string fundId,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+
+            var query = new NavHistoryQueryDto
+            {
+                FromDate = DateTime.TryParse(httpContext.Request.Query["fromDate"], out var from)
+                    ? from : null,
+                ToDate = DateTime.TryParse(httpContext.Request.Query["toDate"], out var to)
+                    ? to : null,
+                Page = int.TryParse(httpContext.Request.Query["page"], out var page)
+                    ? Math.Max(1, page) : 1,
+                PageSize = int.TryParse(httpContext.Request.Query["pageSize"], out var ps)
+                    ? Math.Clamp(ps, 1, 200) : 20
+            };
+
+            try
+            {
+                var history = await repo.GetNavHistoryAsync(fundId, query, ct);
+                return Results.Ok(history);
+            }
+            catch (Exception ex)
+            {
+                return Results.Problem(ex.Message);
+            }
+        })
+        .WithName("GetFundNavHistory");
+
+        // POST /api/admin/funds/{fundId}/nav/trigger
+        group.MapPost("/{fundId}/nav/trigger", async (
+            HttpContext httpContext,
+            string fundId,
+            NavTriggerRequestDto request,
+            INavTriggerService navTrigger,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+
+            try
+            {
+                var success = await navTrigger.TriggerNavCalculationAsync(fundId, request.TradingDate, ct);
+                return success
+                    ? Results.Ok(new { message = "NAV calculation triggered successfully." })
+                    : Results.StatusCode(502); // Bad Gateway - AccountingService unavailable
+            }
+            catch (Exception ex)
+            {
+                return Results.Problem(ex.Message);
+            }
+        })
+        .WithName("TriggerFundNavCalculation");
+
+        // GET /api/admin/funds/{fundId}/flow-analytics
+        group.MapGet("/{fundId}/flow-analytics", async (
+            HttpContext httpContext,
+            string fundId,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+
+            try
+            {
+                var analytics = await repo.GetFundFlowAnalyticsAsync(fundId, ct);
+                return Results.Ok(analytics);
+            }
+            catch (Exception ex)
+            {
+                return Results.Problem(ex.Message);
+            }
+        })
+        .WithName("GetFundFlowAnalytics");
+
         return routes;
     }
 

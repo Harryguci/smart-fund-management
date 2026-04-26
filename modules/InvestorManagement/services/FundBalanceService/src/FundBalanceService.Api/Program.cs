@@ -56,6 +56,12 @@ builder.Services.AddScoped<PaymentCreditRepository>();
 
 // Market data integration (for NAV/valuation previews)
 builder.Services.AddHttpClient<IMarketDataClient, MarketDataClient>();
+builder.Services.AddHttpClient<INavTriggerService, NavTriggerService>(client =>
+{
+    var baseUrl = configuration.GetSection("AccountingService")["BaseUrl"] ?? "http://localhost:5201";
+    client.BaseAddress = new Uri(baseUrl.TrimEnd('/'));
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
 
 // Event publisher (NAVCalculated)
 builder.Services.AddSingleton<RabbitMqPublisher>();

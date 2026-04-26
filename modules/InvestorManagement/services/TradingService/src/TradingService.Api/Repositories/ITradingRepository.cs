@@ -133,5 +133,61 @@ internal interface ITradingRepository
     // Tax lot strategy info
     Task<IReadOnlyList<TaxLotSelectionStrategy>> GetAvailableTaxLotStrategiesAsync(CancellationToken ct);
 
+    // Phase 3: Rebalancing Engine
+    Task<RebalanceRunDto> CreateRebalanceRunAsync(CreateRebalanceRunRequest request, string actor, CancellationToken ct);
+    Task<RebalanceRunDto?> GetRebalanceRunAsync(Guid runId, CancellationToken ct);
+    Task<IReadOnlyList<RebalanceRunDto>> GetRebalanceRunsAsync(RebalanceRunQuery query, CancellationToken ct);
+    Task<RebalanceRunDto?> UpdateRebalanceRunStatusAsync(Guid runId, string newStatus, CancellationToken ct);
+    Task<RebalanceRunDto?> ApproveRebalanceRunAsync(Guid runId, string actor, ApproveRebalanceRunRequest request, CancellationToken ct);
+    Task<RebalanceRunDto?> ExecuteRebalanceRunAsync(Guid runId, string actor, ExecuteRebalanceRunRequest request, CancellationToken ct);
+    Task<RebalanceRunDto?> CancelRebalanceRunAsync(Guid runId, string actor, CancelRebalanceRunRequest request, CancellationToken ct);
+
+    Task<RebalanceOrderDto> CreateRebalanceOrderAsync(Guid runId, RebalanceOrderDto order, CancellationToken ct);
+    Task<IReadOnlyList<RebalanceOrderDto>> GetRebalanceOrdersAsync(Guid runId, CancellationToken ct);
+    Task<RebalanceOrderDto?> UpdateRebalanceOrderAsync(Guid orderId, UpdateRebalanceOrderRequest request, CancellationToken ct);
+    Task<RebalanceOrderDto?> UpdateRebalanceOrderExecutionAsync(Guid orderId, Guid executedOrderId, CancellationToken ct);
+
+    Task<RebalanceThresholdDto> CreateRebalanceThresholdAsync(CreateRebalanceThresholdRequest request, CancellationToken ct);
+    Task<RebalanceThresholdDto?> GetRebalanceThresholdAsync(Guid thresholdId, CancellationToken ct);
+    Task<IReadOnlyList<RebalanceThresholdDto>> GetRebalanceThresholdsAsync(RebalanceThresholdQuery query, CancellationToken ct);
+    Task<RebalanceThresholdDto?> UpdateRebalanceThresholdAsync(Guid thresholdId, UpdateRebalanceThresholdRequest request, CancellationToken ct);
+    Task<bool> DeleteRebalanceThresholdAsync(Guid thresholdId, CancellationToken ct);
+
+    Task<RebalanceScheduleDto> CreateRebalanceScheduleAsync(CreateRebalanceScheduleRequest request, CancellationToken ct);
+    Task<RebalanceScheduleDto?> GetRebalanceScheduleAsync(Guid scheduleId, CancellationToken ct);
+    Task<IReadOnlyList<RebalanceScheduleDto>> GetRebalanceSchedulesAsync(RebalanceScheduleQuery query, CancellationToken ct);
+    Task<RebalanceScheduleDto?> UpdateRebalanceScheduleAsync(Guid scheduleId, UpdateRebalanceScheduleRequest request, CancellationToken ct);
+    Task<bool> DeleteRebalanceScheduleAsync(Guid scheduleId, CancellationToken ct);
+
+    Task<RebalanceSummaryDto> GetRebalanceSummaryAsync(Guid runId, CancellationToken ct);
+    Task<WhatIfRebalanceResultDto> WhatIfRebalanceAsync(WhatIfRebalanceRequest request, CancellationToken ct);
+
+    // ====================================================================
+    // Phase 4: Enhanced Order Types & Settlement
+    // ====================================================================
+
+    // Phase 4: Order Amendments
+    Task<AmendmentDto?> AmendOrderAsync(Guid orderId, AmendOrderRequest request, string actor, CancellationToken ct);
+    Task<IReadOnlyList<AmendmentDto>> GetAmendmentsAsync(Guid orderId, CancellationToken ct);
+
+    // Phase 4: Commission Tracking
+    Task<OrderCommissionDto> AddCommissionAsync(Guid orderId, AddCommissionRequest request, CancellationToken ct);
+    Task<IReadOnlyList<OrderCommissionDto>> GetCommissionsAsync(Guid orderId, CancellationToken ct);
+
+    // Phase 4: Settlement Batches
+    Task<SettlementBatchDto> CreateSettlementBatchAsync(CreateSettlementBatchRequest request, string? actor, CancellationToken ct);
+    Task<SettlementBatchDto?> GetSettlementBatchAsync(Guid batchId, CancellationToken ct);
+    Task<IReadOnlyList<SettlementBatchDto>> GetSettlementBatchesAsync(CancellationToken ct);
+    Task<SettlementBatchItemDto> AddSettlementBatchItemAsync(Guid batchId, AddSettlementItemRequest request, CancellationToken ct);
+    Task<IReadOnlyList<SettlementBatchItemDto>> GetSettlementBatchItemsAsync(Guid batchId, CancellationToken ct);
+    Task<SettlementBatchItemDto?> UpdateSettlementBatchItemStatusAsync(Guid itemId, UpdateSettlementItemStatusRequest request, string? actor, CancellationToken ct);
+    Task<SettlementBatchDto?> UpdateSettlementBatchStatusAsync(Guid batchId, UpdateSettlementBatchStatusRequest request, string? actor, CancellationToken ct);
+
+    // Phase 4: Time-in-Force Order Cleanup
+    Task<int> CancelUnfilledOrdersByTimeInForceAsync(string actor, CancellationToken ct);
+
+    // Phase 4: Settlement Date Tracking
+    Task<IReadOnlyList<OrderDto>> GetUnsettledOrdersAsync(CancellationToken ct);
+
 }
 

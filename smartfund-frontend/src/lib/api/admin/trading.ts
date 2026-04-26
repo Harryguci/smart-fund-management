@@ -41,11 +41,17 @@ export type CreateTradingOrderRequest = {
   portfolioId: string;
   side: "Buy" | "Sell";
   symbol: string;
-  orderType: "Market" | "Limit";
+  orderType: "Market" | "Limit" | "Stop" | "StopLimit" | "TrailingStop";
   quantity: number;
   limitPrice?: number | null;
   notes?: string | null;
+  // Phase 4: Enhanced Order Types
+  timeInForce?: string | null;
+  stopPrice?: number | null;
+  trailingStopPercent?: number | null;
+  settlementDate?: string | null;
 };
+
 
 export async function createTradingOrder(accessToken: string, payload: CreateTradingOrderRequest): Promise<TradingOrder> {
   return apiRequest<TradingOrder>("/api/admin/trading/orders", {
@@ -113,6 +119,207 @@ export async function previewTradingPortfolioValuation(accessToken: string, port
 }
 
 // ──────────────────────────────────────────────
+// Phase 4: Enhanced Order Types & Settlement
+// ──────────────────────────────────────────────
+
+// ── Order Amendments ────────────────────────────
+
+export type AmendOrderRequest = {
+  newQuantity?: number | null;
+  newLimitPrice?: number | null;
+  newStopPrice?: number | null;
+  newTimeInForce?: string | null;
+  newTrailingStopPercent?: number | null;
+  reason?: string | null;
+};
+
+export async function amendTradingOrder(
+  accessToken: string,
+  orderId: string,
+  payload: AmendOrderRequest,
+): Promise<TradingOrder> {
+  return apiRequest<TradingOrder>(`/api/admin/trading/orders/${orderId}/amend`, {
+    accessToken,
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function getTradingOrderAmendments(
+  accessToken: string,
+  orderId: string,
+): Promise<import("@/lib/api/admin/types").AmendmentDto[]> {
+  return apiRequest<import("@/lib/api/admin/types").AmendmentDto[]>(
+    `/api/admin/trading/orders/${orderId}/amendments`,
+    { accessToken },
+  );
+}
+
+// ── Commissions ───────────────────────────────
+
+export type AddCommissionRequest = {
+  commissionType: string;
+  amount: number;
+  currency?: string;
+  executionId?: string | null;
+  description?: string | null;
+};
+
+export async function addTradingOrderCommission(
+  accessToken: string,
+  orderId: string,
+  payload: AddCommissionRequest,
+): Promise<import("@/lib/api/admin/types").OrderCommissionDto> {
+  return apiRequest<import("@/lib/api/admin/types").OrderCommissionDto>(
+    `/api/admin/trading/orders/${orderId}/commissions`,
+    {
+      accessToken,
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export async function getTradingOrderCommissions(
+  accessToken: string,
+  orderId: string,
+): Promise<import("@/lib/api/admin/types").OrderCommissionDto[]> {
+  return apiRequest<import("@/lib/api/admin/types").OrderCommissionDto[]>(
+    `/api/admin/trading/orders/${orderId}/commissions`,
+    { accessToken },
+  );
+}
+
+// ── Settlement Batches ───────────────────────
+
+export type CreateSettlementBatchRequest = {
+  batchType: string;
+  settlementDate: string;
+  currency?: string;
+  notes?: string | null;
+};
+
+export type AddSettlementItemRequest = {
+  orderId: string;
+  settlementAmount: number;
+  currency?: string;
+  direction: string;
+};
+
+export type UpdateSettlementItemStatusRequest = {
+  status: string;
+  failureReason?: string | null;
+};
+
+export type UpdateSettlementBatchStatusRequest = {
+  status: string;
+  notes?: string | null;
+};
+
+export async function createSettlementBatch(
+  accessToken: string,
+  payload: CreateSettlementBatchRequest,
+): Promise<import("@/lib/api/admin/types").SettlementBatchDto> {
+  return apiRequest<import("@/lib/api/admin/types").SettlementBatchDto>("/api/admin/trading/settlement-batches", {
+    accessToken,
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function getSettlementBatches(
+  accessToken: string,
+): Promise<import("@/lib/api/admin/types").SettlementBatchDto[]> {
+  return apiRequest<import("@/lib/api/admin/types").SettlementBatchDto[]>(
+    "/api/admin/trading/settlement-batches",
+    { accessToken },
+  );
+}
+
+export async function getSettlementBatch(
+  accessToken: string,
+  batchId: string,
+): Promise<import("@/lib/api/admin/types").SettlementBatchDto> {
+  return apiRequest<import("@/lib/api/admin/types").SettlementBatchDto>(
+    `/api/admin/trading/settlement-batches/${batchId}`,
+    { accessToken },
+  );
+}
+
+export async function updateSettlementBatchStatus(
+  accessToken: string,
+  batchId: string,
+  payload: UpdateSettlementBatchStatusRequest,
+): Promise<import("@/lib/api/admin/types").SettlementBatchDto> {
+  return apiRequest<import("@/lib/api/admin/types").SettlementBatchDto>(
+    `/api/admin/trading/settlement-batches/${batchId}/status`,
+    {
+      accessToken,
+      method: "PUT",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export async function addSettlementBatchItem(
+  accessToken: string,
+  batchId: string,
+  payload: AddSettlementItemRequest,
+): Promise<import("@/lib/api/admin/types").SettlementBatchItemDto> {
+  return apiRequest<import("@/lib/api/admin/types").SettlementBatchItemDto>(
+    `/api/admin/trading/settlement-batches/${batchId}/items`,
+    {
+      accessToken,
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export async function getSettlementBatchItems(
+  accessToken: string,
+  batchId: string,
+): Promise<import("@/lib/api/admin/types").SettlementBatchItemDto[]> {
+  return apiRequest<import("@/lib/api/admin/types").SettlementBatchItemDto[]>(
+    `/api/admin/trading/settlement-batches/${batchId}/items`,
+    { accessToken },
+  );
+}
+
+export async function updateSettlementBatchItemStatus(
+  accessToken: string,
+  itemId: string,
+  payload: UpdateSettlementItemStatusRequest,
+): Promise<import("@/lib/api/admin/types").SettlementBatchItemDto> {
+  return apiRequest<import("@/lib/api/admin/types").SettlementBatchItemDto>(
+    `/api/admin/trading/settlement-batches/items/${itemId}/status`,
+    {
+      accessToken,
+      method: "PUT",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+// ── Expired TIF & Unsettled Orders ─────────────
+
+export async function cancelExpiredTifOrders(
+  accessToken: string,
+): Promise<{ cancelledCount: number }> {
+  return apiRequest<{ cancelledCount: number }>("/api/admin/trading/orders/cancel-expired-tif", {
+    accessToken,
+    method: "POST",
+  });
+}
+
+export async function getUnsettledOrders(
+  accessToken: string,
+): Promise<TradingOrder[]> {
+  return apiRequest<TradingOrder[]>("/api/admin/trading/orders/unsettled", { accessToken });
+}
+
+// ──────────────────────────────────────────────
+
 // Liquidation Management (Phase 3.3)
 // ──────────────────────────────────────────────
 

@@ -167,5 +167,16 @@ public interface IFundReadRepository
         Guid proposalId,
         Guid investorId,
         CancellationToken cancellationToken);
+
+    // NAV History
+    Task<IReadOnlyList<NavHistoryEntryDto>> GetNavHistoryAsync(
+        string fundId,
+        NavHistoryQueryDto query,
+        CancellationToken cancellationToken);
+
+    // Fund Flow Analytics
+    Task<FundFlowAnalyticsDto> GetFundFlowAnalyticsAsync(
+        string fundId,
+        CancellationToken cancellationToken);
 }
 

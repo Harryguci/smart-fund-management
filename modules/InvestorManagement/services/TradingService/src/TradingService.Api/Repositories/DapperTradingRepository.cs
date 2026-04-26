@@ -10,6 +10,16 @@ namespace TradingService.Api.Repositories;
 
 internal sealed class DapperTradingRepository : ITradingRepository
 {
+    private sealed record ExecutionOrderSnapshot(
+        Guid OrderId,
+        Guid PortfolioId,
+        string Side,
+        string Symbol,
+        decimal Quantity,
+        string Status,
+        decimal ExecutedQuantity,
+        decimal ExecutedNotional);
+
     private readonly Func<NpgsqlConnection> _connectionFactory;
     private readonly IComplianceClient? _complianceClient;
     private readonly IConfiguration? _configuration;
@@ -27,42 +37,72 @@ internal sealed class DapperTradingRepository : ITradingRepository
 
     public async Task<PortfolioDto> CreatePortfolioAsync(CreatePortfolioRequest request, CancellationToken ct)
     {
+        const string existsSql = """
+            select exists(
+                select 1
+                from trading.portfolios
+                where fund_id = @fundId
+            );
+            """;
+
         const string sql = """
-            insert into trading.portfolios (fund_id, name, base_currency)
-            values (@fundId, @name, coalesce(@baseCurrency, 'USD'))
+            insert into trading.portfolios (portfolio_id, fund_id, name, base_currency, status, created_at, updated_at)
+            values (gen_random_uuid(), @fundId, @name, coalesce(@baseCurrency, 'USD'), 'Active', now(), now())
             returning
-                portfolio_id as PortfolioId,
-                fund_id as FundId,
-                name as Name,
-                base_currency as BaseCurrency,
-                status as Status,
-                created_at as CreatedAt,
-                updated_at as UpdatedAt;
+                portfolio_id as "PortfolioId",
+                fund_id as "FundId",
+                name as "Name",
+                base_currency as "BaseCurrency",
+                status as "Status",
+                created_at::timestamptz as "CreatedAt",
+                updated_at::timestamptz as "UpdatedAt";
             """;
 
         await using var conn = _connectionFactory();
-        var created = await conn.QuerySingleAsync<PortfolioDto>(
-            new CommandDefinition(sql, new
-            {
-                fundId = request.FundId,
-                name = request.Name,
-                baseCurrency = request.BaseCurrency
-            }, cancellationToken: ct));
+        var hasPortfolio = await conn.QuerySingleAsync<bool>(
+            new CommandDefinition(existsSql, new { fundId = request.FundId }, cancellationToken: ct));
+        if (hasPortfolio)
+        {
+            throw new InvalidOperationException($"Fund '{request.FundId}' already has a portfolio.");
+        }
+
+        PortfolioDto created;
+        try
+        {
+            created = await conn.QuerySingleAsync<PortfolioDto>(
+                new CommandDefinition(sql, new
+                {
+                    fundId = request.FundId,
+                    name = request.Name,
+                    baseCurrency = request.BaseCurrency
+                }, cancellationToken: ct));
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            throw new InvalidOperationException($"Fund '{request.FundId}' already has a portfolio.", ex);
+        }
 
         return created;
     }
 
     public async Task<IReadOnlyList<PortfolioDto>> GetPortfoliosAsync(string? fundId, CancellationToken ct)
     {
+        await EnsurePortfoliosForExistingFundsAsync(ct);
+
+        if (!string.IsNullOrWhiteSpace(fundId))
+        {
+            await EnsurePortfolioExistsForFundAsync(fundId, ct);
+        }
+
         const string sql = """
             select
-                portfolio_id as PortfolioId,
-                fund_id as FundId,
-                name as Name,
-                base_currency as BaseCurrency,
-                status as Status,
-                created_at as CreatedAt,
-                updated_at as UpdatedAt
+                portfolio_id as "PortfolioId",
+                fund_id as "FundId",
+                name as "Name",
+                base_currency as "BaseCurrency",
+                status as "Status",
+                created_at::timestamptz as "CreatedAt",
+                updated_at::timestamptz as "UpdatedAt"
             from trading.portfolios
             where (@fundId is null or fund_id = @fundId)
             order by created_at desc;
@@ -74,14 +114,107 @@ internal sealed class DapperTradingRepository : ITradingRepository
         return rows.ToList();
     }
 
+    private async Task EnsurePortfoliosForExistingFundsAsync(CancellationToken ct)
+    {
+        const string seedPortfoliosSql = """
+            insert into trading.portfolios (portfolio_id, fund_id, name, base_currency, status, created_at, updated_at)
+            select
+                gen_random_uuid(),
+                s.fund_id,
+                s.name,
+                s.currency,
+                'Active',
+                now(),
+                now()
+            from fund_balance.fund_admin_summaries s
+            where not exists (
+                select 1 from trading.portfolios p
+                where p.fund_id = s.fund_id
+            )
+            on conflict do nothing;
+            """;
+
+        await using var conn = _connectionFactory();
+        await conn.OpenAsync(ct);
+        try
+        {
+            await conn.ExecuteAsync(new CommandDefinition(seedPortfoliosSql, cancellationToken: ct));
+        }
+        catch (PostgresException ex) when (ex.SqlState == "42P01")
+        {
+            // fund_balance schema/table may not be initialized in this environment.
+            // Best-effort backfill only; callers can still work with fund-specific fallback.
+        }
+        catch (PostgresException)
+        {
+            throw;
+        }
+    }
+
+    private async Task EnsurePortfolioExistsForFundAsync(string fundId, CancellationToken ct)
+    {
+        const string ensureFromFundSummarySql = """
+            insert into trading.portfolios (portfolio_id, fund_id, name, base_currency, status, created_at, updated_at)
+            select gen_random_uuid(), s.fund_id, s.name, s.currency, 'Active', now(), now()
+            from fund_balance.fund_admin_summaries s
+            where s.fund_id = @fundId
+              and not exists (
+                select 1
+                from trading.portfolios p
+                where p.fund_id = s.fund_id
+              );
+            """;
+
+        const string ensureFallbackSql = """
+            insert into trading.portfolios (portfolio_id, fund_id, name, base_currency, status, created_at, updated_at)
+            select gen_random_uuid(), @fundId, @fundId, 'USD', 'Active', now(), now()
+            where not exists (
+                select 1
+                from trading.portfolios p
+                where p.fund_id = @fundId
+            );
+            """;
+
+        await using var conn = _connectionFactory();
+        await conn.OpenAsync(ct);
+        try
+        {
+            await conn.ExecuteAsync(new CommandDefinition(
+                ensureFromFundSummarySql,
+                new { fundId },
+                cancellationToken: ct));
+        }
+        catch (PostgresException ex) when (ex.SqlState == "42P01")
+        {
+            // fund_balance schema/table may not be initialized in this environment.
+            // We still guarantee one portfolio per fund by using the fallback insert.
+        }
+
+        try
+        {
+            await conn.ExecuteAsync(new CommandDefinition(
+                ensureFallbackSql,
+                new { fundId },
+                cancellationToken: ct));
+        }
+        catch (PostgresException)
+        {
+            throw;
+        }
+    }
+
     public async Task<OrderDto> CreateOrderAsync(CreateOrderRequest request, string actor, CancellationToken ct)
     {
         const string insertSql = """
             insert into trading.orders (
-                portfolio_id, side, symbol, order_type, quantity, limit_price, status, notes, created_by
+                order_id, portfolio_id, side, symbol, order_type, quantity, limit_price, status, notes, created_by,
+                time_in_force, stop_price, trailing_stop_percent, settlement_date, created_at, updated_at,
+                executed_quantity, executed_notional
             )
             values (
-                @portfolioId, @side, upper(trim(@symbol)), @orderType, @quantity, @limitPrice, 'Draft', @notes, @createdBy
+                gen_random_uuid(), @portfolioId, @side, upper(trim(@symbol)), @orderType, @quantity, @limitPrice, 'Draft', @notes, @createdBy,
+                @timeInForce, @stopPrice, @trailingStopPercent, @settlementDate, now(), now(),
+                0, 0
             )
             returning
                 order_id as OrderId,
@@ -104,30 +237,57 @@ internal sealed class DapperTradingRepository : ITradingRepository
                 cancelled_by as CancelledBy,
                 cancelled_at as CancelledAt,
                 cancel_reason as CancelReason,
+                time_in_force as TimeInForce,
+                stop_price as StopPrice,
+                trailing_stop_percent as TrailingStopPercent,
+                stop_triggered as StopTriggered,
+                stop_triggered_at as StopTriggeredAt,
+                original_order_type as OriginalOrderType,
+                settlement_date as SettlementDate,
+                commission_amount as CommissionAmount,
+                commission_currency as CommissionCurrency,
+                parent_order_id as ParentOrderId,
+                triggered_by_stop_order_id as TriggeredByStopOrderId,
                 updated_at as UpdatedAt;
             """;
 
         const string historySql = """
-            insert into trading.order_status_history (order_id, from_status, to_status, changed_by, note)
-            values (@orderId, null, 'Draft', @changedBy, @note);
+            insert into trading.order_status_history (order_id, from_status, to_status, changed_by, note, changed_at)
+            values (@orderId, null, 'Draft', @changedBy, @note, now());
             """;
 
         await using var conn = _connectionFactory();
         await conn.OpenAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
 
-        var created = await conn.QuerySingleAsync<OrderDto>(
-            new CommandDefinition(insertSql, new
-            {
-                portfolioId = request.PortfolioId,
-                side = request.Side.ToString(),
-                symbol = request.Symbol,
-                orderType = request.OrderType.ToString(),
-                quantity = request.Quantity,
-                limitPrice = request.LimitPrice,
-                notes = request.Notes,
-                createdBy = actor
-            }, transaction: tx, cancellationToken: ct));
+        var settlementDateParam = request.SettlementDate?.ToDateTime(TimeOnly.MinValue);
+
+        var insertParams = new
+        {
+            portfolioId = request.PortfolioId,
+            side = request.Side.ToString(),
+            symbol = request.Symbol,
+            orderType = request.OrderType.ToString(),
+            quantity = request.Quantity,
+            limitPrice = request.LimitPrice,
+            notes = request.Notes,
+            createdBy = actor,
+            timeInForce = request.TimeInForce?.ToString(),
+            stopPrice = request.StopPrice,
+            trailingStopPercent = request.TrailingStopPercent,
+            settlementDate = settlementDateParam
+        };
+
+        OrderDto created;
+        try
+        {
+            created = await conn.QuerySingleAsync<OrderDto>(
+                new CommandDefinition(insertSql, insertParams, transaction: tx, cancellationToken: ct));
+        }
+        catch
+        {
+            throw;
+        }
 
         await conn.ExecuteAsync(new CommandDefinition(historySql, new
         {
@@ -168,6 +328,17 @@ internal sealed class DapperTradingRepository : ITradingRepository
                 cancelled_by as CancelledBy,
                 cancelled_at as CancelledAt,
                 cancel_reason as CancelReason,
+                time_in_force as TimeInForce,
+                stop_price as StopPrice,
+                trailing_stop_percent as TrailingStopPercent,
+                stop_triggered as StopTriggered,
+                stop_triggered_at as StopTriggeredAt,
+                original_order_type as OriginalOrderType,
+                settlement_date as SettlementDate,
+                commission_amount as CommissionAmount,
+                commission_currency as CommissionCurrency,
+                parent_order_id as ParentOrderId,
+                triggered_by_stop_order_id as TriggeredByStopOrderId,
                 updated_at as UpdatedAt
             from trading.orders
             where 1=1
@@ -240,6 +411,17 @@ internal sealed class DapperTradingRepository : ITradingRepository
                 cancelled_by as CancelledBy,
                 cancelled_at as CancelledAt,
                 cancel_reason as CancelReason,
+                time_in_force as TimeInForce,
+                stop_price as StopPrice,
+                trailing_stop_percent as TrailingStopPercent,
+                stop_triggered as StopTriggered,
+                stop_triggered_at as StopTriggeredAt,
+                original_order_type as OriginalOrderType,
+                settlement_date as SettlementDate,
+                commission_amount as CommissionAmount,
+                commission_currency as CommissionCurrency,
+                parent_order_id as ParentOrderId,
+                triggered_by_stop_order_id as TriggeredByStopOrderId,
                 updated_at as UpdatedAt
             from trading.orders
             where order_id = @orderId;
@@ -326,6 +508,17 @@ internal sealed class DapperTradingRepository : ITradingRepository
                     cancelled_by as CancelledBy,
                     cancelled_at as CancelledAt,
                     cancel_reason as CancelReason,
+                    time_in_force as TimeInForce,
+                    stop_price as StopPrice,
+                    trailing_stop_percent as TrailingStopPercent,
+                    stop_triggered as StopTriggered,
+                    stop_triggered_at as StopTriggeredAt,
+                    original_order_type as OriginalOrderType,
+                    settlement_date as SettlementDate,
+                    commission_amount as CommissionAmount,
+                    commission_currency as CommissionCurrency,
+                    parent_order_id as ParentOrderId,
+                    triggered_by_stop_order_id as TriggeredByStopOrderId,
                     updated_at as UpdatedAt;
                 """);
     }
@@ -479,8 +672,8 @@ internal sealed class DapperTradingRepository : ITradingRepository
             """;
 
         const string insertExecutionSql = """
-            insert into trading.executions (order_id, executed_qty, executed_price, executed_at, venue, recorded_by)
-            values (@orderId, @executedQty, @executedPrice, @executedAt, @venue, @recordedBy)
+            insert into trading.executions (execution_id, order_id, executed_qty, executed_price, executed_at, venue, recorded_by, created_at)
+            values (gen_random_uuid(), @orderId, @executedQty, @executedPrice, @executedAt, @venue, @recordedBy, now())
             returning
                 execution_id as ExecutionId,
                 order_id as OrderId,
@@ -524,15 +717,15 @@ internal sealed class DapperTradingRepository : ITradingRepository
             """;
 
         const string historySql = """
-            insert into trading.order_status_history (order_id, from_status, to_status, changed_by, note)
-            values (@orderId, @fromStatus, @toStatus, @actor, @note);
+            insert into trading.order_status_history (order_id, from_status, to_status, changed_by, note, changed_at)
+            values (@orderId, @fromStatus, @toStatus, @actor, @note, now());
             """;
 
         await using var conn = _connectionFactory();
         await conn.OpenAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
 
-        var order = await conn.QuerySingleOrDefaultAsync(
+        var order = await conn.QuerySingleOrDefaultAsync<ExecutionOrderSnapshot>(
             new CommandDefinition(lockOrderSql, new { orderId }, transaction: tx, cancellationToken: ct));
 
         if (order is null)
@@ -584,9 +777,9 @@ internal sealed class DapperTradingRepository : ITradingRepository
         }, transaction: tx, cancellationToken: ct));
 
         // Update positions
-        var portfolioId = (Guid)order.PortfolioId;
-        var symbol = (string)order.Symbol;
-        var side = (string)order.Side;
+        var portfolioId = order.PortfolioId;
+        var symbol = order.Symbol;
+        var side = order.Side;
 
         var position = await conn.QuerySingleOrDefaultAsync<PositionDto>(
             new CommandDefinition(getPositionSql, new { portfolioId, symbol }, transaction: tx, cancellationToken: ct));
@@ -705,8 +898,8 @@ internal sealed class DapperTradingRepository : ITradingRepository
         object? extraArgs = null)
     {
         const string historySql = """
-            insert into trading.order_status_history (order_id, from_status, to_status, changed_by, note)
-            values (@orderId, @fromStatus, @toStatus, @actor, @note);
+            insert into trading.order_status_history (order_id, from_status, to_status, changed_by, note, changed_at)
+            values (@orderId, @fromStatus, @toStatus, @actor, @note, now());
             """;
 
         const string lockSql = """
@@ -4183,5 +4376,1534 @@ internal sealed class DapperTradingRepository : ITradingRepository
 
         return progress;
     }
-}
 
+    // ====================================================================
+    // Phase 3: Rebalancing Engine
+    // ====================================================================
+
+    private const string RebalanceRunSelectColumns = """
+        rr.run_id as RunId,
+        rr.portfolio_id as PortfolioId,
+        (select name from trading.portfolios where portfolio_id = rr.portfolio_id) as PortfolioName,
+        rr.allocation_plan_id as AllocationPlanId,
+        (select name from trading.allocation_plans where plan_id = rr.allocation_plan_id) as AllocationPlanName,
+        rr.trigger_type as TriggerType,
+        rr.status as Status,
+        rr.total_deviation_before as TotalDeviationBefore,
+        rr.total_deviation_after as TotalDeviationAfter,
+        rr.total_portfolio_value as TotalPortfolioValue,
+        rr.currency as Currency,
+        rr.total_orders as TotalOrders,
+        rr.buy_orders as BuyOrders,
+        rr.sell_orders as SellOrders,
+        rr.estimated_turnover as EstimatedTurnover,
+        rr.estimated_cost as EstimatedCost,
+        rr.tolerance_threshold as ToleranceThreshold,
+        rr.is_within_tolerance as IsWithinTolerance,
+        rr.notes as Notes,
+        rr.created_by as CreatedBy,
+        rr.created_at as CreatedAt,
+        rr.approved_by as ApprovedBy,
+        rr.approved_at as ApprovedAt,
+        rr.executed_by as ExecutedBy,
+        rr.executed_at as ExecutedAt,
+        rr.cancelled_by as CancelledBy,
+        rr.cancelled_at as CancelledAt,
+        rr.cancel_reason as CancelReason,
+        rr.updated_at as UpdatedAt
+    """;
+
+    private const string RebalanceOrderSelectColumns = """
+        ro.order_id as OrderId,
+        ro.run_id as RunId,
+        ro.target_id as TargetId,
+        ro.category as Category,
+        ro.symbol as Symbol,
+        ro.action as Action,
+        ro.current_percentage as CurrentPercentage,
+        ro.target_percentage as TargetPercentage,
+        ro.deviation as Deviation,
+        ro.current_value as CurrentValue,
+        ro.target_value as TargetValue,
+        ro.estimated_quantity as EstimatedQuantity,
+        ro.estimated_price as EstimatedPrice,
+        ro.estimated_value as EstimatedValue,
+        ro.priority as Priority,
+        ro.is_selected as IsSelected,
+        ro.is_executed as IsExecuted,
+        ro.executed_order_id as ExecutedOrderId,
+        ro.notes as Notes,
+        ro.created_at as CreatedAt
+    """;
+
+    private const string RebalanceThresholdSelectColumns = """
+        rt.threshold_id as ThresholdId,
+        rt.portfolio_id as PortfolioId,
+        rt.allocation_target_id as AllocationTargetId,
+        (select category from trading.allocation_targets where target_id = rt.allocation_target_id) as Category,
+        (select symbol from trading.allocation_targets where target_id = rt.allocation_target_id) as Symbol,
+        rt.drift_threshold as DriftThreshold,
+        rt.min_trigger_days as MinTriggerDays,
+        rt.is_enabled as IsEnabled,
+        rt.last_triggered_at as LastTriggeredAt,
+        rt.notes as Notes,
+        rt.created_at as CreatedAt,
+        rt.updated_at as UpdatedAt
+    """;
+
+    private const string RebalanceScheduleSelectColumns = """
+        rs.schedule_id as ScheduleId,
+        rs.portfolio_id as PortfolioId,
+        (select name from trading.portfolios where portfolio_id = rs.portfolio_id) as PortfolioName,
+        rs.allocation_plan_id as AllocationPlanId,
+        (select name from trading.allocation_plans where plan_id = rs.allocation_plan_id) as AllocationPlanName,
+        rs.name as Name,
+        rs.cron_expression as CronExpression,
+        rs.is_enabled as IsEnabled,
+        rs.last_run_at as LastRunAt,
+        rs.last_run_status as LastRunStatus,
+        rs.next_run_at as NextRunAt,
+        rs.total_runs as TotalRuns,
+        rs.notes as Notes,
+        rs.created_at as CreatedAt,
+        rs.updated_at as UpdatedAt
+    """;
+
+    // ----- Rebalance Run -----
+
+    public async Task<RebalanceRunDto> CreateRebalanceRunAsync(CreateRebalanceRunRequest request, string actor, CancellationToken ct)
+    {
+        const string sql = $"""
+            insert into trading.rebalance_runs (
+                run_id, portfolio_id, allocation_plan_id, trigger_type, status,
+                total_portfolio_value, currency, total_orders, buy_orders, sell_orders,
+                estimated_turnover, estimated_cost, tolerance_threshold, is_within_tolerance,
+                notes, created_by, created_at, updated_at
+            )
+            values (
+                gen_random_uuid(), @portfolioId, @allocationPlanId, @triggerType, 'Draft',
+                0, 'USD', 0, 0, 0,
+                0, null, 5.0, true,
+                @notes, @actor, now(), now()
+            )
+            returning {RebalanceRunSelectColumns}
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleAsync<RebalanceRunDto>(
+            new CommandDefinition(sql, new
+            {
+                portfolioId = request.PortfolioId,
+                allocationPlanId = request.AllocationPlanId,
+                triggerType = request.TriggerType.ToString(),
+                notes = request.Notes,
+                actor
+            }, cancellationToken: ct));
+    }
+
+    public async Task<RebalanceRunDto?> GetRebalanceRunAsync(Guid runId, CancellationToken ct)
+    {
+        var sql = $"""
+            select {RebalanceRunSelectColumns}
+            from trading.rebalance_runs rr
+            where rr.run_id = @runId
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleOrDefaultAsync<RebalanceRunDto>(
+            new CommandDefinition(sql, new { runId }, cancellationToken: ct));
+    }
+
+    public async Task<IReadOnlyList<RebalanceRunDto>> GetRebalanceRunsAsync(RebalanceRunQuery query, CancellationToken ct)
+    {
+        var sb = new StringBuilder();
+        sb.Append($"""
+            select {RebalanceRunSelectColumns}
+            from trading.rebalance_runs rr
+            where 1=1
+            """);
+
+        var args = new DynamicParameters();
+
+        if (query.PortfolioId is not null)
+        {
+            sb.AppendLine("  and rr.portfolio_id = @portfolioId");
+            args.Add("portfolioId", query.PortfolioId);
+        }
+
+        if (query.AllocationPlanId is not null)
+        {
+            sb.AppendLine("  and rr.allocation_plan_id = @allocationPlanId");
+            args.Add("allocationPlanId", query.AllocationPlanId);
+        }
+
+        if (query.Status is not null)
+        {
+            sb.AppendLine("  and rr.status = @status");
+            args.Add("status", query.Status.Value.ToString());
+        }
+
+        if (query.TriggerType is not null)
+        {
+            sb.AppendLine("  and rr.trigger_type = @triggerType");
+            args.Add("triggerType", query.TriggerType.Value.ToString());
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.CreatedBy))
+        {
+            sb.AppendLine("  and rr.created_by = @createdBy");
+            args.Add("createdBy", query.CreatedBy);
+        }
+
+        if (query.FromDate is not null)
+        {
+            sb.AppendLine("  and rr.created_at >= @fromDate");
+            args.Add("fromDate", query.FromDate);
+        }
+
+        if (query.ToDate is not null)
+        {
+            sb.AppendLine("  and rr.created_at <= @toDate");
+            args.Add("toDate", query.ToDate);
+        }
+
+        sb.AppendLine("order by rr.created_at desc");
+        sb.AppendLine("limit @limit offset @offset");
+
+        var limit = Math.Clamp(query.PageSize, 1, 200);
+        var offset = Math.Max(0, (query.Page - 1) * limit);
+        args.Add("limit", limit);
+        args.Add("offset", offset);
+
+        await using var conn = _connectionFactory();
+        var rows = await conn.QueryAsync<RebalanceRunDto>(
+            new CommandDefinition(sb.ToString(), args, cancellationToken: ct));
+        return rows.ToList();
+    }
+
+    public async Task<RebalanceRunDto?> UpdateRebalanceRunStatusAsync(Guid runId, string newStatus, CancellationToken ct)
+    {
+        const string sql = $"""
+            update trading.rebalance_runs
+            set status = @newStatus,
+                updated_at = now()
+            where run_id = @runId
+            returning {RebalanceRunSelectColumns}
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleOrDefaultAsync<RebalanceRunDto>(
+            new CommandDefinition(sql, new { runId, newStatus }, cancellationToken: ct));
+    }
+
+    public async Task<RebalanceRunDto?> ApproveRebalanceRunAsync(Guid runId, string actor, ApproveRebalanceRunRequest request, CancellationToken ct)
+    {
+        const string sql = $"""
+            update trading.rebalance_runs
+            set status = 'Approved',
+                approved_by = @actor,
+                approved_at = now(),
+                notes = coalesce(@notes, notes),
+                updated_at = now()
+            where run_id = @runId and status = 'RecommendationsReady'
+            returning {RebalanceRunSelectColumns}
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleOrDefaultAsync<RebalanceRunDto>(
+            new CommandDefinition(sql, new { runId, actor, notes = request.Notes }, cancellationToken: ct));
+    }
+
+    public async Task<RebalanceRunDto?> ExecuteRebalanceRunAsync(Guid runId, string actor, ExecuteRebalanceRunRequest request, CancellationToken ct)
+    {
+        const string sql = $"""
+            update trading.rebalance_runs
+            set status = 'Executing',
+                executed_by = @actor,
+                executed_at = now(),
+                notes = coalesce(@notes, notes),
+                updated_at = now()
+            where run_id = @runId and status = 'Approved'
+            returning {RebalanceRunSelectColumns}
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleOrDefaultAsync<RebalanceRunDto>(
+            new CommandDefinition(sql, new { runId, actor, notes = request.Notes }, cancellationToken: ct));
+    }
+
+    public async Task<RebalanceRunDto?> CancelRebalanceRunAsync(Guid runId, string actor, CancelRebalanceRunRequest request, CancellationToken ct)
+    {
+        const string sql = $"""
+            update trading.rebalance_runs
+            set status = 'Cancelled',
+                cancelled_by = @actor,
+                cancelled_at = now(),
+                cancel_reason = @reason,
+                updated_at = now()
+            where run_id = @runId
+              and status in ('Draft', 'Analyzing', 'RecommendationsReady')
+            returning {RebalanceRunSelectColumns}
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleOrDefaultAsync<RebalanceRunDto>(
+            new CommandDefinition(sql, new { runId, actor, reason = request.Reason }, cancellationToken: ct));
+    }
+
+    // ----- Rebalance Orders -----
+
+    public async Task<RebalanceOrderDto> CreateRebalanceOrderAsync(Guid runId, RebalanceOrderDto order, CancellationToken ct)
+    {
+        const string sql = $"""
+            insert into trading.rebalance_orders (
+                order_id, run_id, target_id, category, symbol,
+                action, current_percentage, target_percentage, deviation,
+                current_value, target_value, estimated_quantity, estimated_price,
+                estimated_value, priority, is_selected, is_executed, notes, created_at
+            )
+            values (
+                gen_random_uuid(), @runId, @targetId, @category, @symbol,
+                @action, @currentPercentage, @targetPercentage, @deviation,
+                @currentValue, @targetValue, @estimatedQuantity, @estimatedPrice,
+                @estimatedValue, @priority, @isSelected, @isExecuted, @notes, now()
+            )
+            returning {RebalanceOrderSelectColumns}
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleAsync<RebalanceOrderDto>(
+            new CommandDefinition(sql, new
+            {
+                runId,
+                targetId = order.TargetId,
+                category = order.Category.ToString(),
+                symbol = order.Symbol,
+                action = order.Action.ToString(),
+                currentPercentage = order.CurrentPercentage,
+                targetPercentage = order.TargetPercentage,
+                deviation = order.Deviation,
+                currentValue = order.CurrentValue,
+                targetValue = order.TargetValue,
+                estimatedQuantity = order.EstimatedQuantity,
+                estimatedPrice = order.EstimatedPrice,
+                estimatedValue = order.EstimatedValue,
+                priority = order.Priority.ToString(),
+                isSelected = order.IsSelected,
+                isExecuted = order.IsExecuted,
+                notes = order.Notes
+            }, cancellationToken: ct));
+    }
+
+    public async Task<IReadOnlyList<RebalanceOrderDto>> GetRebalanceOrdersAsync(Guid runId, CancellationToken ct)
+    {
+        var sql = $"""
+            select {RebalanceOrderSelectColumns}
+            from trading.rebalance_orders ro
+            where ro.run_id = @runId
+            order by ro.created_at
+            """;
+
+        await using var conn = _connectionFactory();
+        var rows = await conn.QueryAsync<RebalanceOrderDto>(
+            new CommandDefinition(sql, new { runId }, cancellationToken: ct));
+        return rows.ToList();
+    }
+
+    public async Task<RebalanceOrderDto?> UpdateRebalanceOrderAsync(Guid orderId, UpdateRebalanceOrderRequest request, CancellationToken ct)
+    {
+        var updates = new List<string>();
+        var args = new DynamicParameters();
+        args.Add("orderId", orderId);
+
+        if (request.Action is not null) { updates.Add("action = @action"); args.Add("action", request.Action.Value.ToString()); }
+        if (request.EstimatedQuantity is not null) { updates.Add("estimated_quantity = @estimatedQuantity"); args.Add("estimatedQuantity", request.EstimatedQuantity); }
+        if (request.Notes is not null) { updates.Add("notes = @notes"); args.Add("notes", request.Notes); }
+
+        if (updates.Count == 0)
+        {
+            const string getSql = $"""
+                select {RebalanceOrderSelectColumns}
+                from trading.rebalance_orders ro
+                where ro.order_id = @orderId
+                """;
+            await using var readConn = _connectionFactory();
+            return await readConn.QuerySingleOrDefaultAsync<RebalanceOrderDto>(
+                new CommandDefinition(getSql, args, cancellationToken: ct));
+        }
+
+        var sql = $"""
+            update trading.rebalance_orders
+            set {string.Join(", ", updates)}
+            where order_id = @orderId
+            returning {RebalanceOrderSelectColumns}
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleOrDefaultAsync<RebalanceOrderDto>(
+            new CommandDefinition(sql, args, cancellationToken: ct));
+    }
+
+    public async Task<RebalanceOrderDto?> UpdateRebalanceOrderExecutionAsync(Guid orderId, Guid executedOrderId, CancellationToken ct)
+    {
+        const string sql = $"""
+            update trading.rebalance_orders
+            set is_selected = true,
+                is_executed = true,
+                executed_order_id = @executedOrderId
+            where order_id = @orderId
+            returning {RebalanceOrderSelectColumns}
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleOrDefaultAsync<RebalanceOrderDto>(
+            new CommandDefinition(sql, new { orderId, executedOrderId }, cancellationToken: ct));
+    }
+
+    // ----- Rebalance Thresholds -----
+
+    public async Task<RebalanceThresholdDto> CreateRebalanceThresholdAsync(CreateRebalanceThresholdRequest request, CancellationToken ct)
+    {
+        const string sql = $"""
+            insert into trading.rebalance_thresholds (
+                threshold_id, portfolio_id, allocation_target_id,
+                drift_threshold, min_trigger_days, is_enabled,
+                notes, created_at, updated_at
+            )
+            values (
+                gen_random_uuid(), @portfolioId, @allocationTargetId,
+                @driftThreshold, @minTriggerDays, @isEnabled,
+                @notes, now(), now()
+            )
+            returning {RebalanceThresholdSelectColumns}
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleAsync<RebalanceThresholdDto>(
+            new CommandDefinition(sql, new
+            {
+                portfolioId = request.PortfolioId,
+                allocationTargetId = request.AllocationTargetId,
+                driftThreshold = request.DriftThreshold,
+                minTriggerDays = request.MinTriggerDays,
+                isEnabled = request.IsEnabled,
+                notes = request.Notes
+            }, cancellationToken: ct));
+    }
+
+    public async Task<RebalanceThresholdDto?> GetRebalanceThresholdAsync(Guid thresholdId, CancellationToken ct)
+    {
+        var sql = $"""
+            select {RebalanceThresholdSelectColumns}
+            from trading.rebalance_thresholds rt
+            where rt.threshold_id = @thresholdId
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleOrDefaultAsync<RebalanceThresholdDto>(
+            new CommandDefinition(sql, new { thresholdId }, cancellationToken: ct));
+    }
+
+    public async Task<IReadOnlyList<RebalanceThresholdDto>> GetRebalanceThresholdsAsync(RebalanceThresholdQuery query, CancellationToken ct)
+    {
+        var sb = new StringBuilder();
+        sb.Append($"""
+            select {RebalanceThresholdSelectColumns}
+            from trading.rebalance_thresholds rt
+            where 1=1
+            """);
+
+        var args = new DynamicParameters();
+
+        if (query.PortfolioId is not null)
+        {
+            sb.AppendLine("  and rt.portfolio_id = @portfolioId");
+            args.Add("portfolioId", query.PortfolioId);
+        }
+
+        if (query.AllocationTargetId is not null)
+        {
+            sb.AppendLine("  and rt.allocation_target_id = @allocationTargetId");
+            args.Add("allocationTargetId", query.AllocationTargetId);
+        }
+
+        if (query.IsEnabled is not null)
+        {
+            sb.AppendLine("  and rt.is_enabled = @isEnabled");
+            args.Add("isEnabled", query.IsEnabled.Value);
+        }
+
+        sb.AppendLine("order by rt.created_at desc");
+        sb.AppendLine("limit @limit offset @offset");
+
+        var limit = Math.Clamp(query.PageSize, 1, 200);
+        var offset = Math.Max(0, (query.Page - 1) * limit);
+        args.Add("limit", limit);
+        args.Add("offset", offset);
+
+        await using var conn = _connectionFactory();
+        var rows = await conn.QueryAsync<RebalanceThresholdDto>(
+            new CommandDefinition(sb.ToString(), args, cancellationToken: ct));
+        return rows.ToList();
+    }
+
+    public async Task<RebalanceThresholdDto?> UpdateRebalanceThresholdAsync(Guid thresholdId, UpdateRebalanceThresholdRequest request, CancellationToken ct)
+    {
+        var updates = new List<string>();
+        var args = new DynamicParameters();
+        args.Add("thresholdId", thresholdId);
+
+        if (request.DriftThreshold is not null) { updates.Add("drift_threshold = @driftThreshold"); args.Add("driftThreshold", request.DriftThreshold); }
+        if (request.MinTriggerDays is not null) { updates.Add("min_trigger_days = @minTriggerDays"); args.Add("minTriggerDays", request.MinTriggerDays); }
+        if (request.IsEnabled is not null) { updates.Add("is_enabled = @isEnabled"); args.Add("isEnabled", request.IsEnabled.Value); }
+        if (request.Notes is not null) { updates.Add("notes = @notes"); args.Add("notes", request.Notes); }
+
+        if (updates.Count == 0)
+        {
+            return await GetRebalanceThresholdAsync(thresholdId, ct);
+        }
+
+        updates.Add("updated_at = now()");
+
+        var sql = $"""
+            update trading.rebalance_thresholds
+            set {string.Join(", ", updates)}
+            where threshold_id = @thresholdId
+            returning {RebalanceThresholdSelectColumns}
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleOrDefaultAsync<RebalanceThresholdDto>(
+            new CommandDefinition(sql, args, cancellationToken: ct));
+    }
+
+    public async Task<bool> DeleteRebalanceThresholdAsync(Guid thresholdId, CancellationToken ct)
+    {
+        const string sql = """
+            delete from trading.rebalance_thresholds
+            where threshold_id = @thresholdId
+            """;
+
+        await using var conn = _connectionFactory();
+        var affected = await conn.ExecuteAsync(
+            new CommandDefinition(sql, new { thresholdId }, cancellationToken: ct));
+        return affected > 0;
+    }
+
+    // ----- Rebalance Schedules -----
+
+    public async Task<RebalanceScheduleDto> CreateRebalanceScheduleAsync(CreateRebalanceScheduleRequest request, CancellationToken ct)
+    {
+        const string sql = $"""
+            insert into trading.rebalance_schedules (
+                schedule_id, portfolio_id, allocation_plan_id,
+                name, cron_expression, is_enabled,
+                total_runs, notes, created_at, updated_at
+            )
+            values (
+                gen_random_uuid(), @portfolioId, @allocationPlanId,
+                @name, @cronExpression, @isEnabled,
+                0, @notes, now(), now()
+            )
+            returning {RebalanceScheduleSelectColumns}
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleAsync<RebalanceScheduleDto>(
+            new CommandDefinition(sql, new
+            {
+                portfolioId = request.PortfolioId,
+                allocationPlanId = request.AllocationPlanId,
+                name = request.Name,
+                cronExpression = request.CronExpression,
+                isEnabled = request.IsEnabled,
+                notes = request.Notes
+            }, cancellationToken: ct));
+    }
+
+    public async Task<RebalanceScheduleDto?> GetRebalanceScheduleAsync(Guid scheduleId, CancellationToken ct)
+    {
+        var sql = $"""
+            select {RebalanceScheduleSelectColumns}
+            from trading.rebalance_schedules rs
+            where rs.schedule_id = @scheduleId
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleOrDefaultAsync<RebalanceScheduleDto>(
+            new CommandDefinition(sql, new { scheduleId }, cancellationToken: ct));
+    }
+
+    public async Task<IReadOnlyList<RebalanceScheduleDto>> GetRebalanceSchedulesAsync(RebalanceScheduleQuery query, CancellationToken ct)
+    {
+        var sb = new StringBuilder();
+        sb.Append($"""
+            select {RebalanceScheduleSelectColumns}
+            from trading.rebalance_schedules rs
+            where 1=1
+            """);
+
+        var args = new DynamicParameters();
+
+        if (query.PortfolioId is not null)
+        {
+            sb.AppendLine("  and rs.portfolio_id = @portfolioId");
+            args.Add("portfolioId", query.PortfolioId);
+        }
+
+        if (query.AllocationPlanId is not null)
+        {
+            sb.AppendLine("  and rs.allocation_plan_id = @allocationPlanId");
+            args.Add("allocationPlanId", query.AllocationPlanId);
+        }
+
+        if (query.IsEnabled is not null)
+        {
+            sb.AppendLine("  and rs.is_enabled = @isEnabled");
+            args.Add("isEnabled", query.IsEnabled.Value);
+        }
+
+        sb.AppendLine("order by rs.created_at desc");
+        sb.AppendLine("limit @limit offset @offset");
+
+        var limit = Math.Clamp(query.PageSize, 1, 200);
+        var offset = Math.Max(0, (query.Page - 1) * limit);
+        args.Add("limit", limit);
+        args.Add("offset", offset);
+
+        await using var conn = _connectionFactory();
+        var rows = await conn.QueryAsync<RebalanceScheduleDto>(
+            new CommandDefinition(sb.ToString(), args, cancellationToken: ct));
+        return rows.ToList();
+    }
+
+    public async Task<RebalanceScheduleDto?> UpdateRebalanceScheduleAsync(Guid scheduleId, UpdateRebalanceScheduleRequest request, CancellationToken ct)
+    {
+        var updates = new List<string>();
+        var args = new DynamicParameters();
+        args.Add("scheduleId", scheduleId);
+
+        if (request.Name is not null) { updates.Add("name = @name"); args.Add("name", request.Name); }
+        if (request.CronExpression is not null) { updates.Add("cron_expression = @cronExpression"); args.Add("cronExpression", request.CronExpression); }
+        if (request.IsEnabled is not null) { updates.Add("is_enabled = @isEnabled"); args.Add("isEnabled", request.IsEnabled.Value); }
+        if (request.Notes is not null) { updates.Add("notes = @notes"); args.Add("notes", request.Notes); }
+
+        if (updates.Count == 0)
+        {
+            return await GetRebalanceScheduleAsync(scheduleId, ct);
+        }
+
+        updates.Add("updated_at = now()");
+
+        var sql = $"""
+            update trading.rebalance_schedules
+            set {string.Join(", ", updates)}
+            where schedule_id = @scheduleId
+            returning {RebalanceScheduleSelectColumns}
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleOrDefaultAsync<RebalanceScheduleDto>(
+            new CommandDefinition(sql, args, cancellationToken: ct));
+    }
+
+    public async Task<bool> DeleteRebalanceScheduleAsync(Guid scheduleId, CancellationToken ct)
+    {
+        const string sql = """
+            delete from trading.rebalance_schedules
+            where schedule_id = @scheduleId
+            """;
+
+        await using var conn = _connectionFactory();
+        var affected = await conn.ExecuteAsync(
+            new CommandDefinition(sql, new { scheduleId }, cancellationToken: ct));
+        return affected > 0;
+    }
+
+    // ----- Rebalance Summary -----
+
+    public async Task<RebalanceSummaryDto> GetRebalanceSummaryAsync(Guid runId, CancellationToken ct)
+    {
+        var sql = $"""
+            select
+                rr.run_id as RunId,
+                rr.portfolio_id as PortfolioId,
+                rr.total_deviation_before as TotalDeviationBefore,
+                rr.total_deviation_after as TotalDeviationAfter,
+                rr.total_portfolio_value as TotalPortfolioValue,
+                rr.estimated_turnover as EstimatedTurnover,
+                case when rr.total_portfolio_value > 0
+                    then (rr.estimated_turnover / rr.total_portfolio_value) * 100
+                    else 0
+                end as TurnoverPercentage,
+                rr.total_orders as TotalTrades,
+                rr.buy_orders as BuyTrades,
+                rr.sell_orders as SellTrades,
+                coalesce((
+                    select sum(estimated_value)
+                    from trading.rebalance_orders
+                    where run_id = rr.run_id and action = 'Buy'
+                ), 0) as TotalBuyValue,
+                coalesce((
+                    select sum(estimated_value)
+                    from trading.rebalance_orders
+                    where run_id = rr.run_id and action = 'Sell'
+                ), 0) as TotalSellValue,
+                coalesce((
+                    select sum(estimated_value) from trading.rebalance_orders
+                    where run_id = rr.run_id and action = 'Sell'
+                ), 0) - coalesce((
+                    select sum(estimated_value) from trading.rebalance_orders
+                    where run_id = rr.run_id and action = 'Buy'
+                ), 0) as NetCashImpact,
+                rr.estimated_cost as EstimatedCost,
+                rr.is_within_tolerance as IsWithinTolerance,
+                rr.tolerance_threshold as ToleranceThreshold,
+                rr.status as Status,
+                rr.created_at as CreatedAt
+            from trading.rebalance_runs rr
+            where rr.run_id = @runId
+            """;
+
+        await using var conn = _connectionFactory();
+        var summary = await conn.QuerySingleOrDefaultAsync<RebalanceSummaryDto>(
+            new CommandDefinition(sql, new { runId }, cancellationToken: ct));
+
+        return summary ?? new RebalanceSummaryDto
+        {
+            RunId = runId,
+            PortfolioId = Guid.Empty,
+            TotalDeviationBefore = 0,
+            TotalDeviationAfter = 0,
+            TotalPortfolioValue = 0,
+            EstimatedTurnover = 0,
+            TurnoverPercentage = 0,
+            TotalTrades = 0,
+            BuyTrades = 0,
+            SellTrades = 0,
+            TotalBuyValue = 0,
+            TotalSellValue = 0,
+            NetCashImpact = 0,
+            ToleranceThreshold = 5.0m,
+            IsWithinTolerance = true,
+            Status = RebalanceRunStatus.Draft,
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+    }
+
+    // ----- What-If Analysis -----
+
+    public async Task<WhatIfRebalanceResultDto> WhatIfRebalanceAsync(WhatIfRebalanceRequest request, CancellationToken ct)
+    {
+        // Perform a what-if analysis by fetching current positions and comparing against allocation targets
+        var positionsSql = """
+            select
+                symbol as Symbol,
+                quantity as Quantity
+            from trading.positions
+            where portfolio_id = @portfolioId
+            """;
+
+        var targetsSql = """
+            select
+                at.target_id as TargetId,
+                at.category as Category,
+                at.symbol as Symbol,
+                at.target_percentage as TargetPercentage,
+                at.min_percentage as MinPercentage,
+                at.max_percentage as MaxPercentage
+            from trading.allocation_targets at
+            join trading.allocation_plans ap on at.plan_id = ap.plan_id
+            where ap.plan_id = @allocationPlanId
+              and ap.status = 'Active'
+            """;
+
+        await using var conn = _connectionFactory();
+
+        // Get portfolio value
+        var portfolioValueSql = """
+            select coalesce(sum(p.quantity * 100), 0) as TotalValue
+            from trading.positions p
+            where p.portfolio_id = @portfolioId
+            """;
+
+        var portfolioValue = await conn.QuerySingleAsync<decimal>(
+            new CommandDefinition(portfolioValueSql, new { portfolioId = request.PortfolioId }, cancellationToken: ct));
+
+        // Get positions
+        var positions = (await conn.QueryAsync(positionsSql,
+            new CommandDefinition(positionsSql, new { portfolioId = request.PortfolioId }, cancellationToken: ct)))
+            .Select(x => (Symbol: (string)x.symbol, Quantity: (decimal)x.quantity))
+            .ToList();
+
+        // Get targets
+        var targets = await conn.QueryAsync<AllocationTargetDto>(
+            new CommandDefinition(targetsSql, new { allocationPlanId = request.AllocationPlanId }, cancellationToken: ct));
+
+        var recommendations = new List<WhatIfRebalanceRecommendationDto>();
+        var totalDeviation = 0m;
+
+        foreach (var target in targets)
+        {
+            // Find current holdings for this target
+            (string Symbol, decimal Quantity)? position = string.IsNullOrWhiteSpace(target.Symbol)
+                ? null
+                : positions.FirstOrDefault(p =>
+                    string.Equals(p.Symbol, target.Symbol, StringComparison.OrdinalIgnoreCase));
+
+            var currentValue = position.HasValue ? position.Value.Quantity * 100 : 0m;
+            var currentPercentage = portfolioValue > 0 ? (currentValue / portfolioValue) * 100 : 0m;
+            var deviation = currentPercentage - target.TargetPercentage;
+            var deviationAmount = (target.TargetPercentage - currentPercentage) / 100 * portfolioValue;
+
+            // Determine action
+            var action = RebalanceAction.Hold;
+            var priority = RebalancePriority.Low;
+
+            if (deviation > 1)
+            {
+                action = RebalanceAction.Sell;
+                priority = deviation > 5 ? RebalancePriority.High : RebalancePriority.Medium;
+            }
+            else if (deviation < -1)
+            {
+                action = RebalanceAction.Buy;
+                priority = deviation < -5 ? RebalancePriority.High : RebalancePriority.Medium;
+            }
+
+            var isWithinBounds = true;
+            if (target.MaxPercentage.HasValue && currentPercentage > target.MaxPercentage.Value)
+                isWithinBounds = false;
+            if (target.MinPercentage.HasValue && currentPercentage < target.MinPercentage.Value)
+                isWithinBounds = false;
+
+            totalDeviation += Math.Abs(deviation);
+
+            recommendations.Add(new WhatIfRebalanceRecommendationDto
+            {
+                TargetId = target.TargetId,
+                Category = target.Category,
+                Symbol = target.Symbol,
+                Action = action,
+                CurrentPercentage = Math.Round(currentPercentage, 2),
+                TargetPercentage = target.TargetPercentage,
+                Deviation = Math.Round(deviation, 2),
+                CurrentValue = currentValue,
+                TargetValue = target.TargetPercentage / 100 * portfolioValue,
+                AdjustmentAmount = Math.Abs(deviationAmount),
+                Priority = priority,
+                IsWithinBounds = isWithinBounds
+            });
+        }
+
+        var estimatedTurnover = recommendations
+            .Where(r => r.Action == RebalanceAction.Sell)
+            .Sum(r => Math.Abs(r.AdjustmentAmount));
+
+        var toleranceThreshold = 5.0m;
+
+        return new WhatIfRebalanceResultDto
+        {
+            PortfolioId = request.PortfolioId,
+            AllocationPlanId = request.AllocationPlanId,
+            AnalysisDate = DateTimeOffset.UtcNow,
+            TotalPortfolioValue = portfolioValue,
+            Currency = "USD",
+            TotalDeviation = Math.Round(totalDeviation, 2),
+            IsWithinTolerance = totalDeviation <= toleranceThreshold,
+            ToleranceThreshold = toleranceThreshold,
+            EstimatedTurnover = estimatedTurnover,
+            TurnoverPercentage = portfolioValue > 0 ? Math.Round(estimatedTurnover / portfolioValue * 100, 2) : 0,
+            Recommendations = recommendations
+        };
+    }
+
+
+    // ====================================================================
+    // Phase 4: Enhanced Order Types & Settlement
+    // ====================================================================
+
+    // ----- Order Amendments -----
+
+    public async Task<AmendmentDto?> AmendOrderAsync(Guid orderId, AmendOrderRequest request, string actor, CancellationToken ct)
+    {
+        await using var conn = _connectionFactory();
+        await conn.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        // Lock the order and check its current state
+        const string lockSql = """
+            select order_id, status, quantity, limit_price, stop_price, time_in_force, trailing_stop_percent
+            from trading.orders
+            where order_id = @orderId
+            for update;
+            """;
+        var order = await conn.QuerySingleOrDefaultAsync(
+            new CommandDefinition(lockSql, new { orderId }, transaction: tx, cancellationToken: ct));
+        if (order is null)
+        {
+            await tx.RollbackAsync(ct);
+            return null;
+        }
+        string status = order.status;
+        if (!string.Equals(status, "Draft", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(status, "Approved", StringComparison.OrdinalIgnoreCase))
+        {
+            await tx.RollbackAsync(ct);
+            return null;
+        }
+
+        // Build dynamic update SQL
+        var updates = new List<string>();
+        var args = new DynamicParameters();
+        args.Add("orderId", orderId);
+
+        if (request.NewQuantity is not null)
+        {
+            updates.Add("quantity = @newQuantity");
+            args.Add("newQuantity", request.NewQuantity.Value);
+        }
+        if (request.NewLimitPrice is not null)
+        {
+            updates.Add("limit_price = @newLimitPrice");
+            args.Add("newLimitPrice", request.NewLimitPrice.Value);
+        }
+        if (request.NewStopPrice is not null)
+        {
+            updates.Add("stop_price = @newStopPrice");
+            args.Add("newStopPrice", request.NewStopPrice.Value);
+        }
+        if (request.NewTimeInForce is not null)
+        {
+            updates.Add("time_in_force = @newTimeInForce");
+            args.Add("newTimeInForce", request.NewTimeInForce.Value.ToString());
+        }
+        if (request.NewTrailingStopPercent is not null)
+        {
+            updates.Add("trailing_stop_percent = @newTrailingStopPercent");
+            args.Add("newTrailingStopPercent", request.NewTrailingStopPercent.Value);
+        }
+
+        if (updates.Count == 0)
+        {
+            await tx.RollbackAsync(ct);
+            return null;
+        }
+
+        updates.Add("updated_at = now()");
+
+        var updateSql = $"""
+            update trading.orders
+            set {string.Join(", ", updates)}
+            where order_id = @orderId
+            returning
+                order_id as OrderId,
+                portfolio_id as PortfolioId,
+                side as Side,
+                symbol as Symbol,
+                order_type as OrderType,
+                quantity as Quantity,
+                limit_price as LimitPrice,
+                status as Status,
+                notes as Notes,
+                executed_quantity as ExecutedQuantity,
+                executed_notional as ExecutedNotional,
+                created_by as CreatedBy,
+                created_at as CreatedAt,
+                submitted_by as SubmittedBy,
+                submitted_at as SubmittedAt,
+                approved_by as ApprovedBy,
+                approved_at as ApprovedAt,
+                cancelled_by as CancelledBy,
+                cancelled_at as CancelledAt,
+                cancel_reason as CancelReason,
+                time_in_force as TimeInForce,
+                stop_price as StopPrice,
+                trailing_stop_percent as TrailingStopPercent,
+                stop_triggered as StopTriggered,
+                stop_triggered_at as StopTriggeredAt,
+                original_order_type as OriginalOrderType,
+                settlement_date as SettlementDate,
+                commission_amount as CommissionAmount,
+                commission_currency as CommissionCurrency,
+                parent_order_id as ParentOrderId,
+                triggered_by_stop_order_id as TriggeredByStopOrderId,
+                updated_at as UpdatedAt;
+            """;
+
+        var updated = await conn.QuerySingleOrDefaultAsync<OrderDto>(
+            new CommandDefinition(updateSql, args, transaction: tx, cancellationToken: ct));
+
+        if (updated is null)
+        {
+            await tx.RollbackAsync(ct);
+            return null;
+        }
+
+        // Record amendment in order_amendments table
+        var amendmentTypes = new List<string>();
+        if (request.NewQuantity is not null) amendmentTypes.Add("Quantity");
+        if (request.NewLimitPrice is not null) amendmentTypes.Add("LimitPrice");
+        if (request.NewStopPrice is not null) amendmentTypes.Add("StopPrice");
+        if (request.NewTimeInForce is not null) amendmentTypes.Add("TIF");
+        if (request.NewTrailingStopPercent is not null) amendmentTypes.Add("TrailingStop");
+        var amendmentTypeStr = string.Join(", ", amendmentTypes);
+
+        const string insertAmendmentSql = """
+            insert into trading.order_amendments (amendment_id, order_id, amendment_type, old_quantity, new_quantity, old_limit_price, new_limit_price, old_stop_price, new_stop_price, old_time_in_force, new_time_in_force, old_trailing_stop_percent, new_trailing_stop_percent, reason, changed_by, changed_at)
+            values (gen_random_uuid(), @orderId, @amendmentType, @oldQuantity, @newQuantity, @oldLimitPrice, @newLimitPrice, @oldStopPrice, @newStopPrice, @oldTimeInForce, @newTimeInForce, @oldTrailingStopPercent, @newTrailingStopPercent, @reason, @actor, now())
+            returning
+                amendment_id as AmendmentId,
+                order_id as OrderId,
+                amendment_type as AmendmentType,
+                old_quantity as OldQuantity,
+                new_quantity as NewQuantity,
+                old_limit_price as OldLimitPrice,
+                new_limit_price as NewLimitPrice,
+                old_stop_price as OldStopPrice,
+                new_stop_price as NewStopPrice,
+                old_time_in_force as OldTimeInForce,
+                new_time_in_force as NewTimeInForce,
+                old_trailing_stop_percent as OldTrailingStopPercent,
+                new_trailing_stop_percent as NewTrailingStopPercent,
+                reason as Reason,
+                changed_by as ChangedBy,
+                changed_at as ChangedAt;
+            """;
+
+        var amendment = await conn.QuerySingleAsync<AmendmentDto>(
+            new CommandDefinition(insertAmendmentSql, new
+            {
+                orderId,
+                amendmentType = amendmentTypeStr,
+                oldQuantity = (decimal)order.quantity,
+                newQuantity = request.NewQuantity,
+                oldLimitPrice = order.limit_price as decimal?,
+                newLimitPrice = request.NewLimitPrice,
+                oldStopPrice = order.stop_price as decimal?,
+                newStopPrice = request.NewStopPrice,
+                oldTimeInForce = order.time_in_force as string,
+                newTimeInForce = request.NewTimeInForce?.ToString(),
+                oldTrailingStopPercent = order.trailing_stop_percent as decimal?,
+                newTrailingStopPercent = request.NewTrailingStopPercent,
+                reason = request.Reason,
+                actor
+            }, transaction: tx, cancellationToken: ct));
+
+        await tx.CommitAsync(ct);
+        return amendment;
+    }
+
+    public async Task<IReadOnlyList<AmendmentDto>> GetAmendmentsAsync(Guid orderId, CancellationToken ct)
+    {
+        const string sql = """
+            select
+                amendment_id as AmendmentId,
+                order_id as OrderId,
+                amendment_type as AmendmentType,
+                old_quantity as OldQuantity,
+                new_quantity as NewQuantity,
+                old_limit_price as OldLimitPrice,
+                new_limit_price as NewLimitPrice,
+                old_stop_price as OldStopPrice,
+                new_stop_price as NewStopPrice,
+                old_time_in_force as OldTimeInForce,
+                new_time_in_force as NewTimeInForce,
+                old_trailing_stop_percent as OldTrailingStopPercent,
+                new_trailing_stop_percent as NewTrailingStopPercent,
+                reason as Reason,
+                changed_by as ChangedBy,
+                changed_at as ChangedAt
+            from trading.order_amendments
+            where order_id = @orderId
+            order by changed_at desc;
+            """;
+
+        await using var conn = _connectionFactory();
+        var rows = await conn.QueryAsync<AmendmentDto>(
+            new CommandDefinition(sql, new { orderId }, cancellationToken: ct));
+        return rows.ToList();
+    }
+
+    // ----- Commission Tracking -----
+
+    public async Task<OrderCommissionDto> AddCommissionAsync(Guid orderId, AddCommissionRequest request, CancellationToken ct)
+    {
+        const string sql = """
+            insert into trading.order_commissions (commission_id, order_id, commission_type, amount, currency, execution_id, description, created_at)
+            values (gen_random_uuid(), @orderId, @commissionType, @amount, @currency, @executionId, @description, now())
+            returning
+                commission_id as CommissionId,
+                order_id as OrderId,
+                execution_id as ExecutionId,
+                commission_type as CommissionType,
+                amount as Amount,
+                currency as Currency,
+                description as Description,
+                created_at as CreatedAt;
+            """;
+
+        await using var conn = _connectionFactory();
+        var created = await conn.QuerySingleAsync<OrderCommissionDto>(
+            new CommandDefinition(sql, new
+            {
+                orderId,
+                commissionType = request.CommissionType.ToString(),
+                amount = request.Amount,
+                currency = request.Currency ?? "USD",
+                executionId = request.ExecutionId,
+                description = request.Description
+            }, cancellationToken: ct));
+
+        // Also update the order's commission_amount and commission_currency
+        const string updateOrderSql = """
+            update trading.orders
+            set commission_amount = coalesce(commission_amount, 0) + @amount,
+                commission_currency = @currency,
+                updated_at = now()
+            where order_id = @orderId;
+            """;
+
+        await using var conn2 = _connectionFactory();
+        await conn2.ExecuteAsync(
+            new CommandDefinition(updateOrderSql, new { orderId, amount = request.Amount, currency = request.Currency ?? "USD" }, cancellationToken: ct));
+
+        return created;
+    }
+
+    public async Task<IReadOnlyList<OrderCommissionDto>> GetCommissionsAsync(Guid orderId, CancellationToken ct)
+    {
+        const string sql = """
+            select
+                commission_id as CommissionId,
+                order_id as OrderId,
+                execution_id as ExecutionId,
+                commission_type as CommissionType,
+                amount as Amount,
+                currency as Currency,
+                description as Description,
+                created_at as CreatedAt
+            from trading.order_commissions
+            where order_id = @orderId
+            order by created_at desc;
+            """;
+
+        await using var conn = _connectionFactory();
+        var rows = await conn.QueryAsync<OrderCommissionDto>(
+            new CommandDefinition(sql, new { orderId }, cancellationToken: ct));
+        return rows.ToList();
+    }
+
+    // ----- Settlement Batches -----
+
+    public async Task<SettlementBatchDto> CreateSettlementBatchAsync(CreateSettlementBatchRequest request, string? actor, CancellationToken ct)
+    {
+        const string sql = """
+            insert into trading.settlement_batches (batch_id, batch_type, settlement_date, status, currency, total_settlement_amount, total_items, settled_items, failed_items, notes, created_at, processed_by)
+            values (gen_random_uuid(), @batchType, @settlementDate, 'Pending', @currency, 0, 0, 0, 0, @notes, now(), @actor)
+            returning
+                batch_id as BatchId,
+                batch_type as BatchType,
+                settlement_date as SettlementDate,
+                status as Status,
+                currency as Currency,
+                total_settlement_amount as TotalSettlementAmount,
+                total_items as TotalItems,
+                settled_items as SettledItems,
+                failed_items as FailedItems,
+                notes as Notes,
+                created_at as CreatedAt,
+                settled_at as SettledAt,
+                processed_by as ProcessedBy,
+                updated_at as UpdatedAt;
+            """;
+
+        await using var conn = _connectionFactory();
+        var created = await conn.QuerySingleAsync<SettlementBatchDto>(
+            new CommandDefinition(sql, new
+            {
+                batchType = request.BatchType.ToString(),
+                settlementDate = request.SettlementDate,
+                currency = request.Currency ?? "USD",
+                notes = request.Notes,
+                actor
+            }, cancellationToken: ct));
+        return created;
+    }
+
+    public async Task<SettlementBatchDto?> GetSettlementBatchAsync(Guid batchId, CancellationToken ct)
+    {
+        const string sql = """
+            select
+                batch_id as BatchId,
+                batch_type as BatchType,
+                settlement_date as SettlementDate,
+                status as Status,
+                currency as Currency,
+                total_settlement_amount as TotalSettlementAmount,
+                total_items as TotalItems,
+                settled_items as SettledItems,
+                failed_items as FailedItems,
+                notes as Notes,
+                created_at as CreatedAt,
+                settled_at as SettledAt,
+                processed_by as ProcessedBy,
+                updated_at as UpdatedAt
+            from trading.settlement_batches
+            where batch_id = @batchId;
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleOrDefaultAsync<SettlementBatchDto>(
+            new CommandDefinition(sql, new { batchId }, cancellationToken: ct));
+    }
+
+    public async Task<IReadOnlyList<SettlementBatchDto>> GetSettlementBatchesAsync(CancellationToken ct)
+    {
+        const string sql = """
+            select
+                batch_id as BatchId,
+                batch_type as BatchType,
+                settlement_date as SettlementDate,
+                status as Status,
+                currency as Currency,
+                total_settlement_amount as TotalSettlementAmount,
+                total_items as TotalItems,
+                settled_items as SettledItems,
+                failed_items as FailedItems,
+                notes as Notes,
+                created_at as CreatedAt,
+                settled_at as SettledAt,
+                processed_by as ProcessedBy,
+                updated_at as UpdatedAt
+            from trading.settlement_batches
+            order by created_at desc;
+            """;
+
+        await using var conn = _connectionFactory();
+        var rows = await conn.QueryAsync<SettlementBatchDto>(
+            new CommandDefinition(sql, cancellationToken: ct));
+        return rows.ToList();
+    }
+
+    public async Task<SettlementBatchItemDto> AddSettlementBatchItemAsync(Guid batchId, AddSettlementItemRequest request, CancellationToken ct)
+    {
+        await using var conn = _connectionFactory();
+        await conn.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        // Lock the batch to update totals
+        const string lockBatchSql = """
+            select batch_id, status, total_items, total_settlement_amount
+            from trading.settlement_batches
+            where batch_id = @batchId
+            for update;
+            """;
+        var batch = await conn.QuerySingleOrDefaultAsync(
+            new CommandDefinition(lockBatchSql, new { batchId }, transaction: tx, cancellationToken: ct));
+        if (batch is null)
+        {
+            await tx.RollbackAsync(ct);
+            throw new InvalidOperationException($"Settlement batch {batchId} not found");
+        }
+
+        const string insertSql = """
+            insert into trading.settlement_batch_items (item_id, batch_id, order_id, settlement_amount, currency, direction, status, created_at)
+            values (gen_random_uuid(), @batchId, @orderId, @settlementAmount, @currency, @direction, 'Pending', now())
+            returning
+                item_id as ItemId,
+                batch_id as BatchId,
+                order_id as OrderId,
+                settlement_amount as SettlementAmount,
+                currency as Currency,
+                direction as Direction,
+                status as Status,
+                failure_reason as FailureReason,
+                created_at as CreatedAt,
+                settled_at as SettledAt;
+            """;
+
+        var created = await conn.QuerySingleAsync<SettlementBatchItemDto>(
+            new CommandDefinition(insertSql, new
+            {
+                batchId,
+                orderId = request.OrderId,
+                settlementAmount = request.SettlementAmount,
+                currency = request.Currency ?? "USD",
+                direction = request.Direction.ToString()
+            }, transaction: tx, cancellationToken: ct));
+
+        // Update batch totals
+        const string updateBatchSql = """
+            update trading.settlement_batches
+            set total_items = total_items + 1,
+                total_settlement_amount = total_settlement_amount + @settlementAmount,
+                updated_at = now()
+            where batch_id = @batchId;
+            """;
+        await conn.ExecuteAsync(
+            new CommandDefinition(updateBatchSql, new { batchId, settlementAmount = request.SettlementAmount }, transaction: tx, cancellationToken: ct));
+
+        await tx.CommitAsync(ct);
+        return created;
+    }
+
+    public async Task<IReadOnlyList<SettlementBatchItemDto>> GetSettlementBatchItemsAsync(Guid batchId, CancellationToken ct)
+    {
+        const string sql = """
+            select
+                item_id as ItemId,
+                batch_id as BatchId,
+                order_id as OrderId,
+                settlement_amount as SettlementAmount,
+                currency as Currency,
+                direction as Direction,
+                status as Status,
+                failure_reason as FailureReason,
+                created_at as CreatedAt,
+                settled_at as SettledAt
+            from trading.settlement_batch_items
+            where batch_id = @batchId
+            order by created_at asc;
+            """;
+
+        await using var conn = _connectionFactory();
+        var rows = await conn.QueryAsync<SettlementBatchItemDto>(
+            new CommandDefinition(sql, new { batchId }, cancellationToken: ct));
+        return rows.ToList();
+    }
+
+    public async Task<SettlementBatchItemDto?> UpdateSettlementBatchItemStatusAsync(Guid itemId, UpdateSettlementItemStatusRequest request, string? actor, CancellationToken ct)
+    {
+        await using var conn = _connectionFactory();
+        await conn.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        // Lock the item and its batch
+        const string lockItemSql = """
+            select i.item_id, i.batch_id, i.status, i.settlement_amount, b.status as batch_status
+            from trading.settlement_batch_items i
+            join trading.settlement_batches b on i.batch_id = b.batch_id
+            where i.item_id = @itemId
+            for update of i, b;
+            """;
+        var item = await conn.QuerySingleOrDefaultAsync(
+            new CommandDefinition(lockItemSql, new { itemId }, transaction: tx, cancellationToken: ct));
+        if (item is null)
+        {
+            await tx.RollbackAsync(ct);
+            return null;
+        }
+
+        var newStatus = request.Status.ToString();
+        var oldStatus = (string)item.status;
+
+        const string updateItemSql = """
+            update trading.settlement_batch_items
+            set status = @newStatus,
+                failure_reason = @failureReason,
+                settled_at = case when @newStatus = 'Settled' then now() else settled_at end
+            where item_id = @itemId
+            returning
+                item_id as ItemId,
+                batch_id as BatchId,
+                order_id as OrderId,
+                settlement_amount as SettlementAmount,
+                currency as Currency,
+                direction as Direction,
+                status as Status,
+                failure_reason as FailureReason,
+                created_at as CreatedAt,
+                settled_at as SettledAt;
+            """;
+
+        var updated = await conn.QuerySingleAsync<SettlementBatchItemDto>(
+            new CommandDefinition(updateItemSql, new
+            {
+                itemId,
+                newStatus,
+                failureReason = request.FailureReason
+            }, transaction: tx, cancellationToken: ct));
+
+        // Update batch counters
+        string? updateBatchCounters;
+        if (newStatus == "Settled" && oldStatus != "Settled")
+        {
+            updateBatchCounters = """
+                update trading.settlement_batches
+                set settled_items = settled_items + 1,
+                    updated_at = now()
+                where batch_id = @batchId;
+                """;
+        }
+        else if (newStatus == "Failed" && oldStatus != "Failed")
+        {
+            updateBatchCounters = """
+                update trading.settlement_batches
+                set failed_items = failed_items + 1,
+                    updated_at = now()
+                where batch_id = @batchId;
+                """;
+        }
+        else
+        {
+            updateBatchCounters = null;
+        }
+
+        if (updateBatchCounters is not null)
+        {
+            await conn.ExecuteAsync(
+                new CommandDefinition(updateBatchCounters, new { batchId = (Guid)item.batch_id }, transaction: tx, cancellationToken: ct));
+        }
+
+        // Check if all items are settled and auto-settle the batch
+        const string checkBatchSql = """
+            select total_items, settled_items, failed_items
+            from trading.settlement_batches
+            where batch_id = @batchId;
+            """;
+        var batchCounts = await conn.QuerySingleAsync(
+            new CommandDefinition(checkBatchSql, new { batchId = (Guid)item.batch_id }, transaction: tx, cancellationToken: ct));
+        var totalItems = (int)batchCounts.total_items;
+        var settledItems = (int)batchCounts.settled_items;
+        var failedItems = (int)batchCounts.failed_items;
+
+        if (totalItems > 0 && (settledItems + failedItems) >= totalItems)
+        {
+            const string settleBatchSql = """
+                update trading.settlement_batches
+                set status = case when failed_items > 0 then 'PartiallySettled' else 'Settled' end,
+                    settled_at = now(),
+                    processed_by = @actor,
+                    updated_at = now()
+                where batch_id = @batchId and status = 'Pending';
+                """;
+            await conn.ExecuteAsync(
+                new CommandDefinition(settleBatchSql, new { batchId = (Guid)item.batch_id, actor }, transaction: tx, cancellationToken: ct));
+        }
+
+        await tx.CommitAsync(ct);
+        return updated;
+    }
+
+    public async Task<SettlementBatchDto?> UpdateSettlementBatchStatusAsync(Guid batchId, UpdateSettlementBatchStatusRequest request, string? actor, CancellationToken ct)
+    {
+        const string sql = """
+            update trading.settlement_batches
+            set status = @newStatus,
+                notes = coalesce(@notes, notes),
+                settled_at = case when @newStatus = 'Settled' then now() else settled_at end,
+                processed_by = @actor,
+                updated_at = now()
+            where batch_id = @batchId
+            returning
+                batch_id as BatchId,
+                batch_type as BatchType,
+                settlement_date as SettlementDate,
+                status as Status,
+                currency as Currency,
+                total_settlement_amount as TotalSettlementAmount,
+                total_items as TotalItems,
+                settled_items as SettledItems,
+                failed_items as FailedItems,
+                notes as Notes,
+                created_at as CreatedAt,
+                settled_at as SettledAt,
+                processed_by as ProcessedBy,
+                updated_at as UpdatedAt;
+            """;
+
+        await using var conn = _connectionFactory();
+        return await conn.QuerySingleOrDefaultAsync<SettlementBatchDto>(
+            new CommandDefinition(sql, new
+            {
+                batchId,
+                newStatus = request.Status.ToString(),
+                notes = request.Notes,
+                actor
+            }, cancellationToken: ct));
+    }
+
+    // ----- Time-in-Force Order Cleanup -----
+
+    public async Task<int> CancelUnfilledOrdersByTimeInForceAsync(string actor, CancellationToken ct)
+    {
+        const string sql = """
+            with expired_orders as (
+                select order_id
+                from trading.orders
+                where status in ('Approved', 'Submitted')
+                  and time_in_force = 'Day'
+                  and created_at::date < current_date
+                for update skip locked
+            )
+            update trading.orders o
+            set status = 'Cancelled',
+                cancelled_by = @actor,
+                cancelled_at = now(),
+                cancel_reason = 'Expired: Time-in-Force (Day)',
+                updated_at = now()
+            from expired_orders eo
+            where o.order_id = eo.order_id;
+            """;
+
+        await using var conn = _connectionFactory();
+        var affected = await conn.ExecuteAsync(
+            new CommandDefinition(sql, new { actor }, cancellationToken: ct));
+        return affected;
+    }
+
+    // ----- Unsettled Orders -----
+
+    public async Task<IReadOnlyList<OrderDto>> GetUnsettledOrdersAsync(CancellationToken ct)
+    {
+        const string sql = """
+            select
+                order_id as OrderId,
+                portfolio_id as PortfolioId,
+                side as Side,
+                symbol as Symbol,
+                order_type as OrderType,
+                quantity as Quantity,
+                limit_price as LimitPrice,
+                status as Status,
+                notes as Notes,
+                executed_quantity as ExecutedQuantity,
+                executed_notional as ExecutedNotional,
+                created_by as CreatedBy,
+                created_at as CreatedAt,
+                submitted_by as SubmittedBy,
+                submitted_at as SubmittedAt,
+                approved_by as ApprovedBy,
+                approved_at as ApprovedAt,
+                cancelled_by as CancelledBy,
+                cancelled_at as CancelledAt,
+                cancel_reason as CancelReason,
+                time_in_force as TimeInForce,
+                stop_price as StopPrice,
+                trailing_stop_percent as TrailingStopPercent,
+                stop_triggered as StopTriggered,
+                stop_triggered_at as StopTriggeredAt,
+                original_order_type as OriginalOrderType,
+                settlement_date as SettlementDate,
+                commission_amount as CommissionAmount,
+                commission_currency as CommissionCurrency,
+                parent_order_id as ParentOrderId,
+                triggered_by_stop_order_id as TriggeredByStopOrderId,
+                updated_at as UpdatedAt
+            from trading.orders o
+            where o.status in ('Completed', 'PartiallyExecuted')
+              and o.settlement_date <= current_date
+              and not exists (
+                  select 1 from trading.settlement_batch_items sbi
+                  where sbi.order_id = o.order_id
+              )
+            order by o.settlement_date asc;
+            """;
+
+        await using var conn = _connectionFactory();
+        var rows = await conn.QueryAsync<OrderDto>(
+            new CommandDefinition(sql, cancellationToken: ct));
+        return rows.ToList();
+    }
+}

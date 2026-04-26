@@ -211,3 +211,98 @@ public sealed record FundFlowsQuery
     public int PageSize { get; init; } = 100;
 }
 
+#region NAV History DTOs
+
+public sealed record NavHistoryEntryDto
+{
+    [JsonPropertyName("id")]
+    public Guid Id { get; init; }
+
+    [JsonPropertyName("fundId")]
+    public string FundId { get; init; } = default!;
+
+    [JsonPropertyName("calculationDate")]
+    public DateTimeOffset CalculationDate { get; init; }
+
+    [JsonPropertyName("status")]
+    public string Status { get; init; } = default!;
+
+    [JsonPropertyName("totalAssets")]
+    public decimal TotalAssets { get; init; }
+
+    [JsonPropertyName("totalLiabilities")]
+    public decimal TotalLiabilities { get; init; }
+
+    [JsonPropertyName("outstandingShares")]
+    public long OutstandingShares { get; init; }
+
+    [JsonPropertyName("navPerShare")]
+    public decimal NavPerShare { get; init; }
+
+    [JsonPropertyName("calculatedAtUtc")]
+    public DateTimeOffset CalculatedAtUtc { get; init; }
+}
+
+public sealed record NavHistoryQueryDto
+{
+    [JsonPropertyName("fromDate")]
+    public DateTime? FromDate { get; init; }
+
+    [JsonPropertyName("toDate")]
+    public DateTime? ToDate { get; init; }
+
+    [JsonPropertyName("page")]
+    public int Page { get; init; } = 1;
+
+    [JsonPropertyName("pageSize")]
+    public int PageSize { get; init; } = 20;
+}
+
+public sealed record NavTriggerRequestDto
+{
+    [JsonPropertyName("tradingDate")]
+    public DateTime TradingDate { get; init; }
+}
+
+#endregion
+
+#region Fund Flow Analytics DTOs
+
+public sealed record DailyFlowPointDto
+{
+    [JsonPropertyName("date")]
+    public DateOnly Date { get; init; }
+
+    [JsonPropertyName("subscriptions")]
+    public decimal Subscriptions { get; init; }
+
+    [JsonPropertyName("redemptions")]
+    public decimal Redemptions { get; init; }
+
+    [JsonPropertyName("netFlow")]
+    public decimal NetFlow { get; init; }
+}
+
+public sealed record FundFlowAnalyticsDto
+{
+    [JsonPropertyName("fundId")]
+    public string FundId { get; init; } = default!;
+
+    [JsonPropertyName("todayNetFlow")]
+    public decimal TodayNetFlow { get; init; }
+
+    [JsonPropertyName("weekNetFlow")]
+    public decimal WeekNetFlow { get; init; }
+
+    [JsonPropertyName("monthNetFlow")]
+    public decimal MonthNetFlow { get; init; }
+
+    [JsonPropertyName("ytdNetFlow")]
+    public decimal YtdNetFlow { get; init; }
+
+    [JsonPropertyName("dailyBreakdown")]
+    public List<DailyFlowPointDto> DailyBreakdown { get; init; } = new();
+}
+
+#endregion
+

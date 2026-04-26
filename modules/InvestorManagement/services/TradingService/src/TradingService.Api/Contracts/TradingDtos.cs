@@ -28,6 +28,63 @@ public enum OrderStatus
     Cancelled
 }
 
+// Phase 4: Time-in-Force
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum TimeInForce
+{
+    Day,
+    GTC,
+    IOC,
+    FOK
+}
+
+// Phase 4: Amendment Type
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum AmendmentType
+{
+    Quantity,
+    LimitPrice,
+    StopPrice,
+    TIF,
+    TrailingStop
+}
+
+// Phase 4: Commission Type
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum CommissionType
+{
+    Broker,
+    Exchange,
+    Tax,
+    Fee
+}
+
+// Phase 4: Settlement Batch Type
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum SettlementBatchType
+{
+    DailyNetting,
+    TradeForTrade
+}
+
+// Phase 4: Settlement Batch Status
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum SettlementBatchStatus
+{
+    Pending,
+    Settled,
+    Failed,
+    PartiallySettled
+}
+
+// Phase 4: Settlement Item Direction
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum SettlementDirection
+{
+    Receive,
+    Pay
+}
+
 public sealed record CreatePortfolioRequest(
     [property: JsonPropertyName("fundId")] string FundId,
     [property: JsonPropertyName("name")] string Name,
@@ -39,8 +96,8 @@ public sealed record PortfolioDto(
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("baseCurrency")] string BaseCurrency,
     [property: JsonPropertyName("status")] string Status,
-    [property: JsonPropertyName("createdAt")] DateTimeOffset CreatedAt,
-    [property: JsonPropertyName("updatedAt")] DateTimeOffset UpdatedAt);
+    [property: JsonPropertyName("createdAt")] DateTime CreatedAt,
+    [property: JsonPropertyName("updatedAt")] DateTime UpdatedAt);
 
 public sealed record CreateOrderRequest(
     [property: JsonPropertyName("portfolioId")] Guid PortfolioId,
@@ -49,13 +106,213 @@ public sealed record CreateOrderRequest(
     [property: JsonPropertyName("orderType")] OrderType OrderType,
     [property: JsonPropertyName("quantity")] decimal Quantity,
     [property: JsonPropertyName("limitPrice")] decimal? LimitPrice,
-    [property: JsonPropertyName("notes")] string? Notes);
+    [property: JsonPropertyName("notes")] string? Notes,
+    // Phase 4: Enhanced Order Types
+    [property: JsonPropertyName("timeInForce")] TimeInForce? TimeInForce = null,
+    [property: JsonPropertyName("stopPrice")] decimal? StopPrice = null,
+    [property: JsonPropertyName("trailingStopPercent")] decimal? TrailingStopPercent = null,
+    [property: JsonPropertyName("settlementDate")] DateOnly? SettlementDate = null);
 
 public sealed record CancelOrderRequest(
     [property: JsonPropertyName("reason")] string? Reason);
 
 public sealed record RejectOrderRequest(
     [property: JsonPropertyName("reason")] string? Reason);
+
+// Phase 4: Order Amendment Request
+public sealed record AmendOrderRequest(
+    [property: JsonPropertyName("newQuantity")] decimal? NewQuantity,
+    [property: JsonPropertyName("newLimitPrice")] decimal? NewLimitPrice,
+    [property: JsonPropertyName("newStopPrice")] decimal? NewStopPrice,
+    [property: JsonPropertyName("newTimeInForce")] TimeInForce? NewTimeInForce,
+    [property: JsonPropertyName("newTrailingStopPercent")] decimal? NewTrailingStopPercent,
+    [property: JsonPropertyName("reason")] string? Reason);
+
+// Phase 4: Commission Tracking DTOs
+public sealed record AddCommissionRequest(
+    [property: JsonPropertyName("commissionType")] CommissionType CommissionType,
+    [property: JsonPropertyName("amount")] decimal Amount,
+    [property: JsonPropertyName("currency")] string? Currency,
+    [property: JsonPropertyName("executionId")] Guid? ExecutionId,
+    [property: JsonPropertyName("description")] string? Description);
+
+public sealed class OrderCommissionDto
+{
+    [JsonPropertyName("commissionId")]
+    public Guid CommissionId { get; set; }
+
+    [JsonPropertyName("orderId")]
+    public Guid OrderId { get; set; }
+
+    [JsonPropertyName("executionId")]
+    public Guid? ExecutionId { get; set; }
+
+    [JsonPropertyName("commissionType")]
+    public string CommissionType { get; set; } = string.Empty;
+
+    [JsonPropertyName("amount")]
+    public decimal Amount { get; set; }
+
+    [JsonPropertyName("currency")]
+    public string Currency { get; set; } = "USD";
+
+    [JsonPropertyName("description")]
+    public string? Description { get; set; }
+
+    [JsonPropertyName("createdAt")]
+    public DateTime CreatedAt { get; set; }
+}
+
+// Phase 4: Settlement Batch DTOs
+public sealed record CreateSettlementBatchRequest(
+    [property: JsonPropertyName("batchType")] SettlementBatchType BatchType,
+    [property: JsonPropertyName("settlementDate")] DateOnly SettlementDate,
+    [property: JsonPropertyName("currency")] string? Currency,
+    [property: JsonPropertyName("notes")] string? Notes);
+
+public sealed record AddSettlementItemRequest(
+    [property: JsonPropertyName("orderId")] Guid OrderId,
+    [property: JsonPropertyName("settlementAmount")] decimal SettlementAmount,
+    [property: JsonPropertyName("currency")] string? Currency,
+    [property: JsonPropertyName("direction")] SettlementDirection Direction);
+
+public sealed record UpdateSettlementItemStatusRequest(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("failureReason")] string? FailureReason);
+
+public sealed record UpdateSettlementBatchStatusRequest(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("notes")] string? Notes);
+
+public sealed class SettlementBatchDto
+{
+    [JsonPropertyName("batchId")]
+    public Guid BatchId { get; set; }
+
+    [JsonPropertyName("batchType")]
+    public string BatchType { get; set; } = string.Empty;
+
+    [JsonPropertyName("settlementDate")]
+    public DateOnly SettlementDate { get; set; }
+
+    [JsonPropertyName("status")]
+    public string Status { get; set; } = string.Empty;
+
+    [JsonPropertyName("currency")]
+    public string Currency { get; set; } = "USD";
+
+    [JsonPropertyName("totalSettlementAmount")]
+    public decimal TotalSettlementAmount { get; set; }
+
+    [JsonPropertyName("totalItems")]
+    public int TotalItems { get; set; }
+
+    [JsonPropertyName("settledItems")]
+    public int SettledItems { get; set; }
+
+    [JsonPropertyName("failedItems")]
+    public int FailedItems { get; set; }
+
+    [JsonPropertyName("notes")]
+    public string? Notes { get; set; }
+
+    [JsonPropertyName("createdAt")]
+    public DateTime CreatedAt { get; set; }
+
+    [JsonPropertyName("settledAt")]
+    public DateTime? SettledAt { get; set; }
+
+    [JsonPropertyName("processedBy")]
+    public string? ProcessedBy { get; set; }
+
+    [JsonPropertyName("updatedAt")]
+    public DateTime UpdatedAt { get; set; }
+}
+
+public sealed class SettlementBatchItemDto
+{
+    [JsonPropertyName("itemId")]
+    public Guid ItemId { get; set; }
+
+    [JsonPropertyName("batchId")]
+    public Guid BatchId { get; set; }
+
+    [JsonPropertyName("orderId")]
+    public Guid OrderId { get; set; }
+
+    [JsonPropertyName("settlementAmount")]
+    public decimal SettlementAmount { get; set; }
+
+    [JsonPropertyName("currency")]
+    public string Currency { get; set; } = "USD";
+
+    [JsonPropertyName("direction")]
+    public string Direction { get; set; } = string.Empty;
+
+    [JsonPropertyName("status")]
+    public string Status { get; set; } = string.Empty;
+
+    [JsonPropertyName("failureReason")]
+    public string? FailureReason { get; set; }
+
+    [JsonPropertyName("createdAt")]
+    public DateTime CreatedAt { get; set; }
+
+    [JsonPropertyName("settledAt")]
+    public DateTime? SettledAt { get; set; }
+}
+
+// Phase 4: Amendment DTO
+public sealed class AmendmentDto
+{
+    [JsonPropertyName("amendmentId")]
+    public Guid AmendmentId { get; set; }
+
+    [JsonPropertyName("orderId")]
+    public Guid OrderId { get; set; }
+
+    [JsonPropertyName("amendmentType")]
+    public string AmendmentType { get; set; } = string.Empty;
+
+    [JsonPropertyName("oldQuantity")]
+    public decimal? OldQuantity { get; set; }
+
+    [JsonPropertyName("newQuantity")]
+    public decimal? NewQuantity { get; set; }
+
+    [JsonPropertyName("oldLimitPrice")]
+    public decimal? OldLimitPrice { get; set; }
+
+    [JsonPropertyName("newLimitPrice")]
+    public decimal? NewLimitPrice { get; set; }
+
+    [JsonPropertyName("oldStopPrice")]
+    public decimal? OldStopPrice { get; set; }
+
+    [JsonPropertyName("newStopPrice")]
+    public decimal? NewStopPrice { get; set; }
+
+    [JsonPropertyName("oldTimeInForce")]
+    public string? OldTimeInForce { get; set; }
+
+    [JsonPropertyName("newTimeInForce")]
+    public string? NewTimeInForce { get; set; }
+
+    [JsonPropertyName("oldTrailingStopPercent")]
+    public decimal? OldTrailingStopPercent { get; set; }
+
+    [JsonPropertyName("newTrailingStopPercent")]
+    public decimal? NewTrailingStopPercent { get; set; }
+
+    [JsonPropertyName("reason")]
+    public string? Reason { get; set; }
+
+    [JsonPropertyName("changedBy")]
+    public string ChangedBy { get; set; } = string.Empty;
+
+    [JsonPropertyName("changedAt")]
+    public DateTime ChangedAt { get; set; }
+}
 
 public sealed class OrderDto
 {
@@ -119,6 +376,40 @@ public sealed class OrderDto
 
     [JsonPropertyName("cancelReason")]
     public string? CancelReason { get; set; }
+
+    // Phase 4: Enhanced Order Types
+    [JsonPropertyName("timeInForce")]
+    public string? TimeInForce { get; set; }
+
+    [JsonPropertyName("stopPrice")]
+    public decimal? StopPrice { get; set; }
+
+    [JsonPropertyName("trailingStopPercent")]
+    public decimal? TrailingStopPercent { get; set; }
+
+    [JsonPropertyName("stopTriggered")]
+    public bool StopTriggered { get; set; }
+
+    [JsonPropertyName("stopTriggeredAt")]
+    public DateTime? StopTriggeredAt { get; set; }
+
+    [JsonPropertyName("originalOrderType")]
+    public string? OriginalOrderType { get; set; }
+
+    [JsonPropertyName("settlementDate")]
+    public DateOnly? SettlementDate { get; set; }
+
+    [JsonPropertyName("commissionAmount")]
+    public decimal? CommissionAmount { get; set; }
+
+    [JsonPropertyName("commissionCurrency")]
+    public string? CommissionCurrency { get; set; }
+
+    [JsonPropertyName("parentOrderId")]
+    public Guid? ParentOrderId { get; set; }
+
+    [JsonPropertyName("triggeredByStopOrderId")]
+    public Guid? TriggeredByStopOrderId { get; set; }
 
     [JsonPropertyName("updatedAt")]
     public DateTime UpdatedAt { get; set; }

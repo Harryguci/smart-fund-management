@@ -96,6 +96,12 @@ const ADMIN_NAV: NavGroup[] = [
         requiredPermission: "SmartFund.Portfolio.Funds",
       },
       {
+        href: "/admin/funds/portfolio",
+        label: "Portfolio Holdings",
+        icon: LineChart,
+        requiredPermission: "SmartFund.Portfolio.Positions.View",
+      },
+      {
         href: "/admin/orders",
         label: "Order Management",
         icon: ArrowLeftRight,

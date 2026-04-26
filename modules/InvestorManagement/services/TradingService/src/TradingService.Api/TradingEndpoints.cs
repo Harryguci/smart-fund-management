@@ -30,8 +30,15 @@ public static class TradingEndpoints
                 return Results.BadRequest(new { error = "fundId and name are required" });
             }
 
-            var created = await repo.CreatePortfolioAsync(request, ct);
-            return Results.Ok(created);
+            try
+            {
+                var created = await repo.CreatePortfolioAsync(request, ct);
+                return Results.Ok(created);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.Conflict(new { error = ex.Message });
+            }
         })
         .WithName("CreateTradingPortfolio");
 
@@ -177,6 +184,22 @@ public static class TradingEndpoints
             if (request.ExecutedQty <= 0 || request.ExecutedPrice <= 0)
             {
                 return Results.BadRequest(new { error = "executedQty and executedPrice must be > 0" });
+            }
+
+            // Return explicit conflict reason when order is not currently executable.
+            var currentOrder = await repo.GetOrderAsync(orderId, ct);
+            if (currentOrder is null)
+            {
+                return Results.Conflict(new { error = "Execution cannot be recorded because the order does not exist." });
+            }
+
+            if (!string.Equals(currentOrder.Status, "Approved", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(currentOrder.Status, "PartiallyExecuted", StringComparison.OrdinalIgnoreCase))
+            {
+                return Results.Conflict(new
+                {
+                    error = $"Execution cannot be recorded because order status is '{currentOrder.Status ?? "null"}'. Allowed: Approved, PartiallyExecuted."
+                });
             }
 
             var actor = ResolveActor(httpContext);
@@ -1452,6 +1475,515 @@ public static class TradingEndpoints
             return Results.Ok(strategies);
         })
         .WithName("GetAvailableTaxLotStrategies");
+
+        // ============================================================
+        // Phase 3: Rebalancing Engine Endpoints
+        // ============================================================
+
+        #region Rebalancing Runs
+
+        // GET /api/admin/trading/rebalance/runs - List rebalance runs
+        group.MapGet("/rebalance/runs", async (HttpContext httpContext,
+            ITradingRepository repo, CancellationToken ct) =>
+        {
+            var q = httpContext.Request.Query;
+            Guid? portfolioId = Guid.TryParse(q["portfolioId"], out var pid) ? pid : null;
+            Guid? planId = Guid.TryParse(q["allocationPlanId"], out var apid) ? apid : null;
+            RebalanceRunStatus? status = Enum.TryParse<RebalanceRunStatus>(q["status"], true, out var s) ? s : null;
+            RebalanceTriggerType? triggerType = Enum.TryParse<RebalanceTriggerType>(q["triggerType"], true, out var tt) ? tt : null;
+            DateTimeOffset? from = DateTimeOffset.TryParse(q["fromDate"], out var f) ? f : null;
+            DateTimeOffset? to = DateTimeOffset.TryParse(q["toDate"], out var t) ? t : null;
+            var page = int.TryParse(q["page"], out var p) ? p : 1;
+            var pageSize = int.TryParse(q["pageSize"], out var ps) ? ps : 50;
+
+            var query = new RebalanceRunQuery(
+                PortfolioId: portfolioId,
+                AllocationPlanId: planId,
+                Status: status,
+                TriggerType: triggerType,
+                CreatedBy: q["createdBy"],
+                FromDate: from,
+                ToDate: to,
+                Page: page,
+                PageSize: pageSize);
+
+            var runs = await repo.GetRebalanceRunsAsync(query, ct);
+            return Results.Ok(runs);
+        })
+        .WithName("GetRebalanceRuns");
+
+        // GET /api/admin/trading/rebalance/runs/{runId} - Get rebalance run detail
+        group.MapGet("/rebalance/runs/{runId:guid}", async (Guid runId,
+            ITradingRepository repo, CancellationToken ct) =>
+        {
+            var run = await repo.GetRebalanceRunAsync(runId, ct);
+            if (run is null) return Results.NotFound();
+            var orders = await repo.GetRebalanceOrdersAsync(runId, ct);
+            run.Orders = orders.ToList();
+            return Results.Ok(run);
+        })
+        .WithName("GetRebalanceRun");
+
+        // GET /api/admin/trading/rebalance/runs/{runId}/summary - Get rebalance summary
+        group.MapGet("/rebalance/runs/{runId:guid}/summary", async (Guid runId,
+            ITradingRepository repo, CancellationToken ct) =>
+        {
+            var summary = await repo.GetRebalanceSummaryAsync(runId, ct);
+            return Results.Ok(summary);
+        })
+        .WithName("GetRebalanceRunSummary");
+
+        // POST /api/admin/trading/rebalance/runs - Create a new rebalance run
+        group.MapPost("/rebalance/runs", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            CreateRebalanceRunRequest request,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            if (request.PortfolioId == Guid.Empty)
+                return Results.BadRequest(new { error = "portfolioId is required" });
+            if (request.AllocationPlanId == Guid.Empty)
+                return Results.BadRequest(new { error = "allocationPlanId is required" });
+
+            var actor = ResolveActor(httpContext);
+            var run = await repo.CreateRebalanceRunAsync(request, actor, ct);
+            return Results.Ok(run);
+        })
+        .WithName("CreateRebalanceRun");
+
+        // POST /api/admin/trading/rebalance/runs/{runId}/analyze - Run analysis
+        group.MapPost("/rebalance/runs/{runId:guid}/analyze", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid runId,
+            HttpContext httpContext,
+            RebalancingEngine engine,
+            CancellationToken ct) =>
+        {
+            var actor = ResolveActor(httpContext);
+            var result = await engine.AnalyzePortfolioAsync(runId, actor, ct);
+            return Results.Ok(result);
+        })
+        .WithName("AnalyzeRebalanceRun");
+
+        // POST /api/admin/trading/rebalance/runs/{runId}/approve - Approve rebalance
+        group.MapPost("/rebalance/runs/{runId:guid}/approve", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid runId,
+            ApproveRebalanceRunRequest request,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var actor = ResolveActor(httpContext);
+            var run = await repo.ApproveRebalanceRunAsync(runId, actor, request, ct);
+            return run is null ? Results.NotFound() : Results.Ok(run);
+        })
+        .WithName("ApproveRebalanceRun");
+
+        // POST /api/admin/trading/rebalance/runs/{runId}/execute - Execute rebalance
+        group.MapPost("/rebalance/runs/{runId:guid}/execute", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid runId,
+            ExecuteRebalanceRunRequest request,
+            HttpContext httpContext,
+            RebalancingEngine engine,
+            CancellationToken ct) =>
+        {
+            var actor = ResolveActor(httpContext);
+            var result = await engine.ExecuteRebalanceAsync(runId, actor, request, ct);
+            return Results.Ok(result);
+        })
+        .WithName("ExecuteRebalanceRun");
+
+        // POST /api/admin/trading/rebalance/runs/{runId}/cancel - Cancel rebalance
+        group.MapPost("/rebalance/runs/{runId:guid}/cancel", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid runId,
+            CancelRebalanceRunRequest request,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var actor = ResolveActor(httpContext);
+            var run = await repo.CancelRebalanceRunAsync(runId, actor, request, ct);
+            return run is null ? Results.NotFound() : Results.Ok(run);
+        })
+        .WithName("CancelRebalanceRun");
+
+        #endregion
+
+        #region Rebalance Orders
+
+        // GET /api/admin/trading/rebalance/runs/{runId}/orders - List orders for a run
+        group.MapGet("/rebalance/runs/{runId:guid}/orders", async (Guid runId,
+            ITradingRepository repo, CancellationToken ct) =>
+        {
+            var orders = await repo.GetRebalanceOrdersAsync(runId, ct);
+            return Results.Ok(orders);
+        })
+        .WithName("GetRebalanceOrders");
+
+        // PATCH /api/admin/trading/rebalance/orders/{orderId} - Update a rebalance order
+        group.MapPatch("/rebalance/orders/{orderId:guid}", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid orderId,
+            UpdateRebalanceOrderRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var order = await repo.UpdateRebalanceOrderAsync(orderId, request, ct);
+            return order is null ? Results.NotFound() : Results.Ok(order);
+        })
+        .WithName("UpdateRebalanceOrder");
+
+        #endregion
+
+        #region Rebalance Thresholds
+
+        // GET /api/admin/trading/rebalance/thresholds - List thresholds
+        group.MapGet("/rebalance/thresholds", async (HttpContext httpContext,
+            ITradingRepository repo, CancellationToken ct) =>
+        {
+            var q = httpContext.Request.Query;
+            Guid? portfolioId = Guid.TryParse(q["portfolioId"], out var pid) ? pid : null;
+            Guid? targetId = Guid.TryParse(q["allocationTargetId"], out var tid) ? tid : null;
+            bool? isEnabled = bool.TryParse(q["isEnabled"], out var ie) ? ie : null;
+            var page = int.TryParse(q["page"], out var p) ? p : 1;
+            var pageSize = int.TryParse(q["pageSize"], out var ps) ? ps : 50;
+
+            var query = new RebalanceThresholdQuery(
+                PortfolioId: portfolioId,
+                AllocationTargetId: targetId,
+                IsEnabled: isEnabled,
+                Page: page,
+                PageSize: pageSize);
+
+            var thresholds = await repo.GetRebalanceThresholdsAsync(query, ct);
+            return Results.Ok(thresholds);
+        })
+        .WithName("GetRebalanceThresholds");
+
+        // GET /api/admin/trading/rebalance/thresholds/{thresholdId:guid} - Get threshold
+        group.MapGet("/rebalance/thresholds/{thresholdId:guid}", async (Guid thresholdId,
+            ITradingRepository repo, CancellationToken ct) =>
+        {
+            var threshold = await repo.GetRebalanceThresholdAsync(thresholdId, ct);
+            return threshold is null ? Results.NotFound() : Results.Ok(threshold);
+        })
+        .WithName("GetRebalanceThreshold");
+
+        // POST /api/admin/trading/rebalance/thresholds - Create threshold
+        group.MapPost("/rebalance/thresholds", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            CreateRebalanceThresholdRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            if (request.PortfolioId == Guid.Empty)
+                return Results.BadRequest(new { error = "portfolioId is required" });
+            if (request.DriftThreshold <= 0)
+                return Results.BadRequest(new { error = "driftThreshold must be > 0" });
+
+            var threshold = await repo.CreateRebalanceThresholdAsync(request, ct);
+            return Results.Ok(threshold);
+        })
+        .WithName("CreateRebalanceThreshold");
+
+        // PATCH /api/admin/trading/rebalance/thresholds/{thresholdId:guid} - Update threshold
+        group.MapPatch("/rebalance/thresholds/{thresholdId:guid}", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid thresholdId,
+            UpdateRebalanceThresholdRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var threshold = await repo.UpdateRebalanceThresholdAsync(thresholdId, request, ct);
+            return threshold is null ? Results.NotFound() : Results.Ok(threshold);
+        })
+        .WithName("UpdateRebalanceThreshold");
+
+        // DELETE /api/admin/trading/rebalance/thresholds/{thresholdId:guid} - Delete threshold
+        group.MapDelete("/rebalance/thresholds/{thresholdId:guid}", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid thresholdId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var deleted = await repo.DeleteRebalanceThresholdAsync(thresholdId, ct);
+            return deleted ? Results.NoContent() : Results.NotFound();
+        })
+        .WithName("DeleteRebalanceThreshold");
+
+        #endregion
+
+        #region Rebalance Schedules
+
+        // GET /api/admin/trading/rebalance/schedules - List schedules
+        group.MapGet("/rebalance/schedules", async (HttpContext httpContext,
+            ITradingRepository repo, CancellationToken ct) =>
+        {
+            var q = httpContext.Request.Query;
+            Guid? portfolioId = Guid.TryParse(q["portfolioId"], out var pid) ? pid : null;
+            Guid? planId = Guid.TryParse(q["allocationPlanId"], out var apid) ? apid : null;
+            bool? isEnabled = bool.TryParse(q["isEnabled"], out var ie) ? ie : null;
+            var page = int.TryParse(q["page"], out var p) ? p : 1;
+            var pageSize = int.TryParse(q["pageSize"], out var ps) ? ps : 50;
+
+            var query = new RebalanceScheduleQuery(
+                PortfolioId: portfolioId,
+                AllocationPlanId: planId,
+                IsEnabled: isEnabled,
+                Page: page,
+                PageSize: pageSize);
+
+            var schedules = await repo.GetRebalanceSchedulesAsync(query, ct);
+            return Results.Ok(schedules);
+        })
+        .WithName("GetRebalanceSchedules");
+
+        // GET /api/admin/trading/rebalance/schedules/{scheduleId:guid} - Get schedule
+        group.MapGet("/rebalance/schedules/{scheduleId:guid}", async (Guid scheduleId,
+            ITradingRepository repo, CancellationToken ct) =>
+        {
+            var schedule = await repo.GetRebalanceScheduleAsync(scheduleId, ct);
+            return schedule is null ? Results.NotFound() : Results.Ok(schedule);
+        })
+        .WithName("GetRebalanceSchedule");
+
+        // POST /api/admin/trading/rebalance/schedules - Create schedule
+        group.MapPost("/rebalance/schedules", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            CreateRebalanceScheduleRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            if (request.PortfolioId == Guid.Empty)
+                return Results.BadRequest(new { error = "portfolioId is required" });
+            if (request.AllocationPlanId == Guid.Empty)
+                return Results.BadRequest(new { error = "allocationPlanId is required" });
+            if (string.IsNullOrWhiteSpace(request.Name))
+                return Results.BadRequest(new { error = "name is required" });
+            if (string.IsNullOrWhiteSpace(request.CronExpression))
+                return Results.BadRequest(new { error = "cronExpression is required" });
+
+            var schedule = await repo.CreateRebalanceScheduleAsync(request, ct);
+            return Results.Ok(schedule);
+        })
+        .WithName("CreateRebalanceSchedule");
+
+        // PATCH /api/admin/trading/rebalance/schedules/{scheduleId:guid} - Update schedule
+        group.MapPatch("/rebalance/schedules/{scheduleId:guid}", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid scheduleId,
+            UpdateRebalanceScheduleRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var schedule = await repo.UpdateRebalanceScheduleAsync(scheduleId, request, ct);
+            return schedule is null ? Results.NotFound() : Results.Ok(schedule);
+        })
+        .WithName("UpdateRebalanceSchedule");
+
+        // DELETE /api/admin/trading/rebalance/schedules/{scheduleId:guid} - Delete schedule
+        group.MapDelete("/rebalance/schedules/{scheduleId:guid}", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid scheduleId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var deleted = await repo.DeleteRebalanceScheduleAsync(scheduleId, ct);
+            return deleted ? Results.NoContent() : Results.NotFound();
+        })
+        .WithName("DeleteRebalanceSchedule");
+
+        #endregion
+
+        #region What-If Analysis
+
+        // POST /api/admin/trading/rebalance/what-if - Run what-if analysis
+        group.MapPost("/rebalance/what-if", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            WhatIfRebalanceRequest request,
+            RebalancingEngine engine,
+            CancellationToken ct) =>
+        {
+            if (request.PortfolioId == Guid.Empty)
+                return Results.BadRequest(new { error = "portfolioId is required" });
+            if (request.AllocationPlanId == Guid.Empty)
+                return Results.BadRequest(new { error = "allocationPlanId is required" });
+
+            var result = await engine.WhatIfAnalysisAsync(request, ct);
+            return Results.Ok(result);
+        })
+        .WithName("WhatIfRebalance");
+
+        #endregion
+
+        #region Phase 4: Order Amendments
+
+        // PATCH /api/admin/trading/orders/{orderId:guid}/amend - Amend an order
+        group.MapPatch("/orders/{orderId:guid}/amend", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid orderId,
+            AmendOrderRequest request,
+            ITradingRepository repo,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            var actor = ResolveActor(httpContext);
+            var amendment = await repo.AmendOrderAsync(orderId, request, actor, ct);
+            return amendment is null ? Results.BadRequest(new { error = "Order not found or cannot be amended" }) : Results.Ok(amendment);
+        })
+        .WithName("AmendOrder");
+
+        // GET /api/admin/trading/orders/{orderId:guid}/amendments - Get order amendments
+        group.MapGet("/orders/{orderId:guid}/amendments", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid orderId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var amendments = await repo.GetAmendmentsAsync(orderId, ct);
+            return Results.Ok(amendments);
+        })
+        .WithName("GetOrderAmendments");
+
+        #endregion
+
+        #region Phase 4: Commission Tracking
+
+        // POST /api/admin/trading/orders/{orderId:guid}/commissions - Add commission
+        group.MapPost("/orders/{orderId:guid}/commissions", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid orderId,
+            AddCommissionRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var commission = await repo.AddCommissionAsync(orderId, request, ct);
+            return Results.Created($"/api/admin/trading/orders/{orderId}/commissions/{commission.CommissionId}", commission);
+        })
+        .WithName("AddOrderCommission");
+
+        // GET /api/admin/trading/orders/{orderId:guid}/commissions - Get order commissions
+        group.MapGet("/orders/{orderId:guid}/commissions", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid orderId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var commissions = await repo.GetCommissionsAsync(orderId, ct);
+            return Results.Ok(commissions);
+        })
+        .WithName("GetOrderCommissions");
+
+        #endregion
+
+        #region Phase 4: Settlement Batches
+
+        // POST /api/admin/trading/settlement-batches - Create settlement batch
+        group.MapPost("/settlement-batches", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            CreateSettlementBatchRequest request,
+            ITradingRepository repo,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            var actor = ResolveActor(httpContext);
+            var batch = await repo.CreateSettlementBatchAsync(request, actor, ct);
+            return Results.Created($"/api/admin/trading/settlement-batches/{batch.BatchId}", batch);
+        })
+        .WithName("CreateSettlementBatch");
+
+        // GET /api/admin/trading/settlement-batches - List all settlement batches
+        group.MapGet("/settlement-batches", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var batches = await repo.GetSettlementBatchesAsync(ct);
+            return Results.Ok(batches);
+        })
+        .WithName("GetSettlementBatches");
+
+        // GET /api/admin/trading/settlement-batches/{batchId:guid} - Get single batch
+        group.MapGet("/settlement-batches/{batchId:guid}", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            Guid batchId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var batch = await repo.GetSettlementBatchAsync(batchId, ct);
+            return batch is null ? Results.NotFound() : Results.Ok(batch);
+        })
+        .WithName("GetSettlementBatch");
+
+        // PUT /api/admin/trading/settlement-batches/{batchId:guid}/status - Update batch status
+        group.MapPut("/settlement-batches/{batchId:guid}/status", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            Guid batchId,
+            UpdateSettlementBatchStatusRequest request,
+            ITradingRepository repo,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            var actor = ResolveActor(httpContext);
+            var batch = await repo.UpdateSettlementBatchStatusAsync(batchId, request, actor, ct);
+            return batch is null ? Results.NotFound() : Results.Ok(batch);
+        })
+        .WithName("UpdateSettlementBatchStatus");
+
+        // POST /api/admin/trading/settlement-batches/{batchId:guid}/items - Add item to batch
+        group.MapPost("/settlement-batches/{batchId:guid}/items", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            Guid batchId,
+            AddSettlementItemRequest request,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var item = await repo.AddSettlementBatchItemAsync(batchId, request, ct);
+                return Results.Created($"/api/admin/trading/settlement-batches/{batchId}/items/{item.ItemId}", item);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        })
+        .WithName("AddSettlementBatchItem");
+
+        // GET /api/admin/trading/settlement-batches/{batchId:guid}/items - List items in batch
+        group.MapGet("/settlement-batches/{batchId:guid}/items", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            Guid batchId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var items = await repo.GetSettlementBatchItemsAsync(batchId, ct);
+            return Results.Ok(items);
+        })
+        .WithName("GetSettlementBatchItems");
+
+        // PUT /api/admin/trading/settlement-batches/items/{itemId:guid}/status - Update item status
+        group.MapPut("/settlement-batches/items/{itemId:guid}/status", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            Guid itemId,
+            UpdateSettlementItemStatusRequest request,
+            ITradingRepository repo,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            var actor = ResolveActor(httpContext);
+            var item = await repo.UpdateSettlementBatchItemStatusAsync(itemId, request, actor, ct);
+            return item is null ? Results.NotFound() : Results.Ok(item);
+        })
+        .WithName("UpdateSettlementBatchItemStatus");
+
+        #endregion
+
+        #region Phase 4: Time-in-Force & Settlement Cleanup
+
+        // POST /api/admin/trading/orders/cancel-expired-tif - Cancel expired Day orders
+        group.MapPost("/orders/cancel-expired-tif", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            ITradingRepository repo,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            var actor = ResolveActor(httpContext);
+            var count = await repo.CancelUnfilledOrdersByTimeInForceAsync(actor, ct);
+            return Results.Ok(new { cancelledCount = count });
+        })
+        .WithName("CancelExpiredTimeInForceOrders");
+
+        // GET /api/admin/trading/orders/unsettled - Get unsettled orders
+        group.MapGet("/orders/unsettled", [Authorize(Policy = TradingPolicies.BackofficeOrAdmin)] async (
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var orders = await repo.GetUnsettledOrdersAsync(ct);
+            return Results.Ok(orders);
+        })
+        .WithName("GetUnsettledOrders");
+
+        #endregion
 
         return routes;
     }

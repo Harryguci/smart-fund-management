@@ -188,7 +188,7 @@ export type TradingPortfolio = {
 };
 
 export type TradingOrderSide = "Buy" | "Sell";
-export type TradingOrderType = "Market" | "Limit";
+export type TradingOrderType = "Market" | "Limit" | "Stop" | "StopLimit" | "TrailingStop";
 export type TradingOrderStatus =
   | "Draft"
   | "Submitted"
@@ -197,6 +197,20 @@ export type TradingOrderStatus =
   | "PartiallyExecuted"
   | "Completed"
   | "Cancelled";
+
+// Phase 4: Time-in-Force
+export type TimeInForce = "Day" | "GTC" | "IOC" | "FOK";
+
+// Phase 4: Amendment Type
+export type AmendmentType = "Quantity" | "LimitPrice" | "StopPrice" | "TIF" | "TrailingStop";
+
+// Phase 4: Commission Type
+export type CommissionType = "Broker" | "Exchange" | "Tax" | "Fee";
+
+// Phase 4: Settlement Types
+export type SettlementBatchType = "DailyNetting" | "TradeForTrade";
+export type SettlementBatchStatus = "Pending" | "Settled" | "Failed" | "PartiallySettled";
+export type SettlementDirection = "Receive" | "Pay";
 
 export type TradingOrder = {
   orderId: string;
@@ -219,7 +233,83 @@ export type TradingOrder = {
   cancelledBy?: string | null;
   cancelledAt?: string | null;
   cancelReason?: string | null;
+  // Phase 4: Enhanced Order Types
+  timeInForce?: string | null;
+  stopPrice?: number | null;
+  trailingStopPercent?: number | null;
+  stopTriggered?: boolean;
+  stopTriggeredAt?: string | null;
+  originalOrderType?: string | null;
+  settlementDate?: string | null;
+  commissionAmount?: number | null;
+  commissionCurrency?: string | null;
+  parentOrderId?: string | null;
+  triggeredByStopOrderId?: string | null;
   updatedAt: string;
+};
+
+// Phase 4: Amendment DTO
+export type AmendmentDto = {
+  amendmentId: string;
+  orderId: string;
+  amendmentType: AmendmentType;
+  oldQuantity?: number | null;
+  newQuantity?: number | null;
+  oldLimitPrice?: number | null;
+  newLimitPrice?: number | null;
+  oldStopPrice?: number | null;
+  newStopPrice?: number | null;
+  oldTimeInForce?: string | null;
+  newTimeInForce?: string | null;
+  oldTrailingStopPercent?: number | null;
+  newTrailingStopPercent?: number | null;
+  reason?: string | null;
+  changedBy: string;
+  changedAt: string;
+};
+
+// Phase 4: Commission DTO
+export type OrderCommissionDto = {
+  commissionId: string;
+  orderId: string;
+  executionId?: string | null;
+  commissionType: CommissionType;
+  amount: number;
+  currency: string;
+  description?: string | null;
+  createdAt: string;
+};
+
+// Phase 4: Settlement Batch DTO
+export type SettlementBatchDto = {
+  batchId: string;
+  batchType: SettlementBatchType;
+  settlementDate: string;
+  status: SettlementBatchStatus;
+  currency: string;
+  totalSettlementAmount: number;
+  totalItems: number;
+  settledItems: number;
+  failedItems: number;
+  notes?: string | null;
+  createdAt: string;
+  settledAt?: string | null;
+  processedBy?: string | null;
+  updatedAt: string;
+};
+
+// Phase 4: Settlement Batch Item DTO
+export type SettlementBatchItemDto = {
+  itemId: string;
+  batchId: string;
+  orderId: string;
+  settlementAmount: number;
+  currency: string;
+  direction: SettlementDirection;
+  status: string;
+  failureReason?: string | null;
+  createdAt: string;
+  settledAt?: string | null;
 };
 
 export type TradingOrderHistoryEntry = {

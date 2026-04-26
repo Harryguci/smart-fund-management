@@ -1039,6 +1039,16 @@ namespace TradingService.Api.Migrations
                         .HasColumnType("text")
                         .HasColumnName("cancelled_by");
 
+                    b.Property<decimal?>("CommissionAmount")
+                        .HasPrecision(19, 6)
+                        .HasColumnType("numeric(19,6)")
+                        .HasColumnName("commission_amount");
+
+                    b.Property<string>("CommissionCurrency")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("commission_currency");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -1073,6 +1083,15 @@ namespace TradingService.Api.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("order_type");
 
+                    b.Property<string>("OriginalOrderType")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("original_order_type");
+
+                    b.Property<Guid?>("ParentOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_order_id");
+
                     b.Property<Guid>("PortfolioId")
                         .HasColumnType("uuid")
                         .HasColumnName("portfolio_id");
@@ -1081,6 +1100,10 @@ namespace TradingService.Api.Migrations
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)")
                         .HasColumnName("quantity");
+
+                    b.Property<DateOnly?>("SettlementDate")
+                        .HasColumnType("date")
+                        .HasColumnName("settlement_date");
 
                     b.Property<string>("Side")
                         .IsRequired()
@@ -1093,6 +1116,19 @@ namespace TradingService.Api.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("status");
+
+                    b.Property<decimal?>("StopPrice")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("stop_price");
+
+                    b.Property<bool>("StopTriggered")
+                        .HasColumnType("boolean")
+                        .HasColumnName("stop_triggered");
+
+                    b.Property<DateTimeOffset?>("StopTriggeredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("stop_triggered_at");
 
                     b.Property<DateTimeOffset?>("SubmittedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1107,6 +1143,20 @@ namespace TradingService.Api.Migrations
                         .HasColumnType("text")
                         .HasColumnName("symbol");
 
+                    b.Property<string>("TimeInForce")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("time_in_force");
+
+                    b.Property<decimal?>("TrailingStopPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("trailing_stop_percent");
+
+                    b.Property<Guid?>("TriggeredByStopOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("triggered_by_stop_order_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -1116,6 +1166,9 @@ namespace TradingService.Api.Migrations
                     b.HasIndex("CreatedAt")
                         .HasDatabaseName("ix_orders_created_at");
 
+                    b.HasIndex("ParentOrderId")
+                        .HasDatabaseName("ix_orders_parent_order_id");
+
                     b.HasIndex("PortfolioId", "Status")
                         .HasDatabaseName("ix_orders_portfolio_status");
 
@@ -1123,6 +1176,148 @@ namespace TradingService.Api.Migrations
                         .HasDatabaseName("ix_orders_symbol_created_at");
 
                     b.ToTable("orders", "trading");
+                });
+
+            modelBuilder.Entity("TradingService.Api.Infrastructure.OrderAmendment", b =>
+                {
+                    b.Property<Guid>("AmendmentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("amendment_id");
+
+                    b.Property<string>("AmendmentType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("amendment_type");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<string>("ChangedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("changed_by");
+
+                    b.Property<decimal?>("NewLimitPrice")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("new_limit_price");
+
+                    b.Property<decimal?>("NewQuantity")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("new_quantity");
+
+                    b.Property<decimal?>("NewStopPrice")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("new_stop_price");
+
+                    b.Property<string>("NewTimeInForce")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("new_time_in_force");
+
+                    b.Property<decimal?>("NewTrailingStopPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("new_trailing_stop_percent");
+
+                    b.Property<decimal?>("OldLimitPrice")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("old_limit_price");
+
+                    b.Property<decimal?>("OldQuantity")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("old_quantity");
+
+                    b.Property<decimal?>("OldStopPrice")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("old_stop_price");
+
+                    b.Property<string>("OldTimeInForce")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("old_time_in_force");
+
+                    b.Property<decimal?>("OldTrailingStopPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("old_trailing_stop_percent");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.HasKey("AmendmentId");
+
+                    b.HasIndex("OrderId")
+                        .HasDatabaseName("ix_order_amendments_order_id");
+
+                    b.HasIndex("OrderId", "ChangedAt")
+                        .HasDatabaseName("ix_order_amendments_order_time");
+
+                    b.ToTable("order_amendments", "trading");
+                });
+
+            modelBuilder.Entity("TradingService.Api.Infrastructure.OrderCommission", b =>
+                {
+                    b.Property<Guid>("CommissionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("commission_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(19, 6)
+                        .HasColumnType("numeric(19,6)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("CommissionType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("commission_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<Guid?>("ExecutionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("execution_id");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.HasKey("CommissionId");
+
+                    b.HasIndex("ExecutionId")
+                        .HasDatabaseName("ix_order_commissions_execution_id");
+
+                    b.HasIndex("OrderId")
+                        .HasDatabaseName("ix_order_commissions_order_id");
+
+                    b.ToTable("order_commissions", "trading");
                 });
 
             modelBuilder.Entity("TradingService.Api.Infrastructure.OrderStatusHistory", b =>
@@ -1340,6 +1535,550 @@ namespace TradingService.Api.Migrations
                         .HasDatabaseName("ix_positions_portfolio");
 
                     b.ToTable("positions", "trading");
+                });
+
+            modelBuilder.Entity("TradingService.Api.Infrastructure.RebalanceOrder", b =>
+                {
+                    b.Property<Guid>("OrderId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("action");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("category");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<decimal>("CurrentPercentage")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("current_percentage");
+
+                    b.Property<decimal>("CurrentValue")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("current_value");
+
+                    b.Property<decimal>("Deviation")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("deviation");
+
+                    b.Property<decimal?>("EstimatedPrice")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("estimated_price");
+
+                    b.Property<decimal>("EstimatedQuantity")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("estimated_quantity");
+
+                    b.Property<decimal>("EstimatedValue")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("estimated_value");
+
+                    b.Property<Guid?>("ExecutedOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("executed_order_id");
+
+                    b.Property<bool>("IsExecuted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_executed");
+
+                    b.Property<bool>("IsSelected")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_selected");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("priority");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<string>("Symbol")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("symbol");
+
+                    b.Property<Guid?>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_id");
+
+                    b.Property<decimal>("TargetPercentage")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("target_percentage");
+
+                    b.Property<decimal>("TargetValue")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("target_value");
+
+                    b.HasKey("OrderId");
+
+                    b.HasIndex("RunId")
+                        .HasDatabaseName("ix_rebalance_orders_run");
+
+                    b.HasIndex("Symbol")
+                        .HasDatabaseName("ix_rebalance_orders_symbol");
+
+                    b.HasIndex("RunId", "Action")
+                        .HasDatabaseName("ix_rebalance_orders_run_action");
+
+                    b.ToTable("rebalance_orders", "trading");
+                });
+
+            modelBuilder.Entity("TradingService.Api.Infrastructure.RebalanceRun", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<Guid>("AllocationPlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("allocation_plan_id");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("approved_by");
+
+                    b.Property<int>("BuyOrders")
+                        .HasColumnType("integer")
+                        .HasColumnName("buy_orders");
+
+                    b.Property<string>("CancelReason")
+                        .HasColumnType("text")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<string>("CancelledBy")
+                        .HasColumnType("text")
+                        .HasColumnName("cancelled_by");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("currency");
+
+                    b.Property<decimal?>("EstimatedCost")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("estimated_cost");
+
+                    b.Property<decimal>("EstimatedTurnover")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("estimated_turnover");
+
+                    b.Property<DateTimeOffset?>("ExecutedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("executed_at");
+
+                    b.Property<string>("ExecutedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("executed_by");
+
+                    b.Property<bool>("IsWithinTolerance")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_within_tolerance");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("PortfolioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("portfolio_id");
+
+                    b.Property<int>("SellOrders")
+                        .HasColumnType("integer")
+                        .HasColumnName("sell_orders");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("ToleranceThreshold")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("tolerance_threshold");
+
+                    b.Property<decimal?>("TotalDeviationAfter")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("total_deviation_after");
+
+                    b.Property<decimal?>("TotalDeviationBefore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("total_deviation_before");
+
+                    b.Property<int>("TotalOrders")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_orders");
+
+                    b.Property<decimal>("TotalPortfolioValue")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("total_portfolio_value");
+
+                    b.Property<string>("TriggerType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("trigger_type");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("RunId");
+
+                    b.HasIndex("AllocationPlanId")
+                        .HasDatabaseName("ix_rebalance_runs_allocation_plan");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_rebalance_runs_created_at");
+
+                    b.HasIndex("PortfolioId")
+                        .HasDatabaseName("ix_rebalance_runs_portfolio");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_rebalance_runs_status");
+
+                    b.HasIndex("TriggerType")
+                        .HasDatabaseName("ix_rebalance_runs_trigger_type");
+
+                    b.HasIndex("PortfolioId", "Status")
+                        .HasDatabaseName("ix_rebalance_runs_portfolio_status");
+
+                    b.ToTable("rebalance_runs", "trading");
+                });
+
+            modelBuilder.Entity("TradingService.Api.Infrastructure.RebalanceSchedule", b =>
+                {
+                    b.Property<Guid>("ScheduleId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("schedule_id");
+
+                    b.Property<Guid>("AllocationPlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("allocation_plan_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CronExpression")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("cron_expression");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<DateTimeOffset?>("LastRunAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_run_at");
+
+                    b.Property<string>("LastRunStatus")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("last_run_status");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset?>("NextRunAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_run_at");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("PortfolioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("portfolio_id");
+
+                    b.Property<int>("TotalRuns")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_runs");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("ScheduleId");
+
+                    b.HasIndex("AllocationPlanId")
+                        .HasDatabaseName("ix_rebalance_schedules_allocation_plan");
+
+                    b.HasIndex("IsEnabled")
+                        .HasDatabaseName("ix_rebalance_schedules_enabled");
+
+                    b.HasIndex("NextRunAt")
+                        .HasDatabaseName("ix_rebalance_schedules_next_run");
+
+                    b.HasIndex("PortfolioId")
+                        .HasDatabaseName("ix_rebalance_schedules_portfolio");
+
+                    b.ToTable("rebalance_schedules", "trading");
+                });
+
+            modelBuilder.Entity("TradingService.Api.Infrastructure.RebalanceThreshold", b =>
+                {
+                    b.Property<Guid>("ThresholdId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("threshold_id");
+
+                    b.Property<Guid?>("AllocationTargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("allocation_target_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<decimal>("DriftThreshold")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("drift_threshold");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<DateTimeOffset?>("LastTriggeredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_triggered_at");
+
+                    b.Property<int?>("MinTriggerDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("min_trigger_days");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("PortfolioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("portfolio_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("ThresholdId");
+
+                    b.HasIndex("AllocationTargetId");
+
+                    b.HasIndex("IsEnabled")
+                        .HasDatabaseName("ix_rebalance_thresholds_enabled");
+
+                    b.HasIndex("PortfolioId")
+                        .HasDatabaseName("ix_rebalance_thresholds_portfolio");
+
+                    b.HasIndex("PortfolioId", "AllocationTargetId")
+                        .HasDatabaseName("ix_rebalance_thresholds_portfolio_target");
+
+                    b.ToTable("rebalance_thresholds", "trading");
+                });
+
+            modelBuilder.Entity("TradingService.Api.Infrastructure.SettlementBatch", b =>
+                {
+                    b.Property<Guid>("BatchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_id");
+
+                    b.Property<string>("BatchType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("batch_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("currency");
+
+                    b.Property<int>("FailedItems")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_items");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("ProcessedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("processed_by");
+
+                    b.Property<DateTimeOffset?>("SettledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("settled_at");
+
+                    b.Property<int>("SettledItems")
+                        .HasColumnType("integer")
+                        .HasColumnName("settled_items");
+
+                    b.Property<DateOnly>("SettlementDate")
+                        .HasColumnType("date")
+                        .HasColumnName("settlement_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("TotalItems")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_items");
+
+                    b.Property<decimal>("TotalSettlementAmount")
+                        .HasPrecision(19, 6)
+                        .HasColumnType("numeric(19,6)")
+                        .HasColumnName("total_settlement_amount");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("BatchId");
+
+                    b.HasIndex("SettlementDate")
+                        .HasDatabaseName("ix_settlement_batches_date");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_settlement_batches_status");
+
+                    b.HasIndex("SettlementDate", "Status")
+                        .HasDatabaseName("ix_settlement_batches_date_status");
+
+                    b.ToTable("settlement_batches", "trading");
+                });
+
+            modelBuilder.Entity("TradingService.Api.Infrastructure.SettlementBatchItem", b =>
+                {
+                    b.Property<Guid>("ItemId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("direction");
+
+                    b.Property<string>("FailureReason")
+                        .HasColumnType("text")
+                        .HasColumnName("failure_reason");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<DateTimeOffset?>("SettledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("settled_at");
+
+                    b.Property<decimal>("SettlementAmount")
+                        .HasPrecision(19, 6)
+                        .HasColumnType("numeric(19,6)")
+                        .HasColumnName("settlement_amount");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.HasKey("ItemId");
+
+                    b.HasIndex("BatchId")
+                        .HasDatabaseName("ix_settlement_batch_items_batch_id");
+
+                    b.HasIndex("OrderId")
+                        .HasDatabaseName("ix_settlement_batch_items_order_id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_settlement_batch_items_status");
+
+                    b.HasIndex("BatchId", "Status")
+                        .HasDatabaseName("ix_settlement_batch_items_batch_status");
+
+                    b.ToTable("settlement_batch_items", "trading");
                 });
 
             modelBuilder.Entity("TradingService.Api.Infrastructure.TaxLot", b =>
@@ -1772,6 +2511,29 @@ namespace TradingService.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("TradingService.Api.Infrastructure.OrderAmendment", b =>
+                {
+                    b.HasOne("TradingService.Api.Infrastructure.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TradingService.Api.Infrastructure.OrderCommission", b =>
+                {
+                    b.HasOne("TradingService.Api.Infrastructure.Execution", null)
+                        .WithMany()
+                        .HasForeignKey("ExecutionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("TradingService.Api.Infrastructure.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("TradingService.Api.Infrastructure.OrderStatusHistory", b =>
                 {
                     b.HasOne("TradingService.Api.Infrastructure.Order", null)
@@ -1793,6 +2555,74 @@ namespace TradingService.Api.Migrations
                         .WithMany()
                         .HasForeignKey("VenueId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("TradingService.Api.Infrastructure.RebalanceOrder", b =>
+                {
+                    b.HasOne("TradingService.Api.Infrastructure.RebalanceRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TradingService.Api.Infrastructure.RebalanceRun", b =>
+                {
+                    b.HasOne("TradingService.Api.Infrastructure.AllocationPlan", null)
+                        .WithMany()
+                        .HasForeignKey("AllocationPlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TradingService.Api.Infrastructure.Portfolio", null)
+                        .WithMany()
+                        .HasForeignKey("PortfolioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TradingService.Api.Infrastructure.RebalanceSchedule", b =>
+                {
+                    b.HasOne("TradingService.Api.Infrastructure.AllocationPlan", null)
+                        .WithMany()
+                        .HasForeignKey("AllocationPlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TradingService.Api.Infrastructure.Portfolio", null)
+                        .WithMany()
+                        .HasForeignKey("PortfolioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TradingService.Api.Infrastructure.RebalanceThreshold", b =>
+                {
+                    b.HasOne("TradingService.Api.Infrastructure.AllocationTarget", null)
+                        .WithMany()
+                        .HasForeignKey("AllocationTargetId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("TradingService.Api.Infrastructure.Portfolio", null)
+                        .WithMany()
+                        .HasForeignKey("PortfolioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TradingService.Api.Infrastructure.SettlementBatchItem", b =>
+                {
+                    b.HasOne("TradingService.Api.Infrastructure.SettlementBatch", null)
+                        .WithMany()
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TradingService.Api.Infrastructure.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TradingService.Api.Infrastructure.TaxLot", b =>

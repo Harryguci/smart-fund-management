@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.Extensions.Options;
+using Dapper;
 using Npgsql;
 using TradingService.Api;
 using TradingService.Api.Infrastructure;
@@ -60,6 +61,15 @@ builder.Services.AddScoped<CertificateRepository>();
 // Tax lot selection service for Phase 3.3 liquidation management
 builder.Services.AddScoped<TaxLotSelectionService>();
 
+// Phase 3: Rebalancing Engine services
+builder.Services.AddScoped<RebalancingEngine>();
+builder.Services.Configure<RebalanceSchedulerOptions>(configuration.GetSection(RebalanceSchedulerOptions.SectionName));
+builder.Services.AddHostedService<RebalanceSchedulerService>();
+
+// Phase 4: Stop Order Evaluation & Settlement Monitoring background services
+builder.Services.AddHostedService<StopOrderEvaluationService>();
+builder.Services.AddHostedService<SettlementMonitoringService>();
+
 // Market data integration (for portfolio valuation previews)
 builder.Services.AddHttpClient<IMarketDataClient, MarketDataClient>();
 
@@ -101,6 +111,47 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
     await db.Database.MigrateAsync();
+}
+
+// Auto-seed trading.portfolios for funds that exist in fund_balance.fund_admin_summaries
+// (gracefully handles case when fund_balance schema hasn't been initialized yet)
+using (var scope = app.Services.CreateScope())
+{
+    try
+    {
+        var connFactory = scope.ServiceProvider.GetRequiredService<Func<NpgsqlConnection>>();
+        await using var conn = connFactory();
+        await conn.OpenAsync(CancellationToken.None);
+        const string seedPortfoliosSql = """
+            insert into trading.portfolios (portfolio_id, fund_id, name, base_currency, status, created_at, updated_at)
+            select
+                gen_random_uuid(),
+                s.fund_id,
+                s.name,
+                s.currency,
+                'Active',
+                now(),
+                now()
+            from fund_balance.fund_admin_summaries s
+            where not exists (
+                select 1 from trading.portfolios p
+                where p.fund_id = s.fund_id
+            )
+            on conflict do nothing;
+            """;
+        var seeded = await conn.ExecuteAsync(new CommandDefinition(seedPortfoliosSql, cancellationToken: CancellationToken.None));
+        if (seeded > 0)
+        {
+            var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+            logger.LogInformation("Auto-seeded {Count} portfolio(s) from existing funds", seeded);
+        }
+    }
+    catch (PostgresException ex) when (ex.SqlState == "42P01")
+    {
+        // fund_balance schema not yet initialized — skip portfolio seeding
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        logger.LogWarning("Fund balance schema not available yet, skipping portfolio auto-seed: {Message}", ex.Message);
+    }
 }
 
 // API endpoints

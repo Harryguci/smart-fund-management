@@ -1,0 +1,647 @@
+"use client";
+
+import * as React from "react";
+import { useTranslations } from "next-intl";
+import { Select } from "antd";
+import { RefreshCw, Download, Shuffle } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { useFundsSummary } from "@/features/admin-ops/queries/use-funds-summary";
+import { useTradingPortfolios } from "@/features/trading/queries/use-trading-portfolios";
+import { useTradingPositions } from "@/features/trading/queries/use-trading-positions";
+import { useTradingPortfolioValuationPreviewMutation } from "@/features/trading/queries/use-trading-valuation";
+import type { PortfolioValuationPreview, TradingPosition } from "@/lib/api/admin/types";
+
+type HoldingRow = {
+  symbol: string;
+  quantity: number;
+  avgCost: number | null;
+  lastPrice: number | null;
+  marketValue: number;
+  costBasis: number | null;
+  unrealizedPnL: number | null;
+  weight: number;
+  quoteAgeSeconds: number | null;
+  isStale: boolean;
+};
+
+const DONUT_COLORS = ["#1d4ed8", "#22d3ee", "#14b8a6", "#a78bfa", "#f59e0b", "#64748b"];
+const AUTO_REFRESH_MS = 30_000;
+
+function formatCurrency(value: number, currency: string, maxFractionDigits = 0) {
+  return value.toLocaleString(undefined, {
+    style: "currency",
+    currency,
+    maximumFractionDigits: maxFractionDigits,
+  });
+}
+
+function formatPercent(value: number, digits = 2) {
+  return `${value.toFixed(digits)}%`;
+}
+
+function toHoldings(
+  positions: TradingPosition[],
+  valuation: PortfolioValuationPreview | null,
+): HoldingRow[] {
+  const valuationMap = new Map(
+    (valuation?.positions ?? []).map((p) => [
+      p.symbol.toUpperCase(),
+      {
+        price: p.price,
+        value: p.value,
+        ageSeconds: p.ageSeconds,
+        isStale: p.isStale,
+      },
+    ]),
+  );
+
+  const symbols = new Set<string>();
+  positions.forEach((p) => symbols.add(p.symbol.toUpperCase()));
+  (valuation?.positions ?? []).forEach((p) => symbols.add(p.symbol.toUpperCase()));
+
+  const totalValue =
+    valuation?.totalValue ??
+    positions.reduce((sum, p) => {
+      const quote = valuationMap.get(p.symbol.toUpperCase());
+      return sum + (quote?.value ?? 0);
+    }, 0);
+
+  const rows = [...symbols].map((symbol) => {
+    const position = positions.find((p) => p.symbol.toUpperCase() === symbol);
+    const quote = valuationMap.get(symbol);
+    const quantity = position?.quantity ?? 0;
+    const avgCost = position?.avgCost ?? null;
+    const marketValue = quote?.value ?? 0;
+    const costBasis = avgCost != null ? avgCost * quantity : null;
+    const unrealizedPnL = costBasis != null ? marketValue - costBasis : null;
+    const weight = totalValue > 0 ? (marketValue / totalValue) * 100 : 0;
+
+    return {
+      symbol,
+      quantity,
+      avgCost,
+      lastPrice: quote?.price ?? null,
+      marketValue,
+      costBasis,
+      unrealizedPnL,
+      weight,
+      quoteAgeSeconds: quote?.ageSeconds ?? null,
+      isStale: quote?.isStale ?? false,
+    };
+  });
+
+  return rows.sort((a, b) => b.marketValue - a.marketValue);
+}
+
+export default function AdminFundPortfolioPage() {
+  const t = useTranslations("AdminFundPortfolio");
+  const fundsQuery = useFundsSummary();
+  const [fundId, setFundId] = React.useState<string | null>(null);
+  const portfoliosQuery = useTradingPortfolios(fundId);
+
+  React.useEffect(() => {
+    if (!fundId && fundsQuery.data && fundsQuery.data.length > 0) {
+      setFundId(fundsQuery.data[0].fundId);
+    }
+  }, [fundId, fundsQuery.data]);
+
+  const selectedFund =
+    fundsQuery.data?.find((fund) => fund.fundId === fundId) ?? null;
+  const portfolioCount = portfoliosQuery.data?.length ?? 0;
+  const portfolioId =
+    portfolioCount === 1 ? portfoliosQuery.data?.[0]?.portfolioId ?? null : null;
+  const portfolioName =
+    portfolioCount === 1 ? portfoliosQuery.data?.[0]?.name ?? null : null;
+
+  const positionsQuery = useTradingPositions(portfolioId);
+  const valuationMutation = useTradingPortfolioValuationPreviewMutation(portfolioId);
+  const { mutateAsync: previewValuation } = valuationMutation;
+  const [valuation, setValuation] = React.useState<PortfolioValuationPreview | null>(null);
+  const [valuationError, setValuationError] = React.useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = React.useState(false);
+
+  const refreshValuation = React.useCallback(async () => {
+    if (!portfolioId) {
+      setValuation(null);
+      setValuationError(null);
+      return;
+    }
+    try {
+      setIsRefreshing(true);
+      const result = await previewValuation();
+      setValuation(result);
+      setValuationError(null);
+    } catch {
+      setValuation(null);
+      setValuationError(t("failedValuation"));
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [portfolioId, previewValuation, t]);
+
+  React.useEffect(() => {
+    void refreshValuation();
+  }, [portfolioId, refreshValuation]);
+
+  React.useEffect(() => {
+    if (!portfolioId || AUTO_REFRESH_MS <= 0) return;
+    const timerId = window.setInterval(() => {
+      void refreshValuation();
+    }, AUTO_REFRESH_MS);
+    return () => window.clearInterval(timerId);
+  }, [portfolioId, refreshValuation]);
+
+  const portfolioConstraintMessage =
+    !fundId || portfoliosQuery.isLoading
+      ? null
+      : portfolioCount === 0
+        ? t("noPortfolioForFund")
+        : portfolioCount > 1
+          ? t("multiplePortfoliosForFund")
+          : null;
+
+  const holdings = React.useMemo(
+    () => toHoldings(positionsQuery.data ?? [], valuation),
+    [positionsQuery.data, valuation],
+  );
+
+  const totalValue = valuation?.totalValue ?? holdings.reduce((sum, row) => sum + row.marketValue, 0);
+  const totalCost = holdings.reduce((sum, row) => sum + (row.costBasis ?? 0), 0);
+  const totalPnL = totalValue - totalCost;
+  const staleCount = holdings.filter((h) => h.isStale).length;
+  const topFive = holdings.slice(0, 5);
+  const othersWeight = Math.max(0, 100 - topFive.reduce((sum, row) => sum + row.weight, 0));
+  const donutSlices = [
+    ...topFive.map((row, idx) => ({
+      label: row.symbol,
+      weight: row.weight,
+      color: DONUT_COLORS[idx % DONUT_COLORS.length],
+    })),
+    ...(othersWeight > 0
+      ? [{ label: t("others"), weight: othersWeight, color: DONUT_COLORS[5] }]
+      : []),
+  ].filter((slice) => slice.weight > 0);
+
+  const barChartData = holdings.slice(0, 8).map((row) => ({
+    symbol: row.symbol,
+    marketValue: row.marketValue,
+  }));
+
+  const lineChartData = holdings.slice(0, 12).reduce<{ symbol: string; cumulativeWeight: number }[]>(
+    (acc, row) => {
+      const prev = acc.length > 0 ? acc[acc.length - 1].cumulativeWeight : 0;
+      acc.push({
+        symbol: row.symbol,
+        cumulativeWeight: prev + row.weight,
+      });
+      return acc;
+    },
+    [],
+  );
+
+  return (
+    <section className="space-y-6">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-2xl font-bold text-white tracking-tight">{t("title")}</h2>
+        <p className="text-sm text-[var(--mg-text-secondary)]">{t("subtitle")}</p>
+      </div>
+
+      <div className="mg-card space-y-5">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.7fr_1fr_1fr]">
+          <div className="space-y-1.5 min-w-0">
+            <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
+              {t("fund")}
+            </label>
+            <div className="sf-antd-select min-w-0">
+              <Select
+                className="w-full"
+                showSearch
+                placeholder={fundsQuery.isLoading ? t("loadingFunds") : t("selectFund")}
+                value={fundId ?? undefined}
+                onChange={setFundId}
+                optionFilterProp="label"
+                filterOption={(input, option) => {
+                  const label = String(option?.label ?? "").toLowerCase();
+                  return label.includes(input.toLowerCase());
+                }}
+                options={(fundsQuery.data ?? []).map((f) => ({
+                  value: f.fundId,
+                  label: `${f.fundId} • ${f.name}`,
+                }))}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5 min-w-0">
+            <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
+              {t("portfolio")}
+            </label>
+            <div className="h-10 flex items-center gap-2 w-full min-w-0 bg-black/20 border border-white/10 rounded-xl px-4">
+              {fundId && portfoliosQuery.isLoading ? (
+                <div className="w-4 h-4 rounded-full border-2 border-white/20 border-t-white animate-spin" />
+              ) : portfolioId ? (
+                <>
+                  <span className="text-xs text-white font-bold shrink-0">
+                    {portfolioId.slice(0, 8)}
+                  </span>
+                  <span className="text-[10px] text-[var(--mg-text-muted)] truncate">
+                    {portfolioName ?? t("portfolioResolved")}
+                  </span>
+                </>
+              ) : (
+                <span className="text-xs text-[var(--mg-text-muted)] truncate">
+                  {fundId ? t("noPortfolioForFund") : t("selectFundFirst")}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
+              {t("actions")}
+            </label>
+            <div className="flex items-center gap-2">
+              <button
+                className="mg-button h-10 px-3 text-xs font-bold inline-flex items-center gap-2 disabled:opacity-50"
+                onClick={() => void refreshValuation()}
+                disabled={!portfolioId || isRefreshing}
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
+                {t("refresh")}
+              </button>
+              <button
+                className="mg-button h-10 px-3 text-xs font-bold inline-flex items-center gap-2 disabled:opacity-50"
+                disabled
+                title={t("comingSoon")}
+              >
+                <Shuffle className="w-3.5 h-3.5" />
+                {t("rebalance")}
+              </button>
+              <button
+                className="mg-button h-10 px-3 text-xs font-bold inline-flex items-center gap-2 disabled:opacity-50"
+                disabled
+                title={t("comingSoon")}
+              >
+                <Download className="w-3.5 h-3.5" />
+                {t("exportCsv")}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {portfolioConstraintMessage && (
+          <p className={`text-[10px] ${portfolioCount > 1 ? "text-rose-400" : "text-amber-400"}`}>
+            {portfolioConstraintMessage}
+          </p>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="mg-card">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
+            {t("totalAum")}
+          </p>
+          <p className="mt-2 text-3xl font-bold text-white mg-data">
+            {selectedFund ? formatCurrency(selectedFund.aum, selectedFund.currency) : "—"}
+          </p>
+          {selectedFund?.aumChange1d != null && (
+            <p className={`mt-2 text-xs font-semibold ${selectedFund.aumChange1d >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+              {selectedFund.aumChange1d >= 0 ? "+" : ""}
+              {formatPercent(selectedFund.aumChange1d, 2)} {t("dayChange")}
+            </p>
+          )}
+        </div>
+
+        <div className="mg-card">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
+            {t("valuation")}
+          </p>
+          <p className="mt-2 text-3xl font-bold text-white mg-data">
+            {selectedFund
+              ? formatCurrency(totalValue, selectedFund.currency)
+              : "—"}
+          </p>
+          <p className="mt-2 text-xs text-[var(--mg-text-muted)]">
+            {valuation ? new Date(valuation.asOf).toLocaleString() : t("noValuation")}
+          </p>
+        </div>
+
+        <div className="mg-card">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
+            {t("unrealizedPnL")}
+          </p>
+          <p className={`mt-2 text-3xl font-bold mg-data ${totalPnL >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+            {selectedFund ? formatCurrency(totalPnL, selectedFund.currency) : "—"}
+          </p>
+          <p className="mt-2 text-xs text-[var(--mg-text-muted)]">
+            {t("costBasis")}: {selectedFund ? formatCurrency(totalCost, selectedFund.currency) : "—"}
+          </p>
+        </div>
+
+        <div className="mg-card">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
+            {t("positions")}
+          </p>
+          <p className="mt-2 text-3xl font-bold text-white mg-data">{holdings.length}</p>
+          <p className="mt-2 text-xs text-[var(--mg-text-muted)]">
+            {staleCount > 0 ? t("staleQuotesCount", { count: staleCount }) : t("freshQuotes")}
+          </p>
+        </div>
+      </div>
+
+      {(positionsQuery.error || valuationError) && (
+        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+          {positionsQuery.error ? t("failedPositions") : valuationError}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <div className="mg-card">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-bold text-white">{t("allocationByAsset")}</h3>
+            <span className="text-[10px] font-semibold uppercase tracking-widest text-[var(--mg-text-muted)]">
+              {t("topHoldings")}
+            </span>
+          </div>
+          {donutSlices.length === 0 ? (
+            <div className="h-64 flex items-center justify-center text-xs text-[var(--mg-text-muted)]">
+              {t("noAllocationData")}
+            </div>
+          ) : (
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={donutSlices}
+                    dataKey="weight"
+                    nameKey="label"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={55}
+                    outerRadius={90}
+                    paddingAngle={2}
+                  >
+                    {donutSlices.map((slice) => (
+                      <Cell key={slice.label} fill={slice.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    formatter={(value: number) => formatPercent(value, 2)}
+                    contentStyle={{
+                      background: "var(--mg-surface)",
+                      border: "1px solid var(--mg-border-ghost)",
+                      borderRadius: "10px",
+                    }}
+                    labelStyle={{ color: "var(--mg-text-primary)", fontWeight: 600 }}
+                    itemStyle={{ color: "var(--mg-text-secondary)" }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+
+        <div className="mg-card">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-bold text-white">{t("marketValueBySymbol")}</h3>
+            <span className="text-[10px] font-semibold uppercase tracking-widest text-[var(--mg-text-muted)]">
+              Top 8
+            </span>
+          </div>
+          {barChartData.length === 0 ? (
+            <div className="h-64 flex items-center justify-center text-xs text-[var(--mg-text-muted)]">
+              {t("noAllocationData")}
+            </div>
+          ) : (
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={barChartData}>
+                  <CartesianGrid stroke="rgba(255,255,255,0.08)" vertical={false} />
+                  <XAxis dataKey="symbol" tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <YAxis
+                    tick={{ fill: "#94a3b8", fontSize: 11 }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(v) => `${(v / 1_000_000).toFixed(1)}M`}
+                  />
+                  <Tooltip
+                    formatter={(value: number) =>
+                      selectedFund ? formatCurrency(value, selectedFund.currency) : value.toLocaleString()
+                    }
+                    contentStyle={{
+                      background: "var(--mg-surface)",
+                      border: "1px solid var(--mg-border-ghost)",
+                      borderRadius: "10px",
+                    }}
+                    labelStyle={{ color: "var(--mg-text-primary)", fontWeight: 600 }}
+                    itemStyle={{ color: "var(--mg-text-secondary)" }}
+                  />
+                  <Bar dataKey="marketValue" radius={[6, 6, 0, 0]} fill="#22d3ee" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+
+        <div className="mg-card">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-bold text-white">{t("cumulativeExposureCurve")}</h3>
+            <span className="text-[10px] font-semibold uppercase tracking-widest text-[var(--mg-text-muted)]">
+              Top 12
+            </span>
+          </div>
+          {lineChartData.length === 0 ? (
+            <div className="h-64 flex items-center justify-center text-xs text-[var(--mg-text-muted)]">
+              {t("noAllocationData")}
+            </div>
+          ) : (
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={lineChartData}>
+                  <CartesianGrid stroke="rgba(255,255,255,0.08)" vertical={false} />
+                  <XAxis dataKey="symbol" tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <YAxis
+                    domain={[0, 100]}
+                    tick={{ fill: "#94a3b8", fontSize: 11 }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(v) => `${v}%`}
+                  />
+                  <Tooltip
+                    formatter={(value: number) => formatPercent(value, 2)}
+                    contentStyle={{
+                      background: "var(--mg-surface)",
+                      border: "1px solid var(--mg-border-ghost)",
+                      borderRadius: "10px",
+                    }}
+                    labelStyle={{ color: "var(--mg-text-primary)", fontWeight: 600 }}
+                    itemStyle={{ color: "var(--mg-text-secondary)" }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="cumulativeWeight"
+                    stroke="#a78bfa"
+                    strokeWidth={2.5}
+                    dot={{ r: 2.5, fill: "#a78bfa" }}
+                    activeDot={{ r: 4 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[340px_1fr]">
+        <div className="mg-card">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-white">{t("allocationByAsset")}</h3>
+            <span className="text-[10px] font-semibold uppercase tracking-widest text-[var(--mg-text-muted)]">
+              {t("topHoldings")}
+            </span>
+          </div>
+          {donutSlices.length === 0 ? (
+            <div className="h-64 flex items-center justify-center text-xs text-[var(--mg-text-muted)]">
+              {t("noAllocationData")}
+            </div>
+          ) : (
+            <div className="mt-5">
+              <div className="mx-auto h-44 w-44 rounded-full border border-white/10 relative bg-[var(--mg-surface)] flex items-center justify-center">
+                <div className="text-center">
+                  <p className="text-lg font-bold text-white">
+                    {topFive.reduce((sum, row) => sum + row.weight, 0).toFixed(1)}%
+                  </p>
+                  <p className="text-[10px] uppercase tracking-widest text-[var(--mg-text-muted)]">
+                    {t("top5Exposure")}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-5 space-y-2">
+                {donutSlices.map((slice) => (
+                  <div key={slice.label} className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: slice.color }}
+                      />
+                      <span className="truncate text-[var(--mg-text-secondary)]">{slice.label}</span>
+                    </div>
+                    <span className="font-bold text-white mg-data">{formatPercent(slice.weight, 1)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="mg-card">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-bold text-white">{t("holdings")}</h3>
+            <span className="text-[10px] font-semibold uppercase tracking-widest text-[var(--mg-text-muted)]">
+              {t("records", { count: holdings.length })}
+            </span>
+          </div>
+
+          {positionsQuery.isLoading ? (
+            <div className="h-24 w-full animate-pulse rounded-xl bg-white/5" />
+          ) : holdings.length === 0 ? (
+            <p className="text-sm text-[var(--mg-text-muted)] py-10 text-center">
+              {portfolioId ? t("noPositions") : t("selectFundPortfolioHint")}
+            </p>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-white/10">
+              <table className="min-w-full divide-y divide-white/10">
+                <thead className="bg-white/[0.03]">
+                  <tr>
+                    <th className="px-4 py-2 text-left text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
+                      {t("symbol")}
+                    </th>
+                    <th className="px-4 py-2 text-right text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
+                      {t("qty")}
+                    </th>
+                    <th className="px-4 py-2 text-right text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
+                      {t("avgCost")}
+                    </th>
+                    <th className="px-4 py-2 text-right text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
+                      {t("lastPrice")}
+                    </th>
+                    <th className="px-4 py-2 text-right text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
+                      {t("marketValue")}
+                    </th>
+                    <th className="px-4 py-2 text-right text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
+                      {t("weight")}
+                    </th>
+                    <th className="px-4 py-2 text-right text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
+                      {t("unrealized")}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/10 bg-transparent">
+                  {holdings.map((row) => (
+                    <tr key={row.symbol} className="hover:bg-white/[0.03] transition-colors">
+                      <td className="px-4 py-3 text-xs font-bold text-white">
+                        <div className="inline-flex items-center gap-2">
+                          <span>{row.symbol}</span>
+                          {row.isStale && (
+                            <span className="text-[9px] font-semibold uppercase tracking-widest text-amber-400">
+                              {t("stale")}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-right text-xs font-bold text-white mg-data">
+                        {row.quantity.toLocaleString()}
+                      </td>
+                      <td className="px-4 py-3 text-right text-xs font-bold text-[var(--mg-text-secondary)] mg-data">
+                        {row.avgCost != null ? row.avgCost.toLocaleString(undefined, { maximumFractionDigits: 6 }) : "—"}
+                      </td>
+                      <td className="px-4 py-3 text-right text-xs font-bold text-[var(--mg-text-secondary)] mg-data">
+                        {row.lastPrice != null ? row.lastPrice.toLocaleString(undefined, { maximumFractionDigits: 6 }) : "—"}
+                      </td>
+                      <td className="px-4 py-3 text-right text-xs font-bold text-white mg-data">
+                        {selectedFund ? formatCurrency(row.marketValue, selectedFund.currency) : row.marketValue.toLocaleString()}
+                      </td>
+                      <td className="px-4 py-3 text-right text-xs font-bold text-cyan-300 mg-data">
+                        {formatPercent(row.weight)}
+                      </td>
+                      <td className={`px-4 py-3 text-right text-xs font-bold mg-data ${row.unrealizedPnL == null ? "text-[var(--mg-text-muted)]" : row.unrealizedPnL >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                        {row.unrealizedPnL == null
+                          ? "—"
+                          : selectedFund
+                            ? formatCurrency(row.unrealizedPnL, selectedFund.currency)
+                            : row.unrealizedPnL.toLocaleString()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <p className="mt-3 text-[10px] text-[var(--mg-text-muted)]">
+            {valuation?.usedStaleQuotes
+              ? t("staleQuotesWarning", { seconds: valuation.maxQuoteAgeSeconds })
+              : t("valuationUsesLiveQuotes")}
+          </p>
+        </div>
+      </div>
+
+      <p className="text-[10px] text-[var(--mg-text-muted)]">
+        {t("asOfNow", { time: new Date().toLocaleString() })}
+      </p>
+    </section>
+  );
+}

@@ -29,6 +29,18 @@ internal sealed class TradingDbContext : DbContext
     public DbSet<TaxLotAssignment> TaxLotAssignments => Set<TaxLotAssignment>();
     public DbSet<BulkOrderBatch> BulkOrderBatches => Set<BulkOrderBatch>();
 
+    // Phase 3: Rebalancing Engine Entities
+    public DbSet<RebalanceRun> RebalanceRuns => Set<RebalanceRun>();
+    public DbSet<RebalanceOrder> RebalanceOrders => Set<RebalanceOrder>();
+    public DbSet<RebalanceThreshold> RebalanceThresholds => Set<RebalanceThreshold>();
+    public DbSet<RebalanceSchedule> RebalanceSchedules => Set<RebalanceSchedule>();
+
+    // Phase 4: Enhanced Order Types & Settlement Entities
+    public DbSet<OrderAmendment> OrderAmendments => Set<OrderAmendment>();
+    public DbSet<OrderCommission> OrderCommissions => Set<OrderCommission>();
+    public DbSet<SettlementBatch> SettlementBatches => Set<SettlementBatch>();
+    public DbSet<SettlementBatchItem> SettlementBatchItems => Set<SettlementBatchItem>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema("trading");
@@ -72,6 +84,19 @@ internal sealed class TradingDbContext : DbContext
             b.Property(x => x.ExecutedQuantity).HasColumnName("executed_quantity").HasPrecision(18, 6).IsRequired();
             b.Property(x => x.ExecutedNotional).HasColumnName("executed_notional").HasPrecision(19, 6).IsRequired();
             b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+
+            // Phase 4: Enhanced Order Types
+            b.Property(x => x.TimeInForce).HasColumnName("time_in_force").HasMaxLength(10);
+            b.Property(x => x.StopPrice).HasColumnName("stop_price").HasPrecision(18, 6);
+            b.Property(x => x.TrailingStopPercent).HasColumnName("trailing_stop_percent").HasPrecision(5, 2);
+            b.Property(x => x.StopTriggered).HasColumnName("stop_triggered");
+            b.Property(x => x.StopTriggeredAt).HasColumnName("stop_triggered_at");
+            b.Property(x => x.OriginalOrderType).HasColumnName("original_order_type").HasMaxLength(20);
+            b.Property(x => x.SettlementDate).HasColumnName("settlement_date");
+            b.Property(x => x.CommissionAmount).HasColumnName("commission_amount").HasPrecision(19, 6);
+            b.Property(x => x.CommissionCurrency).HasColumnName("commission_currency").HasMaxLength(10);
+            b.Property(x => x.ParentOrderId).HasColumnName("parent_order_id");
+            b.Property(x => x.TriggeredByStopOrderId).HasColumnName("triggered_by_stop_order_id");
 
             b.HasOne<Portfolio>()
                 .WithMany()
@@ -651,6 +676,286 @@ internal sealed class TradingDbContext : DbContext
             b.HasIndex(x => x.Status).HasDatabaseName("ix_bulk_order_batches_status");
             b.HasIndex(x => new { x.PlanId, x.Status }).HasDatabaseName("ix_bulk_order_batches_plan_status");
         });
+
+        // ====================================================================
+        // Phase 3: Rebalancing Engine Configuration
+        // ====================================================================
+
+        // Rebalance Run Configuration
+        modelBuilder.Entity<RebalanceRun>(b =>
+        {
+            b.ToTable("rebalance_runs");
+            b.HasKey(x => x.RunId);
+            b.Property(x => x.RunId).HasColumnName("run_id");
+            b.Property(x => x.PortfolioId).HasColumnName("portfolio_id").IsRequired();
+            b.Property(x => x.AllocationPlanId).HasColumnName("allocation_plan_id").IsRequired();
+            b.Property(x => x.TriggerType).HasColumnName("trigger_type").HasMaxLength(50).IsRequired();
+            b.Property(x => x.Status).HasColumnName("status").HasMaxLength(50).IsRequired();
+            b.Property(x => x.TotalDeviationBefore).HasColumnName("total_deviation_before").HasPrecision(5, 2);
+            b.Property(x => x.TotalDeviationAfter).HasColumnName("total_deviation_after").HasPrecision(5, 2);
+            b.Property(x => x.TotalPortfolioValue).HasColumnName("total_portfolio_value").HasPrecision(19, 4).IsRequired();
+            b.Property(x => x.Currency).HasColumnName("currency").HasMaxLength(10).IsRequired();
+            b.Property(x => x.TotalOrders).HasColumnName("total_orders").IsRequired();
+            b.Property(x => x.BuyOrders).HasColumnName("buy_orders").IsRequired();
+            b.Property(x => x.SellOrders).HasColumnName("sell_orders").IsRequired();
+            b.Property(x => x.EstimatedTurnover).HasColumnName("estimated_turnover").HasPrecision(19, 4).IsRequired();
+            b.Property(x => x.EstimatedCost).HasColumnName("estimated_cost").HasPrecision(19, 4);
+            b.Property(x => x.ToleranceThreshold).HasColumnName("tolerance_threshold").HasPrecision(5, 2).IsRequired();
+            b.Property(x => x.IsWithinTolerance).HasColumnName("is_within_tolerance").IsRequired();
+            b.Property(x => x.Notes).HasColumnName("notes");
+            b.Property(x => x.CreatedBy).HasColumnName("created_by").IsRequired();
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+            b.Property(x => x.ApprovedBy).HasColumnName("approved_by");
+            b.Property(x => x.ApprovedAt).HasColumnName("approved_at");
+            b.Property(x => x.ExecutedBy).HasColumnName("executed_by");
+            b.Property(x => x.ExecutedAt).HasColumnName("executed_at");
+            b.Property(x => x.CancelledBy).HasColumnName("cancelled_by");
+            b.Property(x => x.CancelledAt).HasColumnName("cancelled_at");
+            b.Property(x => x.CancelReason).HasColumnName("cancel_reason");
+            b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+
+            b.HasOne<Portfolio>()
+                .WithMany()
+                .HasForeignKey(x => x.PortfolioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne<AllocationPlan>()
+                .WithMany()
+                .HasForeignKey(x => x.AllocationPlanId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasIndex(x => x.PortfolioId).HasDatabaseName("ix_rebalance_runs_portfolio");
+            b.HasIndex(x => x.AllocationPlanId).HasDatabaseName("ix_rebalance_runs_allocation_plan");
+            b.HasIndex(x => x.Status).HasDatabaseName("ix_rebalance_runs_status");
+            b.HasIndex(x => x.TriggerType).HasDatabaseName("ix_rebalance_runs_trigger_type");
+            b.HasIndex(x => new { x.PortfolioId, x.Status }).HasDatabaseName("ix_rebalance_runs_portfolio_status");
+            b.HasIndex(x => x.CreatedAt).HasDatabaseName("ix_rebalance_runs_created_at");
+        });
+
+        // Rebalance Order Configuration
+        modelBuilder.Entity<RebalanceOrder>(b =>
+        {
+            b.ToTable("rebalance_orders");
+            b.HasKey(x => x.OrderId);
+            b.Property(x => x.OrderId).HasColumnName("order_id");
+            b.Property(x => x.RunId).HasColumnName("run_id").IsRequired();
+            b.Property(x => x.TargetId).HasColumnName("target_id");
+            b.Property(x => x.Category).HasColumnName("category").HasMaxLength(50).IsRequired();
+            b.Property(x => x.Symbol).HasColumnName("symbol").HasMaxLength(50);
+            b.Property(x => x.Action).HasColumnName("action").HasMaxLength(20).IsRequired();
+            b.Property(x => x.CurrentPercentage).HasColumnName("current_percentage").HasPrecision(5, 2).IsRequired();
+            b.Property(x => x.TargetPercentage).HasColumnName("target_percentage").HasPrecision(5, 2).IsRequired();
+            b.Property(x => x.Deviation).HasColumnName("deviation").HasPrecision(5, 2).IsRequired();
+            b.Property(x => x.CurrentValue).HasColumnName("current_value").HasPrecision(19, 4).IsRequired();
+            b.Property(x => x.TargetValue).HasColumnName("target_value").HasPrecision(19, 4).IsRequired();
+            b.Property(x => x.EstimatedQuantity).HasColumnName("estimated_quantity").HasPrecision(18, 6).IsRequired();
+            b.Property(x => x.EstimatedPrice).HasColumnName("estimated_price").HasPrecision(18, 6);
+            b.Property(x => x.EstimatedValue).HasColumnName("estimated_value").HasPrecision(19, 4).IsRequired();
+            b.Property(x => x.Priority).HasColumnName("priority").HasMaxLength(10).IsRequired();
+            b.Property(x => x.IsSelected).HasColumnName("is_selected").IsRequired();
+            b.Property(x => x.IsExecuted).HasColumnName("is_executed").IsRequired();
+            b.Property(x => x.ExecutedOrderId).HasColumnName("executed_order_id");
+            b.Property(x => x.Notes).HasColumnName("notes");
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+
+            b.HasOne<RebalanceRun>()
+                .WithMany()
+                .HasForeignKey(x => x.RunId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasIndex(x => x.RunId).HasDatabaseName("ix_rebalance_orders_run");
+            b.HasIndex(x => new { x.RunId, x.Action }).HasDatabaseName("ix_rebalance_orders_run_action");
+            b.HasIndex(x => x.Symbol).HasDatabaseName("ix_rebalance_orders_symbol");
+        });
+
+        // Rebalance Threshold Configuration
+        modelBuilder.Entity<RebalanceThreshold>(b =>
+        {
+            b.ToTable("rebalance_thresholds");
+            b.HasKey(x => x.ThresholdId);
+            b.Property(x => x.ThresholdId).HasColumnName("threshold_id");
+            b.Property(x => x.PortfolioId).HasColumnName("portfolio_id").IsRequired();
+            b.Property(x => x.AllocationTargetId).HasColumnName("allocation_target_id");
+            b.Property(x => x.DriftThreshold).HasColumnName("drift_threshold").HasPrecision(5, 2).IsRequired();
+            b.Property(x => x.MinTriggerDays).HasColumnName("min_trigger_days");
+            b.Property(x => x.IsEnabled).HasColumnName("is_enabled").IsRequired();
+            b.Property(x => x.LastTriggeredAt).HasColumnName("last_triggered_at");
+            b.Property(x => x.Notes).HasColumnName("notes");
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+            b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+
+            b.HasOne<Portfolio>()
+                .WithMany()
+                .HasForeignKey(x => x.PortfolioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne<AllocationTarget>()
+                .WithMany()
+                .HasForeignKey(x => x.AllocationTargetId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            b.HasIndex(x => x.PortfolioId).HasDatabaseName("ix_rebalance_thresholds_portfolio");
+            b.HasIndex(x => new { x.PortfolioId, x.AllocationTargetId }).HasDatabaseName("ix_rebalance_thresholds_portfolio_target");
+            b.HasIndex(x => x.IsEnabled).HasDatabaseName("ix_rebalance_thresholds_enabled");
+        });
+
+        // Rebalance Schedule Configuration
+        modelBuilder.Entity<RebalanceSchedule>(b =>
+        {
+            b.ToTable("rebalance_schedules");
+            b.HasKey(x => x.ScheduleId);
+            b.Property(x => x.ScheduleId).HasColumnName("schedule_id");
+            b.Property(x => x.PortfolioId).HasColumnName("portfolio_id").IsRequired();
+            b.Property(x => x.AllocationPlanId).HasColumnName("allocation_plan_id").IsRequired();
+            b.Property(x => x.Name).HasColumnName("name").HasMaxLength(255).IsRequired();
+            b.Property(x => x.CronExpression).HasColumnName("cron_expression").HasMaxLength(100).IsRequired();
+            b.Property(x => x.IsEnabled).HasColumnName("is_enabled").IsRequired();
+            b.Property(x => x.LastRunAt).HasColumnName("last_run_at");
+            b.Property(x => x.LastRunStatus).HasColumnName("last_run_status").HasMaxLength(50);
+            b.Property(x => x.NextRunAt).HasColumnName("next_run_at");
+            b.Property(x => x.TotalRuns).HasColumnName("total_runs").IsRequired();
+            b.Property(x => x.Notes).HasColumnName("notes");
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+            b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+
+            b.HasOne<Portfolio>()
+                .WithMany()
+                .HasForeignKey(x => x.PortfolioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne<AllocationPlan>()
+                .WithMany()
+                .HasForeignKey(x => x.AllocationPlanId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasIndex(x => x.PortfolioId).HasDatabaseName("ix_rebalance_schedules_portfolio");
+            b.HasIndex(x => x.AllocationPlanId).HasDatabaseName("ix_rebalance_schedules_allocation_plan");
+            b.HasIndex(x => x.IsEnabled).HasDatabaseName("ix_rebalance_schedules_enabled");
+            b.HasIndex(x => x.NextRunAt).HasDatabaseName("ix_rebalance_schedules_next_run");
+        });
+
+        // ====================================================================
+        // Phase 4: Enhanced Order Types & Settlement Configuration
+        // ====================================================================
+
+        // Order Amendment Configuration
+        modelBuilder.Entity<OrderAmendment>(b =>
+        {
+            b.ToTable("order_amendments");
+            b.HasKey(x => x.AmendmentId);
+            b.Property(x => x.AmendmentId).HasColumnName("amendment_id");
+            b.Property(x => x.OrderId).HasColumnName("order_id").IsRequired();
+            b.Property(x => x.AmendmentType).HasColumnName("amendment_type").HasMaxLength(30).IsRequired();
+            b.Property(x => x.OldQuantity).HasColumnName("old_quantity").HasPrecision(18, 6);
+            b.Property(x => x.NewQuantity).HasColumnName("new_quantity").HasPrecision(18, 6);
+            b.Property(x => x.OldLimitPrice).HasColumnName("old_limit_price").HasPrecision(18, 6);
+            b.Property(x => x.NewLimitPrice).HasColumnName("new_limit_price").HasPrecision(18, 6);
+            b.Property(x => x.OldStopPrice).HasColumnName("old_stop_price").HasPrecision(18, 6);
+            b.Property(x => x.NewStopPrice).HasColumnName("new_stop_price").HasPrecision(18, 6);
+            b.Property(x => x.OldTimeInForce).HasColumnName("old_time_in_force").HasMaxLength(10);
+            b.Property(x => x.NewTimeInForce).HasColumnName("new_time_in_force").HasMaxLength(10);
+            b.Property(x => x.OldTrailingStopPercent).HasColumnName("old_trailing_stop_percent").HasPrecision(5, 2);
+            b.Property(x => x.NewTrailingStopPercent).HasColumnName("new_trailing_stop_percent").HasPrecision(5, 2);
+            b.Property(x => x.Reason).HasColumnName("reason");
+            b.Property(x => x.ChangedBy).HasColumnName("changed_by").IsRequired();
+            b.Property(x => x.ChangedAt).HasColumnName("changed_at").IsRequired();
+
+            b.HasOne<Order>()
+                .WithMany()
+                .HasForeignKey(x => x.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasIndex(x => x.OrderId).HasDatabaseName("ix_order_amendments_order_id");
+            b.HasIndex(x => new { x.OrderId, x.ChangedAt }).HasDatabaseName("ix_order_amendments_order_time");
+        });
+
+        // Order Commission Configuration
+        modelBuilder.Entity<OrderCommission>(b =>
+        {
+            b.ToTable("order_commissions");
+            b.HasKey(x => x.CommissionId);
+            b.Property(x => x.CommissionId).HasColumnName("commission_id");
+            b.Property(x => x.OrderId).HasColumnName("order_id").IsRequired();
+            b.Property(x => x.ExecutionId).HasColumnName("execution_id");
+            b.Property(x => x.CommissionType).HasColumnName("commission_type").HasMaxLength(30).IsRequired();
+            b.Property(x => x.Amount).HasColumnName("amount").HasPrecision(19, 6).IsRequired();
+            b.Property(x => x.Currency).HasColumnName("currency").HasMaxLength(10).IsRequired();
+            b.Property(x => x.Description).HasColumnName("description");
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+
+            b.HasOne<Order>()
+                .WithMany()
+                .HasForeignKey(x => x.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasOne<Execution>()
+                .WithMany()
+                .HasForeignKey(x => x.ExecutionId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            b.HasIndex(x => x.OrderId).HasDatabaseName("ix_order_commissions_order_id");
+            b.HasIndex(x => x.ExecutionId).HasDatabaseName("ix_order_commissions_execution_id");
+        });
+
+        // Settlement Batch Configuration
+        modelBuilder.Entity<SettlementBatch>(b =>
+        {
+            b.ToTable("settlement_batches");
+            b.HasKey(x => x.BatchId);
+            b.Property(x => x.BatchId).HasColumnName("batch_id");
+            b.Property(x => x.BatchType).HasColumnName("batch_type").HasMaxLength(30).IsRequired();
+            b.Property(x => x.SettlementDate).HasColumnName("settlement_date").IsRequired();
+            b.Property(x => x.Status).HasColumnName("status").HasMaxLength(30).IsRequired();
+            b.Property(x => x.Currency).HasColumnName("currency").HasMaxLength(10).IsRequired();
+            b.Property(x => x.TotalSettlementAmount).HasColumnName("total_settlement_amount").HasPrecision(19, 6).IsRequired();
+            b.Property(x => x.TotalItems).HasColumnName("total_items").IsRequired();
+            b.Property(x => x.SettledItems).HasColumnName("settled_items").IsRequired();
+            b.Property(x => x.FailedItems).HasColumnName("failed_items").IsRequired();
+            b.Property(x => x.Notes).HasColumnName("notes");
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+            b.Property(x => x.SettledAt).HasColumnName("settled_at");
+            b.Property(x => x.ProcessedBy).HasColumnName("processed_by").HasMaxLength(100);
+            b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+
+            b.HasIndex(x => x.SettlementDate).HasDatabaseName("ix_settlement_batches_date");
+            b.HasIndex(x => x.Status).HasDatabaseName("ix_settlement_batches_status");
+            b.HasIndex(x => new { x.SettlementDate, x.Status }).HasDatabaseName("ix_settlement_batches_date_status");
+        });
+
+        // Settlement Batch Item Configuration
+        modelBuilder.Entity<SettlementBatchItem>(b =>
+        {
+            b.ToTable("settlement_batch_items");
+            b.HasKey(x => x.ItemId);
+            b.Property(x => x.ItemId).HasColumnName("item_id");
+            b.Property(x => x.BatchId).HasColumnName("batch_id").IsRequired();
+            b.Property(x => x.OrderId).HasColumnName("order_id").IsRequired();
+            b.Property(x => x.SettlementAmount).HasColumnName("settlement_amount").HasPrecision(19, 6).IsRequired();
+            b.Property(x => x.Currency).HasColumnName("currency").HasMaxLength(10).IsRequired();
+            b.Property(x => x.Direction).HasColumnName("direction").HasMaxLength(10).IsRequired();
+            b.Property(x => x.Status).HasColumnName("status").HasMaxLength(30).IsRequired();
+            b.Property(x => x.FailureReason).HasColumnName("failure_reason");
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+            b.Property(x => x.SettledAt).HasColumnName("settled_at");
+
+            b.HasOne<SettlementBatch>()
+                .WithMany()
+                .HasForeignKey(x => x.BatchId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasOne<Order>()
+                .WithMany()
+                .HasForeignKey(x => x.OrderId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasIndex(x => x.BatchId).HasDatabaseName("ix_settlement_batch_items_batch_id");
+            b.HasIndex(x => x.OrderId).HasDatabaseName("ix_settlement_batch_items_order_id");
+            b.HasIndex(x => x.Status).HasDatabaseName("ix_settlement_batch_items_status");
+            b.HasIndex(x => new { x.BatchId, x.Status }).HasDatabaseName("ix_settlement_batch_items_batch_status");
+        });
+
+        // ParentOrderId index for child order lookups (Phase 4: Stop Orders)
+        modelBuilder.Entity<Order>().HasIndex(x => x.ParentOrderId).HasDatabaseName("ix_orders_parent_order_id");
     }
 }
 
@@ -778,6 +1083,94 @@ internal sealed class Order
     public decimal ExecutedQuantity { get; set; }
     public decimal ExecutedNotional { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+
+    // Phase 4: Time-in-Force (Day, GTC, IOC, FOK)
+    public string? TimeInForce { get; set; }
+
+    // Phase 4: Stop Orders & Trailing Stops
+    public decimal? StopPrice { get; set; }
+    public decimal? TrailingStopPercent { get; set; }
+    public bool StopTriggered { get; set; }
+    public DateTimeOffset? StopTriggeredAt { get; set; }
+    public string? OriginalOrderType { get; set; } // Preserves original type when stop triggers
+
+    // Phase 4: Settlement Date
+    public DateOnly? SettlementDate { get; set; }
+
+    // Phase 4: Commission Tracking
+    public decimal? CommissionAmount { get; set; }
+    public string? CommissionCurrency { get; set; }
+
+    // Phase 4: Parent/Child order linking for stop orders
+    public Guid? ParentOrderId { get; set; }
+    public Guid? TriggeredByStopOrderId { get; set; }
+}
+
+// Phase 4: Order Amendment Tracking
+internal sealed class OrderAmendment
+{
+    public Guid AmendmentId { get; set; }
+    public Guid OrderId { get; set; }
+    public string AmendmentType { get; set; } = string.Empty; // "QUANTITY", "LIMIT_PRICE", "STOP_PRICE", "TIF", "TRAILING_STOP"
+    public decimal? OldQuantity { get; set; }
+    public decimal? NewQuantity { get; set; }
+    public decimal? OldLimitPrice { get; set; }
+    public decimal? NewLimitPrice { get; set; }
+    public decimal? OldStopPrice { get; set; }
+    public decimal? NewStopPrice { get; set; }
+    public string? OldTimeInForce { get; set; }
+    public string? NewTimeInForce { get; set; }
+    public decimal? OldTrailingStopPercent { get; set; }
+    public decimal? NewTrailingStopPercent { get; set; }
+    public string? Reason { get; set; }
+    public string ChangedBy { get; set; } = string.Empty;
+    public DateTimeOffset ChangedAt { get; set; }
+}
+
+// Phase 4: Commission Tracking
+internal sealed class OrderCommission
+{
+    public Guid CommissionId { get; set; }
+    public Guid OrderId { get; set; }
+    public Guid? ExecutionId { get; set; }
+    public string CommissionType { get; set; } = string.Empty; // "BROKER", "EXCHANGE", "TAX", "FEE"
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "USD";
+    public string? Description { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+// Phase 4: Settlement Batches
+internal sealed class SettlementBatch
+{
+    public Guid BatchId { get; set; }
+    public string BatchType { get; set; } = string.Empty; // "DAILY_NETTING", "TRADE_FOR_TRADE"
+    public DateOnly SettlementDate { get; set; }
+    public string Status { get; set; } = "PENDING"; // "PENDING", "SETTLED", "FAILED", "PARTIALLY_SETTLED"
+    public string Currency { get; set; } = "USD";
+    public decimal TotalSettlementAmount { get; set; }
+    public int TotalItems { get; set; }
+    public int SettledItems { get; set; }
+    public int FailedItems { get; set; }
+    public string? Notes { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? SettledAt { get; set; }
+    public string? ProcessedBy { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+internal sealed class SettlementBatchItem
+{
+    public Guid ItemId { get; set; }
+    public Guid BatchId { get; set; }
+    public Guid OrderId { get; set; }
+    public decimal SettlementAmount { get; set; }
+    public string Currency { get; set; } = "USD";
+    public string Direction { get; set; } = string.Empty; // "RECEIVE", "PAY"
+    public string Status { get; set; } = "PENDING"; // "PENDING", "SETTLED", "FAILED"
+    public string? FailureReason { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? SettledAt { get; set; }
 }
 
 internal sealed class OrderStatusHistory
@@ -1018,3 +1411,89 @@ internal sealed class BulkOrderBatch
     public string CreatedBy { get; set; } = string.Empty;
 }
 
+// Phase 3: Rebalancing Engine Entities
+internal sealed class RebalanceRun
+{
+    public Guid RunId { get; set; }
+    public Guid PortfolioId { get; set; }
+    public Guid AllocationPlanId { get; set; }
+    public string TriggerType { get; set; } = "Manual"; // "Manual", "ThresholdDrift", "Scheduled", "AllocationPlanActivated"
+    public string Status { get; set; } = "Draft"; // "Draft", "Analyzing", "RecommendationsReady", "Approved", "Executing", "Completed", "Cancelled", "Failed"
+    public decimal? TotalDeviationBefore { get; set; }
+    public decimal? TotalDeviationAfter { get; set; }
+    public decimal TotalPortfolioValue { get; set; }
+    public string Currency { get; set; } = "USD";
+    public int TotalOrders { get; set; }
+    public int BuyOrders { get; set; }
+    public int SellOrders { get; set; }
+    public decimal EstimatedTurnover { get; set; }
+    public decimal? EstimatedCost { get; set; }
+    public decimal ToleranceThreshold { get; set; } = 5.0m;
+    public bool IsWithinTolerance { get; set; }
+    public string? Notes { get; set; }
+    public string CreatedBy { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; }
+    public string? ApprovedBy { get; set; }
+    public DateTimeOffset? ApprovedAt { get; set; }
+    public string? ExecutedBy { get; set; }
+    public DateTimeOffset? ExecutedAt { get; set; }
+    public string? CancelledBy { get; set; }
+    public DateTimeOffset? CancelledAt { get; set; }
+    public string? CancelReason { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+internal sealed class RebalanceOrder
+{
+    public Guid OrderId { get; set; }
+    public Guid RunId { get; set; }
+    public Guid? TargetId { get; set; }
+    public string Category { get; set; } = string.Empty;
+    public string? Symbol { get; set; }
+    public string Action { get; set; } = "Hold"; // "Buy", "Sell", "Hold", "Switch"
+    public decimal CurrentPercentage { get; set; }
+    public decimal TargetPercentage { get; set; }
+    public decimal Deviation { get; set; }
+    public decimal CurrentValue { get; set; }
+    public decimal TargetValue { get; set; }
+    public decimal EstimatedQuantity { get; set; }
+    public decimal? EstimatedPrice { get; set; }
+    public decimal EstimatedValue { get; set; }
+    public string Priority { get; set; } = "Medium"; // "Critical", "High", "Medium", "Low"
+    public bool IsSelected { get; set; }
+    public bool IsExecuted { get; set; }
+    public Guid? ExecutedOrderId { get; set; }
+    public string? Notes { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+internal sealed class RebalanceThreshold
+{
+    public Guid ThresholdId { get; set; }
+    public Guid PortfolioId { get; set; }
+    public Guid? AllocationTargetId { get; set; }
+    public decimal DriftThreshold { get; set; }
+    public int? MinTriggerDays { get; set; }
+    public bool IsEnabled { get; set; } = true;
+    public DateTimeOffset? LastTriggeredAt { get; set; }
+    public string? Notes { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+internal sealed class RebalanceSchedule
+{
+    public Guid ScheduleId { get; set; }
+    public Guid PortfolioId { get; set; }
+    public Guid AllocationPlanId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string CronExpression { get; set; } = string.Empty;
+    public bool IsEnabled { get; set; } = true;
+    public DateTimeOffset? LastRunAt { get; set; }
+    public string? LastRunStatus { get; set; }
+    public DateTimeOffset? NextRunAt { get; set; }
+    public int TotalRuns { get; set; }
+    public string? Notes { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
