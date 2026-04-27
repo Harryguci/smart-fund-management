@@ -1,8 +1,11 @@
 """FinancialRAGService FastAPI application."""
 
 import logging
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime
+from pathlib import Path
+from uuid import uuid4
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -24,15 +27,38 @@ async def lifespan(app: FastAPI):
 
     if settings.DATABASE_URL:
         try:
-            from app.db.session import Base, engine
+            # Prefer migration-driven schema management for predictable rollouts.
+            from alembic import command
+            from alembic.config import Config
 
-            async with engine.begin() as conn:
-                await conn.run_sync(Base.metadata.create_all)
-            logger.info("Database tables created or already exist")
+            config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+            command.upgrade(config, "head")
+            logger.info("Database migrations applied")
         except Exception as e:
-            logger.error("Failed to create database tables: %s", e, exc_info=True)
+            logger.error("Failed to apply database migrations: %s", e, exc_info=True)
+            raise
     else:
         logger.warning("DATABASE_URL not set; document storage disabled")
+
+    # Pre-warm provider-backed AI clients.
+    try:
+        from app.services.embedding_service import get_embeddings
+        from app.services.llm_service import get_llm
+
+        logger.info(
+            "Pre-warming AI clients (llm_provider=%s embedding_provider=%s)...",
+            settings.LLM_PROVIDER,
+            settings.EMBEDDING_PROVIDER,
+        )
+        emb = get_embeddings()
+        llm = get_llm()
+        logger.info(
+            "AI clients ready: embeddings=%s llm=%s",
+            emb is not None,
+            llm is not None,
+        )
+    except Exception as e:
+        logger.warning("Failed to pre-warm AI clients: %s", e)
 
     yield
 
@@ -42,7 +68,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
-    description="Financial RAG Service for SmartFund - document Q&A for funds",
+    description="Financial RAG Service for SmartFund with provider-based LLM/embedding integrations",
     lifespan=lifespan,
     docs_url="/docs",
     redoc_url="/redoc",
@@ -56,16 +82,76 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.middleware("http")
+async def request_trace_middleware(request, call_next):
+    request_id = request.headers.get("x-request-id", str(uuid4()))
+    start = time.perf_counter()
+    response = await call_next(request)
+    latency_ms = (time.perf_counter() - start) * 1000
+    response.headers["x-request-id"] = request_id
+    response.headers["x-response-time-ms"] = f"{latency_ms:.2f}"
+    logger.info(
+        "request_id=%s method=%s path=%s status=%s latency_ms=%.2f",
+        request_id,
+        request.method,
+        request.url.path,
+        response.status_code,
+        latency_ms,
+    )
+    return response
+
 app.include_router(api_router, prefix="/api/v1")
 
 
 @app.get("/health", tags=["health"])
 async def health_check():
     """Health check for gateway and probes."""
+    # Check AI client initialization
+    ai_provider_connected = False
+    try:
+        from app.services.embedding_service import get_embeddings
+
+        emb = get_embeddings()
+        if emb:
+            ai_provider_connected = True
+    except Exception:
+        pass
+
     return {
         "status": "healthy",
         "service": settings.APP_NAME,
         "version": settings.APP_VERSION,
+        "llm_provider": settings.LLM_PROVIDER,
+        "embedding_provider": settings.EMBEDDING_PROVIDER,
+        "ai_provider_connected": ai_provider_connected,
+        "timestamp": datetime.utcnow().isoformat() + "Z",
+    }
+
+
+@app.get("/health/ready", tags=["health"])
+async def readiness_check():
+    """Readiness probe - checks if the service can handle requests."""
+    issues = []
+
+    # Check database
+    if settings.DATABASE_URL:
+        try:
+            from app.db.session import AsyncSessionLocal
+
+            if AsyncSessionLocal is None:
+                issues.append("database:not_configured")
+        except Exception:
+            issues.append("database:error")
+
+    # Check provider-specific AI config
+    issues.extend(settings.validate_embedding_provider_config())
+    issues.extend(settings.validate_llm_provider_config())
+
+    healthy = len(issues) == 0
+    return {
+        "status": "healthy" if healthy else "unhealthy",
+        "issues": issues,
         "timestamp": datetime.utcnow().isoformat() + "Z",
     }
 

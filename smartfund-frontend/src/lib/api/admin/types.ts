@@ -137,6 +137,8 @@ export type FundRagDocument = {
   title: string;
   uploadedAt: string;
   docType: string;
+  status: "processing" | "ready" | "failed";
+  errorMessage?: string | null;
 };
 
 export type FundRagSource = {
@@ -144,11 +146,23 @@ export type FundRagSource = {
   title: string;
   page: number;
   snippet: string;
+  score?: number;
+  chunkId?: string;
+};
+
+export type FundRagQueryContext = {
+  portfolioId?: string;
+  symbols?: string[];
+  asOf?: string;
+  view?: "holdings" | "risk" | "flows";
 };
 
 export type FundRagAnswer = {
   answer: string;
   confidence: number;
+  conversationId?: string;
+  latencyMs?: number;
+  disclaimer?: string;
   sources: FundRagSource[];
 };
 

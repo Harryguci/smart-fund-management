@@ -22,6 +22,7 @@ import { useFundsSummary } from "@/features/admin-ops/queries/use-funds-summary"
 import { useTradingPortfolios } from "@/features/trading/queries/use-trading-portfolios";
 import { useTradingPositions } from "@/features/trading/queries/use-trading-positions";
 import { useTradingPortfolioValuationPreviewMutation } from "@/features/trading/queries/use-trading-valuation";
+import { FundRagPanel } from "@/features/admin-ops/components/fund-rag-panel";
 import type { PortfolioValuationPreview, TradingPosition } from "@/lib/api/admin/types";
 
 type HoldingRow = {
@@ -210,6 +211,15 @@ export default function AdminFundPortfolioPage() {
       return acc;
     },
     [],
+  );
+  const ragContext = React.useMemo(
+    () => ({
+      portfolioId: portfolioId ?? undefined,
+      symbols: holdings.slice(0, 10).map((h) => h.symbol),
+      asOf: valuation?.asOf,
+      view: "holdings" as const,
+    }),
+    [portfolioId, holdings, valuation?.asOf],
   );
 
   return (
@@ -642,6 +652,10 @@ export default function AdminFundPortfolioPage() {
       <p className="text-[10px] text-[var(--mg-text-muted)]">
         {t("asOfNow", { time: new Date().toLocaleString() })}
       </p>
+
+      {selectedFund ? (
+        <FundRagPanel fundId={selectedFund.fundId} fundName={selectedFund.name} queryContext={ragContext} />
+      ) : null}
     </section>
   );
 }

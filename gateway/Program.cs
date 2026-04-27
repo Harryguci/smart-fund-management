@@ -77,6 +77,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         options.RequireHttpsMetadata = false; // Set to true in production
     });
 
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("RequireAuthenticated", policy =>
+        policy.RequireAuthenticatedUser());
+    options.AddPolicy("FinanceAdminOnly", policy =>
+        policy.RequireRole("FinanceSpecialist", "Backoffice", "Admin", "admin"));
+});
+
 // Add OpenTelemetry
 builder.Services.AddOpenTelemetry()
     .WithMetrics(metrics => metrics

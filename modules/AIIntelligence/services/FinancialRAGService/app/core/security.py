@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 from pydantic import BaseModel
+from app.core.config import settings
 
 _security_scheme = HTTPBearer(auto_error=False)
 
@@ -18,6 +20,7 @@ class UserContext(BaseModel):
     sub: str
     roles: List[str] = []
     name: Optional[str] = None
+    tenant_id: str
 
 
 async def get_current_user(
@@ -56,6 +59,31 @@ async def get_current_user(
             detail="Invalid access token: missing subject",
         )
 
+    exp = claims.get("exp")
+    if isinstance(exp, (int, float)):
+        expires_at = datetime.fromtimestamp(exp, tz=timezone.utc)
+        if expires_at <= datetime.now(tz=timezone.utc):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Access token expired",
+            )
+
+    issuer = claims.get("iss")
+    if settings.JWT_EXPECTED_ISSUER and issuer != settings.JWT_EXPECTED_ISSUER:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token issuer",
+        )
+
+    audience = claims.get("aud")
+    if settings.JWT_EXPECTED_AUDIENCE:
+        audiences = audience if isinstance(audience, list) else [audience]
+        if settings.JWT_EXPECTED_AUDIENCE not in audiences:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid token audience",
+            )
+
     raw_roles = (
         claims.get("roles")
         or claims.get("role")
@@ -76,6 +104,12 @@ async def get_current_user(
         name=claims.get("name")
         or claims.get("preferred_username")
         or claims.get("unique_name"),
+        tenant_id=(
+            claims.get("tenant_id")
+            or claims.get("tenant")
+            or claims.get("tid")
+            or settings.DEFAULT_TENANT_ID
+        ),
     )
 
 

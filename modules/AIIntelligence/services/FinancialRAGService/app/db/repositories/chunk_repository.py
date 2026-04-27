@@ -37,32 +37,38 @@ class ChunkRepository:
         self,
         *,
         fund_id: str,
+        tenant_id: str,
         query_embedding: list[float],
         top_k: int = 5,
-    ) -> list[tuple[RagChunk, RagDocument]]:
+    ) -> list[tuple[RagChunk, RagDocument, float]]:
         """
         Return top_k chunks most similar to query_embedding for the fund.
         Uses cosine distance (<=>).
         """
+        score_expr = RagChunk.embedding.cosine_distance(query_embedding).label("score")
         stmt = (
-            select(RagChunk, RagDocument)
+            select(RagChunk, RagDocument, score_expr)
             .join(RagDocument, RagChunk.document_id == RagDocument.id)
             .where(RagDocument.fund_id == fund_id)
+            .where(RagDocument.tenant_id == tenant_id)
+            .where(RagDocument.status == "ready")
             .where(RagChunk.embedding.isnot(None))
             .order_by(RagChunk.embedding.cosine_distance(query_embedding))
             .limit(top_k)
         )
         result = await self._session.execute(stmt)
         rows = result.all()
-        return [(c, d) for c, d in rows]
+        return [(c, d, float(score)) for c, d, score in rows]
 
-    async def count_by_fund(self, fund_id: str) -> int:
+    async def count_by_fund(self, fund_id: str, *, tenant_id: str) -> int:
         from sqlalchemy import func
 
         stmt = (
             select(func.count(RagChunk.id))
             .join(RagDocument, RagChunk.document_id == RagDocument.id)
             .where(RagDocument.fund_id == fund_id)
+            .where(RagDocument.tenant_id == tenant_id)
+            .where(RagDocument.status == "ready")
         )
         result = await self._session.execute(stmt)
         return result.scalar() or 0

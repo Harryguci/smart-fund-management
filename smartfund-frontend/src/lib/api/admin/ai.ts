@@ -3,6 +3,7 @@ import { getClientEnv } from "@/lib/env/client";
 import type {
   FlowsForecastResponse,
   FundRagAnswer,
+  FundRagQueryContext,
   FundRagDocument,
   LiquidityAlertResponse,
 } from "@/lib/api/admin/types";
@@ -12,7 +13,9 @@ export async function getFundRagDocuments(
   accessToken: string,
 ): Promise<FundRagDocument[]> {
   const path = `/api/rag/v1/funds/${encodeURIComponent(fundId)}/documents`;
-  const response = await apiRequest<{ documents: FundRagDocument[] }>(path, { accessToken });
+  const response = await apiRequest<{ documents: FundRagDocument[] }>(path, {
+    accessToken,
+  });
   return response.documents;
 }
 
@@ -41,16 +44,30 @@ export async function postFundRagDocument(
   return response.json();
 }
 
+export async function deleteFundRagDocument(
+  fundId: string,
+  documentId: string,
+  accessToken: string,
+): Promise<void> {
+  const path = `/api/rag/v1/funds/${encodeURIComponent(fundId)}/documents/${encodeURIComponent(documentId)}`;
+  await apiRequest<void>(path, {
+    accessToken,
+    method: "DELETE",
+  });
+}
+
 export async function postFundRagQuery(
   fundId: string,
   question: string,
   accessToken: string,
+  context?: FundRagQueryContext,
+  conversationId?: string,
 ): Promise<FundRagAnswer> {
   const path = `/api/rag/v1/funds/${encodeURIComponent(fundId)}/query`;
   return apiRequest<FundRagAnswer>(path, {
     accessToken,
     method: "POST",
-    body: JSON.stringify({ question }),
+    body: JSON.stringify({ question, context, conversationId }),
   });
 }
 
@@ -75,4 +92,3 @@ export async function getLiquidityAlerts(
   const path = `/api/analytics/v1/flows/liquidity-alerts?${search.toString()}`;
   return apiRequest<LiquidityAlertResponse>(path, { accessToken });
 }
-

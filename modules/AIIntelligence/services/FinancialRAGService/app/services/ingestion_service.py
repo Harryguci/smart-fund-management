@@ -1,13 +1,16 @@
-"""Document ingestion: chunk, embed, persist."""
+"""Document ingestion dispatcher.
+
+This module now acts as a thin wrapper that dispatches ingestion jobs
+to the Celery task queue instead of doing inline processing.
+
+The actual chunking, embedding, and persistence logic lives in
+app/tasks/ingestion_tasks.py so that it can run in distributed workers.
+"""
 
 import logging
-from pathlib import Path
 
 from app.core.config import settings
-from app.db.repositories.chunk_repository import ChunkRepository
-from app.db.repositories.document_repository import DocumentRepository
-from app.services.chunker import extract_and_chunk_pdf
-from app.services.embedding_service import embed_texts
+from app.tasks.ingestion_tasks import ingest_document_task
 
 logger = logging.getLogger(__name__)
 
@@ -16,36 +19,42 @@ async def ingest_document(
     *,
     doc_id: str,
     fund_id: str,
+    tenant_id: str,
     title: str,
     storage_path: str,
-    session,
+    session,  # Kept for backward compatibility; Celery manages its own DB session
 ) -> bool:
     """
-    Ingest a PDF: extract text, chunk, embed, persist chunks.
-    Assumes document metadata already in DB and file at storage_path.
+    Dispatch a document ingestion job to Celery.
+
+    This is a non-blocking call that returns immediately. The actual
+    processing (chunking, embedding, persistence) happens in a Celery
+    worker, which can be scaled horizontally.
+
+    Returns True if the task was successfully dispatched.
     """
-    base = Path(settings.STORAGE_BASE_PATH)
-    full_path = base / storage_path
-    if not full_path.exists():
-        logger.error("Document file not found: %s", full_path)
+    logger.info(
+        "Dispatching ingestion for doc_id=%s fund_id=%s title=%s",
+        doc_id,
+        fund_id,
+        title,
+    )
+
+    try:
+        ingest_document_task.delay(
+            doc_id=doc_id,
+            fund_id=fund_id,
+            tenant_id=tenant_id,
+            title=title,
+            storage_path=storage_path,
+        )
+        logger.info("Successfully dispatched ingestion task for %s", doc_id)
+        return True
+    except Exception as e:
+        logger.error(
+            "Failed to dispatch ingestion task for %s: %s",
+            doc_id,
+            e,
+            exc_info=True,
+        )
         return False
-
-    chunks_with_pages = extract_and_chunk_pdf(full_path)
-    if not chunks_with_pages:
-        logger.warning("No text extracted from %s", full_path)
-        return True  # Document recorded but no chunks
-
-    chunk_texts = [c[1] for c in chunks_with_pages]
-    embeddings = await embed_texts(chunk_texts)
-    if not embeddings:
-        logger.error("Embedding service unavailable (OPENAI_API_KEY?)")
-        return False
-
-    chunk_data = [
-        (page, content, emb)
-        for (page, content), emb in zip(chunks_with_pages, embeddings)
-    ]
-    repo = ChunkRepository(session)
-    await repo.insert_many(document_id=doc_id, chunks=chunk_data)
-    logger.info("Ingested %d chunks for document %s", len(chunk_data), doc_id)
-    return True

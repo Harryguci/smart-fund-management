@@ -251,7 +251,10 @@ export default function AdminRiskPage() {
                     disabled={ragMutation.isPending}
                     onClick={() => {
                         const q = `Explain why exceeding rule ${selectedBreach.ruleCode} for fund ${selectedBreach.fundName} (metric ${selectedBreach.metricValue} vs limit ${selectedBreach.limitValue}) is a risk condition.`;
-                        ragMutation.mutate(q);
+                        ragMutation.mutate({
+                          question: q,
+                          context: { view: "risk" },
+                        });
                     }}
                   >
                     {ragMutation.isPending ? t("analysing") : t("analyseRootCause")}

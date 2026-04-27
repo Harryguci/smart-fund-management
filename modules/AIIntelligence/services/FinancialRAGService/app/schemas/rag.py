@@ -16,6 +16,8 @@ class RagQueryFilters(BaseModel):
 class RagQueryRequest(BaseModel):
     question: str
     filters: Optional[RagQueryFilters] = None
+    conversationId: Optional[str] = None
+    context: Optional[dict] = None
 
 
 class RagSourceItem(BaseModel):
@@ -23,11 +25,16 @@ class RagSourceItem(BaseModel):
     title: str
     page: int
     snippet: str
+    score: Optional[float] = None
+    chunkId: Optional[str] = None
 
 
 class RagAnswerResponse(BaseModel):
     answer: str
     confidence: float
+    conversationId: Optional[str] = None
+    latencyMs: Optional[float] = None
+    disclaimer: Optional[str] = None
     sources: list[RagSourceItem] = Field(default_factory=list)
 
 
@@ -36,6 +43,8 @@ class RagDocumentItem(BaseModel):
     title: str
     uploadedAt: str
     docType: str
+    status: str = "processing"
+    errorMessage: Optional[str] = None
 
 
 class RagDocumentsResponse(BaseModel):

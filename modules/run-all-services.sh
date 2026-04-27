@@ -143,6 +143,25 @@ start_python_service() {
   sleep 1
 }
 
+start_celery_worker() {
+  local name="$1"
+  local dir="$2"
+  local env_extra="${3:-}"
+  echo "[run-all] Starting Celery worker: $name..."
+  if [ -n "$env_extra" ]; then eval export "$env_extra"; fi
+  (
+    cd "$dir"
+    if command -v poetry &>/dev/null; then
+      poetry run celery -A app.tasks worker --pool=solo --without-heartbeat --without-gossip --without-mingle --concurrency=1 --loglevel=info
+    else
+      python -m celery -A app.tasks worker --pool=solo --without-heartbeat --without-gossip --without-mingle --concurrency=1 --loglevel=info
+    fi
+  ) >> /tmp/sfms-"$(echo "$name" | tr ' ' '-')".log 2>&1 &
+  PIDS+=($!)
+  sleep 1
+}
+
+
 # Parse args
 SKIP_INFRA=false
 INFRA_ONLY=false
@@ -187,7 +206,8 @@ start_dotnet_service "MarketDataService" "services/MarketDataService/src/MarketD
 
 # Python AI services
 start_python_service "SentimentAnalysisService" "$AI_MODULE/services/SentimentAnalysisService" $SENTIMENT_PORT "DATABASE_URL=postgresql://sfms:changeme_postgres@localhost:5432/sfms_sentiment REDIS_URL=redis://:changeme_redis@localhost:6379/0 RABBITMQ_URL=$RABBIT"
-start_python_service "FinancialRAGService" "$AI_MODULE/services/FinancialRAGService" $RAG_PORT "DATABASE_URL=postgresql://sfms:changeme_postgres@localhost:5432/sfms_rag"
+start_python_service "FinancialRAGService" "$AI_MODULE/services/FinancialRAGService" $RAG_PORT "DATABASE_URL=postgresql://sfms:changeme_postgres@localhost:5432/sfms_rag CELERY_BROKER_URL=redis://:changeme_redis@localhost:6379/0 CELERY_RESULT_BACKEND=redis://:changeme_redis@localhost:6379/1"
+start_celery_worker "RAGWorker" "$AI_MODULE/services/FinancialRAGService" "DATABASE_URL=postgresql://sfms:changeme_postgres@localhost:5432/sfms_rag CELERY_BROKER_URL=redis://:changeme_redis@localhost:6379/0 CELERY_RESULT_BACKEND=redis://:changeme_redis@localhost:6379/1"
 # FundBalance HTTP port 5191 (HTTPS 44371) - use HTTP for service-to-service to avoid cert issues
 start_python_service "PredictiveAnalyticsService" "$AI_MODULE/services/PredictiveAnalyticsService" $ANALYTICS_PORT "FUND_BALANCE_SERVICE_URL=http://localhost:5191"
 

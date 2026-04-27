@@ -13,7 +13,13 @@ def get_storage_base() -> Path:
     return base
 
 
-def save_document(fund_id: str, content: bytes, original_filename: str) -> tuple[str, str]:
+def save_document(
+    fund_id: str,
+    content: bytes,
+    original_filename: str,
+    *,
+    tenant_id: str,
+) -> tuple[str, str]:
     """
     Save a PDF document to local storage.
 
@@ -22,13 +28,16 @@ def save_document(fund_id: str, content: bytes, original_filename: str) -> tuple
     """
     doc_id = str(uuid4())
     base = get_storage_base()
-    fund_dir = base / fund_id
+    fund_dir = base / tenant_id / fund_id if settings.STORAGE_TENANT_ISOLATION else base / fund_id
     fund_dir.mkdir(parents=True, exist_ok=True)
     ext = Path(original_filename).suffix or ".pdf"
     filename = f"{doc_id}{ext}"
     full_path = fund_dir / filename
     full_path.write_bytes(content)
-    storage_path_rel = f"{fund_id}/{filename}"
+    if settings.STORAGE_TENANT_ISOLATION:
+        storage_path_rel = f"{tenant_id}/{fund_id}/{filename}"
+    else:
+        storage_path_rel = f"{fund_id}/{filename}"
     return doc_id, storage_path_rel
 
 

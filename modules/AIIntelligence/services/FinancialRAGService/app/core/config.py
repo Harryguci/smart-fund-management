@@ -1,6 +1,6 @@
 """Application configuration settings."""
 
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic_settings import BaseSettings
 
@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
     APP_NAME: str = "FinancialRAGService"
-    APP_VERSION: str = "1.0.0"
+    APP_VERSION: str = "2.0.0"
     ENVIRONMENT: str = "development"
     DEBUG: bool = True
     LOG_LEVEL: str = "INFO"
@@ -24,13 +24,53 @@ class Settings(BaseSettings):
     # Blob storage (local path for PDF files)
     STORAGE_BASE_PATH: str = "./data/documents"
 
-    # OpenAI (embeddings + LLM)
-    OPENAI_API_KEY: Optional[str] = None
-    RAG_EMBEDDING_MODEL: str = "text-embedding-3-small"
-    RAG_LLM_MODEL: str = "gpt-4o-mini"
+    # ──────────────────────────────────────────────────
+    # AI provider configuration
+    # ──────────────────────────────────────────────────
+    LLM_PROVIDER: Literal["self_hosted", "gemini"] = "self_hosted"
+    EMBEDDING_PROVIDER: Literal["voyage", "self_hosted"] = "voyage"
+
+    # Self-hosted LLM (OpenAI-compatible endpoint, e.g. vLLM)
+    SELF_HOSTED_LLM_BASE_URL: str = "http://localhost:8003/v1"
+    SELF_HOSTED_LLM_API_KEY: str = "EMPTY"
+
+    # Gemini (direct API)
+    GEMINI_API_KEY: str = ""
+    GEMINI_LLM_MODEL: str = "gemini-1.5-pro"
+
+    # Hosted embeddings (VoyageAI)
+    VOYAGE_API_KEY: str = ""
+    VOYAGE_EMBEDDING_MODEL: str = "voyage-large-2-instruct"
+    EMBEDDING_DIMENSION: int = 1024
+
+    # Self-hosted embeddings (OpenAI-compatible)
+    SELF_HOSTED_EMBEDDING_BASE_URL: str = "http://localhost:8002/v1"
+    SELF_HOSTED_EMBEDDING_API_KEY: str = "EMPTY"
+    SELF_HOSTED_EMBEDDING_MODEL: str = "BAAI/bge-large-en-v1.5"
+
+    # Backward compatibility aliases (legacy vLLM/OpenAI-compatible naming)
+    VLLM_EMBEDDING_BASE_URL: str = "http://localhost:8002/v1"
+    VLLM_LLM_BASE_URL: str = "http://localhost:8003/v1"
+    VLLM_API_KEY: str = "EMPTY"
+
+    # Model names (retain for compatibility with existing code paths/tests)
+    RAG_EMBEDDING_MODEL: str = "voyage-large-2-instruct"
+    RAG_LLM_MODEL: str = "mistralai/Mistral-7B-Instruct-v0.3"
+    RAG_LLM_TEMPERATURE: float = 0.1
+    RAG_LLM_MAX_TOKENS: int = 2048
+
+    # Chunking
     RAG_CHUNK_SIZE: int = 512
     RAG_CHUNK_OVERLAP: int = 50
     RAG_TOP_K: int = 5
+
+    # ──────────────────────────────────────────────────
+    # Distributed task queue (Celery + Redis)
+    #  Replaces the in-process asyncio.Queue
+    # ──────────────────────────────────────────────────
+    CELERY_BROKER_URL: str = "redis://localhost:6379/0"
+    CELERY_RESULT_BACKEND: str = "redis://localhost:6379/1"
+    INGESTION_WORKERS: int = 4  # Celery worker concurrency hint
 
     # RabbitMQ (optional, for publishing rag.query_completed)
     RABBITMQ_URL: Optional[str] = None
@@ -44,6 +84,66 @@ class Settings(BaseSettings):
     STORAGE_TENANT_ISOLATION: bool = True
     RAG_TENANT_NAMESPACE_ENABLED: bool = True
     RABBITMQ_TENANT_ROUTING_KEY: bool = True
+
+    # Token checks (gateway still performs signature validation)
+    JWT_EXPECTED_ISSUER: Optional[str] = None
+    JWT_EXPECTED_AUDIENCE: Optional[str] = None
+
+    @property
+    def effective_llm_model(self) -> str:
+        if self.LLM_PROVIDER == "gemini":
+            return self.GEMINI_LLM_MODEL
+        return self.RAG_LLM_MODEL
+
+    @property
+    def effective_self_hosted_llm_base_url(self) -> str:
+        return self.SELF_HOSTED_LLM_BASE_URL or self.VLLM_LLM_BASE_URL
+
+    @property
+    def effective_self_hosted_llm_api_key(self) -> str:
+        return self.SELF_HOSTED_LLM_API_KEY or self.VLLM_API_KEY
+
+    @property
+    def effective_self_hosted_embedding_base_url(self) -> str:
+        return self.SELF_HOSTED_EMBEDDING_BASE_URL or self.VLLM_EMBEDDING_BASE_URL
+
+    @property
+    def effective_self_hosted_embedding_api_key(self) -> str:
+        return self.SELF_HOSTED_EMBEDDING_API_KEY or self.VLLM_API_KEY
+
+    @property
+    def effective_embedding_model(self) -> str:
+        if self.EMBEDDING_PROVIDER == "voyage":
+            return self.VOYAGE_EMBEDDING_MODEL or self.RAG_EMBEDDING_MODEL
+        return self.SELF_HOSTED_EMBEDDING_MODEL or self.RAG_EMBEDDING_MODEL
+
+    def validate_llm_provider_config(self) -> list[str]:
+        issues: list[str] = []
+        if self.LLM_PROVIDER == "self_hosted":
+            if not self.effective_self_hosted_llm_base_url:
+                issues.append("llm.self_hosted.base_url:not_configured")
+            if not self.effective_llm_model:
+                issues.append("llm.self_hosted.model:not_configured")
+        elif self.LLM_PROVIDER == "gemini":
+            if not self.GEMINI_API_KEY:
+                issues.append("llm.gemini.api_key:not_configured")
+            if not self.effective_llm_model:
+                issues.append("llm.gemini.model:not_configured")
+        return issues
+
+    def validate_embedding_provider_config(self) -> list[str]:
+        issues: list[str] = []
+        if self.EMBEDDING_PROVIDER == "voyage":
+            if not self.VOYAGE_API_KEY:
+                issues.append("embedding.voyage.api_key:not_configured")
+            if not self.effective_embedding_model:
+                issues.append("embedding.voyage.model:not_configured")
+        elif self.EMBEDDING_PROVIDER == "self_hosted":
+            if not self.effective_self_hosted_embedding_base_url:
+                issues.append("embedding.self_hosted.base_url:not_configured")
+            if not self.effective_embedding_model:
+                issues.append("embedding.self_hosted.model:not_configured")
+        return issues
 
     class Config:
         env_file = ".env"

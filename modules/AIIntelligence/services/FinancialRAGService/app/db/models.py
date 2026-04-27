@@ -1,9 +1,9 @@
-"""ORM models for RAG documents and chunks."""
+"""ORM models for RAG documents, chunks, and query logs."""
 
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, func
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -11,8 +11,8 @@ from pgvector.sqlalchemy import Vector
 
 from app.db.session import Base
 
-# text-embedding-3-small default dimension
-EMBEDDING_DIM = 1536
+# BAAI/bge-large-en-v1.5 output dimension (replaces text-embedding-3-small 1536d)
+EMBEDDING_DIM = 1024
 
 
 class RagDocument(Base):
@@ -27,6 +27,7 @@ class RagDocument(Base):
         default=lambda: str(uuid4()),
     )
     fund_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    tenant_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     title: Mapped[str] = mapped_column(String(512), nullable=False)
     storage_path: Mapped[str] = mapped_column(String(1024), nullable=False)
     doc_type: Mapped[str] = mapped_column(String(64), default="pdf")
@@ -34,6 +35,10 @@ class RagDocument(Base):
         DateTime(timezone=True),
         server_default=func.now(),
     )
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="processing")
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    uploaded_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
 
     chunks: Mapped[list["RagChunk"]] = relationship(
         "RagChunk",
@@ -75,4 +80,35 @@ class RagChunk(Base):
     document: Mapped["RagDocument"] = relationship(
         "RagDocument",
         back_populates="chunks",
+    )
+
+
+class RagQueryLog(Base):
+    """Log of RAG question-answer interactions for evaluation/optimization."""
+
+    __tablename__ = "rag_query_logs"
+    __table_args__ = (
+        Index("ix_rag_query_logs_fund_id", "fund_id"),
+        Index("ix_rag_query_logs_tenant_id", "tenant_id"),
+        {"schema": "rag"},
+    )
+
+    id: Mapped[str] = mapped_column(
+        UUID(as_uuid=False),
+        primary_key=True,
+        default=lambda: str(uuid4()),
+    )
+    fund_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    tenant_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    user_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    conversation_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    answer: Mapped[str] = mapped_column(Text, nullable=False)
+    confidence: Mapped[float] = mapped_column(nullable=False, default=0.0)
+    latency_ms: Mapped[float | None] = mapped_column(nullable=True)
+    source_count: Mapped[int] = mapped_column(nullable=False, default=0)
+    sources: Mapped[list[dict]] = mapped_column(JSON, nullable=False, default=list)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
     )

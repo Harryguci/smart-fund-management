@@ -53,6 +53,7 @@ A single entry point for all services, providing routing, rate limiting, authent
   - Trading Service: `/api/trading/*`
   - Sentiment Analysis: `/api/sentiment/*`
   - Predictive Analytics: `/api/predictive/*`
+  - Financial RAG: `/api/rag/v1/*` and `/api/financial-rag/v1/*`
   - Accounting Service: `/api/accounting/*`
 - **Access Points**:
   - HTTPS: `https://localhost:5000`

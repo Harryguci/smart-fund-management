@@ -11,7 +11,7 @@
 The **AIIntelligence** module provides AI-powered analytics and insights for the SmartFund Management System. It includes three main services for intelligent fund management:
 
 1. **SentimentAnalysisService** - Analyzes market sentiment from financial news
-2. **FinancialRAGService** (MVP stub) - Document Q&A for funds; Phase 2 adds real RAG (pgvector, LLM)
+2. **FinancialRAGService** - Production-hardening in progress (async ingestion, pgvector retrieval, tenant-aware security)
 3. **PredictiveAnalyticsService** (MVP) - Forecasts cash flows and liquidity alerts
 
 ---
@@ -82,17 +82,15 @@ AIIntelligence/
 
 ### 2. Financial RAG Service 📄
 
-**Status**: 🟢 MVP (stub) Implemented  
-**Technology**: Python 3.11, FastAPI  
-**Purpose**: Document Q&A for funds in the admin console (FundRagPanel on Funds page, RAG on Risk page)
+**Status**: 🟢 Active with production hardening ongoing  
+**Technology**: Python 3.11, FastAPI, PostgreSQL + pgvector, Alembic  
+**Purpose**: Document Q&A for funds in the admin console (Funds/Risk/Portfolio workflows)
 
-**MVP (Phase 1)**:
-- **GET** `/api/rag/v1/funds/{fundId}/documents` – returns empty list (contract-compliant).
-- **POST** `/api/rag/v1/funds/{fundId}/query` – returns placeholder answer ("No documents indexed yet..."), confidence 0, sources [].
+**Current capabilities**:
+- **GET** `/api/rag/v1/funds/{fundId}/documents` – returns indexed documents with ingestion status (`processing|ready|failed`).
+- **POST** `/api/rag/v1/funds/{fundId}/documents` – accepts PDF upload and enqueues asynchronous ingestion.
+- **POST** `/api/rag/v1/funds/{fundId}/query` – retrieves tenant-scoped chunks and returns answer + confidence + sources.
 - JWT + finance-admin role checks; exposed via YARP at `/api/rag/v1/*` (FinanceAdminOnly).
-- Admin Funds and Risk pages already call these endpoints; they now receive valid stub responses.
-
-**Phase 2 (later)**: Document upload/ingestion, chunking, embeddings, pgvector, retrieval, LLM-based answers.
 
 ---
 
@@ -319,17 +317,15 @@ Auto-generated Swagger/OpenAPI docs:
 - ✅ Week 7-8: Integration (YARP route `/api/sentiment/v1/*`, JWT + finance-admin auth, admin dashboard/funds/flows sentiment widgets – see `docs/AI_INTELLIGENCE_ADMIN_PROGRESS.md`)
 - ⏳ Week 9-10: Production (RabbitMQ events, optimization, monitoring, deployment)
 
-### Phase 2: Financial RAG (Planned) 📋
+### Phase 2: Financial RAG (Current) 🚧
 
-**Timeline**: TBD (after Sentiment Analysis)  
-**Status**: Not started
+**Timeline**: In progress  
+**Status**: Route integration + asynchronous ingestion + tenant-aware retrieval in implementation
 
-**Key Tasks**:
-- Research RAG architectures
-- Select vector database (pgvector vs alternatives)
-- Choose LLM (OpenAI, Anthropic, or open-source)
-- Implement PDF ingestion pipeline
-- Build query interface
+**Current tasks**:
+- Gateway parity on unified `/api/rag/v1/*` route with finance-admin policy
+- Alembic migration lifecycle for RAG schema
+- Portfolio-context frontend assistant integration
 
 ### Phase 3: Predictive Analytics (Planned) 📋
 
