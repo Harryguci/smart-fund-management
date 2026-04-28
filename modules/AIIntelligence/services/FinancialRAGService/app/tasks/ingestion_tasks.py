@@ -99,11 +99,15 @@ async def _ingest_document_async(
     try:
         embeddings = await embed_texts(chunk_texts)
     except Exception as e:
-        error_msg = f"Embedding failed: {e}"
-        logger.error(error_msg, exc_info=True)
+        import traceback
+        error_msg = f"Embedding failed: {e}\n{traceback.format_exc()}"
+        logger.error(error_msg)
+        # Also write to a known scratch file for easy inspection
+        with open("e:/Finace/SmartFund/modules/AIIntelligence/services/FinancialRAGService/ingestion_error.log", "w", encoding="utf-8") as f:
+            f.write(error_msg)
         async with AsyncSessionLocal() as session:
             repo = DocumentRepository(session)
-            await repo.mark_failed(doc_id, error_msg)
+            await repo.mark_failed(doc_id, error_msg[:1000]) # Truncate for DB
         return {"success": False, "error": error_msg}
 
     if not embeddings:
@@ -120,7 +124,18 @@ async def _ingest_document_async(
             for (page, content), emb in zip(chunks_with_pages, embeddings)
         ]
         chunk_repo = ChunkRepository(session)
-        await chunk_repo.insert_many(document_id=doc_id, chunks=chunk_data)
+        try:
+            await chunk_repo.insert_many(document_id=doc_id, chunks=chunk_data)
+        except Exception as e:
+            import traceback
+            db_error_msg = f"Database insert failed: {e}\n{traceback.format_exc()}"
+            logger.error(db_error_msg)
+            with open("e:/Finace/SmartFund/modules/AIIntelligence/services/FinancialRAGService/ingestion_error.log", "a", encoding="utf-8") as f:
+                f.write("\n" + db_error_msg)
+            # Re-raise or handle as failed document
+            repo = DocumentRepository(session)
+            await repo.mark_failed(doc_id, f"DB error: {e}"[:1000])
+            return {"success": False, "error": db_error_msg}
 
         doc_repo = DocumentRepository(session)
         await doc_repo.mark_ready(doc_id)

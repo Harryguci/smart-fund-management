@@ -31,7 +31,16 @@ async def lifespan(app: FastAPI):
             from alembic import command
             from alembic.config import Config
 
-            config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+            alembic_ini = Path(__file__).resolve().parents[1] / "alembic.ini"
+            config = Config(str(alembic_ini))
+            # script_location in alembic.ini is relative; make it absolute
+            script_abs = alembic_ini.parent / config.get_main_option("script_location")
+            config.set_main_option("script_location", str(script_abs))
+            # prepend_sys_path is relative to the ini file; make it absolute too
+            psp = config.get_main_option("prepend_sys_path", ".")
+            config.set_main_option("prepend_sys_path", str(alembic_ini.parent / psp))
+            # Use the actual DATABASE_URL from settings
+            config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
             command.upgrade(config, "head")
             logger.info("Database migrations applied")
         except Exception as e:

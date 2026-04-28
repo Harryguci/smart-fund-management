@@ -55,6 +55,27 @@ services:
       - sfms-network
     restart: unless-stopped
 
+  # ── Text-Embeddings-Inference: Self-hosted Embedding Model ──────────
+  embedding-api:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-latest
+    container_name: sfms-embedding-api
+    ports:
+      - "8002:80"
+    command:
+      - "--model-id"
+      - "BAAI/bge-large-en-v1.5"
+      - "--port"
+      - "80"
+      - "--max-client-batch-size"
+      - "512"
+      - "--max-batch-tokens"
+      - "262144"
+    volumes:
+      - tei-hf-cache:/data
+    networks:
+      - sfms-network
+    restart: unless-stopped
+
   # ── Financial RAG API (FastAPI) ────────────────────────────────────
   financial-rag-api:
     build: .
@@ -70,11 +91,15 @@ services:
       - DATABASE_URL=${RAG_DATABASE_URL:-}
       # Provider selection
       - LLM_PROVIDER=${LLM_PROVIDER:-self_hosted}
-      - EMBEDDING_PROVIDER=voyage
+      - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-self_hosted}
       # Self-hosted LLM provider
       - SELF_HOSTED_LLM_BASE_URL=http://vllm-llm:8003/v1
       - SELF_HOSTED_LLM_API_KEY=EMPTY
       - RAG_LLM_MODEL=${RAG_LLM_MODEL:-mistralai/Mistral-7B-Instruct-v0.3}
+      # Self-hosted Embedding provider
+      - SELF_HOSTED_EMBEDDING_BASE_URL=http://embedding-api:80/v1
+      - SELF_HOSTED_EMBEDDING_API_KEY=EMPTY
+      - SELF_HOSTED_EMBEDDING_MODEL=BAAI/bge-large-en-v1.5
       # Gemini provider (direct API)
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_LLM_MODEL=${GEMINI_LLM_MODEL:-gemini-1.5-pro}
@@ -111,10 +136,13 @@ services:
     environment:
       - DATABASE_URL=${RAG_DATABASE_URL:-}
       - LLM_PROVIDER=${LLM_PROVIDER:-self_hosted}
-      - EMBEDDING_PROVIDER=voyage
+      - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-self_hosted}
       - SELF_HOSTED_LLM_BASE_URL=http://vllm-llm:8003/v1
       - SELF_HOSTED_LLM_API_KEY=EMPTY
       - RAG_LLM_MODEL=${RAG_LLM_MODEL:-mistralai/Mistral-7B-Instruct-v0.3}
+      - SELF_HOSTED_EMBEDDING_BASE_URL=http://embedding-api:80/v1
+      - SELF_HOSTED_EMBEDDING_API_KEY=EMPTY
+      - SELF_HOSTED_EMBEDDING_MODEL=BAAI/bge-large-en-v1.5
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_LLM_MODEL=${GEMINI_LLM_MODEL:-gemini-1.5-pro}
       - VOYAGE_API_KEY=${VOYAGE_API_KEY:-}
@@ -136,6 +164,8 @@ volumes:
   rag-documents:
     driver: local
   vllm-hf-cache:
+    driver: local
+  tei-hf-cache:
     driver: local
 
 networks:

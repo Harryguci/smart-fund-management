@@ -3,6 +3,7 @@
 Document Q&A for funds in the SmartFund admin console. Upload PDFs, ingest asynchronously, ask questions, and get AI-assisted answers with traceable sources.
 
 This version uses provider patterns:
+
 - LLM provider: `self_hosted` (OpenAI-compatible endpoint) or `gemini` (direct API)
 - Embedding provider: hosted VoyageAI (`voyage-large-2-instruct`, 1024 dimensions)
 
@@ -65,27 +66,27 @@ curl http://localhost:8001/health
 
 ## Configuration
 
-| Variable | Description |
-|----------|-------------|
-| DATABASE_URL | PostgreSQL connection string for sfms_rag |
-| LLM_PROVIDER | `self_hosted` or `gemini` |
-| EMBEDDING_PROVIDER | `voyage` |
+| Variable                 | Description                                                        |
+| ------------------------ | ------------------------------------------------------------------ |
+| DATABASE_URL             | PostgreSQL connection string for sfms_rag                          |
+| LLM_PROVIDER             | `self_hosted` or `gemini`                                          |
+| EMBEDDING_PROVIDER       | `voyage`                                                           |
 | SELF_HOSTED_LLM_BASE_URL | OpenAI-compatible LLM endpoint (default: http://localhost:8003/v1) |
-| SELF_HOSTED_LLM_API_KEY | API key for self-hosted endpoint |
-| RAG_LLM_MODEL | LLM model for `self_hosted` provider |
-| GEMINI_API_KEY | API key for Gemini direct API |
-| GEMINI_LLM_MODEL | Gemini model id (default: gemini-1.5-pro) |
-| VOYAGE_API_KEY | VoyageAI API key |
-| VOYAGE_EMBEDDING_MODEL | Embedding model (default: voyage-large-2-instruct) |
-| EMBEDDING_DIMENSION | Vector dimension (default: 1024 for Voyage model) |
-| RAG_CHUNK_SIZE | Chunk size in tokens (default: 512) |
-| RAG_CHUNK_OVERLAP | Overlap between chunks (default: 50) |
-| RAG_TOP_K | Number of chunks to retrieve (default: 5) |
-| CELERY_BROKER_URL | Redis URL for Celery broker (default: redis://localhost:6379/0) |
-| CELERY_RESULT_BACKEND | Redis URL for Celery results (default: redis://localhost:6379/1) |
-| STORAGE_BASE_PATH | Local path for PDF files (default: ./data/documents) |
-| JWT_EXPECTED_ISSUER | Optional issuer validation for gateway-passed JWT |
-| JWT_EXPECTED_AUDIENCE | Optional audience validation for gateway-passed JWT |
+| SELF_HOSTED_LLM_API_KEY  | API key for self-hosted endpoint                                   |
+| RAG_LLM_MODEL            | LLM model for `self_hosted` provider                               |
+| GEMINI_API_KEY           | API key for Gemini direct API                                      |
+| GEMINI_LLM_MODEL         | Gemini model id (default: gemini-1.5-pro)                          |
+| VOYAGE_API_KEY           | VoyageAI API key                                                   |
+| VOYAGE_EMBEDDING_MODEL   | Embedding model (default: voyage-large-2-instruct)                 |
+| EMBEDDING_DIMENSION      | Vector dimension (default: 1024 for Voyage model)                  |
+| RAG_CHUNK_SIZE           | Chunk size in tokens (default: 512)                                |
+| RAG_CHUNK_OVERLAP        | Overlap between chunks (default: 50)                               |
+| RAG_TOP_K                | Number of chunks to retrieve (default: 5)                          |
+| CELERY_BROKER_URL        | Redis URL for Celery broker (default: redis://localhost:6379/0)    |
+| CELERY_RESULT_BACKEND    | Redis URL for Celery results (default: redis://localhost:6379/1)   |
+| STORAGE_BASE_PATH        | Local path for PDF files (default: ./data/documents)               |
+| JWT_EXPECTED_ISSUER      | Optional issuer validation for gateway-passed JWT                  |
+| JWT_EXPECTED_AUDIENCE    | Optional audience validation for gateway-passed JWT                |
 
 ## Scaling
 
@@ -94,11 +95,13 @@ curl http://localhost:8001/health
 The service is designed for horizontal scalability:
 
 - **API Layer**: Run multiple FastAPI instances behind the gateway
+
   ```bash
   docker-compose up -d --scale financial-rag-api=3
   ```
 
 - **Ingestion Workers**: Scale Celery workers independently
+
   ```bash
   docker-compose up -d --scale rag-worker=5
   ```
@@ -120,9 +123,9 @@ For production Kubernetes clusters:
 
 ## Provider Modes
 
-| Mode | LLM | Embeddings | Infra |
-|------|-----|------------|-------|
-| Managed | Gemini API | VoyageAI API | No local model containers |
+| Mode        | LLM                                    | Embeddings   | Infra                                         |
+| ----------- | -------------------------------------- | ------------ | --------------------------------------------- |
+| Managed     | Gemini API                             | VoyageAI API | No local model containers                     |
 | Self-hosted | OpenAI-compatible endpoint (e.g. vLLM) | VoyageAI API | Local `vllm-llm` container (optional profile) |
 
 ## Development
@@ -132,5 +135,5 @@ uv run alembic upgrade head
 
 uv run uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
 
-uv run celery -A app.tasks worker --concurrency=4 --loglevel=info
+uv run celery -A app.tasks worker --pool=threads --concurrency=4 --loglevel=info
 ```

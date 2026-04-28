@@ -5,6 +5,10 @@ from typing import Literal, Optional
 from pydantic_settings import BaseSettings
 
 
+import os
+from pathlib import Path
+
+
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
@@ -146,7 +150,8 @@ class Settings(BaseSettings):
         return issues
 
     class Config:
-        env_file = ".env"
+        # Resolve .env relative to this file (app/core/config.py), not CWD
+        env_file = str(Path(__file__).resolve().parents[2] / ".env")
         case_sensitive = True
 
 
