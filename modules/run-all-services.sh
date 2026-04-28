@@ -27,8 +27,9 @@ EKYC_URL="https://localhost:44368"
 COMPLIANCE_URL="https://localhost:44369"
 AUDIT_URL="https://localhost:44370"
 FUND_BALANCE_URL="https://localhost:44371"
-PAYMENT_URL="https://localhost:44372"
+PAYMENT_URL="https://localhost:7028"
 NOTIFICATION_URL="https://localhost:44373"
+TRADING_URL="https://localhost:44374"
 GATEWAY_URL="https://localhost:5000"
 SENTIMENT_PORT=8000
 RAG_PORT=8001
@@ -200,9 +201,10 @@ start_dotnet_service "EkycService" "services/EkycService/src/EkycService.HttpApi
 start_dotnet_service "ComplianceService" "services/ComplianceService/src/ComplianceService.Api/ComplianceService.Api.csproj" "https://localhost:44369;http://localhost:5124"
 start_dotnet_service "AuditService" "services/AuditService/src/AuditService.Api/AuditService.Api.csproj" "https://localhost:44370;http://localhost:5007"
 start_dotnet_service "FundBalanceService" "services/FundBalanceService/src/FundBalanceService.Api/FundBalanceService.Api.csproj" "https://localhost:44371;http://localhost:5191"
-start_dotnet_service "PaymentService" "services/PaymentService/src/PaymentService.Api/PaymentService.Api.csproj" "https://localhost:44372;http://localhost:5026"
+start_dotnet_service "PaymentService" "services/PaymentService/src/PaymentService.Api/PaymentService.Api.csproj" "https://localhost:7028;http://localhost:5026"
 start_dotnet_service "NotificationService" "services/NotificationService/src/NotificationService.Api/NotificationService.Api.csproj" "https://localhost:44373;http://localhost:5201"
 start_dotnet_service "MarketDataService" "services/MarketDataService/src/MarketDataService.Api/MarketDataService.Api.csproj" "http://localhost:5200"
+start_dotnet_service "TradingService" "services/TradingService/src/TradingService.Api/TradingService.Api.csproj" "https://localhost:44374;http://localhost:5074"
 
 # Python AI services
 start_python_service "SentimentAnalysisService" "$AI_MODULE/services/SentimentAnalysisService" $SENTIMENT_PORT "DATABASE_URL=postgresql://sfms:changeme_postgres@localhost:5432/sfms_sentiment REDIS_URL=redis://:changeme_redis@localhost:6379/0 RABBITMQ_URL=$RABBIT"
@@ -214,7 +216,7 @@ start_python_service "PredictiveAnalyticsService" "$AI_MODULE/services/Predictiv
 # API Gateway (last)
 sleep 3
 echo "[run-all] Starting API Gateway..."
-start_dotnet_service "ApiGateway" "gateway/ApiGateway/ApiGateway.csproj" "https://localhost:5000;http://localhost:5050"
+start_dotnet_service "ApiGateway" "gateway/ApiGateway/ApiGateway.csproj" "https://localhost:5000;http://localhost:5001"
 
 echo ""
 echo "[run-all] All services started. Gateway: $GATEWAY_URL"

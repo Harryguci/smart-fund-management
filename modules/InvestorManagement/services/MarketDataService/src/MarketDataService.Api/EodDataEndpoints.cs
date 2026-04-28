@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Http.Json;
 using MarketDataService.Api.Contracts;
 using MarketDataService.Api.Infrastructure;
 using MarketDataService.Api.Services;
@@ -19,8 +20,10 @@ public static class EodDataEndpoints
             HttpContext httpContext,
             IEodBarRepository repo,
             IOptionsMonitor<EodDataOptions> eodOpt,
+            ILoggerFactory loggerFactory,
             CancellationToken ct) =>
         {
+            var logger = loggerFactory.CreateLogger("EodDataEndpoints");
             var normalized = (symbol ?? "").Trim().ToUpperInvariant();
             if (string.IsNullOrEmpty(normalized))
             {
@@ -37,6 +40,50 @@ public static class EodDataEndpoints
             limit = Math.Clamp(limit, 1, 100_000);
 
             var rows = await repo.GetBarsAsync(normalized, exchange, from, to, limit, ct);
+            if (rows.Count == 0)
+            {
+                try
+                {
+                    var factory = httpContext.RequestServices.GetRequiredService<IHttpClientFactory>();
+                    var client = factory.CreateClient();
+                    var config = httpContext.RequestServices.GetRequiredService<IConfiguration>();
+                    var baseUrl = config["MarketData:Provider:BaseUrl"]?.TrimEnd('/');
+                    
+                    if (!string.IsNullOrEmpty(baseUrl))
+                    {
+                        var url = $"{baseUrl}/history/{normalized}";
+                        if (from.HasValue) url += $"?start={from.Value:yyyy-MM-dd}";
+                        
+                        logger.LogInformation("Calling VnStock history for {Symbol}: {Url}", normalized, url);
+                        
+                        var response = await client.GetAsync(url, ct);
+                        if (response.IsSuccessStatusCode)
+                        {
+                            var history = await response.Content.ReadFromJsonAsync<List<EodBarPointDto>>(cancellationToken: ct);
+                            if (history != null && history.Count > 0)
+                            {
+                                logger.LogInformation("Successfully fetched {Count} bars for {Symbol} from VnStock", history.Count, normalized);
+                                return Results.Ok(new EodBarsResponseDto
+                                {
+                                    Symbol = normalized,
+                                    Exchange = exchange,
+                                    Bars = history
+                                });
+                            }
+                        }
+                        else
+                        {
+                            logger.LogWarning("VnStock history for {Symbol} failed with status {Status}", normalized, response.StatusCode);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "Error in EodData fallback for {Symbol}", normalized);
+                    // Ignore and fallback to returning empty rows
+                }
+            }
+
             var ascending = rows.OrderBy(r => r.BarDate).ToList();
 
             var bars = ascending.Select(r => new EodBarPointDto

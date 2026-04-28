@@ -76,9 +76,10 @@ start "EkycService" cmd /k "cd /d %REPO_ROOT% && set ASPNETCORE_ENVIRONMENT=Deve
 start "ComplianceService" cmd /k "cd /d %REPO_ROOT% && set ASPNETCORE_ENVIRONMENT=Development && set ASPNETCORE_URLS=https://localhost:44369;http://localhost:5124 && dotnet run --project %IM_MODULE%\services\ComplianceService\src\ComplianceService.Api\ComplianceService.Api.csproj --no-build"
 start "AuditService" cmd /k "cd /d %REPO_ROOT% && set ASPNETCORE_ENVIRONMENT=Development && set ASPNETCORE_URLS=https://localhost:44370;http://localhost:5007 && dotnet run --project %IM_MODULE%\services\AuditService\src\AuditService.Api\AuditService.Api.csproj --no-build"
 start "FundBalanceService" cmd /k "cd /d %REPO_ROOT% && set ASPNETCORE_ENVIRONMENT=Development && set ASPNETCORE_URLS=https://localhost:44371;http://localhost:5191 && dotnet run --project %IM_MODULE%\services\FundBalanceService\src\FundBalanceService.Api\FundBalanceService.Api.csproj --no-build"
-start "PaymentService" cmd /k "cd /d %REPO_ROOT% && set ASPNETCORE_ENVIRONMENT=Development && set ASPNETCORE_URLS=https://localhost:44372;http://localhost:5026 && dotnet run --project %IM_MODULE%\services\PaymentService\src\PaymentService.Api\PaymentService.Api.csproj --no-build"
+start "PaymentService" cmd /k "cd /d %REPO_ROOT% && set ASPNETCORE_ENVIRONMENT=Development && set ASPNETCORE_URLS=https://localhost:7028;http://localhost:5026 && dotnet run --project %IM_MODULE%\services\PaymentService\src\PaymentService.Api\PaymentService.Api.csproj --no-build"
 start "NotificationService" cmd /k "cd /d %REPO_ROOT% && set ASPNETCORE_ENVIRONMENT=Development && set ASPNETCORE_URLS=https://localhost:44373;http://localhost:5201 && dotnet run --project %IM_MODULE%\services\NotificationService\src\NotificationService.Api\NotificationService.Api.csproj --no-build"
 start "MarketDataService" cmd /k "cd /d %REPO_ROOT% && set ASPNETCORE_ENVIRONMENT=Development && set ASPNETCORE_URLS=http://localhost:5200 && dotnet run --project %IM_MODULE%\services\MarketDataService\src\MarketDataService.Api\MarketDataService.Api.csproj --no-build"
+start "TradingService" cmd /k "cd /d %REPO_ROOT% && set ASPNETCORE_ENVIRONMENT=Development && set ASPNETCORE_URLS=https://localhost:44374;http://localhost:5074 && dotnet run --project %IM_MODULE%\services\TradingService\src\TradingService.Api\TradingService.Api.csproj --no-build"
 
 timeout /t 3 /nobreak >nul
 
@@ -93,9 +94,9 @@ start "PredictiveAnalyticsService" cmd /k "set ""FUND_BALANCE_SERVICE_URL=http:/
 
 timeout /t 3 /nobreak >nul
 
-@REM REM API Gateway
-@REM echo [run-all] Starting API Gateway...
-@REM start "ApiGateway" cmd /k "cd /d %REPO_ROOT% && set ASPNETCORE_ENVIRONMENT=Development && set ASPNETCORE_URLS=https://localhost:5000;http://localhost:5050 && dotnet run --project %IM_MODULE%\gateway\ApiGateway\ApiGateway.csproj --no-build"
+REM API Gateway
+echo [run-all] Starting API Gateway...
+start "ApiGateway" cmd /k "cd /d %REPO_ROOT% && set ASPNETCORE_ENVIRONMENT=Development && set ASPNETCORE_URLS=https://localhost:5000;http://localhost:5001 && dotnet run --project %IM_MODULE%\gateway\ApiGateway\ApiGateway.csproj --no-build"
 
 echo.
 echo [run-all] All services started. Each service runs in its own window.

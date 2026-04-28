@@ -3,6 +3,7 @@
 import { useQueries } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { getQuoteHistory } from "@/lib/api/market-data";
+import Link from "next/link";
 import { useMarketQuotesBatch } from "@/features/market-data/queries/use-market-quotes-batch";
 import { MiniQuoteSparkline } from "@/features/market-intelligence/components/mini-quote-sparkline";
 
@@ -47,7 +48,9 @@ export function IntelligenceWatchlistTable({ symbols, onRemoveSymbol }: Props) {
         </span>
       </div>
       {!hasSymbols && (
-        <p className="px-5 py-8 text-sm text-[var(--mg-text-muted)]">Add instruments to populate the watchlist.</p>
+        <p className="px-5 py-8 text-sm text-[var(--mg-text-muted)]">
+          Add instruments to populate the watchlist.
+        </p>
       )}
       {hasSymbols && (
         <div className="overflow-x-auto">
@@ -59,22 +62,34 @@ export function IntelligenceWatchlistTable({ symbols, onRemoveSymbol }: Props) {
                 <th className="px-3 py-3 text-right font-bold">Change</th>
                 <th className="px-3 py-3 text-right font-bold">Mkt cap</th>
                 <th className="px-5 py-3 text-right font-bold">Activity</th>
-                {onRemoveSymbol ? <th className="px-3 py-3 text-right font-bold w-16" /> : null}
+                {onRemoveSymbol ? (
+                  <th className="px-3 py-3 text-right font-bold w-16" />
+                ) : null}
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--mg-border)]">
               {symbols.map((symbol, idx) => {
                 const normalized = symbol.trim().toUpperCase();
-                const quote = quotesQuery.data?.find((q) => q.symbol === normalized);
+                const quote = quotesQuery.data?.find(
+                  (q) => q.symbol === normalized,
+                );
                 const hist = historyQueries[idx]?.data?.points ?? [];
                 const pct = quote?.changePercent;
                 const up = (pct ?? 0) >= 0;
 
                 return (
-                  <tr key={normalized} className="text-[11px] text-[var(--mg-text-secondary)] hover:bg-[var(--mg-border-ghost)]/45 transition-colors">
+                  <tr
+                    key={normalized}
+                    className="text-[11px] text-[var(--mg-text-secondary)] hover:bg-[var(--mg-border-ghost)]/45 transition-colors"
+                  >
                     <td className="px-5 py-4">
-                      <div className="font-black text-[var(--mg-text-primary)] text-sm mg-data">{normalized}</div>
-                      <div className="text-[10px] text-[var(--mg-text-muted)] uppercase tracking-wider">
+                      <Link
+                        href={`/admin/market/${normalized}`}
+                        className="font-black text-[var(--mg-text-primary)] text-sm mg-data hover:text-[var(--mg-accent-start)] transition-colors hover:underline"
+                      >
+                        {normalized}
+                      </Link>
+                      <div className="text-[10px] text-[var(--mg-text-muted)] uppercase tracking-wider mt-0.5">
                         {normalized === "AAPL"
                           ? "Equity · Tech"
                           : normalized === "IVV" || normalized === "SPY"
@@ -96,7 +111,9 @@ export function IntelligenceWatchlistTable({ symbols, onRemoveSymbol }: Props) {
                       ) : (
                         <span
                           className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            up ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"
+                            up
+                              ? "bg-emerald-500/15 text-emerald-300"
+                              : "bg-rose-500/15 text-rose-300"
                           }`}
                         >
                           {up ? "+" : ""}
@@ -129,7 +146,9 @@ export function IntelligenceWatchlistTable({ symbols, onRemoveSymbol }: Props) {
         </div>
       )}
       {quotesQuery.error && (
-        <p className="px-5 py-3 text-xs text-rose-400">Failed to refresh watchlist quotes.</p>
+        <p className="px-5 py-3 text-xs text-rose-400">
+          Failed to refresh watchlist quotes.
+        </p>
       )}
     </div>
   );
