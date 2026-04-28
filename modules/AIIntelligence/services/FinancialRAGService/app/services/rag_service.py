@@ -33,6 +33,7 @@ async def query_fund(
     tenant_id: str,
     question: str,
     session,
+    language: str = "en",
 ) -> tuple[str, float, list[tuple[str, str, int, str, float, str]]]:
     """
     Run RAG: embed question, retrieve relevant chunks via vector search,
@@ -90,7 +91,7 @@ async def query_fund(
             )
 
         # 5. Generate answer using LLM with context
-        answer = await generate_answer(question, context_chunks)
+        answer = await generate_answer(question, context_chunks, language=language)
         if not answer:
             answer = "I could not generate an answer based on the available documents."
 

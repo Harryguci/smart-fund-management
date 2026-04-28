@@ -74,7 +74,12 @@ export type NetFlowsOverview = {
   totalRedemptionsToday: number;
 };
 
-export type ComplianceBreachStatus = "open" | "investigating" | "approved" | "rejected" | "closed";
+export type ComplianceBreachStatus =
+  | "open"
+  | "investigating"
+  | "approved"
+  | "rejected"
+  | "closed";
 
 export type ComplianceSeverity = "low" | "medium" | "high" | "critical";
 
@@ -108,7 +113,12 @@ export type ComplianceActionRequest = {
   comment: string;
 };
 
-export type AuditEntityType = "fund" | "investor" | "transaction" | "compliance" | "system";
+export type AuditEntityType =
+  | "fund"
+  | "investor"
+  | "transaction"
+  | "compliance"
+  | "system";
 
 export type AuditEntry = {
   id: string;
@@ -157,6 +167,28 @@ export type FundRagQueryContext = {
   view?: "holdings" | "risk" | "flows";
 };
 
+export type ChatMessageRole = "user" | "assistant";
+
+export type ChatMessage = {
+  id: string;
+  role: ChatMessageRole;
+  content: string;
+  timestamp: string;
+  sources?: FundRagSource[];
+  confidence?: number;
+  latencyMs?: number;
+  disclaimer?: string;
+  conversationId?: string;
+};
+
+export type ChatConversation = {
+  id: string;
+  title: string;
+  messages: ChatMessage[];
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type FundRagAnswer = {
   answer: string;
   confidence: number;
@@ -202,7 +234,12 @@ export type TradingPortfolio = {
 };
 
 export type TradingOrderSide = "Buy" | "Sell";
-export type TradingOrderType = "Market" | "Limit" | "Stop" | "StopLimit" | "TrailingStop";
+export type TradingOrderType =
+  | "Market"
+  | "Limit"
+  | "Stop"
+  | "StopLimit"
+  | "TrailingStop";
 export type TradingOrderStatus =
   | "Draft"
   | "Submitted"
@@ -216,14 +253,23 @@ export type TradingOrderStatus =
 export type TimeInForce = "Day" | "GTC" | "IOC" | "FOK";
 
 // Phase 4: Amendment Type
-export type AmendmentType = "Quantity" | "LimitPrice" | "StopPrice" | "TIF" | "TrailingStop";
+export type AmendmentType =
+  | "Quantity"
+  | "LimitPrice"
+  | "StopPrice"
+  | "TIF"
+  | "TrailingStop";
 
 // Phase 4: Commission Type
 export type CommissionType = "Broker" | "Exchange" | "Tax" | "Fee";
 
 // Phase 4: Settlement Types
 export type SettlementBatchType = "DailyNetting" | "TradeForTrade";
-export type SettlementBatchStatus = "Pending" | "Settled" | "Failed" | "PartiallySettled";
+export type SettlementBatchStatus =
+  | "Pending"
+  | "Settled"
+  | "Failed"
+  | "PartiallySettled";
 export type SettlementDirection = "Receive" | "Pay";
 
 export type TradingOrder = {
@@ -664,5 +710,3 @@ export type UpdateLiquidationTaskRequest = {
   targetPrice?: number | null;
   notes?: string | null;
 };
-
-

@@ -39,10 +39,12 @@ export function useFundRagQuery(fundId: string | undefined) {
       question,
       context,
       conversationId,
+      language,
     }: {
       question: string;
       context?: FundRagQueryContext;
       conversationId?: string;
+      language?: string;
     }): Promise<FundRagAnswer> => {
       return postFundRagQuery(
         fundId ?? "",
@@ -50,6 +52,7 @@ export function useFundRagQuery(fundId: string | undefined) {
         accessToken ?? "",
         context,
         conversationId,
+        language,
       );
     },
   });

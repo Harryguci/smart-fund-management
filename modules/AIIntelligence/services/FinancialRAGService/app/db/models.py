@@ -107,6 +107,7 @@ class RagQueryLog(Base):
     confidence: Mapped[float] = mapped_column(nullable=False, default=0.0)
     latency_ms: Mapped[float | None] = mapped_column(nullable=True)
     source_count: Mapped[int] = mapped_column(nullable=False, default=0)
+    language: Mapped[str] = mapped_column(String(10), nullable=False, default="en")
     sources: Mapped[list[dict]] = mapped_column(JSON, nullable=False, default=list)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

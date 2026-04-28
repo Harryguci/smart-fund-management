@@ -18,6 +18,7 @@ class RagQueryRequest(BaseModel):
     filters: Optional[RagQueryFilters] = None
     conversationId: Optional[str] = None
     context: Optional[dict] = None
+    language: str = "en"
 
 
 class RagSourceItem(BaseModel):

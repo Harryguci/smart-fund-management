@@ -17,6 +17,7 @@ async def publish_rag_query_completed(
     question: str,
     confidence: float,
     source_count: int,
+    language: str = "en",
     completed_at: Optional[datetime] = None,
 ) -> None:
     """
@@ -36,6 +37,7 @@ async def publish_rag_query_completed(
         "question": question[:500],
         "confidence": confidence,
         "source_count": source_count,
+        "language": language,
         "completed_at": completed_at.isoformat() + "Z",
     }
     body = json.dumps(payload).encode("utf-8")

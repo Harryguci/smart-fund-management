@@ -8,12 +8,19 @@ from app.core.config import settings
 # Lazy-init singleton for connection reuse across requests.
 _llm = None
 
-SYSTEM_PROMPT = (
+BASE_SYSTEM_PROMPT = (
     "You are a financial document assistant. Answer the user's question "
     "based solely on the provided context from fund documents. "
     "If the context does not contain relevant information, say so. "
     "Do not make up information. Be concise and factual."
 )
+
+LANGUAGE_INSTRUCTIONS = {
+    "en": "Answer in English.",
+    "vi": "Trả lời bằng tiếng Việt.",
+}
+
+SYSTEM_PROMPT = f"{BASE_SYSTEM_PROMPT} {LANGUAGE_INSTRUCTIONS['en']}"
 
 PROMPT = ChatPromptTemplate.from_messages(
     [
@@ -47,15 +54,33 @@ def get_llm():
     return _llm
 
 
-async def generate_answer(question: str, context_chunks: list[str]) -> str:
+def _build_prompt(language: str = "en"):
+    """Build a ChatPromptTemplate with the appropriate language instruction."""
+    lang_instruction = LANGUAGE_INSTRUCTIONS.get(language, LANGUAGE_INSTRUCTIONS["en"])
+    system_prompt = f"{BASE_SYSTEM_PROMPT} {lang_instruction}"
+    return ChatPromptTemplate.from_messages(
+        [
+            ("system", system_prompt),
+            ("human", "Context:\n{context}\n\nQuestion: {question}"),
+        ]
+    )
+
+
+async def generate_answer(question: str, context_chunks: list[str], language: str = "en") -> str:
     """
     Generate an answer from the given question and context chunks.
 
     Uses a LangChain prompt template + ChatVLLM for structured generation.
     Returns an empty string if the LLM returns no content.
+
+    Args:
+        question: The user's question.
+        context_chunks: Retrieved document chunks for context.
+        language: Desired response language ("en" or "vi").
     """
     llm = get_llm()
-    chain = PROMPT | llm
+    prompt = _build_prompt(language)
+    chain = prompt | llm
 
     context = "\n\n".join(
         f"[Source {i+1}]\n{c}" for i, c in enumerate(context_chunks)

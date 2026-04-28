@@ -7,19 +7,50 @@ import {
   useFundRagUpload,
   useFundRagDelete,
 } from "@/features/admin-ops/queries/use-fund-rag";
-import type { FundRagQueryContext } from "@/lib/api/admin/types";
+import type {
+  FundRagQueryContext,
+  ChatMessage,
+  ChatConversation,
+} from "@/lib/api/admin/types";
 import { AiLabel } from "@/features/admin-ops/components/ai-label";
-import {
-  FileText,
-  Send,
-  Upload,
-  ShieldCheck,
-  HelpCircle,
-  RefreshCw,
-  AlertTriangle,
-  XCircle,
-  StopCircle,
-} from "lucide-react";
+import { RagChatSidebar } from "@/features/admin-ops/components/rag-chat-sidebar";
+import { RagChatMessage } from "@/features/admin-ops/components/rag-chat-message";
+import { RagChatInput } from "@/features/admin-ops/components/rag-chat-input";
+import { ShieldCheck, Menu, MessageSquare, ChevronLeft } from "lucide-react";
+
+const STORAGE_KEY_PREFIX = "rag-conversations-";
+const LANGUAGE_STORAGE_KEY = "rag-language";
+
+function generateId(): string {
+  return (
+    crypto.randomUUID?.() ??
+    `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
+  );
+}
+
+function loadConversations(fundId: string): ChatConversation[] {
+  try {
+    const raw = localStorage.getItem(`${STORAGE_KEY_PREFIX}${fundId}`);
+    if (raw) return JSON.parse(raw) as ChatConversation[];
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+function saveConversations(
+  fundId: string,
+  conversations: ChatConversation[],
+): void {
+  try {
+    localStorage.setItem(
+      `${STORAGE_KEY_PREFIX}${fundId}`,
+      JSON.stringify(conversations),
+    );
+  } catch {
+    // ignore
+  }
+}
 
 type FundRagPanelProps = {
   fundId: string;
@@ -32,325 +63,409 @@ export function FundRagPanel({
   fundName,
   queryContext,
 }: FundRagPanelProps) {
+  // ── State ──────────────────────────────────────────
   const [question, setQuestion] = React.useState("");
-  const [conversationId, setConversationId] = React.useState<
-    string | undefined
-  >(undefined);
+  const [language, setLanguage] = React.useState(() => {
+    try {
+      return localStorage.getItem(LANGUAGE_STORAGE_KEY) || "en";
+    } catch {
+      return "en";
+    }
+  });
+  const [conversations, setConversations] = React.useState<ChatConversation[]>(
+    () => loadConversations(fundId),
+  );
+  const [activeConversationId, setActiveConversationId] = React.useState<
+    string | null
+  >(null);
+  const [sidebarOpen, setSidebarOpen] = React.useState(true);
+  const messagesEndRef = React.useRef<HTMLDivElement>(null);
+  const activeConversationIdRef = React.useRef(activeConversationId);
+  activeConversationIdRef.current = activeConversationId;
+
+  // ── Hooks ──────────────────────────────────────────
   const documentsQuery = useFundRagDocuments(fundId);
   const ragMutation = useFundRagQuery(fundId);
   const uploadMutation = useFundRagUpload(fundId);
   const deleteMutation = useFundRagDelete(fundId);
 
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
+  // ── Derived ────────────────────────────────────────
+  const activeConversation = conversations.find(
+    (c) => c.id === activeConversationId,
+  );
+  const messages = activeConversation?.messages ?? [];
+
+  // ── Persist conversations when they change ─────────
+  React.useEffect(() => {
+    saveConversations(fundId, conversations);
+  }, [fundId, conversations]);
+
+  // ── Persist language preference when it changes ────
+  React.useEffect(() => {
+    try {
+      localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+    } catch {
+      // ignore
+    }
+  }, [language]);
+
+  // ── Auto-scroll to bottom ──────────────────────────
+  React.useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  // ── Helpers ────────────────────────────────────────
+  const updateConversations = React.useCallback(
+    (updater: (prev: ChatConversation[]) => ChatConversation[]) => {
+      setConversations((prev) => {
+        const next = updater(prev);
+        saveConversations(fundId, next);
+        return next;
+      });
+    },
+    [fundId],
+  );
+
+  const getOrCreateActiveConversation = React.useCallback(() => {
+    let conv = conversations.find((c) => c.id === activeConversationId);
+    if (!conv) {
+      const now = new Date().toISOString();
+      conv = {
+        id: generateId(),
+        title: "New conversation",
+        messages: [],
+        createdAt: now,
+        updatedAt: now,
+      };
+      setConversations((prev) => {
+        const next = [...prev, conv!];
+        saveConversations(fundId, next);
+        return next;
+      });
+      setActiveConversationId(conv.id);
+    }
+    return conv;
+  }, [conversations, activeConversationId, fundId]);
+
+  const appendMessage = React.useCallback(
+    (message: ChatMessage) => {
+      // Use the ref to always have the latest activeConversationId,
+      // then operate entirely inside the functional updater to avoid stale closures.
+      const convId = activeConversationIdRef.current;
+
+      setConversations((prev) => {
+        const conv = prev.find((c) => c.id === convId);
+        if (!conv) {
+          // Auto-create a conversation if none exists
+          const now = new Date().toISOString();
+          const title =
+            message.role === "user"
+              ? message.content.slice(0, 60) +
+                (message.content.length > 60 ? "..." : "")
+              : "New conversation";
+          const newConv: ChatConversation = {
+            id: generateId(),
+            title,
+            messages: [message],
+            createdAt: now,
+            updatedAt: now,
+          };
+          // Schedule activeConversationId update outside the updater
+          setActiveConversationId(newConv.id);
+          const next = [...prev, newConv];
+          saveConversations(fundId, next);
+          return next;
+        }
+
+        const updated: ChatConversation = {
+          ...conv,
+          messages: [...conv.messages, message],
+          updatedAt: new Date().toISOString(),
+          title:
+            conv.title === "New conversation" && message.role === "user"
+              ? message.content.slice(0, 60) +
+                (message.content.length > 60 ? "..." : "")
+              : conv.title,
+        };
+        const next = prev.map((c) => (c.id === updated.id ? updated : c));
+        saveConversations(fundId, next);
+        return next;
+      });
+    },
+    [fundId],
+  );
+
+  // ── Submit ─────────────────────────────────────────
+  const handleSubmit = React.useCallback(() => {
     const trimmed = question.trim();
     if (!trimmed || ragMutation.isPending) return;
+
+    const now = new Date().toISOString();
+    const userMessage: ChatMessage = {
+      id: generateId(),
+      role: "user",
+      content: trimmed,
+      timestamp: now,
+    };
+
+    // Add user message
+    appendMessage(userMessage);
+    setQuestion("");
+
+    // Call API
     ragMutation.mutate(
-      { question: trimmed, context: queryContext, conversationId },
+      {
+        question: trimmed,
+        context: queryContext,
+        conversationId: activeConversation?.messages.find(
+          (m) => m.conversationId,
+        )?.conversationId,
+        language,
+      },
       {
         onSuccess: (data) => {
-          if (data.conversationId) {
-            setConversationId(data.conversationId);
-          }
+          const aiMessage: ChatMessage = {
+            id: generateId(),
+            role: "assistant",
+            content: data.answer,
+            timestamp: new Date().toISOString(),
+            sources: data.sources,
+            confidence: data.confidence,
+            latencyMs: data.latencyMs,
+            disclaimer: data.disclaimer,
+            conversationId: data.conversationId,
+          };
+          appendMessage(aiMessage);
+        },
+        onError: () => {
+          const errorMessage: ChatMessage = {
+            id: generateId(),
+            role: "assistant",
+            content:
+              "Sorry, I encountered an error while processing your question. Please try again.",
+            timestamp: new Date().toISOString(),
+          };
+          appendMessage(errorMessage);
         },
       },
     );
-  };
+  }, [
+    question,
+    ragMutation,
+    activeConversation,
+    queryContext,
+    language,
+    appendMessage,
+  ]);
 
+  // ── Conversation management ────────────────────────
+  const handleNewConversation = React.useCallback(() => {
+    const now = new Date().toISOString();
+    const newConv: ChatConversation = {
+      id: generateId(),
+      title: "New conversation",
+      messages: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    setConversations((prev) => {
+      const next = [...prev, newConv];
+      saveConversations(fundId, next);
+      return next;
+    });
+    setActiveConversationId(newConv.id);
+  }, [fundId]);
+
+  const handleSelectConversation = React.useCallback((id: string) => {
+    setActiveConversationId(id);
+  }, []);
+
+  const handleDeleteConversation = React.useCallback(
+    (id: string) => {
+      setConversations((prev) => {
+        const next = prev.filter((c) => c.id !== id);
+        saveConversations(fundId, next);
+        return next;
+      });
+      if (activeConversationId === id) {
+        setActiveConversationId(null);
+      }
+    },
+    [fundId, activeConversationId],
+  );
+
+  // ── Document operations ────────────────────────────
+  const handleFileUpload = React.useCallback(
+    (file: File) => {
+      uploadMutation.mutate(file);
+    },
+    [uploadMutation],
+  );
+
+  const handleDeleteDocument = React.useCallback(
+    (documentId: string) => {
+      deleteMutation.mutate(documentId);
+    },
+    [deleteMutation],
+  );
+
+  // ── Render ─────────────────────────────────────────
   return (
-    <div className="mg-card flex flex-col gap-6">
-      <div className="flex items-center justify-between">
+    <div
+      className="mg-card flex flex-col overflow-hidden"
+      style={{ height: "calc(100vh - 280px)" }}
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[var(--mg-accent-start)]/10 border border-[var(--mg-accent-start)]/20 flex items-center justify-center text-[var(--mg-accent-start)]">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            className="w-7 h-7 rounded-lg border border-white/10 bg-white/5 flex items-center justify-center text-[var(--mg-text-muted)] hover:text-white hover:border-white/20 transition-all"
+          >
+            {sidebarOpen ? (
+              <ChevronLeft className="w-3.5 h-3.5" />
+            ) : (
+              <Menu className="w-3.5 h-3.5" />
+            )}
+          </button>
           <div>
-            <h3 className="text-lg font-bold text-white tracking-tight leading-none">
-              Fund Intelligence
-            </h3>
-            <p className="text-xs text-[var(--mg-text-muted)] mt-1.5 font-bold uppercase tracking-wider">
-              AI Document Explorer - {fundName}
+            <p className="text-[9px] text-[var(--mg-text-muted)] mt-1 font-bold uppercase tracking-wider">
+              {fundName}
             </p>
           </div>
         </div>
         <AiLabel />
       </div>
 
-      <div className="bg-white/5 p-5 rounded-2xl border border-white/5 space-y-4">
-        <div className="flex items-center gap-2 mb-1">
-          <HelpCircle className="w-3.5 h-3.5 text-[var(--mg-accent-start)]" />
-          <span className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
-            Ask a specific question
-          </span>
-        </div>
-        <form onSubmit={handleSubmit} className="relative">
-          <textarea
-            className="w-full h-28 rounded-xl border border-white/10 bg-black/30 p-4 text-sm text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)] transition-all resize-none shadow-inner"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            placeholder='e.g. "What are the primary risk factors mentioned in the latest prospectus?"'
+      {/* Body: Sidebar + Chat */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* Sidebar */}
+        {sidebarOpen && (
+          <RagChatSidebar
+            conversations={conversations}
+            activeConversationId={activeConversationId}
+            onNewConversation={handleNewConversation}
+            onSelectConversation={handleSelectConversation}
+            onDeleteConversation={handleDeleteConversation}
+            documents={documentsQuery.data}
+            onUpload={handleFileUpload}
+            onDelete={handleDeleteDocument}
+            isUploadPending={uploadMutation.isPending}
+            isDeletePending={deleteMutation.isPending}
+            deleteVariables={deleteMutation.variables}
+            documentsLoading={documentsQuery.isLoading}
           />
-          <button
-            type="submit"
-            className="absolute bottom-3 right-3 mg-btn-primary py-1.5 px-4 text-xs flex items-center gap-2 shadow-[0_4px_12px_var(--mg-accent-glow)]"
-            disabled={!question.trim() || ragMutation.isPending}
-          >
-            {ragMutation.isPending ? "Analysing..." : "Ask Assistant"}
-            <Send className="w-3 h-3" />
-          </button>
-        </form>
-        {ragMutation.isError && (
-          <div className="flex items-center justify-between pl-1">
-            <p className="text-xs text-rose-400 font-medium">
-              {ragMutation.error?.message?.includes("503") ||
-              ragMutation.error?.message?.includes("unavailable")
-                ? "AI service is currently unavailable. Please ensure the RAG service is running and try again."
-                : "Network error during AI inference. Please try again."}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                const trimmed = question.trim();
-                if (trimmed)
-                  ragMutation.mutate(
-                    {
-                      question: trimmed,
-                      context: queryContext,
-                      conversationId,
-                    },
-                    {
-                      onSuccess: (data) => {
-                        if (data.conversationId)
-                          setConversationId(data.conversationId);
-                      },
-                    },
-                  );
-              }}
-              className="text-[10px] font-bold text-[var(--mg-accent-start)] hover:text-white transition-colors flex items-center gap-1 ml-2 shrink-0"
-            >
-              <RefreshCw className="w-3 h-3" /> RETRY
-            </button>
-          </div>
         )}
-      </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-6">
-        {/* Document List */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between mb-1 pl-1">
-            <span className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
-              Knowledge Base
-            </span>
-            <label className="cursor-pointer text-[10px] font-black text-[var(--mg-accent-start)] hover:text-white transition-colors flex items-center gap-1">
-              <Upload className="w-3 h-3" /> UPLOAD
-              <input
-                type="file"
-                accept=".pdf"
-                className="sr-only"
-                disabled={uploadMutation.isPending}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) uploadMutation.mutate(f);
-                  e.target.value = "";
-                }}
-              />
-            </label>
-          </div>
-
-          <div className="bg-black/20 rounded-2xl border border-white/5 p-4 min-h-[140px] flex flex-col">
-            {uploadMutation.isPending && (
-              <div className="flex items-center gap-2 py-2 mb-2 px-2 animate-pulse bg-white/5 rounded-lg border border-white/5">
-                <div className="w-1.5 h-1.5 rounded-full bg-[var(--mg-accent-start)]" />
-                <span className="text-[10px] font-bold text-white uppercase tracking-widest">
-                  Uploading PDF...
-                </span>
-              </div>
-            )}
-
-            {uploadMutation.isError && (
-              <div className="flex items-center gap-2 py-2 mb-2 px-2 bg-rose-500/10 rounded-lg border border-rose-500/30">
-                <AlertTriangle className="w-3 h-3 text-rose-400 shrink-0" />
-                <span className="text-[10px] font-bold text-rose-300 uppercase tracking-widest">
-                  Upload failed:{" "}
-                  {uploadMutation.error?.message ?? "Unknown error"}
-                </span>
-              </div>
-            )}
-
-            {!documentsQuery.data || documentsQuery.data.length === 0 ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-center opacity-40 py-6">
-                <FileText className="w-8 h-8 mb-2 text-[var(--mg-text-muted)]" />
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--mg-text-muted)]">
-                  No documents indexed
-                </p>
-              </div>
-            ) : (
-              <ul className="space-y-2.5">
-                {documentsQuery.data.slice(0, 5).map((doc) => (
-                  <li
-                    key={doc.documentId}
-                    className="flex items-start gap-2 group"
-                  >
-                    {doc.status === "failed" ? (
-                      <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
-                    ) : (
-                      <FileText className="w-3.5 h-3.5 text-[var(--mg-text-muted)] group-hover:text-[var(--mg-accent-start)] transition-colors shrink-0 mt-0.5" />
-                    )}
-                    <div className="flex flex-col min-w-0 flex-1">
-                      <span className="text-xs font-bold text-[var(--mg-text-secondary)] truncate leading-none mb-0.5">
-                        {doc.title}
-                      </span>
-                      <span className="text-[9px] font-black text-[var(--mg-text-muted)] uppercase tracking-[0.05em]">
-                        {doc.docType} •{" "}
-                        <span
-                          className={
-                            doc.status === "failed"
-                              ? "text-rose-400"
-                              : doc.status === "processing"
-                                ? "text-amber-400"
-                                : ""
-                          }
-                        >
-                          {doc.status}
-                        </span>
-                      </span>
-                      {doc.status === "failed" && doc.errorMessage && (
-                        <span className="text-[9px] text-rose-400/70 mt-0.5 leading-tight">
-                          {doc.errorMessage}
-                        </span>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      title={
-                        doc.status === "processing"
-                          ? "Stop processing"
-                          : "Delete document"
-                      }
-                      disabled={deleteMutation.isPending}
-                      onClick={() => {
-                        const confirmed = window.confirm(
-                          doc.status === "processing"
-                            ? `Stop processing "${doc.title}"?\n\nThe document will be deleted.`
-                            : `Delete "${doc.title}"?\n\nThis action cannot be undone.`,
-                        );
-                        if (confirmed) {
-                          deleteMutation.mutate(doc.documentId);
-                        }
-                      }}
-                      className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0 mt-0.5 text-[var(--mg-text-muted)] hover:text-rose-400 disabled:opacity-30 disabled:cursor-not-allowed"
-                    >
-                      {deleteMutation.isPending &&
-                      deleteMutation.variables === doc.documentId ? (
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      ) : doc.status === "processing" ? (
-                        <StopCircle className="w-3.5 h-3.5" />
-                      ) : (
-                        <XCircle className="w-3.5 h-3.5" />
-                      )}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-
-        {/* AI Answer Box */}
-        <div className="space-y-4">
-          <span className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest pl-1 block mb-5 leading-none">
-            Response Engine
-          </span>
-
-          <div className="bg-gradient-to-br from-white/5 to-black/10 rounded-2xl border border-white/10 p-5 min-h-[220px] shadow-lg">
-            {!ragMutation.data && !ragMutation.isPending && (
-              <div className="flex flex-col items-center justify-center h-full text-center py-10 opacity-30">
-                <HelpCircle className="w-10 h-10 mb-3 text-[var(--mg-text-muted)]" />
+        {/* Main chat area */}
+        <div className="flex-1 flex flex-col overflow-hidden">
+          {/* Messages area */}
+          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+            {messages.length === 0 && !ragMutation.isPending && (
+              <div className="flex flex-col items-center justify-center h-full text-center opacity-30">
+                <MessageSquare className="w-10 h-10 mb-3 text-[var(--mg-text-muted)]" />
                 <p className="text-xs font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
-                  Awaiting Fund Query...
+                  Ask a question to get started
+                </p>
+                <p className="text-[10px] text-[var(--mg-text-muted)] mt-1">
+                  Press Enter to send, Shift+Enter for new line
                 </p>
               </div>
             )}
 
+            {messages.map((msg) => (
+              <RagChatMessage key={msg.id} message={msg} />
+            ))}
+
+            {/* Pending indicator */}
             {ragMutation.isPending && (
-              <div className="space-y-4 px-2">
-                <div className="h-4 w-3/4 bg-white/5 rounded-md animate-pulse" />
-                <div className="h-4 w-full bg-white/5 rounded-md animate-pulse" />
-                <div className="h-4 w-5/6 bg-white/5 rounded-md animate-pulse" />
-              </div>
-            )}
-
-            {ragMutation.data && (
-              <div className="space-y-5">
-                {/* Metadata row: confidence + latency */}
-                <div className="flex items-center gap-3 flex-wrap">
-                  {ragMutation.data.confidence != null && (
-                    <span className="inline-flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[0.12em]">
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          ragMutation.data.confidence >= 0.8
-                            ? "bg-emerald-400"
-                            : ragMutation.data.confidence >= 0.5
-                              ? "bg-amber-400"
-                              : "bg-rose-400"
-                        }`}
-                      />
-                      Confidence:{" "}
-                      {(ragMutation.data.confidence * 100).toFixed(0)}%
-                    </span>
-                  )}
-                  {ragMutation.data.latencyMs != null && (
-                    <span className="text-[9px] font-bold text-[var(--mg-text-muted)] uppercase tracking-[0.12em]">
-                      ⏱ {ragMutation.data.latencyMs}ms
-                    </span>
-                  )}
+              <div className="flex gap-3">
+                <div className="w-8 h-8 rounded-xl shrink-0 flex items-center justify-center border bg-emerald-500/20 border-emerald-500/30 text-emerald-400">
+                  <div className="w-4 h-4 rounded-full border-2 border-emerald-400 border-t-transparent animate-spin" />
                 </div>
-
-                <p className="text-sm font-medium text-white leading-relaxed tracking-tight break-words">
-                  {ragMutation.data.answer}
-                </p>
-
-                {ragMutation.data.disclaimer && (
-                  <p className="text-[10px] text-[var(--mg-text-muted)] italic border-l-2 border-[var(--mg-accent-start)]/30 pl-3">
-                    {ragMutation.data.disclaimer}
-                  </p>
-                )}
-
-                {ragMutation.data.sources?.length ? (
-                  <div className="pt-4 border-t border-white/5">
-                    <p className="text-[9px] font-black text-[var(--mg-accent-start)] uppercase tracking-[0.2em] mb-3">
-                      Verification Sources
-                    </p>
-                    <div className="grid grid-cols-1 gap-2">
-                      {ragMutation.data.sources
-                        .slice(0, 2)
-                        .map((source, index) => (
-                          <div
-                            key={`${source.documentId}-${index}`}
-                            className="p-2.5 rounded-lg bg-black/20 border border-white/5 text-[11px] hover:border-white/10 transition-colors"
-                          >
-                            <div className="flex items-center justify-between mb-1.5">
-                              <span className="font-black text-white uppercase tracking-tighter truncate max-w-[150px]">
-                                {source.title}
-                              </span>
-                              <span className="text-[9px] font-bold text-[var(--mg-text-muted)] uppercase ml-2 flex-shrink-0">
-                                PAGE {source.page}
-                                {source.score != null
-                                  ? ` • ${(source.score * 100).toFixed(0)}%`
-                                  : ""}
-                              </span>
-                            </div>
-                            <p className="text-[var(--mg-text-secondary)] leading-normal italic opacity-80">
-                              {source.snippet.slice(0, 100)}...
-                            </p>
-                          </div>
-                        ))}
-                    </div>
+                <div className="rounded-2xl px-4 py-3 bg-white/5 border border-white/10 rounded-tl-md">
+                  <div className="flex gap-1.5">
+                    <div
+                      className="w-2 h-2 rounded-full bg-white/20 animate-bounce"
+                      style={{ animationDelay: "0ms" }}
+                    />
+                    <div
+                      className="w-2 h-2 rounded-full bg-white/20 animate-bounce"
+                      style={{ animationDelay: "150ms" }}
+                    />
+                    <div
+                      className="w-2 h-2 rounded-full bg-white/20 animate-bounce"
+                      style={{ animationDelay: "300ms" }}
+                    />
                   </div>
-                ) : null}
+                </div>
               </div>
             )}
+
+            {/* Error state inline (not a message) */}
+            {ragMutation.isError && messages.length > 0 && (
+              <div className="flex items-center justify-between px-1">
+                <p className="text-[10px] text-rose-400 font-medium">
+                  {ragMutation.error?.message?.includes("503") ||
+                  ragMutation.error?.message?.includes("unavailable")
+                    ? "AI service is currently unavailable. Please ensure the RAG service is running and try again."
+                    : "Network error during AI inference. Please try again."}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const lastUserMsg = [...messages]
+                      .reverse()
+                      .find((m) => m.role === "user");
+                    if (lastUserMsg) {
+                      ragMutation.mutate(
+                        {
+                          question: lastUserMsg.content,
+                          context: queryContext,
+                          conversationId: lastUserMsg.conversationId,
+                          language,
+                        },
+                        {
+                          onSuccess: (data) => {
+                            const aiMessage: ChatMessage = {
+                              id: generateId(),
+                              role: "assistant",
+                              content: data.answer,
+                              timestamp: new Date().toISOString(),
+                              sources: data.sources,
+                              confidence: data.confidence,
+                              latencyMs: data.latencyMs,
+                              disclaimer: data.disclaimer,
+                              conversationId: data.conversationId,
+                            };
+                            appendMessage(aiMessage);
+                          },
+                        },
+                      );
+                    }
+                  }}
+                  className="text-[9px] font-bold text-[var(--mg-accent-start)] hover:text-white transition-colors flex items-center gap-1 ml-2 shrink-0"
+                >
+                  RETRY
+                </button>
+              </div>
+            )}
+
+            <div ref={messagesEndRef} />
           </div>
+
+          {/* Input bar */}
+          <RagChatInput
+            question={question}
+            onQuestionChange={setQuestion}
+            language={language}
+            onLanguageChange={setLanguage}
+            onSubmit={handleSubmit}
+            isPending={ragMutation.isPending}
+            onFileUpload={handleFileUpload}
+            isUploadPending={uploadMutation.isPending}
+          />
         </div>
       </div>
     </div>

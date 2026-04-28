@@ -253,6 +253,7 @@ async def post_fund_query(
             tenant_id=current_user.tenant_id,
             question=body.question,
             session=session,
+            language=body.language,
         )
     latency_ms = (time.perf_counter() - started) * 1000
 
@@ -281,6 +282,7 @@ async def post_fund_query(
             question=body.question,
             confidence=response.confidence,
             source_count=len(response.sources),
+            language=body.language,
         )
     )
 
@@ -308,6 +310,7 @@ async def post_fund_query(
                     }
                     for src in response.sources
                 ],
+                language=body.language,
             )
     except Exception as e:
         logger.warning("Failed to persist RAG query log: %s", e, exc_info=True)

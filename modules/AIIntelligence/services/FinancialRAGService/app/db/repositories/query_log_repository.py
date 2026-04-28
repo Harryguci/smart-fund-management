@@ -23,6 +23,7 @@ class QueryLogRepository:
         confidence: float,
         latency_ms: float | None,
         sources: list[dict],
+        language: str = "en",
     ) -> RagQueryLog:
         item = RagQueryLog(
             fund_id=fund_id,
@@ -34,6 +35,7 @@ class QueryLogRepository:
             confidence=confidence,
             latency_ms=latency_ms,
             source_count=len(sources),
+            language=language,
             sources=sources,
         )
         self._session.add(item)
