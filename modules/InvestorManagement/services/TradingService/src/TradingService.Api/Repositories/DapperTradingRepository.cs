@@ -15,6 +15,7 @@ internal sealed class DapperTradingRepository : ITradingRepository
         Guid PortfolioId,
         string Side,
         string Symbol,
+        string AssetClass,
         decimal Quantity,
         string Status,
         decimal ExecutedQuantity,
@@ -207,12 +208,12 @@ internal sealed class DapperTradingRepository : ITradingRepository
     {
         const string insertSql = """
             insert into trading.orders (
-                order_id, portfolio_id, side, symbol, order_type, quantity, limit_price, status, notes, created_by,
+                order_id, portfolio_id, side, symbol, asset_class, order_type, quantity, limit_price, status, notes, created_by,
                 time_in_force, stop_price, trailing_stop_percent, settlement_date, created_at, updated_at,
                 executed_quantity, executed_notional
             )
             values (
-                gen_random_uuid(), @portfolioId, @side, upper(trim(@symbol)), @orderType, @quantity, @limitPrice, 'Draft', @notes, @createdBy,
+                gen_random_uuid(), @portfolioId, @side, upper(trim(@symbol)), @assetClass, @orderType, @quantity, @limitPrice, 'Draft', @notes, @createdBy,
                 @timeInForce, @stopPrice, @trailingStopPercent, @settlementDate, now(), now(),
                 0, 0
             )
@@ -221,6 +222,7 @@ internal sealed class DapperTradingRepository : ITradingRepository
                 portfolio_id as PortfolioId,
                 side as Side,
                 symbol as Symbol,
+                asset_class as AssetClass,
                 order_type as OrderType,
                 quantity as Quantity,
                 limit_price as LimitPrice,
@@ -267,6 +269,7 @@ internal sealed class DapperTradingRepository : ITradingRepository
             portfolioId = request.PortfolioId,
             side = request.Side.ToString(),
             symbol = request.Symbol,
+            assetClass = request.AssetClass.ToString(),
             orderType = request.OrderType.ToString(),
             quantity = request.Quantity,
             limitPrice = request.LimitPrice,
@@ -312,6 +315,7 @@ internal sealed class DapperTradingRepository : ITradingRepository
                 portfolio_id as PortfolioId,
                 side as Side,
                 symbol as Symbol,
+                asset_class as AssetClass,
                 order_type as OrderType,
                 quantity as Quantity,
                 limit_price as LimitPrice,
@@ -395,6 +399,7 @@ internal sealed class DapperTradingRepository : ITradingRepository
                 portfolio_id as PortfolioId,
                 side as Side,
                 symbol as Symbol,
+                asset_class as AssetClass,
                 order_type as OrderType,
                 quantity as Quantity,
                 limit_price as LimitPrice,
@@ -492,6 +497,7 @@ internal sealed class DapperTradingRepository : ITradingRepository
                     portfolio_id as PortfolioId,
                     side as Side,
                     symbol as Symbol,
+                    asset_class as AssetClass,
                     order_type as OrderType,
                     quantity as Quantity,
                     limit_price as LimitPrice,
@@ -538,6 +544,7 @@ internal sealed class DapperTradingRepository : ITradingRepository
                     portfolio_id as PortfolioId,
                     side as Side,
                     symbol as Symbol,
+                    asset_class as AssetClass,
                     order_type as OrderType,
                     quantity as Quantity,
                     limit_price as LimitPrice,
@@ -574,6 +581,7 @@ internal sealed class DapperTradingRepository : ITradingRepository
                     portfolio_id as PortfolioId,
                     side as Side,
                     symbol as Symbol,
+                    asset_class as AssetClass,
                     order_type as OrderType,
                     quantity as Quantity,
                     limit_price as LimitPrice,
@@ -612,6 +620,7 @@ internal sealed class DapperTradingRepository : ITradingRepository
                     portfolio_id as PortfolioId,
                     side as Side,
                     symbol as Symbol,
+                    asset_class as AssetClass,
                     order_type as OrderType,
                     quantity as Quantity,
                     limit_price as LimitPrice,
@@ -662,6 +671,7 @@ internal sealed class DapperTradingRepository : ITradingRepository
                 portfolio_id as PortfolioId,
                 side as Side,
                 symbol as Symbol,
+                asset_class as AssetClass,
                 quantity as Quantity,
                 status as Status,
                 executed_quantity as ExecutedQuantity,
@@ -695,8 +705,8 @@ internal sealed class DapperTradingRepository : ITradingRepository
             """;
 
         const string upsertPositionSql = """
-            insert into trading.positions (portfolio_id, symbol, quantity, avg_cost, updated_at)
-            values (@portfolioId, @symbol, @newQty, @newAvgCost, now())
+            insert into trading.positions (portfolio_id, symbol, asset_class, quantity, avg_cost, updated_at)
+            values (@portfolioId, @symbol, @assetClass, @newQty, @newAvgCost, now())
             on conflict (portfolio_id, symbol)
             do update set
                 quantity = excluded.quantity,
@@ -708,6 +718,7 @@ internal sealed class DapperTradingRepository : ITradingRepository
             select
                 portfolio_id as PortfolioId,
                 symbol as Symbol,
+                asset_class as AssetClass,
                 quantity as Quantity,
                 avg_cost as AvgCost,
                 updated_at as UpdatedAt
@@ -812,6 +823,7 @@ internal sealed class DapperTradingRepository : ITradingRepository
         {
             portfolioId,
             symbol,
+            assetClass = order.AssetClass,
             newQty,
             newAvgCost
         }, transaction: tx, cancellationToken: ct));
@@ -860,6 +872,7 @@ internal sealed class DapperTradingRepository : ITradingRepository
             select
                 portfolio_id as PortfolioId,
                 symbol as Symbol,
+                asset_class as AssetClass,
                 quantity as Quantity,
                 avg_cost as AvgCost,
                 updated_at as UpdatedAt
@@ -3794,6 +3807,7 @@ internal sealed class DapperTradingRepository : ITradingRepository
                 lot_id as LotId,
                 portfolio_id as PortfolioId,
                 symbol as Symbol,
+                asset_class as AssetClass,
                 quantity as Quantity,
                 available_quantity as AvailableQuantity,
                 reserved_quantity as ReservedQuantity,
@@ -3865,6 +3879,7 @@ internal sealed class DapperTradingRepository : ITradingRepository
                 lot_id as LotId,
                 portfolio_id as PortfolioId,
                 symbol as Symbol,
+                asset_class as AssetClass,
                 quantity as Quantity,
                 available_quantity as AvailableQuantity,
                 reserved_quantity as ReservedQuantity,
@@ -3952,6 +3967,7 @@ internal sealed class DapperTradingRepository : ITradingRepository
                 lot_id as LotId,
                 portfolio_id as PortfolioId,
                 symbol as Symbol,
+                asset_class as AssetClass,
                 quantity as Quantity,
                 available_quantity as AvailableQuantity,
                 reserved_quantity as ReservedQuantity,

@@ -163,7 +163,11 @@ public static class MarketDataEndpoints
             IConfiguration config,
             CancellationToken ct) =>
         {
-            if (!PermissionClaims.UserHasPermission(httpContext.User, "SmartFund.Portfolio.Market.PriceOverride"))
+            // Flexible check: Allow if user has specific permission OR belongs to core admin roles
+            if (!PermissionClaims.UserHasPermission(httpContext.User, "SmartFund.Portfolio.Market.PriceOverride") &&
+                !PermissionClaims.UserHasPermission(httpContext.User, "SmartFund.Portfolio.Accounting") &&
+                !httpContext.User.IsInRole("FinanceSpecialist") &&
+                !httpContext.User.IsInRole("Admin"))
             {
                 return Results.Forbid();
             }
@@ -173,23 +177,22 @@ public static class MarketDataEndpoints
 
             var opts = config.GetSection("MarketData").Get<MarketDataOptions>() ?? new MarketDataOptions();
             var refQuote = await repo.GetLatestQuoteAsync(symbol, ct);
-            if (refQuote is null)
-            {
-                return Results.BadRequest(new { error = "No reference quote in database for symbol; cannot validate override." });
-            }
 
-            var maxPct = opts.PriceOverride.MaxDeviationPercent;
-            if (maxPct > 0 && refQuote.LastPrice > 0)
+            if (refQuote is not null)
             {
-                var dev = Math.Abs(req.OverridePrice - refQuote.LastPrice) / refQuote.LastPrice;
-                if (dev > maxPct)
+                var maxPct = opts.PriceOverride.MaxDeviationPercent;
+                if (maxPct > 0 && refQuote.LastPrice > 0)
                 {
-                    return Results.BadRequest(new
+                    var dev = Math.Abs(req.OverridePrice - refQuote.LastPrice) / refQuote.LastPrice;
+                    if (dev > maxPct)
                     {
-                        error = $"Override exceeds maximum deviation of {maxPct:P2} from latest stored quote.",
-                        referencePrice = refQuote.LastPrice,
-                        requested = req.OverridePrice
-                    });
+                        return Results.BadRequest(new
+                        {
+                            error = $"Override exceeds maximum deviation of {maxPct:P2} from latest stored quote.",
+                            referencePrice = refQuote.LastPrice,
+                            requested = req.OverridePrice
+                        });
+                    }
                 }
             }
 
@@ -202,7 +205,7 @@ public static class MarketDataEndpoints
             {
                 Symbol = symbol,
                 OverridePrice = req.OverridePrice,
-                ReferencePrice = refQuote.LastPrice,
+                ReferencePrice = refQuote?.LastPrice ?? 0,
                 Reason = req.Reason,
                 UserSub = sub,
                 AtUtc = DateTimeOffset.UtcNow
@@ -227,7 +230,8 @@ public static class MarketDataEndpoints
             RabbitMqPublisher publisher,
             CancellationToken ct) =>
         {
-            if (!PermissionClaims.UserHasPermission(httpContext.User, "SmartFund.Portfolio.Market.PriceOverride"))
+            if (!PermissionClaims.UserHasPermission(httpContext.User, "SmartFund.Portfolio.Market.PriceOverride") &&
+                !PermissionClaims.UserHasPermission(httpContext.User, "SmartFund.Portfolio.Accounting"))
             {
                 return Results.Forbid();
             }
@@ -385,12 +389,17 @@ public static class MarketDataEndpoints
         IPriceOverrideRepository overrides,
         CancellationToken ct)
     {
-        var resolved = new List<(string Sym, NormalizedQuote Latest)>();
-        foreach (var s in symbols)
+        var symList = symbols.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var ovMap = await overrides.GetOverridePricesForSymbolsAsync(symList, ct);
+        var resolved = new List<(string Sym, NormalizedQuote? Latest)>();
+
+        foreach (var s in symList)
         {
             var cached = await cache.GetLatestAsync(s, ct);
             var latest = cached ?? await repo.GetLatestQuoteAsync(s, ct);
-            if (latest is not null)
+
+            // If we have a market quote OR a manual override, we include it
+            if (latest is not null || ovMap.ContainsKey(s))
             {
                 resolved.Add((s, latest));
             }
@@ -401,17 +410,16 @@ public static class MarketDataEndpoints
             return Array.Empty<QuoteDto>();
         }
 
-        var priorKeys = resolved.Select(r => (r.Sym, r.Latest.TsUtc)).ToList();
+        var priorKeys = resolved
+            .Where(r => r.Latest != null)
+            .Select(r => (r.Sym, r.Latest!.TsUtc)).ToList();
         var priors = await repo.GetPriorQuotesBeforeAsync(priorKeys, ct);
-
-        var symList = resolved.Select(r => r.Sym).ToList();
-        var ovMap = await overrides.GetOverridePricesForSymbolsAsync(symList, ct);
 
         return resolved.Select(r =>
         {
             priors.TryGetValue(r.Sym, out var prior);
             var op = ovMap.TryGetValue(r.Sym, out var p) ? p : (decimal?)null;
-            return QuoteDtoMapper.Map(r.Latest, prior, op);
+            return QuoteDtoMapper.Map(r.Sym, r.Latest, prior, op);
         }).ToList();
     }
 

@@ -36,6 +36,7 @@ import {
   ScrollText,
   Bell,
   Megaphone,
+  Building,
   type LucideIcon,
 } from "lucide-react";
 import { useMyUnreadNotificationCount } from "@/features/investor/queries/use-notifications";
@@ -128,6 +129,12 @@ const ADMIN_NAV: NavGroup[] = [
         href: "/admin/accounting/nav",
         label: "NAV Calculation",
         icon: Calculator,
+        requiredPermission: "SmartFund.Accounting.Nav",
+      },
+      {
+        href: "/admin/accounting/appraisals",
+        label: "Asset Appraisals",
+        icon: Building,
         requiredPermission: "SmartFund.Accounting.Nav",
       },
       {

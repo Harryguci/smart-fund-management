@@ -3,6 +3,17 @@ using System.Text.Json.Serialization;
 namespace TradingService.Api.Contracts;
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
+public enum AssetClass
+{
+    Cash,
+    Stock,
+    Bond,
+    ETF,
+    RealEstate,
+    Other
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum OrderSide
 {
     Buy,
@@ -103,6 +114,7 @@ public sealed record CreateOrderRequest(
     [property: JsonPropertyName("portfolioId")] Guid PortfolioId,
     [property: JsonPropertyName("side")] OrderSide Side,
     [property: JsonPropertyName("symbol")] string Symbol,
+    [property: JsonPropertyName("assetClass")] AssetClass AssetClass,
     [property: JsonPropertyName("orderType")] OrderType OrderType,
     [property: JsonPropertyName("quantity")] decimal Quantity,
     [property: JsonPropertyName("limitPrice")] decimal? LimitPrice,
@@ -329,6 +341,9 @@ public sealed class OrderDto
     [JsonPropertyName("symbol")]
     public string Symbol { get; set; } = string.Empty;
 
+    [JsonPropertyName("assetClass")]
+    public string AssetClass { get; set; } = "Stock";
+
     [JsonPropertyName("orderType")]
     public string OrderType { get; set; } = string.Empty;
 
@@ -464,6 +479,9 @@ public sealed class PositionDto
 
     [JsonPropertyName("symbol")]
     public string Symbol { get; set; } = string.Empty;
+
+    [JsonPropertyName("assetClass")]
+    public string AssetClass { get; set; } = "Stock";
 
     [JsonPropertyName("quantity")]
     public decimal Quantity { get; set; }

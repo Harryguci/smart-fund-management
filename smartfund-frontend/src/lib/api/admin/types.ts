@@ -257,6 +257,9 @@ export type TradingOrderStatus =
 // Phase 4: Time-in-Force
 export type TimeInForce = "Day" | "GTC" | "IOC" | "FOK";
 
+// Phase 5: Asset Class Support
+export type AssetClass = "Stock" | "Bond" | "Cash" | "ETF" | "RealEstate" | "Other";
+
 // Phase 4: Amendment Type
 export type AmendmentType =
   | "Quantity"
@@ -282,6 +285,7 @@ export type TradingOrder = {
   portfolioId: string;
   side: TradingOrderSide;
   symbol: string;
+  assetClass: AssetClass;
   orderType: TradingOrderType;
   quantity: number;
   limitPrice?: number | null;
@@ -401,6 +405,7 @@ export type TradingExecution = {
 export type TradingPosition = {
   portfolioId: string;
   symbol: string;
+  assetClass: AssetClass;
   quantity: number;
   avgCost: number;
   updatedAt: string;

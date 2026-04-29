@@ -67,6 +67,7 @@ internal sealed class TradingDbContext : DbContext
             b.Property(x => x.PortfolioId).HasColumnName("portfolio_id").IsRequired();
             b.Property(x => x.Side).HasColumnName("side").HasMaxLength(10).IsRequired();
             b.Property(x => x.Symbol).HasColumnName("symbol").IsRequired();
+            b.Property(x => x.AssetClass).HasColumnName("asset_class").HasMaxLength(20).IsRequired().HasDefaultValue("Stock");
             b.Property(x => x.OrderType).HasColumnName("order_type").HasMaxLength(20).IsRequired();
             b.Property(x => x.Quantity).HasColumnName("quantity").HasPrecision(18, 6).IsRequired();
             b.Property(x => x.LimitPrice).HasColumnName("limit_price").HasPrecision(18, 6);
@@ -155,6 +156,7 @@ internal sealed class TradingDbContext : DbContext
             b.HasKey(x => new { x.PortfolioId, x.Symbol });
             b.Property(x => x.PortfolioId).HasColumnName("portfolio_id");
             b.Property(x => x.Symbol).HasColumnName("symbol");
+            b.Property(x => x.AssetClass).HasColumnName("asset_class").HasMaxLength(20).IsRequired().HasDefaultValue("Stock");
             b.Property(x => x.Quantity).HasColumnName("quantity").HasPrecision(18, 6).IsRequired();
             b.Property(x => x.AvgCost).HasColumnName("avg_cost").HasPrecision(18, 6).IsRequired();
             b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
@@ -1066,6 +1068,7 @@ internal sealed class Order
     public Guid PortfolioId { get; set; }
     public string Side { get; set; } = "Buy";
     public string Symbol { get; set; } = string.Empty;
+    public string AssetClass { get; set; } = "Stock";
     public string OrderType { get; set; } = "Market";
     public decimal Quantity { get; set; }
     public decimal? LimitPrice { get; set; }
@@ -1200,6 +1203,7 @@ internal sealed class Position
 {
     public Guid PortfolioId { get; set; }
     public string Symbol { get; set; } = string.Empty;
+    public string AssetClass { get; set; } = "Stock";
     public decimal Quantity { get; set; }
     public decimal AvgCost { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }

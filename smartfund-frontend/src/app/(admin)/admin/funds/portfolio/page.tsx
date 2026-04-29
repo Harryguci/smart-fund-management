@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useTranslations } from "next-intl";
 import { Select } from "antd";
-import { RefreshCw, Download, Shuffle } from "lucide-react";
+import { RefreshCw, Download, Shuffle, Building, Calculator, Wallet, Landmark, BarChart3, HelpCircle, Layers } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -27,6 +27,7 @@ import type { PortfolioValuationPreview, TradingPosition } from "@/lib/api/admin
 
 type HoldingRow = {
   symbol: string;
+  assetClass: string;
   quantity: number;
   avgCost: number | null;
   lastPrice: number | null;
@@ -92,6 +93,7 @@ function toHoldings(
 
     return {
       symbol,
+      assetClass: position?.assetClass ?? "Stock",
       quantity,
       avgCost,
       lastPrice: quote?.price ?? null,
@@ -603,13 +605,35 @@ export default function AdminFundPortfolioPage() {
                   {holdings.map((row) => (
                     <tr key={row.symbol} className="hover:bg-white/[0.03] transition-colors">
                       <td className="px-4 py-3 text-xs font-bold text-white">
-                        <div className="inline-flex items-center gap-2">
-                          <span>{row.symbol}</span>
-                          {row.isStale && (
-                            <span className="text-[9px] font-semibold uppercase tracking-widest text-amber-400">
-                              {t("stale")}
-                            </span>
-                          )}
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-7 w-7 items-center justify-center rounded bg-white/5 shrink-0">
+                            {row.assetClass === "RealEstate" ? (
+                              <Building className="w-3.5 h-3.5 text-purple-400" />
+                            ) : row.assetClass === "Stock" ? (
+                              <BarChart3 className="w-3.5 h-3.5 text-blue-400" />
+                            ) : row.assetClass === "Bond" ? (
+                              <Landmark className="w-3.5 h-3.5 text-amber-400" />
+                            ) : row.assetClass === "Cash" ? (
+                              <Wallet className="w-3.5 h-3.5 text-emerald-400" />
+                            ) : row.assetClass === "ETF" ? (
+                              <Layers className="w-3.5 h-3.5 text-cyan-400" />
+                            ) : (
+                              <HelpCircle className="w-3.5 h-3.5 text-gray-400" />
+                            )}
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span>{row.symbol}</span>
+                              {row.isStale && (
+                                <span className="text-[9px] font-semibold uppercase tracking-widest text-amber-400">
+                                  {t("stale")}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[9px] text-[var(--mg-text-muted)] font-normal uppercase tracking-wider">
+                              {row.assetClass}
+                            </div>
+                          </div>
                         </div>
                       </td>
                       <td className="px-4 py-3 text-right text-xs font-bold text-white mg-data">

@@ -198,7 +198,9 @@
     "distAlpha": "Alpha Select I",
     "distLiquid": "Liquid Tech",
     "distAsia": "Emerging Asia",
-    "distMargin": "Margin Leveraged II"
+    "distMargin": "Margin Leveraged II",
+    "noAlerts": "No urgent alerts at this time.",
+    "noActivity": "No recent activity."
   },
   "AuthSignIn": {
     "registeredSuccess": "Account created successfully. You can now sign in!",
@@ -796,7 +798,8 @@
     "sideSell": "Sell",
     "orderTypeMarket": "Market",
     "orderTypeLimit": "Limit",
-    "symbolPlaceholder": "AAPL"
+    "symbolPlaceholder": "AAPL",
+    "assetClass": "Asset Class"
   },
   "AdminFundPortfolio": {
     "title": "Fund Portfolio",
@@ -927,5 +930,33 @@
     "analyze": "Analyze",
     "snapshot": "Current Snapshot",
     "failedLoad": "Failed to load sentiment for {ticker}."
+  },
+  "AdminAppraisals": {
+    "title": "Asset Appraisals",
+    "subtitle": "Manually update the market value for illiquid assets like Real Estate and Private Equity.",
+    "selectPortfolio": "Select Portfolio",
+    "selectPortfolioPlaceholder": "Choose a portfolio...",
+    "selectPortfolioFirst": "Select a portfolio to view illiquid assets.",
+    "illiquidAssets": "Illiquid Assets",
+    "colAsset": "Asset",
+    "colQuantity": "Quantity",
+    "colAvgCost": "Avg Cost",
+    "colActions": "Actions",
+    "updatePrice": "Update Appraisal",
+    "modalTitle": "New Appraisal",
+    "submitAppraisal": "Submit Appraisal",
+    "appraisalNotice": "Manual appraisals override live market quotes. Use this only for assets without automatic pricing feeds.",
+    "asset": "Asset",
+    "currentAvgCost": "Current Avg Cost",
+    "newPrice": "New Appraisal Price",
+    "reason": "Appraisal Reason",
+    "reasonPlaceholder": "e.g., Annual valuation report, Market adjustment...",
+    "fillRequired": "Please fill in the new price and a valid reason.",
+    "successUpdate": "Asset price updated successfully.",
+    "failedUpdate": "Failed to update asset price.",
+    "noIlliquidAssets": "No illiquid assets found in this portfolio.",
+    "noIlliquidAssetsHint": "Only positions marked as Real Estate or Other appear here for manual appraisal.",
+    "selectPortfolioHint": "Please select a portfolio to manage its manual appraisals.",
+    "createNewAssetOrder": "Create Asset Order"
   }
 }

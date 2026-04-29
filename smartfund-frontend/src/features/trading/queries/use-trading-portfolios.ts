@@ -11,7 +11,7 @@ export function useTradingPortfolios(fundId: string | null) {
 
   return useQuery<TradingPortfolio[]>({
     queryKey: ["admin", "trading", "portfolios", fundId],
-    enabled: Boolean(accessToken) && Boolean(fundId),
+    enabled: Boolean(accessToken),
     queryFn: () => getTradingPortfolios(accessToken ?? "", { fundId: fundId ?? undefined }),
   });
 }

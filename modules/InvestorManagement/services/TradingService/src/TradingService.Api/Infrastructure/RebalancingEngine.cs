@@ -208,6 +208,7 @@ internal sealed class RebalancingEngine
                         PortfolioId: run.PortfolioId,
                         Side: Contracts.OrderSide.Buy,
                         Symbol: symbol,
+                        AssetClass: Contracts.AssetClass.Stock,
                         OrderType: Contracts.OrderType.Market,
                         Quantity: buyOrder.EstimatedQuantity,
                         LimitPrice: null,

@@ -103,6 +103,14 @@ public static class TradingEndpoints
                 return Results.BadRequest(new { error = "quantity must be > 0" });
             }
 
+            if (request.AssetClass is AssetClass.Stock or AssetClass.Bond)
+            {
+                if (request.Quantity % 1 != 0)
+                {
+                    return Results.BadRequest(new { error = $"quantity must be a whole number for {request.AssetClass}." });
+                }
+            }
+
             if (request.OrderType == OrderType.Limit && request.LimitPrice is null)
             {
                 return Results.BadRequest(new { error = "limitPrice is required for Limit orders" });

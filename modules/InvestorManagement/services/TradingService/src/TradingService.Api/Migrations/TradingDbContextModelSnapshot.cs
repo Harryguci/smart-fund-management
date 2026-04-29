@@ -1027,6 +1027,14 @@ namespace TradingService.Api.Migrations
                         .HasColumnType("text")
                         .HasColumnName("approved_by");
 
+                    b.Property<string>("AssetClass")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Stock")
+                        .HasColumnName("asset_class");
+
                     b.Property<string>("CancelReason")
                         .HasColumnType("text")
                         .HasColumnName("cancel_reason");
@@ -1514,6 +1522,14 @@ namespace TradingService.Api.Migrations
                     b.Property<string>("Symbol")
                         .HasColumnType("text")
                         .HasColumnName("symbol");
+
+                    b.Property<string>("AssetClass")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Stock")
+                        .HasColumnName("asset_class");
 
                     b.Property<decimal>("AvgCost")
                         .HasPrecision(18, 6)

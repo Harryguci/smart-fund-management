@@ -4,7 +4,7 @@ import * as React from "react";
 import { useTranslations } from "next-intl";
 import { useSession } from "next-auth/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Filter, History, Banknote, Clock,AlertTriangle, XCircle, ClipboardList, Wallet } from "lucide-react";
+import { Plus, Filter, History, Banknote, Clock,AlertTriangle, XCircle, ClipboardList, Wallet, Briefcase, Building, CircleDollarSign, LineChart, Package } from "lucide-react";
 import { usePermissions } from "@/lib/auth/permissions";
 import {
   amendTradingOrder,
@@ -28,6 +28,7 @@ import type {
   TimeInForce,
   SettlementBatchDto,
   SettlementBatchItemDto,
+  AssetClass,
 } from "@/lib/api/admin/types";
 
 import { useTradingOrderHistory, useTradingOrders } from "@/features/trading/queries/use-trading-orders";
@@ -77,6 +78,18 @@ function formatTifBadge(tif?: string | null) {
       return "bg-rose-500/10 text-rose-400 border border-rose-500/20";
     default:
       return "bg-white/5 text-[var(--mg-text-muted)] border border-white/10";
+  }
+}
+
+function getAssetClassIcon(assetClass: AssetClass) {
+  switch (assetClass) {
+    case "Stock": return <Briefcase className="w-3 h-3 text-blue-400" />;
+    case "Bond": return <Package className="w-3 h-3 text-indigo-400" />;
+    case "Cash": return <Banknote className="w-3 h-3 text-green-400" />;
+    case "ETF": return <LineChart className="w-3 h-3 text-teal-400" />;
+    case "RealEstate": return <Building className="w-3 h-3 text-purple-400" />;
+    case "Other": return <CircleDollarSign className="w-3 h-3 text-gray-400" />;
+    default: return null;
   }
 }
 
@@ -496,7 +509,8 @@ export default function AdminOrdersPage() {
                       >
                         <td className="px-6 py-5 align-middle">
                           <div className="flex flex-col">
-                            <span className="text-sm font-bold text-white group-hover:text-[var(--mg-accent-start)] transition-colors">
+                            <span className="flex items-center gap-1.5 text-sm font-bold text-white group-hover:text-[var(--mg-accent-start)] transition-colors">
+                              {getAssetClassIcon(order.assetClass)}
                               {order.symbol}
                             </span>
                             <span className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-wider mt-0.5">
@@ -1076,7 +1090,10 @@ export default function AdminOrdersPage() {
                           {positionsQuery.data.map((pos) => (
                             <tr key={pos.symbol} className="hover:bg-white/[0.03] transition-colors">
                               <td className="px-4 py-3 text-xs font-bold text-white">
-                                {pos.symbol}
+                                <div className="flex items-center gap-1.5">
+                                  {getAssetClassIcon(pos.assetClass)}
+                                  {pos.symbol}
+                                </div>
                               </td>
                               <td className="px-4 py-3 text-right text-xs font-bold text-white mg-data">
                                 {pos.quantity.toLocaleString()}
@@ -1165,6 +1182,7 @@ type CreatePayload = {
   portfolioId: string;
   side: "Buy" | "Sell";
   symbol: string;
+  assetClass: AssetClass;
   orderType: "Market" | "Limit" | "Stop" | "StopLimit" | "TrailingStop";
   quantity: number;
   limitPrice?: number | null;
@@ -1186,6 +1204,7 @@ function CreateOrderModal(props: {
   const [fundId, setFundId] = React.useState<string | null>(null);
   const [side, setSide] = React.useState<"Buy" | "Sell">("Buy");
   const [symbol, setSymbol] = React.useState("");
+  const [assetClass, setAssetClass] = React.useState<AssetClass>("Stock");
   const [orderType, setOrderType] = React.useState<"Market" | "Limit" | "Stop" | "StopLimit" | "TrailingStop">("Market");
   const [quantity, setQuantity] = React.useState<number>(0);
   const [limitPrice, setLimitPrice] = React.useState<number | "">("");
@@ -1294,16 +1313,36 @@ function CreateOrderModal(props: {
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
-              {t("labelSymbol")}
-            </label>
-            <input
-              className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
-              value={symbol}
-              onChange={(e) => setSymbol(e.target.value)}
-              placeholder={t("symbolPlaceholder")}
-            />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
+                {t("labelSymbol")}
+              </label>
+              <input
+                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                value={symbol}
+                onChange={(e) => setSymbol(e.target.value)}
+                placeholder={t("symbolPlaceholder")}
+              />
+            </div>
+            
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
+                {t("assetClass") ?? "Asset Class"}
+              </label>
+              <select
+                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                value={assetClass}
+                onChange={(e) => setAssetClass(e.target.value as AssetClass)}
+              >
+                <option value="Stock">Stock</option>
+                <option value="Bond">Bond</option>
+                <option value="Cash">Cash</option>
+                <option value="ETF">ETF</option>
+                <option value="RealEstate">Real Estate</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
           </div>
 
           <div className="grid grid-cols-3 gap-3">
@@ -1348,6 +1387,7 @@ function CreateOrderModal(props: {
                 value={Number.isFinite(quantity) ? String(quantity) : ""}
                 onChange={(e) => setQuantity(Number(e.target.value))}
                 min={0}
+                step={assetClass === "Stock" || assetClass === "Bond" ? 1 : 0.0001}
               />
             </div>
           </div>
@@ -1465,6 +1505,7 @@ function CreateOrderModal(props: {
                   portfolioId: selectedPortfolioId,
                   side,
                   symbol,
+                  assetClass,
                   orderType,
                   quantity,
                   limitPrice: needsLimitPrice ? (limitPrice === "" ? null : limitPrice) : null,
