@@ -9,6 +9,7 @@ from app.services.providers.alpha_vantage_provider import AlphaVantageProvider
 from app.services.providers.newsapi_provider import NewsAPIProvider
 from app.services.providers.custom_crawler_provider import CustomCrawlerProvider
 from app.services.providers.provider_system_provider import ProviderSystemNewsProvider
+from app.services.providers.cafef_provider import CafeFProvider
 
 logger = logging.getLogger(__name__)
 
@@ -16,6 +17,7 @@ logger = logging.getLogger(__name__)
 class ProviderType(str, Enum):
     """Available news provider types."""
 
+    CAFEF = "cafef"            # Vietnamese financial news via NewsCrawlerService
     PROVIDER_SYSTEM = "provider_system"
     ALPHA_VANTAGE = "alpha_vantage"
     NEWSAPI = "newsapi"
@@ -52,7 +54,20 @@ class NewsProviderFactory:
         Raises:
             ValueError: If provider type is invalid or API key is missing
         """
-        if provider_type == ProviderType.PROVIDER_SYSTEM:
+        if provider_type == ProviderType.CAFEF:
+            base_url = settings.CAFEF_CRAWLER_BASE_URL
+            if not base_url:
+                raise ValueError(
+                    "CAFEF_CRAWLER_BASE_URL not configured. "
+                    "Set it in .env (e.g. http://localhost:8007)"
+                )
+            logger.info("Creating CafeF provider (url=%s)", base_url)
+            return CafeFProvider(
+                base_url=base_url,
+                timeout_seconds=settings.CAFEF_CRAWLER_TIMEOUT_SECONDS,
+            )
+
+        elif provider_type == ProviderType.PROVIDER_SYSTEM:
             if not settings.PROVIDER_SYSTEM_BASE_URL:
                 raise ValueError(
                     "ProviderSystem base URL not configured. Set PROVIDER_SYSTEM_BASE_URL in .env"
@@ -110,7 +125,13 @@ class NewsProviderFactory:
         Returns:
             Default NewsProvider instance
         """
-        # Try ProviderSystem first
+        # Try CafeF (Vietnamese news crawler) first — highest priority
+        try:
+            return NewsProviderFactory.create_provider(ProviderType.CAFEF)
+        except ValueError:
+            pass
+
+        # Try ProviderSystem next
         try:
             return NewsProviderFactory.create_provider(ProviderType.PROVIDER_SYSTEM)
         except ValueError:

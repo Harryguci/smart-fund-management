@@ -350,3 +350,4 @@ modules/AIIntelligence/services/FinancialRAGService/uv.lock
 modules/AIIntelligence/services/FinancialRAGService/tests/reports/*
 modules/AIIntelligence/services/FinancialRAGService/data/*
 .next/*
+modules/AIIntelligence/services/NewsCrawlerService/data/*

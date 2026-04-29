@@ -1,0 +1,56 @@
+version: "3.9"
+
+services:
+  news-crawler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: smartfund-news-crawler
+    restart: unless-stopped
+    ports:
+      - "8007:8007"
+    env_file:
+      - .env
+    environment:
+      # Override DB URL to use the shared postgres service
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-password}@postgres:5432/${POSTGRES_DB:-smartfund_crawler}
+    volumes:
+      # Persist crawled article JSON files
+      - crawler_articles:/app/data/articles
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - smartfund-network
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8007/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: smartfund-crawler-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      POSTGRES_DB: ${POSTGRES_DB:-smartfund_crawler}
+    volumes:
+      - crawler_postgres_data:/var/lib/postgresql/data
+    networks:
+      - smartfund-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  crawler_articles:
+  crawler_postgres_data:
+
+networks:
+  smartfund-network:
+    driver: bridge

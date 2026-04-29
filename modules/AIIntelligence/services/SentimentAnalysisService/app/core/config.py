@@ -55,6 +55,10 @@ class Settings(BaseSettings):
     PROVIDER_SYSTEM_SEARCH_PATH: str = "/v1/news/search"
     PROVIDER_SYSTEM_NEWS_MODE: str = "ticker"  # ticker | batch
 
+    # CafeF crawler (NewsCrawlerService) — Vietnamese financial news
+    CAFEF_CRAWLER_BASE_URL: str = "http://localhost:8007"
+    CAFEF_CRAWLER_TIMEOUT_SECONDS: int = 30
+
     # ML Model
     MODEL_NAME: str = "ProsusAI/finbert"
     MODEL_DEVICE: str = "cpu"  # or "cuda" if GPU available

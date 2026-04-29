@@ -1,0 +1,61 @@
+"""Application configuration for NewsCrawlerService."""
+
+from typing import Optional
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    """All configuration loaded from environment variables / .env file."""
+
+    # Application
+    APP_NAME: str = "NewsCrawlerService"
+    APP_VERSION: str = "1.0.0"
+    ENVIRONMENT: str = "development"
+    DEBUG: bool = True
+    LOG_LEVEL: str = "INFO"
+
+    # Server
+    HOST: str = "0.0.0.0"
+    PORT: int = 8007
+
+    # ── CafeF crawler settings ───────────────────────────────────────────────
+    CAFEF_BASE_URL: str = "https://cafef.vn"
+    # Sections to crawl: comma-separated relative paths
+    CAFEF_SECTIONS: str = "/thi-truong-chung-khoan.chn,/chung-khoan.chn"
+    # Number of listing pages to fetch per crawl cycle (per section)
+    CRAWL_MAX_PAGES: int = 3
+    # Seconds between crawl cycles (APScheduler interval)
+    CRAWL_INTERVAL_SECONDS: int = 300
+    # Concurrent article-detail workers (asyncio semaphore)
+    CRAWL_WORKERS: int = 4
+    # Polite delay (seconds) between individual HTTP requests
+    CRAWL_REQUEST_DELAY_SECONDS: float = 1.0
+    # HTTP request timeout
+    CRAWL_REQUEST_TIMEOUT_SECONDS: int = 15
+    # User-Agent header sent with every request
+    USER_AGENT: str = "SmartFundCrawler/1.0 (contact: admin@smartfund.vn)"
+    # Maximum articles to keep per crawl run (safety cap)
+    CRAWL_ARTICLE_LIMIT_PER_RUN: int = 200
+
+    # ── Storage settings ──────────────────────────────────────────────────────
+    # Save articles as physical JSON files
+    ENABLE_FILE_STORAGE: bool = True
+    FILE_STORAGE_PATH: str = "./data/articles"
+    # Save raw HTML of article pages for debugging
+    SAVE_RAW_HTML: bool = False
+
+    # ── Database ─────────────────────────────────────────────────────────────
+    DATABASE_URL: Optional[str] = None
+    DATABASE_POOL_SIZE: int = 10
+    DATABASE_MAX_OVERFLOW: int = 5
+
+    # ── Redis ─────────────────────────────────────────────────────────────────
+    # Used to track already-seen URLs (dedup bloom alternative)
+    REDIS_URL: Optional[str] = None
+
+    class Config:
+        env_file = ".env"
+        case_sensitive = True
+
+
+settings = Settings()

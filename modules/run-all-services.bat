@@ -80,6 +80,7 @@ start "PaymentService" cmd /k "cd /d %REPO_ROOT% && set ASPNETCORE_ENVIRONMENT=D
 start "NotificationService" cmd /k "cd /d %REPO_ROOT% && set ASPNETCORE_ENVIRONMENT=Development && set ASPNETCORE_URLS=https://localhost:44373;http://localhost:5201 && dotnet run --project %IM_MODULE%\services\NotificationService\src\NotificationService.Api\NotificationService.Api.csproj --no-build"
 start "MarketDataService" cmd /k "cd /d %REPO_ROOT% && set ASPNETCORE_ENVIRONMENT=Development && set ASPNETCORE_URLS=http://localhost:5200 && dotnet run --project %IM_MODULE%\services\MarketDataService\src\MarketDataService.Api\MarketDataService.Api.csproj --no-build"
 start "TradingService" cmd /k "cd /d %REPO_ROOT% && set ASPNETCORE_ENVIRONMENT=Development && set ASPNETCORE_URLS=https://localhost:44374;http://localhost:5074 && dotnet run --project %IM_MODULE%\services\TradingService\src\TradingService.Api\TradingService.Api.csproj --no-build"
+start "AccountingService" cmd /k "cd /d %REPO_ROOT% && set ASPNETCORE_ENVIRONMENT=Development && set ASPNETCORE_URLS=https://localhost:44375;http://localhost:5205 && dotnet run --project %REPO_ROOT%\modules\Accounting\services\AccountingService\src\AccountingService.HttpApi.Host\AccountingService.HttpApi.Host.csproj --no-build"
 
 timeout /t 3 /nobreak >nul
 
@@ -91,8 +92,10 @@ start "SentimentAnalysisService" cmd /k "set ""DATABASE_URL=postgresql://sfms:ch
 start "FinancialRAGService" cmd /k "set ""DATABASE_URL=postgresql://sfms:changeme_postgres@localhost:5432/sfms_rag"" && set ""CELERY_BROKER_URL=redis://:changeme_redis@localhost:6379/0"" && set ""CELERY_RESULT_BACKEND=redis://:changeme_redis@localhost:6379/1"" && cd /d %AI_MODULE%\services\FinancialRAGService && %AI_VENV_PY% -m uvicorn app.main:app --host 0.0.0.0 --port 8001"
 start "RAGWorker" cmd /k "set ""DATABASE_URL=postgresql://sfms:changeme_postgres@localhost:5432/sfms_rag"" && set ""CELERY_BROKER_URL=redis://:changeme_redis@localhost:6379/0"" && set ""CELERY_RESULT_BACKEND=redis://:changeme_redis@localhost:6379/1"" && cd /d %AI_MODULE%\services\FinancialRAGService && %AI_VENV_PY% -m celery -A app.tasks worker --pool=solo --without-heartbeat --without-gossip --without-mingle --concurrency=1 --loglevel=info"
 start "PredictiveAnalyticsService" cmd /k "set ""FUND_BALANCE_SERVICE_URL=http://localhost:5191"" && cd /d %AI_MODULE%\services\PredictiveAnalyticsService && %AI_VENV_PY% -m uvicorn app.main:app --host 0.0.0.0 --port 8002"
+start "NewsCrawlerService" cmd /k "cd /d %AI_MODULE%\services\NewsCrawlerService && %AI_VENV_PY% -m uvicorn app.main:app --host 0.0.0.0 --port 8007"
 
 timeout /t 3 /nobreak >nul
+
 
 REM API Gateway
 echo [run-all] Starting API Gateway...

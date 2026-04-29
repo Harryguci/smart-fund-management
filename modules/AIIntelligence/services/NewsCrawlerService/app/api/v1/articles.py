@@ -1,0 +1,119 @@
+"""Articles API endpoints."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.repositories import ArticleRepository
+from app.db.session import get_db_session
+from app.schemas.article import ArticleListResponse, ArticleResponse, ArticleSummaryResponse
+
+router = APIRouter(prefix="/articles", tags=["articles"])
+
+
+def _get_repo(session: AsyncSession = Depends(get_db_session)) -> ArticleRepository:
+    return ArticleRepository(session)
+
+
+@router.get("", response_model=ArticleListResponse, summary="List articles with filters")
+async def list_articles(
+    ticker: Optional[str] = Query(None, description="Filter by stock ticker (e.g. HPG)"),
+    source: Optional[str] = Query(None, description="Filter by source (e.g. cafef)"),
+    from_date: Optional[datetime] = Query(None, description="Start datetime (ISO 8601)"),
+    to_date: Optional[datetime] = Query(None, description="End datetime (ISO 8601)"),
+    keyword: Optional[str] = Query(None, description="Full-text keyword filter"),
+    limit: int = Query(50, ge=1, le=200, description="Page size"),
+    offset: int = Query(0, ge=0, description="Page offset"),
+    repo: ArticleRepository = Depends(_get_repo),
+):
+    """
+    Return a paginated list of crawled news articles.
+
+    Supports filtering by ticker symbol, source, date range, and keyword.
+    """
+    items = await repo.list_articles(
+        ticker=ticker,
+        source=source,
+        from_date=from_date,
+        to_date=to_date,
+        keyword=keyword,
+        limit=limit,
+        offset=offset,
+    )
+    total = await repo.count_articles(
+        ticker=ticker, source=source, from_date=from_date, to_date=to_date
+    )
+    return ArticleListResponse(
+        total=total,
+        limit=limit,
+        offset=offset,
+        items=[ArticleResponse.model_validate(a) for a in items],
+    )
+
+
+@router.get(
+    "/by-ticker/{ticker}",
+    response_model=ArticleListResponse,
+    summary="Get articles for a specific ticker",
+)
+async def articles_by_ticker(
+    ticker: str,
+    from_date: Optional[datetime] = Query(None),
+    to_date: Optional[datetime] = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    repo: ArticleRepository = Depends(_get_repo),
+):
+    """Convenience shortcut: articles mentioning the given stock ticker."""
+    ticker = ticker.upper()
+    items = await repo.list_articles(
+        ticker=ticker, from_date=from_date, to_date=to_date, limit=limit, offset=offset
+    )
+    total = await repo.count_articles(ticker=ticker, from_date=from_date, to_date=to_date)
+    return ArticleListResponse(
+        total=total,
+        limit=limit,
+        offset=offset,
+        items=[ArticleResponse.model_validate(a) for a in items],
+    )
+
+
+@router.get(
+    "/search",
+    response_model=ArticleListResponse,
+    summary="Full-text keyword search across articles",
+)
+async def search_articles(
+    q: str = Query(..., min_length=2, description="Search keyword"),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    repo: ArticleRepository = Depends(_get_repo),
+):
+    """Search articles by keyword in title and content."""
+    items = await repo.list_articles(keyword=q, limit=limit, offset=offset)
+    total = await repo.count_articles()
+    return ArticleListResponse(
+        total=total, limit=limit, offset=offset,
+        items=[ArticleResponse.model_validate(a) for a in items],
+    )
+
+
+@router.get(
+    "/{article_id}",
+    response_model=ArticleResponse,
+    summary="Get article by ID",
+)
+async def get_article(
+    article_id: uuid.UUID,
+    repo: ArticleRepository = Depends(_get_repo),
+):
+    """Return full article detail (including content body)."""
+    article = await repo.get_by_id(article_id)
+    if not article:
+        raise HTTPException(status_code=404, detail="Article not found")
+    return ArticleResponse.model_validate(article)

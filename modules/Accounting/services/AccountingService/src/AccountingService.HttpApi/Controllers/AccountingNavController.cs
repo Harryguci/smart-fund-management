@@ -210,10 +210,12 @@ ORDER BY name;";
             var dtos = new List<FundListItemDto>();
             while (await reader.ReadAsync())
             {
+                var rawId = reader.GetString(0);
                 dtos.Add(new FundListItemDto
                 {
-                    Id = Guid.TryParse(reader.GetString(0), out var parsedId) ? parsedId : Guid.Empty,
-                    Code = reader.GetString(0),
+                    // Fallback to empty GUID if not a valid GUID, the 'Code' property will carry the real ID
+                    Id = Guid.TryParse(rawId, out var parsedId) ? parsedId : Guid.Empty,
+                    Code = rawId,
                     Name = reader.GetString(1)
                 });
             }
