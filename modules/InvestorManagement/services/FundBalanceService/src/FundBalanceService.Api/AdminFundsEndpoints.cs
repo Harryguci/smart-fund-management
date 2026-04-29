@@ -677,6 +677,26 @@ public static class AdminFundsEndpoints
             }
         })
         .WithName("GetFundFlowAnalytics");
+        // GET /api/admin/funds/dashboard/chart
+        group.MapGet("/dashboard/chart", async (
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+
+            try
+            {
+                var months = int.TryParse(httpContext.Request.Query["months"], out var m) ? Math.Max(1, m) : 6;
+                var chartData = await repo.GetAdminDashboardChartAsync(months, ct);
+                return Results.Ok(chartData);
+            }
+            catch (Exception ex)
+            {
+                return Results.Problem(ex.Message);
+            }
+        })
+        .WithName("GetAdminDashboardChart");
 
         return routes;
     }

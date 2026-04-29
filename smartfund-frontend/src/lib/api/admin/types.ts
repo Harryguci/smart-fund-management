@@ -11,6 +11,11 @@ export type FundSummary = {
   status: "active" | "closed" | "pending";
 };
 
+export type DashboardChartDataPoint = {
+  date: string;
+  totalAum: number;
+};
+
 export type FundDetails = FundSummary & {
   isDeleted: boolean;
   createdAtUtc: string;

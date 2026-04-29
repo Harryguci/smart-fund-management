@@ -134,3 +134,25 @@ export async function deletePriceOverride(symbol: string, accessToken: string): 
     method: "DELETE",
   });
 }
+
+export type AlertEvent = {
+  id: string;
+  ruleId: string;
+  symbol: string;
+  condition: string;
+  threshold: number;
+  triggerPrice: number;
+  severity: string;
+  triggeredAt: string;
+};
+
+export async function getAlertEvents(
+  accessToken: string,
+  params: { symbol?: string; limit?: number } = {},
+): Promise<AlertEvent[]> {
+  const search = new URLSearchParams();
+  if (params.symbol) search.set("symbol", params.symbol);
+  if (params.limit !== undefined) search.set("limit", String(params.limit));
+  const path = `/api/market-data/v1/alerts/events?${search.toString()}`;
+  return apiRequest<AlertEvent[]>(path, { accessToken });
+}

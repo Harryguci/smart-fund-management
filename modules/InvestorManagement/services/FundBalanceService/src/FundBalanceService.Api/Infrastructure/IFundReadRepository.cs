@@ -178,5 +178,10 @@ public interface IFundReadRepository
     Task<FundFlowAnalyticsDto> GetFundFlowAnalyticsAsync(
         string fundId,
         CancellationToken cancellationToken);
+
+    // Admin Dashboard
+    Task<IReadOnlyList<DashboardChartDataPointDto>> GetAdminDashboardChartAsync(
+        int months,
+        CancellationToken cancellationToken);
 }
 

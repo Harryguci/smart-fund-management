@@ -5,6 +5,7 @@ import type {
   FundSummary,
   NetFlowsOverview,
   UpdateFundRequest,
+  DashboardChartDataPoint,
 } from "@/lib/api/admin/types";
 
 export async function getFundsSummary(accessToken: string): Promise<FundSummary[]> {
@@ -42,3 +43,6 @@ export async function deleteFund(fundId: string, accessToken: string): Promise<F
   });
 }
 
+export async function getAdminDashboardChart(months: number, accessToken: string): Promise<DashboardChartDataPoint[]> {
+  return apiRequest<DashboardChartDataPoint[]>(`/api/admin/funds/dashboard/chart?months=${months}`, { accessToken });
+}

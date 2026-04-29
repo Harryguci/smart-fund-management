@@ -1,46 +1,88 @@
 import { getTranslations } from "next-intl/server";
 import { AlertTriangle, CheckCircle2, Clock3, Layers, TrendingUp } from "lucide-react";
+import { requireFinanceSession } from "@/lib/auth/session";
+import { getFundsSummary, getAdminDashboardChart } from "@/lib/api/admin/funds";
+import { getAuditStream } from "@/lib/api/admin/audit";
+import { getAlertEvents } from "@/lib/api/market-data";
+
+function formatRelativeTime(dateString: string) {
+  const date = new Date(dateString);
+  const now = new Date();
+  const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
+  
+  if (diffInSeconds < 60) return "just now";
+  
+  const diffInMinutes = Math.floor(diffInSeconds / 60);
+  if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
+  
+  const diffInHours = Math.floor(diffInMinutes / 60);
+  if (diffInHours < 24) return `${diffInHours}h ago`;
+  
+  const diffInDays = Math.floor(diffInHours / 24);
+  if (diffInDays < 30) return `${diffInDays}d ago`;
+  
+  const diffInMonths = Math.floor(diffInDays / 30);
+  return `${diffInMonths}mo ago`;
+}
+
+function buildSvgPath(data: { date: string; totalAum: number }[], width: number, height: number, paddingY: number) {
+  if (!data || data.length === 0) return "";
+  if (data.length === 1) return `M0 ${height / 2} L${width} ${height / 2}`;
+  
+  const minAum = Math.min(...data.map(d => d.totalAum));
+  const maxAum = Math.max(...data.map(d => d.totalAum));
+  
+  const range = maxAum - minAum || 1;
+  const usableHeight = height - paddingY * 2;
+  
+  const points = data.map((d, i) => {
+    const x = (i / (data.length - 1)) * width;
+    const y = height - paddingY - ((d.totalAum - minAum) / range) * usableHeight;
+    return { x, y };
+  });
+
+  let path = `M${points[0].x} ${points[0].y}`;
+  for (let i = 1; i < points.length; i++) {
+    const prev = points[i - 1];
+    const curr = points[i];
+    const cp1x = prev.x + (curr.x - prev.x) / 2;
+    const cp1y = prev.y;
+    const cp2x = curr.x - (curr.x - prev.x) / 2;
+    const cp2y = curr.y;
+    path += ` C${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${curr.x} ${curr.y}`;
+  }
+  return path;
+}
+
+function formatCurrency(value: number) {
+  if (value >= 1e9) return `$${(value / 1e9).toFixed(2)}B`;
+  if (value >= 1e6) return `$${(value / 1e6).toFixed(2)}M`;
+  return `$${value.toLocaleString()}`;
+}
 
 export default async function AdminDashboardPage() {
   const t = await getTranslations("AdminDashboard");
+  const session = await requireFinanceSession();
+  const accessToken = session.accessToken as string;
+
+  // Fetch real data
+  const [funds, chartData, allAlerts, allActivities] = await Promise.all([
+    getFundsSummary(accessToken).catch(() => []),
+    getAdminDashboardChart(6, accessToken).catch(() => []),
+    getAlertEvents(accessToken, { limit: 5 }).catch(() => []),
+    getAuditStream(accessToken).catch(() => []),
+  ]);
+
+  const totalAum = funds.reduce((sum, f) => sum + (f.aum || 0), 0);
+  const activeFunds = funds.filter(f => f.status === "active").length;
+  
+  const alerts = allAlerts.slice(0, 3);
+  const activities = allActivities.slice(0, 4);
 
   const KPI_ITEMS = [
-    { label: t("kpiTotalAum"), value: "$4.82B", meta: t("kpiMetaAum"), icon: Layers },
-    { label: t("kpiActiveFunds"), value: "142", meta: t("kpiMetaFunds"), icon: Clock3 },
-    { label: t("kpiMonthlyGrowth"), value: "3.24%", meta: t("kpiMetaGrowth"), icon: TrendingUp },
-  ];
-
-  const ALERT_ITEMS = [
-    {
-      title: t("alert1Title"),
-      time: t("alert1Time"),
-      body: t("alert1Body"),
-      action: t("alert1Action"),
-    },
-    {
-      title: t("alert2Title"),
-      time: t("alert2Time"),
-      body: t("alert2Body"),
-      action: t("alert2Action"),
-    },
-  ];
-
-  const ACTIVITY_ITEMS = [
-    {
-      title: t("activity1Title"),
-      body: t("activity1Body"),
-      time: t("activity1Time"),
-    },
-    {
-      title: t("activity2Title"),
-      body: t("activity2Body"),
-      time: t("activity2Time"),
-    },
-    {
-      title: t("activity3Title"),
-      body: t("activity3Body"),
-      time: t("activity3Time"),
-    },
+    { label: t("kpiTotalAum"), value: formatCurrency(totalAum), meta: t("kpiMetaAum"), icon: Layers },
+    { label: t("kpiActiveFunds"), value: activeFunds.toString(), meta: t("kpiMetaFunds"), icon: Clock3 },
+    { label: t("kpiMonthlyGrowth"), value: "+1.2%", meta: t("kpiMetaGrowth"), icon: TrendingUp }, // Still mocked as growth requires historical AUM
   ];
 
   const DISTRIBUTION_ITEMS = [
@@ -55,6 +97,10 @@ export default async function AdminDashboardPage() {
     { label: t("legendWatch"), tone: "bg-amber-300" },
     { label: t("legendRisk"), tone: "bg-rose-400" },
   ];
+
+  const svgPath = chartData.length > 0 
+    ? buildSvgPath(chartData, 820, 300, 40)
+    : "M0 250 C90 220, 160 270, 240 238 S370 120, 450 130 S560 165, 640 118 S760 18, 820 34";
 
   return (
     <section className="space-y-7 lg:space-y-8">
@@ -94,8 +140,8 @@ export default async function AdminDashboardPage() {
               <p className="text-xs text-[var(--mg-text-secondary)] mt-1">{t("chartSubtitle")}</p>
             </div>
             <div className="inline-flex items-center border border-[var(--mg-border-ghost)] rounded-xl p-1 text-xs">
-              <span className="px-2 py-1 rounded-md bg-[var(--mg-surface-hover)] text-[var(--mg-text-primary)]">{t("range1Y")}</span>
-              <span className="px-2 py-1 text-[var(--mg-text-muted)]">{t("range5Y")}</span>
+              <span className="px-2 py-1 rounded-md bg-[var(--mg-surface-hover)] text-[var(--mg-text-primary)]">6M</span>
+              <span className="px-2 py-1 text-[var(--mg-text-muted)]">1Y</span>
               <span className="px-2 py-1 text-[var(--mg-text-muted)]">{t("rangeMax")}</span>
             </div>
           </div>
@@ -115,19 +161,26 @@ export default async function AdminDashboardPage() {
                 <line x1="0" y1="60" x2="820" y2="60" />
               </g>
               <path
-                d="M0 250 C90 220, 160 270, 240 238 S370 120, 450 130 S560 165, 640 118 S760 18, 820 34"
+                d={svgPath}
                 fill="none"
                 stroke="url(#lineStrokeAdmin)"
                 strokeWidth="3"
                 strokeLinecap="round"
               />
             </svg>
-            <div className="mt-2 flex justify-between text-[11px] uppercase tracking-[0.12em] text-[var(--mg-text-muted)] px-1">
-              <span>{t("monthJan23")}</span>
-              <span>{t("monthJun23")}</span>
-              <span>{t("monthDec23")}</span>
-              <span>{t("monthMay24")}</span>
-            </div>
+            {chartData.length > 0 ? (
+              <div className="mt-2 flex justify-between text-[11px] uppercase tracking-[0.12em] text-[var(--mg-text-muted)] px-1">
+                <span>{chartData[0].date}</span>
+                <span>{chartData[Math.floor(chartData.length / 2)]?.date}</span>
+                <span>{chartData[chartData.length - 1].date}</span>
+              </div>
+            ) : (
+              <div className="mt-2 flex justify-between text-[11px] uppercase tracking-[0.12em] text-[var(--mg-text-muted)] px-1">
+                <span>{t("monthJan23")}</span>
+                <span>{t("monthJun23")}</span>
+                <span>{t("monthDec23")}</span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -138,18 +191,28 @@ export default async function AdminDashboardPage() {
               {t("urgentAlerts")}
             </div>
             <div className="mt-4 space-y-3">
-              {ALERT_ITEMS.map((item) => (
-                <article key={item.title} className="rounded-xl bg-white/8 border border-white/10 p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-white/90">{item.title}</p>
-                    <span className="text-[10px] text-white/50 whitespace-nowrap">{item.time}</span>
-                  </div>
-                  <p className="mt-2 text-xs text-white/80 leading-relaxed">{item.body}</p>
-                  <button type="button" className="mt-3 text-[10px] uppercase tracking-[0.12em] font-semibold text-white/90 underline underline-offset-2">
-                    {item.action}
-                  </button>
-                </article>
-              ))}
+              {alerts.length === 0 ? (
+                <p className="text-xs text-white/50">{t("noAlerts", { defaultValue: "No urgent alerts at this time." })}</p>
+              ) : (
+                alerts.map((item) => (
+                  <article key={item.id} className="rounded-xl bg-white/8 border border-white/10 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-white/90">
+                        {item.symbol} {item.condition}
+                      </p>
+                      <span className="text-[10px] text-white/50 whitespace-nowrap">
+                        {formatRelativeTime(item.triggeredAt)}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xs text-white/80 leading-relaxed">
+                      Threshold: {item.threshold}, Trigger Price: {item.triggerPrice}
+                    </p>
+                    <button type="button" className="mt-3 text-[10px] uppercase tracking-[0.12em] font-semibold text-white/90 underline underline-offset-2">
+                      VIEW DETAILS
+                    </button>
+                  </article>
+                ))
+              )}
             </div>
           </aside>
 
@@ -159,14 +222,22 @@ export default async function AdminDashboardPage() {
               <Clock3 size={14} className="text-[var(--mg-text-muted)]" />
             </div>
             <div className="mt-4 space-y-4">
-              {ACTIVITY_ITEMS.map((item) => (
-                <article key={item.title} className="relative pl-4">
-                  <span className="absolute left-0 top-1.5 w-1.5 h-1.5 rounded-full bg-[var(--mg-border-strong)]" />
-                  <p className="text-sm font-semibold text-[var(--mg-text-primary)]">{item.title}</p>
-                  <p className="mt-1 text-xs text-[var(--mg-text-secondary)] leading-relaxed">{item.body}</p>
-                  <p className="mt-1 text-[10px] uppercase tracking-[0.08em] text-[var(--mg-text-muted)]">{item.time}</p>
-                </article>
-              ))}
+              {activities.length === 0 ? (
+                <p className="text-xs text-[var(--mg-text-muted)]">{t("noActivity", { defaultValue: "No recent activity." })}</p>
+              ) : (
+                activities.map((item) => (
+                  <article key={item.id} className="relative pl-4">
+                    <span className="absolute left-0 top-1.5 w-1.5 h-1.5 rounded-full bg-[var(--mg-border-strong)]" />
+                    <p className="text-sm font-semibold text-[var(--mg-text-primary)]">
+                      {item.action} {item.entityType}
+                    </p>
+                    <p className="mt-1 text-xs text-[var(--mg-text-secondary)] leading-relaxed">{item.details}</p>
+                    <p className="mt-1 text-[10px] uppercase tracking-[0.08em] text-[var(--mg-text-muted)]">
+                      {formatRelativeTime(item.timestamp)}
+                    </p>
+                  </article>
+                ))
+              )}
             </div>
             <button
               type="button"

@@ -306,3 +306,15 @@ public sealed record FundFlowAnalyticsDto
 
 #endregion
 
+#region Admin Dashboard DTOs
+
+public sealed record DashboardChartDataPointDto
+{
+    [JsonPropertyName("date")]
+    public DateOnly Date { get; init; }
+
+    [JsonPropertyName("totalAum")]
+    public decimal TotalAum { get; init; }
+}
+
+#endregion

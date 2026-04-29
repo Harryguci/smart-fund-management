@@ -2752,6 +2752,30 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         public decimal Redemptions { get; set; }
         public decimal NetFlow { get; set; }
     }
+
+    public async Task<IReadOnlyList<DashboardChartDataPointDto>> GetAdminDashboardChartAsync(
+        int months,
+        CancellationToken cancellationToken)
+    {
+        // Aggregate total_assets (AUM) from fund_nav_history across all active funds, grouped by calculation_date
+        const string sql = """
+            SELECT 
+                calculation_date::date as Date,
+                SUM(total_assets) as TotalAum
+            FROM fund_balance.fund_nav_history
+            WHERE calculation_date >= @StartDate
+            GROUP BY calculation_date::date
+            ORDER BY calculation_date::date ASC
+            """;
+
+        var startDate = DateTime.UtcNow.AddMonths(-months).Date;
+
+        await using var connection = _connectionFactory();
+        var rows = await connection.QueryAsync<DashboardChartDataPointDto>(
+            new CommandDefinition(sql, new { StartDate = startDate }, cancellationToken: cancellationToken));
+
+        return rows.ToList();
+    }
 }
 
 
