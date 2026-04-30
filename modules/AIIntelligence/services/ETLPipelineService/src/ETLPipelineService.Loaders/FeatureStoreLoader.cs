@@ -37,7 +37,7 @@ public class FeatureStoreLoader : ILoader<TickerFeature>
                 @Rsi14, 
                 @Macd, 
                 @SentimentScore, 
-                @Embedding, 
+                @Embedding::vector, 
                 @ProcessedAt
             )
             ON CONFLICT (ticker, date) DO UPDATE SET
@@ -46,6 +46,7 @@ public class FeatureStoreLoader : ILoader<TickerFeature>
                 sentiment_score = EXCLUDED.sentiment_score,
                 embedding = EXCLUDED.embedding,
                 processed_at = EXCLUDED.processed_at";
+
 
         var parameters = new
         {
@@ -58,6 +59,11 @@ public class FeatureStoreLoader : ILoader<TickerFeature>
             ProcessedAt = data.ProcessedAt
         };
 
-        await connection.ExecuteAsync(sql, parameters);
+        var affected = await connection.ExecuteAsync(sql, parameters);
+        if (affected > 0)
+        {
+            _logger.LogDebug("Saved features for {Ticker} on {Date}", data.Key.Ticker, data.Key.Date);
+        }
     }
 }
+

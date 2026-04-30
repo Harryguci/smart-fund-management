@@ -25,17 +25,16 @@ public class MarketDataExtractor : IExtractor<RawMarketData>
         await connection.OpenAsync(ct);
 
         // Based on MarketDataService.Api.Infrastructure.EodBarRow
+        // Pull from both historical bars and latest quotes to ensure we always have data to process
         const string sql = @"
-            SELECT 
-                symbol as Symbol, 
-                bar_date as BarDate, 
-                open as Open, 
-                high as High, 
-                low as Low, 
-                close as Close, 
-                volume as Volume
-            FROM eod_bars
-            ORDER BY bar_date DESC";
+            SELECT symbol, bar_date as BarDate, open_price as Open, high_price as High, low_price as Low, close_price as Close, volume as Volume
+            FROM market_data.eod_bars
+            UNION ALL
+            SELECT symbol, ts_utc::date as BarDate, last_price as Open, last_price as High, last_price as Low, last_price as Close, volume as Volume
+            FROM market_data.market_quotes
+            ORDER BY BarDate DESC";
+
+
 
         using var reader = await connection.ExecuteReaderAsync(sql);
         var rowParser = reader.GetRowParser<RawMarketData>();

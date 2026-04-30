@@ -37,8 +37,13 @@ public class MarketDataPipeline
                 CancellationToken = ct
             });
 
+        int loadedCount = 0;
         var loadBlock = new ActionBlock<TickerFeature>(
-            feature => _loader.LoadAsync(feature, ct),
+            async feature => 
+            {
+                await _loader.LoadAsync(feature, ct);
+                Interlocked.Increment(ref loadedCount);
+            },
             new ExecutionDataflowBlockOptions
             {
                 MaxDegreeOfParallelism = 2,
@@ -51,17 +56,22 @@ public class MarketDataPipeline
         // Feed extractor data into the pipeline
         _logger.LogInformation("Streaming data from extractor into pipeline");
         
+        int extractedCount = 0;
         await foreach (var item in _extractor.ExtractAsync(ct))
         {
+            extractedCount++;
             if (!await transformBlock.SendAsync(item, ct))
             {
                 break;
             }
         }
+        
+        _logger.LogInformation("Extracted {Count} items. Waiting for transformation and loading...", extractedCount);
 
         transformBlock.Complete();
         await loadBlock.Completion;
 
-        _logger.LogInformation("Market Data Pipeline completed successfully");
+        _logger.LogInformation("Market Data Pipeline completed successfully. Total Loaded: {LoadedCount}", loadedCount);
     }
 }
+

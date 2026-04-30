@@ -46,6 +46,24 @@ export type QuoteHistoryResponse = {
   points: QuoteHistoryPoint[];
 };
 
+export type SchedulerSettings = {
+  pollingIntervalSeconds: number;
+  startTimeUtc: string;
+  endTimeUtc: string;
+  ignoredDates: string[];
+  ignoredDaysOfWeek: number[];
+  updatedAt: string;
+};
+
+export type UpdateSchedulerRequest = {
+  pollingIntervalSeconds?: number;
+  startTimeUtc?: string;
+  endTimeUtc?: string;
+  ignoredDates?: string[];
+  ignoredDaysOfWeek?: number[];
+};
+
+
 export async function getLatestQuote(
   symbol: string,
   accessToken: string,
@@ -156,3 +174,34 @@ export async function getAlertEvents(
   const path = `/api/market-data/v1/alerts/events?${search.toString()}`;
   return apiRequest<AlertEvent[]>(path, { accessToken });
 }
+
+export async function getSchedulerSettings(accessToken: string): Promise<SchedulerSettings> {
+  return apiRequest<SchedulerSettings>("/api/market-data/v1/scheduler/settings", { accessToken });
+}
+
+export async function updateSchedulerSettings(
+  request: UpdateSchedulerRequest,
+  accessToken: string,
+): Promise<SchedulerSettings> {
+  return apiRequest<SchedulerSettings>("/api/market-data/v1/scheduler/settings", {
+    accessToken,
+    method: "POST",
+    body: JSON.stringify(request),
+  });
+}
+
+export async function deleteMarketSymbol(symbol: string, accessToken: string): Promise<void> {
+  await apiRequest<void>(`/api/market-data/v1/symbols/${encodeURIComponent(symbol)}`, {
+    accessToken,
+    method: "DELETE",
+  });
+}
+
+export async function triggerSync(accessToken: string): Promise<void> {
+  await apiRequest<void>("/api/market-data/v1/scheduler/trigger", {
+    accessToken,
+    method: "POST",
+  });
+}
+
+

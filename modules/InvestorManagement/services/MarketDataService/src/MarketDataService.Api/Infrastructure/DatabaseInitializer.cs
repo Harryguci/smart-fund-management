@@ -5,7 +5,7 @@ namespace MarketDataService.Api.Infrastructure;
 
 internal static class DatabaseInitializer
 {
-    public static async Task EnsureCreatedAsync(NpgsqlConnection connection, CancellationToken ct)
+    public static async Task EnsureCreatedAsync(NpgsqlConnection connection, IEnumerable<string>? defaultSymbols, CancellationToken ct)
     {
         const string sql = """
             create schema if not exists market_data;
@@ -109,6 +109,21 @@ internal static class DatabaseInitializer
 
 
         await connection.ExecuteAsync(new CommandDefinition(sql, cancellationToken: ct));
+
+        if (defaultSymbols != null && defaultSymbols.Any())
+        {
+            const string seedSql = """
+                insert into market_data.market_symbols (symbol, is_active, polling_tier)
+                values (@symbol, true, 'default')
+                on conflict do nothing;
+                """;
+
+            foreach (var symbol in defaultSymbols)
+            {
+                await connection.ExecuteAsync(new CommandDefinition(seedSql, new { symbol }, cancellationToken: ct));
+            }
+        }
     }
+
 }
 

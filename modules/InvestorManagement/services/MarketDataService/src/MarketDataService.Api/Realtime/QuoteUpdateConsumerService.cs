@@ -111,65 +111,49 @@ namespace MarketDataService.Api.Realtime
             }
         }
 
+        private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
         private async Task ProcessMessage(BasicDeliverEventArgs ea, CancellationToken cancellationToken)
         {
             using var scope = _serviceProvider.CreateScope();
             var hubContext = scope.ServiceProvider.GetRequiredService<IHubContext<MarketQuoteHub>>();
             
             var body = ea.Body.ToArray();
-            QuoteUpdateMessage? message;
             
             try
             {
-                using var jsonDoc = JsonDocument.Parse(body);
-                var root = jsonDoc.RootElement;
-                
-                message = new QuoteUpdateMessage
+                var message = JsonSerializer.Deserialize<QuoteUpdateMessage>(body, JsonOptions);
+                if (message == null)
                 {
-                    Symbol = root.GetProperty("Symbol").GetString() ?? string.Empty,
-                    Currency = root.TryGetProperty("Currency", out var currency) ? currency.GetString() ?? "USD" : "USD",
-                    LastPrice = root.GetProperty("LastPrice").GetDecimal(),
-                    Bid = root.TryGetProperty("Bid", out var bid) && bid.ValueKind != JsonValueKind.Null ? bid.GetDecimal() : null,
-                    Ask = root.TryGetProperty("Ask", out var ask) && ask.ValueKind != JsonValueKind.Null ? ask.GetDecimal() : null,
-                    Volume = root.TryGetProperty("Volume", out var vol) && vol.ValueKind != JsonValueKind.Null ? vol.GetDecimal() : 0,
-                    TsUtc = root.GetProperty("TsUtc").GetDateTime(),
-                    ProviderTsUtc = root.TryGetProperty("ProviderTsUtc", out var provTs) && provTs.ValueKind != JsonValueKind.Null ? provTs.GetDateTime() : null,
-                    Provider = root.TryGetProperty("Provider", out var provider) ? provider.GetString() ?? string.Empty : string.Empty,
-                    Sequence = root.TryGetProperty("Sequence", out var seq) && seq.ValueKind != JsonValueKind.Null ? seq.GetInt64() : null,
-                    IngestedAt = root.TryGetProperty("IngestedAt", out var ingested) ? ingested.GetDateTime() : DateTime.UtcNow,
-                    IngestId = root.TryGetProperty("IngestId", out var ingestId) ? ingestId.GetGuid() : Guid.Empty
-                };
+                    _logger.LogWarning("Received empty quote update message");
+                    _channel?.BasicAck(ea.DeliveryTag, false);
+                    return;
+                }
+
+                // Get connections subscribed to this symbol
+                var connections = MarketQuoteHub.GetConnectionsForSymbol(message.Symbol);
                 
-                // Compute change if previous close is available
-                message.Change = 0;
-                message.ChangePercent = 0;
-                message.PreviousClose = null;
+                if (connections.Count > 0)
+                {
+                    _logger.LogDebug("Broadcasting quote update for {Symbol} to {Count} SignalR connections", 
+                        message.Symbol, connections.Count);
+                    
+                    await hubContext.Clients.Clients(connections).SendAsync("QuoteUpdated", message, cancellationToken);
+                }
+                else
+                {
+                    _logger.LogTrace("No active SignalR subscriptions for symbol {Symbol}", message.Symbol);
+                }
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Failed to deserialize quote update message");
-                _channel?.BasicAck(ea.DeliveryTag, false);
-                return;
-            }
-            
-            // Get connections subscribed to this symbol
-            var connections = MarketQuoteHub.GetConnectionsForSymbol(message.Symbol);
-            
-            if (connections.Count > 0)
-            {
-                _logger.LogDebug("Broadcasting quote update for {Symbol} to {Count} SignalR connections", 
-                    message.Symbol, connections.Count);
-                
-                await hubContext.Clients.Clients(connections).SendAsync("QuoteUpdated", message, cancellationToken);
-            }
-            else
-            {
-                _logger.LogTrace("No active SignalR subscriptions for symbol {Symbol}", message.Symbol);
             }
             
             // Acknowledge the message
             _channel?.BasicAck(ea.DeliveryTag, false);
         }
+
 
         public override void Dispose()
         {

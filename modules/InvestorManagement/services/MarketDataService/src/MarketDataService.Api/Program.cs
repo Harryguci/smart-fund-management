@@ -9,6 +9,8 @@ using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using RabbitMQ.Client;
 using StackExchange.Redis;
+using Dapper;
+
 
 var builder = WebApplication.CreateBuilder(args);
 var configuration = builder.Configuration;
@@ -30,7 +32,7 @@ builder.Services
             ValidateAudience = authSettings.GetValue<bool?>("ValidateAudience") ?? false,
             ValidateLifetime = authSettings.GetValue<bool?>("ValidateLifetime") ?? true
         };
-        
+
         // Configure SignalR to accept access_token query parameter
         options.Events = new JwtBearerEvents
         {
@@ -38,7 +40,7 @@ builder.Services
             {
                 var accessToken = context.Request.Query["access_token"];
                 var path = context.HttpContext.Request.Path;
-                
+
                 if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/realtime"))
                 {
                     context.Token = accessToken;
@@ -72,6 +74,13 @@ builder.Services.AddScoped<ISchedulerRepository, DapperSchedulerRepository>();
 builder.Services.AddScoped<IAlertRepository, DapperAlertRepository>();
 builder.Services.AddScoped<IPriceOverrideRepository, DapperPriceOverrideRepository>();
 builder.Services.AddScoped<IEodBarRepository, DapperEodBarRepository>();
+builder.Services.AddScoped<MarketDataPollingService>();
+
+
+// Dapper Type Handlers
+SqlMapper.AddTypeHandler(new TimeOnlyTypeHandler());
+SqlMapper.AddTypeHandler(new DateOnlyTypeHandler());
+
 builder.Services.AddSingleton<IQuoteCache, RedisQuoteCache>();
 
 // RabbitMQ publisher
@@ -171,12 +180,10 @@ using (var scope = app.Services.CreateScope())
     var factory = scope.ServiceProvider.GetRequiredService<Func<NpgsqlConnection>>();
     await using var conn = factory();
     await conn.OpenAsync();
-    await DatabaseInitializer.EnsureCreatedAsync(conn, CancellationToken.None);
-
-    var symbolRepo = scope.ServiceProvider.GetRequiredService<ISymbolRepository>();
     var marketOpts = configuration.GetSection("MarketData").Get<MarketDataOptions>() ?? new MarketDataOptions();
-    await SymbolSeeder.SeedIfEmptyAsync(symbolRepo, marketOpts.Symbols, CancellationToken.None);
+    await DatabaseInitializer.EnsureCreatedAsync(conn, marketOpts.Symbols, CancellationToken.None);
 }
+
 
 // API endpoints
 app.MapMarketDataEndpoints();

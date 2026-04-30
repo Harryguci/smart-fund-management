@@ -6,41 +6,49 @@ namespace MarketDataService.Api.Infrastructure;
 internal sealed class DapperQuoteRepository : IQuoteRepository
 {
     private readonly Func<NpgsqlConnection> _connectionFactory;
+    private readonly ILogger<DapperQuoteRepository> _logger;
 
-    public DapperQuoteRepository(Func<NpgsqlConnection> connectionFactory)
+    public DapperQuoteRepository(Func<NpgsqlConnection> connectionFactory, ILogger<DapperQuoteRepository> logger)
     {
         _connectionFactory = connectionFactory;
+        _logger = logger;
     }
 
     public async Task InsertQuoteAsync(NormalizedQuote quote, Guid ingestId, CancellationToken ct)
     {
+
         const string sql = """
             insert into market_data.market_quotes
               (symbol, ts_utc, last_price, bid, ask, volume, currency, provider, provider_ts_utc, sequence, ingest_id)
             values
-              (@symbol, @tsUtc, @lastPrice, @bid, @ask, @volume, @currency, @provider, @providerTsUtc, @sequence, @ingestId)
+              (@symbol, @ts_utc, @last_price, @bid, @ask, @volume, @currency, @provider, @provider_ts_utc, @sequence, @ingest_id)
+
             """;
 
         await using var connection = _connectionFactory();
-        await connection.ExecuteAsync(
+        var affected = await connection.ExecuteAsync(
             new CommandDefinition(
                 sql,
                 new
                 {
                     symbol = quote.Symbol,
-                    tsUtc = quote.TsUtc,
-                    lastPrice = quote.LastPrice,
+                    ts_utc = quote.TsUtc,
+                    last_price = quote.LastPrice,
                     bid = quote.Bid,
                     ask = quote.Ask,
                     volume = quote.Volume,
                     currency = quote.Currency,
                     provider = quote.Provider,
-                    providerTsUtc = quote.ProviderTsUtc,
+                    provider_ts_utc = quote.ProviderTsUtc,
                     sequence = quote.Sequence,
-                    ingestId
+                    ingest_id = ingestId
                 },
+
                 cancellationToken: ct));
+
+        _logger.LogInformation("Inserted quote for {Symbol}, affected rows: {Count}", quote.Symbol, affected);
     }
+
 
     public async Task<NormalizedQuote?> GetLatestQuoteAsync(string symbol, CancellationToken ct)
     {

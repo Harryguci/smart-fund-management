@@ -18,14 +18,19 @@ public static class DependencyInjection
         services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redisConfig));
 
 
-        // Embedding Services
-        services.AddHttpClient<RagEmbeddingService>(client => 
+        // Embedding Services - Using local ONNX for better reliability
+        services.AddSingleton<IEmbeddingService, OnnxEmbeddingService>(sp =>
         {
-            client.BaseAddress = new Uri(configuration["EmbeddingSettings:RagBaseUrl"] ?? "http://localhost:8000");
+            var config = sp.GetRequiredService<IConfiguration>();
+            var logger = sp.GetRequiredService<ILogger<OnnxEmbeddingService>>();
+
+            var modelPath = Path.Combine(AppContext.BaseDirectory, config["EmbeddingSettings:ModelPath"] ?? "MLModels/model.onnx");
+            var vocabPath = Path.Combine(AppContext.BaseDirectory, config["EmbeddingSettings:VocabPath"] ?? "MLModels/vocab.txt");
+
+            return new OnnxEmbeddingService(modelPath, vocabPath, logger);
         });
 
-        // Default to RagEmbeddingService for MVP
-        services.AddScoped<IEmbeddingService, RagEmbeddingService>();
+
 
         // Database Migrator
         services.AddScoped<DatabaseMigrator>();

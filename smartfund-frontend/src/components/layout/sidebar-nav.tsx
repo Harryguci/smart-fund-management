@@ -212,7 +212,18 @@ const ADMIN_NAV: NavGroup[] = [
         label: "Broadcast",
         icon: Megaphone,
         requiredPermission: "SmartFund.Notifications.Admin",
-      }
+      },
+    ],
+  },
+  {
+    label: "System Settings",
+    items: [
+      {
+        href: "/admin/settings/market-data",
+        label: "Market Data Sync",
+        icon: Cog,
+        requiredPermission: "SmartFund.Portfolio.Market",
+      },
     ],
   },
 ];

@@ -3,12 +3,13 @@ namespace MarketDataService.Api.Infrastructure;
 public sealed class SchedulerSettings
 {
     public int PollingIntervalSeconds { get; set; } = 60;
-    public TimeSpan StartTimeUtc { get; set; } = TimeSpan.Zero;
-    public TimeSpan EndTimeUtc { get; set; } = new TimeSpan(23, 59, 59);
+    public TimeOnly StartTimeUtc { get; set; } = TimeOnly.MinValue;
+    public TimeOnly EndTimeUtc { get; set; } = TimeOnly.MaxValue;
     public DateTime[]? IgnoredDates { get; set; }
     public int[]? IgnoredDaysOfWeek { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }
+
 
 public sealed class UpdateSchedulerSettingsRequest
 {

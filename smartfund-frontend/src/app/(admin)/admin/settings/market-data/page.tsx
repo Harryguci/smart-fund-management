@@ -28,15 +28,28 @@ import {
   SettingOutlined, 
   DatabaseOutlined,
   ClockCircleOutlined,
-  CalendarOutlined
+  CalendarOutlined,
+  ThunderboltOutlined
 } from '@ant-design/icons';
+
 import dayjs from 'dayjs';
-import { marketDataApi, MarketSymbol, SchedulerSettings } from '@/lib/api/market-data-api';
+import { useSession } from 'next-auth/react';
+import { 
+  listMarketSymbols, 
+  getSchedulerSettings, 
+  updateSchedulerSettings, 
+  upsertMarketSymbol, 
+  deleteMarketSymbol,
+  triggerSync,
+  MarketSymbolConfig, 
+  SchedulerSettings 
+} from '@/lib/api/market-data';
 
 const { Title, Text } = Typography;
 
 export default function MarketDataSettingsPage() {
-  const [symbols, setSymbols] = useState<MarketSymbol[]>([]);
+  const { data: session } = useSession();
+  const [symbols, setSymbols] = useState<MarketSymbolConfig[]>([]);
   const [settings, setSettings] = useState<SchedulerSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -44,11 +57,13 @@ export default function MarketDataSettingsPage() {
   const [schedulerForm] = Form.useForm();
 
   const fetchData = async () => {
+    if (!session?.accessToken) return;
     setLoading(true);
     try {
+      const token = session.accessToken;
       const [symbolsData, settingsData] = await Promise.all([
-        marketDataApi.getSymbols(),
-        marketDataApi.getSchedulerSettings()
+        listMarketSymbols(token),
+        getSchedulerSettings(token)
       ]);
       setSymbols(symbolsData);
       setSettings(settingsData);
@@ -69,12 +84,15 @@ export default function MarketDataSettingsPage() {
   };
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    if (session?.accessToken) {
+      fetchData();
+    }
+  }, [session?.accessToken]);
 
   const handleToggleSymbol = async (symbol: string, currentStatus: boolean) => {
+    if (!session?.accessToken) return;
     try {
-      await marketDataApi.upsertSymbol(symbol, !currentStatus);
+      await upsertMarketSymbol({ symbol, isActive: !currentStatus }, session.accessToken);
       message.success(`Symbol ${symbol} ${!currentStatus ? 'activated' : 'deactivated'}`);
       fetchData();
     } catch (error) {
@@ -83,12 +101,15 @@ export default function MarketDataSettingsPage() {
   };
 
   const handleDeleteSymbol = async (symbol: string) => {
+    const token = session?.accessToken;
+    if (!token) return;
+
     Modal.confirm({
       title: 'Are you sure you want to delete this symbol?',
       content: 'This ticker will no longer be tracked by the system.',
       onOk: async () => {
         try {
-          await marketDataApi.deleteSymbol(symbol);
+          await deleteMarketSymbol(symbol, token);
           message.success('Symbol deleted');
           fetchData();
         } catch (error) {
@@ -98,9 +119,11 @@ export default function MarketDataSettingsPage() {
     });
   };
 
+
   const handleAddSymbol = async (values: { symbol: string; tier: string }) => {
+    if (!session?.accessToken) return;
     try {
-      await marketDataApi.upsertSymbol(values.symbol, true, values.tier);
+      await upsertMarketSymbol({ symbol: values.symbol, isActive: true, pollingTier: values.tier }, session.accessToken);
       message.success('Symbol added successfully');
       setIsModalOpen(false);
       form.resetFields();
@@ -111,19 +134,35 @@ export default function MarketDataSettingsPage() {
   };
 
   const handleUpdateScheduler = async (values: any) => {
+    if (!session?.accessToken) return;
     try {
-      await marketDataApi.updateSchedulerSettings({
+      await updateSchedulerSettings({
         pollingIntervalSeconds: values.pollingIntervalSeconds,
         startTimeUtc: values.startTime.format('HH:mm:ss'),
         endTimeUtc: values.endTime.format('HH:mm:ss'),
         ignoredDaysOfWeek: values.ignoredDaysOfWeek
-      });
+      }, session.accessToken);
       message.success('Scheduler settings updated');
       fetchData();
     } catch (error) {
       message.error('Failed to update scheduler');
     }
   };
+
+  const [syncing, setSyncing] = useState(false);
+  const handleTriggerSync = async () => {
+    if (!session?.accessToken) return;
+    setSyncing(true);
+    try {
+      await triggerSync(session.accessToken);
+      message.success('Manual sync triggered successfully');
+    } catch (error) {
+      message.error('Failed to trigger sync');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
 
   const columns = [
     {
@@ -136,13 +175,14 @@ export default function MarketDataSettingsPage() {
       title: 'Status',
       dataIndex: 'isActive',
       key: 'isActive',
-      render: (isActive: boolean, record: MarketSymbol) => (
+      render: (isActive: boolean, record: MarketSymbolConfig) => (
         <Switch 
           checked={isActive} 
           onChange={() => handleToggleSymbol(record.symbol, isActive)}
         />
       ),
     },
+
     {
       title: 'Tier',
       dataIndex: 'pollingTier',
@@ -158,7 +198,7 @@ export default function MarketDataSettingsPage() {
     {
       title: 'Action',
       key: 'action',
-      render: (_: any, record: MarketSymbol) => (
+      render: (_: any, record: MarketSymbolConfig) => (
         <Button 
           type="text" 
           danger 
@@ -211,7 +251,22 @@ export default function MarketDataSettingsPage() {
         </Col>
 
         <Col xs={24} lg={8}>
-          <Card title={<span><ClockCircleOutlined className="mr-2" /> Scheduler Config</span>}>
+          <Card 
+            title={<span><ClockCircleOutlined className="mr-2" /> Scheduler Config</span>}
+            extra={
+              <Button 
+                type="link" 
+                size="small" 
+                loading={syncing} 
+                onClick={handleTriggerSync}
+                icon={<ThunderboltOutlined />}
+              >
+
+                Sync Now
+              </Button>
+            }
+          >
+
             <Form 
               form={schedulerForm} 
               layout="vertical" 

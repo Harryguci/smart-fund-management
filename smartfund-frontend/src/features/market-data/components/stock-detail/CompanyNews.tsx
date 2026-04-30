@@ -1,8 +1,13 @@
 import * as React from "react";
 import { useTranslations } from "next-intl";
 import { useStockNews } from "../../queries/use-stock-news";
-import { formatDistanceToNow } from "date-fns";
-import { vi } from "date-fns/locale";
+import dayjs from "dayjs";
+import relativeTime from "dayjs/plugin/relativeTime";
+import "dayjs/locale/vi";
+
+dayjs.extend(relativeTime);
+dayjs.locale("vi");
+
 
 interface CompanyNewsProps {
   symbol: string;
@@ -46,8 +51,9 @@ export function CompanyNews({ symbol }: CompanyNewsProps) {
         ) : (
           newsList.map((news, idx) => {
             const timeAgo = news.published_at 
-              ? formatDistanceToNow(new Date(news.published_at), { addSuffix: true, locale: vi })
+              ? dayjs(news.published_at).fromNow()
               : "";
+
               
             return (
               <a 

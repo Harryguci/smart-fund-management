@@ -11,6 +11,8 @@ using ETLPipelineService.Extractors;
 using ETLPipelineService.Loaders;
 using ETLPipelineService.Core.Interfaces;
 using ETLPipelineService.Core.Models;
+using Dapper;
+
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -22,6 +24,10 @@ var builder = WebApplication.CreateBuilder(args);
 // Add Serilog
 builder.Host.UseSerilog((context, configuration) =>
     configuration.ReadFrom.Configuration(context.Configuration));
+    
+// Register Dapper Type Handlers
+Dapper.SqlMapper.AddTypeHandler(new DateOnlyTypeHandler());
+
 
 // Add services to the container
 builder.Services.AddEndpointsApiExplorer();
@@ -121,13 +127,19 @@ pipelineGroup.MapPost("/trigger/{name}", (string name, IServiceProvider serviceP
 .WithOpenApi();
 
 
-pipelineGroup.MapGet("/status/{id}", (Guid id) => 
+
+
+pipelineGroup.MapGet("/debug/count", async (IConfiguration config) => 
 {
-    // TODO: Get job status
-    return Results.Ok(new { JobId = id, Status = "Running" });
+    var connString = config.GetConnectionString("DefaultConnection");
+    using var conn = new Npgsql.NpgsqlConnection(connString);
+    await conn.OpenAsync();
+    var count = await conn.ExecuteScalarAsync<long>("SELECT COUNT(*) FROM ticker_features");
+    return Results.Ok(new { totalFeatures = count });
 })
-.WithName("GetPipelineStatus")
-.WithOpenApi();
+.WithName("GetDebugCount")
+.ExcludeFromDescription();
+
 
 try
 {

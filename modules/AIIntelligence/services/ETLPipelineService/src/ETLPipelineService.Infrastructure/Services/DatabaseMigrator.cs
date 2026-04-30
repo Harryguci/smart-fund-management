@@ -58,44 +58,85 @@ public class DatabaseMigrator
         _logger.LogInformation("Creating tables in {DbName}...", defaultBuilder.Database);
 
         await targetConn.ExecuteAsync("CREATE EXTENSION IF NOT EXISTS vector;");
-        await targetConn.ExecuteAsync(@"
-            CREATE TABLE IF NOT EXISTS TickerFeatures (
-                Ticker VARCHAR(20) PRIMARY KEY,
-                LastUpdated TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-                PriceChange1D DECIMAL,
-                Volatility30D DECIMAL,
-                RSI14 DECIMAL,
-                SentimentScore DECIMAL,
-                NewsEmbedding vector(1024),
-                Metadata JSONB
+        
+        // Self-healing: Drop if old structure (missing 'date' column)
+        var tableExists = await targetConn.ExecuteScalarAsync<bool>(@"
+            SELECT EXISTS (
+                SELECT 1 FROM information_schema.tables 
+                WHERE table_name = 'ticker_features'
             );");
+
+        var hasDate = await targetConn.ExecuteScalarAsync<bool>(@"
+            SELECT EXISTS (
+                SELECT 1 FROM information_schema.columns 
+                WHERE table_name = 'ticker_features' AND column_name = 'date'
+            );");
+        
+        if (tableExists && !hasDate) 
+        {
+            _logger.LogWarning("Old ticker_features table detected. Dropping and recreating...");
+            await targetConn.ExecuteAsync("DROP TABLE IF EXISTS ticker_features;");
+        }
+
+
+        await targetConn.ExecuteAsync(@"
+
+            CREATE TABLE IF NOT EXISTS ticker_features (
+                ticker VARCHAR(20),
+                date DATE,
+                rsi_14 DECIMAL,
+                macd DECIMAL,
+                sentiment_score DECIMAL,
+                embedding vector(1024),
+                processed_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (ticker, date)
+            );");
+
 
         // Initialize source tables in MarketData database
         var marketBuilder = new NpgsqlConnectionStringBuilder(_configuration.GetConnectionString("MarketDataConnection"));
         using var marketConn = new NpgsqlConnection(marketBuilder.ToString());
         await marketConn.OpenAsync();
+        
+        await marketConn.ExecuteAsync("CREATE SCHEMA IF NOT EXISTS market_data;");
+        
         await marketConn.ExecuteAsync(@"
-            CREATE TABLE IF NOT EXISTS eod_bars (
-                symbol VARCHAR(20),
-                bar_date TIMESTAMP WITH TIME ZONE,
-                open DECIMAL,
-                high DECIMAL,
-                low DECIMAL,
-                close DECIMAL,
-                volume BIGINT
+            CREATE TABLE IF NOT EXISTS market_data.eod_bars (
+                id BIGSERIAL PRIMARY KEY,
+                provider TEXT NOT NULL DEFAULT 'eoddata',
+                exchange TEXT NOT NULL DEFAULT 'HOSE',
+                symbol TEXT NOT NULL,
+                bar_date DATE NOT NULL,
+                open_price NUMERIC(18,6) NOT NULL,
+                high_price NUMERIC(18,6) NOT NULL,
+                low_price NUMERIC(18,6) NOT NULL,
+                close_price NUMERIC(18,6) NOT NULL,
+                volume BIGINT NULL,
+                currency TEXT NULL DEFAULT 'VND',
+                source_ts_utc TIMESTAMPTZ NULL,
+                ingested_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                UNIQUE (provider, exchange, symbol, bar_date)
             );");
 
+        // Diagnostic: Check actual row counts
+        var eodCount = await marketConn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM market_data.eod_bars");
+        var quoteCount = await marketConn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM market_data.market_quotes");
+        
+        _logger.LogInformation("Market Data Probe: eod_bars={EodCount}, market_quotes={QuoteCount}", eodCount, quoteCount);
+
         // Add some mock seed data if empty
-        var rowCount = await marketConn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM eod_bars");
-        if (rowCount == 0)
+        if (eodCount == 0 && quoteCount == 0)
         {
             _logger.LogInformation("Seeding mock market data...");
             await marketConn.ExecuteAsync(@"
-                INSERT INTO eod_bars (symbol, bar_date, open, high, low, close, volume) VALUES
-                ('AAPL', CURRENT_TIMESTAMP, 150.00, 155.00, 149.00, 153.00, 1000000),
-                ('MSFT', CURRENT_TIMESTAMP, 300.00, 305.00, 298.00, 302.00, 500000),
-                ('GOOG', CURRENT_TIMESTAMP, 2800.00, 2850.00, 2790.00, 2820.00, 100000);");
+                INSERT INTO market_data.eod_bars (symbol, bar_date, open_price, high_price, low_price, close_price, volume, provider, exchange) VALUES
+                ('AAPL', CURRENT_DATE, 150.00, 155.00, 149.00, 153.00, 1000000, 'eoddata', 'NASDAQ'),
+                ('MSFT', CURRENT_DATE, 300.00, 305.00, 298.00, 302.00, 500000, 'eoddata', 'NASDAQ'),
+                ('GOOG', CURRENT_DATE, 2800.00, 2850.00, 2790.00, 2820.00, 100000, 'eoddata', 'NASDAQ');");
         }
+
+
+
 
 
         // Initialize source tables in NewsCrawler database

@@ -3,6 +3,11 @@ using System.Security.Claims;
 using MarketDataService.Api.Auth;
 using MarketDataService.Api.Contracts;
 using MarketDataService.Api.Infrastructure;
+using MarketDataService.Api.Services;
+using Npgsql;
+using Dapper;
+
+
 
 namespace MarketDataService.Api;
 
@@ -177,11 +182,12 @@ public static class MarketDataEndpoints
             if (req.PollingIntervalSeconds.HasValue)
                 settings.PollingIntervalSeconds = Math.Clamp(req.PollingIntervalSeconds.Value, 1, 3600);
 
-            if (!string.IsNullOrWhiteSpace(req.StartTimeUtc) && TimeSpan.TryParse(req.StartTimeUtc, out var start))
+            if (!string.IsNullOrWhiteSpace(req.StartTimeUtc) && TimeOnly.TryParse(req.StartTimeUtc, out var start))
                 settings.StartTimeUtc = start;
 
-            if (!string.IsNullOrWhiteSpace(req.EndTimeUtc) && TimeSpan.TryParse(req.EndTimeUtc, out var end))
+            if (!string.IsNullOrWhiteSpace(req.EndTimeUtc) && TimeOnly.TryParse(req.EndTimeUtc, out var end))
                 settings.EndTimeUtc = end;
+
 
             if (req.IgnoredDates != null)
                 settings.IgnoredDates = req.IgnoredDates;
@@ -202,6 +208,22 @@ public static class MarketDataEndpoints
             });
         })
         .WithName("UpdateSchedulerSettings");
+
+        group.MapPost("/scheduler/trigger", async (MarketDataPollingService service, CancellationToken ct) =>
+        {
+            await service.PollOnceAsync(ct);
+            return Results.Ok(new { message = "Sync triggered successfully" });
+        })
+        .WithName("TriggerSync");
+        
+        group.MapGet("/debug/count", async (Func<NpgsqlConnection> connectionFactory) =>
+        {
+            await using var conn = connectionFactory();
+            var count = await conn.ExecuteScalarAsync<long>("SELECT count(*) FROM market_data.market_quotes");
+            return Results.Ok(new { totalQuotes = count });
+        }).ExcludeFromDescription();
+
+
 
 
         group.MapPost("/overrides", async (
