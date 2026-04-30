@@ -34,14 +34,28 @@ internal sealed class MarketDataPollingWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var interval = TimeSpan.FromSeconds(Math.Clamp(_options.PollingIntervalSeconds, 1, 3600));
-        _logger.LogInformation("MarketDataPollingWorker started (interval={IntervalSeconds}s provider={Provider})", interval.TotalSeconds, _provider.ProviderName);
+        _logger.LogInformation("MarketDataPollingWorker started (provider={Provider})", _provider.ProviderName);
 
         while (!stoppingToken.IsCancellationRequested)
         {
+            var interval = TimeSpan.FromSeconds(Math.Clamp(_options.PollingIntervalSeconds, 1, 3600));
+            
             try
             {
-                await PollOnceAsync(stoppingToken);
+                using var scope = _scopeFactory.CreateScope();
+                var schedulerRepo = scope.ServiceProvider.GetRequiredService<ISchedulerRepository>();
+                var settings = await schedulerRepo.GetSettingsAsync(stoppingToken);
+                
+                interval = TimeSpan.FromSeconds(Math.Clamp(settings.PollingIntervalSeconds, 1, 3600));
+
+                if (IsWithinTradingWindow(settings))
+                {
+                    await PollOnceAsync(stoppingToken);
+                }
+                else
+                {
+                    _logger.LogTrace("Outside trading window; skipping poll.");
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -65,6 +79,27 @@ internal sealed class MarketDataPollingWorker : BackgroundService
 
         _logger.LogInformation("MarketDataPollingWorker stopped.");
     }
+
+    private bool IsWithinTradingWindow(SchedulerSettings settings)
+    {
+        var now = DateTimeOffset.UtcNow;
+        
+        // Check Day of Week (0=Sunday, 6=Saturday)
+        if (settings.IgnoredDaysOfWeek?.Contains((int)now.DayOfWeek) == true)
+            return false;
+            
+        // Check Specific Dates
+        if (settings.IgnoredDates?.Any(d => d.Date == now.Date) == true)
+            return false;
+            
+        // Check Time Window
+        var currentTime = now.TimeOfDay;
+        if (currentTime < settings.StartTimeUtc || currentTime > settings.EndTimeUtc)
+            return false;
+            
+        return true;
+    }
+
 
     private async Task PollOnceAsync(CancellationToken ct)
     {

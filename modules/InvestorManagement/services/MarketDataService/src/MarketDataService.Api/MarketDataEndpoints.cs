@@ -154,6 +154,56 @@ public static class MarketDataEndpoints
         })
         .WithName("DeleteSymbol");
 
+        // Scheduler Settings Endpoints
+        group.MapGet("/scheduler/settings", async (ISchedulerRepository repo, CancellationToken ct) =>
+        {
+            var settings = await repo.GetSettingsAsync(ct);
+            return Results.Ok(new SchedulerSettingsDto
+            {
+                PollingIntervalSeconds = settings.PollingIntervalSeconds,
+                StartTimeUtc = settings.StartTimeUtc.ToString(@"hh\:mm\:ss"),
+                EndTimeUtc = settings.EndTimeUtc.ToString(@"hh\:mm\:ss"),
+                IgnoredDates = settings.IgnoredDates ?? Array.Empty<DateTime>(),
+                IgnoredDaysOfWeek = settings.IgnoredDaysOfWeek ?? Array.Empty<int>(),
+                UpdatedAt = settings.UpdatedAt
+            });
+        })
+        .WithName("GetSchedulerSettings");
+
+        group.MapPost("/scheduler/settings", async (UpdateSchedulerSettingsRequest req, ISchedulerRepository repo, CancellationToken ct) =>
+        {
+            var settings = await repo.GetSettingsAsync(ct);
+
+            if (req.PollingIntervalSeconds.HasValue)
+                settings.PollingIntervalSeconds = Math.Clamp(req.PollingIntervalSeconds.Value, 1, 3600);
+
+            if (!string.IsNullOrWhiteSpace(req.StartTimeUtc) && TimeSpan.TryParse(req.StartTimeUtc, out var start))
+                settings.StartTimeUtc = start;
+
+            if (!string.IsNullOrWhiteSpace(req.EndTimeUtc) && TimeSpan.TryParse(req.EndTimeUtc, out var end))
+                settings.EndTimeUtc = end;
+
+            if (req.IgnoredDates != null)
+                settings.IgnoredDates = req.IgnoredDates;
+
+            if (req.IgnoredDaysOfWeek != null)
+                settings.IgnoredDaysOfWeek = req.IgnoredDaysOfWeek.Select(d => Math.Clamp(d, 0, 6)).Distinct().ToArray();
+
+            await repo.UpdateSettingsAsync(settings, ct);
+
+            return Results.Ok(new SchedulerSettingsDto
+            {
+                PollingIntervalSeconds = settings.PollingIntervalSeconds,
+                StartTimeUtc = settings.StartTimeUtc.ToString(@"hh\:mm\:ss"),
+                EndTimeUtc = settings.EndTimeUtc.ToString(@"hh\:mm\:ss"),
+                IgnoredDates = settings.IgnoredDates ?? Array.Empty<DateTime>(),
+                IgnoredDaysOfWeek = settings.IgnoredDaysOfWeek ?? Array.Empty<int>(),
+                UpdatedAt = settings.UpdatedAt
+            });
+        })
+        .WithName("UpdateSchedulerSettings");
+
+
         group.MapPost("/overrides", async (
             UpsertPriceOverrideRequest req,
             HttpContext httpContext,

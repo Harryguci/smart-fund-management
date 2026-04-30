@@ -8,6 +8,7 @@ internal sealed class EodHistoricalSyncService : IEodHistoricalSyncService
 {
     private readonly EodDataSoapClient _eodClient;
     private readonly IEodBarRepository _eodRepo;
+    private readonly ISymbolRepository _symbolRepo;
     private readonly IOptionsMonitor<EodDataOptions> _eodOpt;
     private readonly IConfiguration _configuration;
     private readonly ILogger<EodHistoricalSyncService> _logger;
@@ -15,12 +16,14 @@ internal sealed class EodHistoricalSyncService : IEodHistoricalSyncService
     public EodHistoricalSyncService(
         EodDataSoapClient eodClient,
         IEodBarRepository eodRepo,
+        ISymbolRepository symbolRepo,
         IOptionsMonitor<EodDataOptions> eodOpt,
         IConfiguration configuration,
         ILogger<EodHistoricalSyncService> logger)
     {
         _eodClient = eodClient;
         _eodRepo = eodRepo;
+        _symbolRepo = symbolRepo;
         _eodOpt = eodOpt;
         _configuration = configuration;
         _logger = logger;
@@ -39,8 +42,16 @@ internal sealed class EodHistoricalSyncService : IEodHistoricalSyncService
             return new EodSyncResult(0, 0, "EodData:Username and EodData:Password are required.");
         }
 
+        var activeSymbols = await _symbolRepo.GetActiveSymbolsAsync(ct);
+        var dbSymbols = activeSymbols.Select(s => s.Symbol).ToArray();
+        
         var market = _configuration.GetSection("MarketData").Get<MarketDataOptions>() ?? new MarketDataOptions();
-        var pairs = ResolvePairs(o, market.Symbols);
+        
+        // Merge DB symbols with config symbols (config as fallback)
+        var combinedSymbols = dbSymbols.Length > 0 ? dbSymbols : market.Symbols;
+
+        var pairs = ResolvePairs(o, combinedSymbols);
+
         if (pairs.Count == 0)
         {
             return new EodSyncResult(0, 0, "No symbols to sync. Configure EodData:Symbols or MarketData:Symbols.");

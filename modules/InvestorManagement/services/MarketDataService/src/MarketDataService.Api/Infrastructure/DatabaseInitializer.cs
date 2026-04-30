@@ -90,7 +90,23 @@ internal static class DatabaseInitializer
 
             create index if not exists ix_eod_bars_symbol_date on market_data.eod_bars(symbol, bar_date desc);
             create index if not exists ix_eod_bars_ex_sym on market_data.eod_bars(exchange, symbol, bar_date desc);
+
+            create table if not exists market_data.scheduler_settings (
+                id int primary key default 1,
+                polling_interval_seconds int not null default 60,
+                start_time_utc time not null default '00:00:00',
+                end_time_utc time not null default '23:59:59',
+                ignored_dates date[] null,
+                ignored_days_of_week int[] null, -- 0=Sunday, 6=Saturday
+                updated_at timestamptz not null default now(),
+                constraint single_row check (id = 1)
+            );
+
+            insert into market_data.scheduler_settings (id)
+            values (1)
+            on conflict do nothing;
             """;
+
 
         await connection.ExecuteAsync(new CommandDefinition(sql, cancellationToken: ct));
     }

@@ -9,60 +9,55 @@ This service is the core data processing engine for the SmartFund platform. It e
 - **Data Access**: Dapper + Npgsql
 - **Embeddings**: 
   - **MVP**: Option C (FinancialRAG API)
-  - **Production**: Option A (Local ONNX Runtime with BGE-large)
-- **Scheduling**: Quartz.NET
+  - **Production**: Option A (Local ONNX Runtime with BGE-Large)
+- **Scheduling**: Quartz.NET (Hourly execution)
 
-## 📋 Prerequisites
+## 🚀 Getting Started
 
-1. **.NET 10 SDK** installed.
-2. **PostgreSQL** running with the following databases:
-   - `SmartFund_NewsCrawler`
-   - `SmartFund_MarketData`
-   - `SmartFund_Sentiment`
-   - `SmartFund_ETL` (Target Feature Store)
-3. **Redis** for cache warming.
-4. **FinancialRAGService** running (if using Option C for embeddings).
+### 1. Database Migration
+The service includes a self-bootstrapping "Migration Mode" that creates the necessary databases and tables (including pgvector extensions).
 
-## 🚀 Setup & Execution
+Run the following command from the `src/ETLPipelineService.Api` directory:
 
-### 1. Configuration
-Update `src/ETLPipelineService.Api/appsettings.json` with your connection strings:
-
-```json
-"ConnectionStrings": {
-  "DefaultConnection": "Host=localhost;Database=SmartFund_ETL;...",
-  "MarketDataConnection": "Host=localhost;Database=SmartFund_MarketData;...",
-  "NewsCrawlerConnection": "Host=localhost;Database=SmartFund_NewsCrawler;..."
-}
+```powershell
+dotnet run -- --migrate
 ```
 
-### 2. (Optional) ONNX Model Setup for Option A
-To use local embeddings, download the BGE-large model:
-1. Download `model.onnx` and `vocab.txt` from [Qdrant/bge-large-en-v1.5-onnx](https://huggingface.co/Qdrant/bge-large-en-v1.5-onnx).
-2. Place them in: `src/ETLPipelineService.Infrastructure/MLModels/`.
+### 2. Running the Service
+To start the API and the background scheduler:
 
-### 3. Run the Service
-```bash
-cd src/ETLPipelineService.Api
+```powershell
 dotnet run
 ```
-The API will be available at `http://localhost:5202` (check your console for actual port).
+
+The service will be available at `http://localhost:5202`.
+
+### 3. Manual Trigger (Testing)
+You can manually trigger a pipeline execution without waiting for the hourly schedule:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri "http://localhost:5202/api/v1/pipeline/trigger/MarketData"
+```
+
+## 🛠️ Configuration
+
+Edit `appsettings.json` to configure:
+- **ConnectionStrings**: Credentials for Source and Feature Store databases.
+- **EmbeddingSettings**: URL for the RAG API or path to ONNX models.
+- **PipelineSettings**: Batch sizes and parallelism levels.
 
 ## ✅ Verification Checklist
 
-Use the following checklist to ensure the service is running correctly:
+- [ ] **Build**: `dotnet build` succeeds with no errors.
+- [ ] **Migration**: `dotnet run -- --migrate` successfully creates the `TickerFeatures` table.
+- [ ] **Connectivity**: Service logs show successful connection to Redis and PostgreSQL.
+- [ ] **Manual Run**: Triggering the API results in processed features appearing in the `SmartFund_ETL` database.
+- [ ] **Scheduled Run**: Check logs after the top of the hour to verify Quartz execution.
 
-- [ ] **Health Check**: `GET /health` returns `{ "status": "Healthy" }`.
-- [ ] **Swagger UI**: Access `http://localhost:5202/swagger` to view endpoints.
-- [ ] **Database Connection**: Verify logs for "Starting extraction" when a pipeline is triggered.
-- [ ] **Pipeline Execution**: 
-    - [ ] Trigger via `POST /api/v1/pipeline/trigger/MarketData`.
-    - [ ] Check `SmartFund_ETL` database for new rows in `ticker_features`.
-- [ ] **Redis Warming**: Verify keys `features:<TICKER>` exist in Redis after a run.
-- [ ] **Scheduling**: Verify in logs that `ETLPipelineJob` triggers every hour.
+## 📦 Project Structure
 
-## 🛠️ Troubleshooting
-
-- **ModelNotFound**: Ensure `.onnx` files are in the `MLModels` folder and set to "Copy if Newer" in the `.csproj`.
-- **RAG Connection**: If using Option C, ensure `FinancialRAGService` is reachable at the configured URL.
-- **DB Permission**: Ensure the ETL service user has `SELECT` permissions on the source databases and `INSERT/UPDATE` on the feature store.
+- **Core**: Interfaces, Models, and Pipeline Orchestration.
+- **Infrastructure**: Implementation of external services (Redis, ONNX, RAG).
+- **Extractors**: Database-specific extraction logic.
+- **Transformers**: Feature engineering and embedding generation.
+- **Loaders**: Data persistence to Feature Store.

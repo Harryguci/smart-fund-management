@@ -1,4 +1,4 @@
-using BertTokenizers;
+using Microsoft.ML.Tokenizers;
 using ETLPipelineService.Core.Interfaces;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
@@ -9,7 +9,7 @@ namespace ETLPipelineService.Infrastructure.Services;
 public class OnnxEmbeddingService : IEmbeddingService, IDisposable
 {
     private readonly InferenceSession _session;
-    private readonly BertUncaseTokenizer _tokenizer;
+    private readonly BertTokenizer _tokenizer;
     private readonly ILogger<OnnxEmbeddingService> _logger;
 
     public OnnxEmbeddingService(string modelPath, string vocabularyPath, ILogger<OnnxEmbeddingService> logger)
@@ -18,19 +18,22 @@ public class OnnxEmbeddingService : IEmbeddingService, IDisposable
         _logger.LogInformation("Loading ONNX model from {Path}", modelPath);
         
         _session = new InferenceSession(modelPath);
-        _tokenizer = new BertUncaseTokenizer(vocabularyPath);
+        
+        // Load vocabulary for BERT tokenizer
+        using var vocabStream = File.OpenRead(vocabularyPath);
+        _tokenizer = BertTokenizer.Create(vocabStream);
     }
 
     public Task<float[]> GetEmbeddingAsync(string text, CancellationToken ct = default)
     {
-        var tokens = _tokenizer.Tokenize(text);
+        // Use EncodeToIds for simplicity if Encode is having issues
+        var ids = _tokenizer.EncodeToIds(text);
         
-        // Prepare inputs for BERT-style models (input_ids, attention_mask, token_type_ids)
-        var inputIds = tokens.Select(t => (long)t.Id).ToArray();
-        var attentionMask = tokens.Select(t => 1L).ToArray();
-        var tokenTypeIds = tokens.Select(t => 0L).ToArray();
+        long[] inputIds = ids.Select(i => (long)i).ToArray();
+        long[] attentionMask = Enumerable.Repeat(1L, inputIds.Length).ToArray();
+        long[] tokenTypeIds = Enumerable.Repeat(0L, inputIds.Length).ToArray();
 
-        var dimensions = new[] { 1, inputIds.Length };
+        int[] dimensions = { 1, inputIds.Length };
         
         var inputs = new List<NamedOnnxValue>
         {

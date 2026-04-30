@@ -9,12 +9,20 @@
   <ItemGroup>
     <ProjectReference Include="..\ETLPipelineService.Core\ETLPipelineService.Core.csproj" />
     <ProjectReference Include="..\ETLPipelineService.Infrastructure\ETLPipelineService.Infrastructure.csproj" />
+    <ProjectReference Include="..\ETLPipelineService.Extractors\ETLPipelineService.Extractors.csproj" />
+    <ProjectReference Include="..\ETLPipelineService.Transformers\ETLPipelineService.Transformers.csproj" />
+    <ProjectReference Include="..\ETLPipelineService.Loaders\ETLPipelineService.Loaders.csproj" />
   </ItemGroup>
+
 
   <ItemGroup>
     <PackageReference Include="Quartz.Extensions.Hosting" Version="3.13.1" />
     <PackageReference Include="Serilog.AspNetCore" Version="8.0.3" />
+    <PackageReference Include="Serilog.Sinks.Console" Version="6.0.0" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="7.1.0" />
+
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="9.0.0" />
   </ItemGroup>
+
 
 </Project>

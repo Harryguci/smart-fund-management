@@ -68,6 +68,7 @@ builder.Services.Configure<EodDataOptions>(configuration.GetSection("EodData"));
 // Repositories & cache
 builder.Services.AddScoped<IQuoteRepository, DapperQuoteRepository>();
 builder.Services.AddScoped<ISymbolRepository, DapperSymbolRepository>();
+builder.Services.AddScoped<ISchedulerRepository, DapperSchedulerRepository>();
 builder.Services.AddScoped<IAlertRepository, DapperAlertRepository>();
 builder.Services.AddScoped<IPriceOverrideRepository, DapperPriceOverrideRepository>();
 builder.Services.AddScoped<IEodBarRepository, DapperEodBarRepository>();
