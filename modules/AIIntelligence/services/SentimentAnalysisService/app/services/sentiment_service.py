@@ -213,6 +213,57 @@ class SentimentService:
 
         return result
 
+    async def get_news_with_sentiment(
+        self,
+        ticker: str,
+        limit: int = 50,
+        provider: Optional[NewsProvider] = None,
+    ) -> List[dict]:
+        """
+        Fetch news for a ticker and analyze sentiment for each article.
+        Returns a list of article dictionaries with 'sentiment' and 'sentiment_score' added.
+        """
+        normalized_ticker = ticker.upper()
+        provider_to_use = provider or self.news_provider
+
+        # Fetch news
+        articles = await provider_to_use.get_news_by_ticker(
+            ticker=normalized_ticker,
+            limit=limit
+        )
+
+        results = []
+        for article in articles:
+            text_parts = [article.title]
+            if article.summary:
+                text_parts.append(article.summary)
+            elif article.content:
+                text_parts.append(article.content)
+            text = ". ".join(part for part in text_parts if part)
+
+            sentiment_data = {"sentiment": "neutral", "confidence": 0.0}
+            if text:
+                score = await self.analyze_text(text)
+                sentiment_data = {
+                    "sentiment": score.sentiment,
+                    "confidence": score.confidence,
+                    "bullish_score": score.bullish_score,
+                    "bearish_score": score.bearish_score,
+                    "neutral_score": score.neutral_score
+                }
+
+            results.append({
+                "title": article.title,
+                "url": article.url,
+                "summary": article.summary,
+                "source": article.source,
+                "published_at": article.published_at.isoformat() if article.published_at else None,
+                "tickers": article.tickers,
+                **sentiment_data
+            })
+
+        return results
+
     async def get_ticker_history(
         self,
         ticker: str,

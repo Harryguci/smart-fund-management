@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import rag
+from app.api.v1.endpoints import rag, embeddings
 
 api_router = APIRouter()
 
@@ -11,3 +11,10 @@ api_router.include_router(
     prefix="/funds",
     tags=["rag"],
 )
+
+api_router.include_router(
+    embeddings.router,
+    prefix="/embeddings",
+    tags=["embeddings"],
+)
+

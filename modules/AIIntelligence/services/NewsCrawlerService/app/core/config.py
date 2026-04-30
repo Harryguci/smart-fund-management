@@ -53,6 +53,15 @@ class Settings(BaseSettings):
     # Used to track already-seen URLs (dedup bloom alternative)
     REDIS_URL: Optional[str] = None
 
+    # ── LLM Settings ──────────────────────────────────────────────────────────
+    # Provider: "gemini" | "openai-compatible" | "none"
+    LLM_PROVIDER: str = "none"
+    LLM_API_KEY: Optional[str] = None
+    LLM_BASE_URL: Optional[str] = None  # For openai-compatible
+    LLM_MODEL: str = "gemini-1.5-flash"
+    LLM_TEMPERATURE: float = 0.0
+    LLM_MAX_TOKENS: int = 512
+
     class Config:
         env_file = ".env"
         case_sensitive = True

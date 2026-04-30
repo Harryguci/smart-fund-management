@@ -47,6 +47,18 @@ async def crawl_and_persist(trigger: str = "scheduler") -> None:
 
     details = getattr(orchestrator, "last_details", [])
 
+    # ── Enrich Articles ───────────────────────────────────────────────────────
+    from app.processing.processor import NewsProcessor
+    processor = NewsProcessor()
+    processed_details = []
+    for detail in details:
+        try:
+            enriched = processor.process_article(detail)
+            processed_details.append(enriched)
+        except Exception as pe:
+            logger.warning("Processing error for %s: %s", detail.url, pe)
+            processed_details.append(detail)
+
     # ── Persist to DB (if DATABASE_URL is configured) ─────────────────────────
     db_available = bool(settings.DATABASE_URL)
     file_available = settings.ENABLE_FILE_STORAGE
@@ -63,7 +75,7 @@ async def crawl_and_persist(trigger: str = "scheduler") -> None:
                 # Create job record
                 job = await job_repo.create(trigger=trigger)
 
-                for detail in details:
+                for detail in processed_details:
                     article = CrawledArticle(
                         id=uuid.uuid4(),
                         url=detail.url,
@@ -124,7 +136,7 @@ async def crawl_and_persist(trigger: str = "scheduler") -> None:
     elif file_available:
         # DB not configured — file-only mode
         file_store = get_file_store()
-        for detail in details:
+        for detail in processed_details:
             try:
                 file_store.save({
                     "url": detail.url,
@@ -145,9 +157,9 @@ async def crawl_and_persist(trigger: str = "scheduler") -> None:
 
     else:
         logger.warning("No storage configured. Articles will only be logged.")
-        for detail in details:
+        for detail in processed_details:
             logger.info("Article: %s — tickers=%s", detail.title[:80], detail.tickers)
-        articles_persisted = len(details)
+        articles_persisted = len(processed_details)
 
     logger.info(
         "Crawl cycle complete — persisted=%d / found=%d",

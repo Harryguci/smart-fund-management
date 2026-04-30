@@ -17,9 +17,9 @@ from typing import List, Set
 _EXCHANGES = {"hose", "hnx", "upcom"}
 
 # ── Regex patterns ─────────────────────────────────────────────────────────────
-# Pattern 1: (mã HPG), (mã: HPG), (mã CK: HPG)
+# Pattern 1: (mã HPG), (mã: HPG), (mã CK: HPG), (mã chứng khoán HPG)
 _RE_PARENTHETICAL = re.compile(
-    r"\((?:mã\s*(?:CK|chứng\s*khoán)?[:\s]*)([A-Z]{2,5})\)",
+    r"\((?:mã\s*(?:CK|chứng\s*khoán)?[:\s]*)([A-Z0-9]{2,5})\)",
     re.IGNORECASE | re.UNICODE,
 )
 
@@ -29,23 +29,24 @@ _RE_URL_SLUG = re.compile(
     re.IGNORECASE,
 )
 
-# Pattern 3: "cổ phiếu XYZ" or "cố phiếu XYZ" (typo-tolerant)
-_RE_CO_PHIEU = re.compile(
-    r"cổ\s*phiếu\s+([A-Z]{2,5})(?!\w)",
+# Pattern 3: "cổ phiếu XYZ", "mã XYZ", "CK XYZ"
+_RE_PREFIXED = re.compile(
+    r"(?:cổ\s*phiếu|mã(?: chứng khoán| CK)?|chứng khoán)\s+([A-Z0-9]{2,5})(?!\w)",
     re.IGNORECASE | re.UNICODE,
 )
 
 # Pattern 4: standalone ALL-CAPS 2-5 char token that looks like a ticker
-# Used only against known-ticker-like contexts (tags, anchors)
-_RE_STANDALONE = re.compile(r"^([A-Z]{2,5})$")
+_RE_STANDALONE = re.compile(r"^([A-Z0-9]{2,5})$")
 
-# Blacklist common Vietnamese words that are all-caps abbreviations (not tickers)
+# Blacklist common Vietnamese words and financial terms that are all-caps abbreviations
 _BLACKLIST: Set[str] = {
-    "CEO", "CFO", "CTO", "IPO", "GDP", "CPI", "USD", "VND", "EUR",
-    "IMF", "WTO", "FDI", "FII", "ETF", "NAV", "P/E", "ROE", "ROA",
-    "EPS", "VN", "TP", "HCM", "HN", "VN30", "VN100", "HNX30",
-    "VNINDEX", "HASTC", "OTC", "M&A", "ESG", "AI", "IT",
-    "TV", "PR", "VIP", "LOT", "SKU", "API", "URL", "HTTP",
+    "CEO", "CFO", "CTO", "IPO", "GDP", "CPI", "USD", "VND", "EUR", "JPY", "GOLD",
+    "IMF", "WTO", "FDI", "FII", "ETF", "NAV", "P/E", "ROE", "ROA", "EPS", "ROIC",
+    "VN", "TP", "HCM", "HN", "VN30", "VN100", "HNX30", "UPCOM", "HOSE", "HNX",
+    "VNINDEX", "HASTC", "OTC", "M&A", "ESG", "AI", "IT", "TECH", "CORE",
+    "TV", "PR", "VIP", "LOT", "SKU", "API", "URL", "HTTP", "HTTPS", "JSON",
+    "MSCI", "FTSE", "FED", "ECB", "SBV", "VSD", "SSC", "HĐQT", "ĐHĐCĐ", "CBTT",
+    "BCTC", "KQKD", "SXKD", "TNHH", "CP", "TCT", "NHNN", "NĐT", "F0",
 }
 
 
@@ -59,16 +60,19 @@ def extract_tickers_from_text(text: str) -> List[str]:
     Returns:
         Deduplicated list of uppercase ticker codes.
     """
+    if not text:
+        return []
+        
     found: Set[str] = set()
 
     for match in _RE_PARENTHETICAL.finditer(text):
         code = match.group(1).upper()
-        if code not in _BLACKLIST:
+        if code not in _BLACKLIST and len(code) >= 3: # VN tickers are mostly 3 chars
             found.add(code)
 
-    for match in _RE_CO_PHIEU.finditer(text):
+    for match in _RE_PREFIXED.finditer(text):
         code = match.group(1).upper()
-        if code not in _BLACKLIST:
+        if code not in _BLACKLIST and len(code) >= 3:
             found.add(code)
 
     return sorted(found)

@@ -200,6 +200,31 @@ async def get_ticker_sentiment(
 
 
 @router.get(
+    "/news/{ticker}",
+    status_code=status.HTTP_200_OK,
+    summary="Get news articles with sentiment for a ticker",
+    description="Fetch recent news for the given ticker and return them with individual sentiment analysis.",
+)
+async def get_ticker_news_with_sentiment(
+    ticker: str,
+    limit: int = Query(default=20, ge=1, le=100),
+    service: SentimentService = Depends(get_sentiment_service),
+    current_user: UserContext = Depends(get_current_user),
+):
+    """
+    Get a list of news articles for a given ticker symbol with sentiment.
+    """
+    try:
+        return await service.get_news_with_sentiment(ticker=ticker, limit=limit)
+    except Exception as e:
+        logger.error("Error fetching news with sentiment: %s", e, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error fetching news with sentiment",
+        ) from e
+
+
+@router.get(
     "/history/{ticker}",
     response_model=TickerAggregateHistoryResponse,
     status_code=status.HTTP_200_OK,
