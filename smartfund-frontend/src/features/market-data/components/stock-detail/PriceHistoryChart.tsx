@@ -376,7 +376,11 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                 {chartData.map((entry, index) => (
                   <Cell
                     key={`wick-${index}`}
-                    fill={entry.close >= entry.open ? "#10b981" : "#ef4444"}
+                    fill={
+                      (entry as any).close >= (entry as any).open
+                        ? "#10b981"
+                        : "#ef4444"
+                    }
                   />
                 ))}
               </Bar>
@@ -390,13 +394,16 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                 {chartData.map((entry, index) => (
                   <Cell
                     key={`body-${index}`}
-                    fill={entry.close >= entry.open ? "#10b981" : "#ef4444"}
+                    fill={
+                      (entry as any).close >= (entry as any).open
+                        ? "#10b981"
+                        : "#ef4444"
+                    }
                   />
                 ))}
               </Bar>
 
               <Brush
-                xAxisId="body"
                 dataKey="dateLabel"
                 height={30}
                 stroke="var(--mg-accent-start)"
