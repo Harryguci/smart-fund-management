@@ -34,7 +34,13 @@ public sealed class DateOnlyTypeHandler : SqlMapper.TypeHandler<DateOnly>
         if (value is DateOnly dateOnly)
             return dateOnly;
 
-        return DateOnly.FromDateTime((DateTime)value);
+        if (value is DateTime dateTime)
+            return DateOnly.FromDateTime(dateTime);
+
+        if (value is string str && DateOnly.TryParse(str, out var parsed))
+            return parsed;
+
+        return DateOnly.FromDateTime(Convert.ToDateTime(value));
     }
 }
 

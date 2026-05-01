@@ -8,7 +8,7 @@ internal sealed class EodBarRow
 
     public string Symbol { get; init; } = "";
 
-    public DateTime BarDate { get; init; }
+    public DateOnly BarDate { get; init; }
 
     public decimal Open { get; init; }
 

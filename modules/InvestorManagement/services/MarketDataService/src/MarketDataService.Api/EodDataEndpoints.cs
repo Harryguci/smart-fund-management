@@ -15,7 +15,7 @@ public static class EodDataEndpoints
             .WithTags("EodData")
             .RequireAuthorization();
 
-        group.MapGet("/bars/{symbol}", async (
+        var getBars = group.MapGet("/bars/{symbol}", async (
             string symbol,
             HttpContext httpContext,
             IEodBarRepository repo,
@@ -44,43 +44,17 @@ public static class EodDataEndpoints
             {
                 try
                 {
-                    var factory = httpContext.RequestServices.GetRequiredService<IHttpClientFactory>();
-                    var client = factory.CreateClient();
-                    var config = httpContext.RequestServices.GetRequiredService<IConfiguration>();
-                    var baseUrl = config["MarketData:Provider:BaseUrl"]?.TrimEnd('/');
+                    var sync = httpContext.RequestServices.GetRequiredService<IEodHistoricalSyncService>();
+                    logger.LogInformation("No data for {Symbol} in DB, triggering auto-sync.", normalized);
+                    await sync.SyncSymbolAsync(normalized, 1, ct);
                     
-                    if (!string.IsNullOrEmpty(baseUrl))
-                    {
-                        var url = $"{baseUrl}/history/{normalized}";
-                        if (from.HasValue) url += $"?start={from.Value:yyyy-MM-dd}";
-                        
-                        logger.LogInformation("Calling VnStock history for {Symbol}: {Url}", normalized, url);
-                        
-                        var response = await client.GetAsync(url, ct);
-                        if (response.IsSuccessStatusCode)
-                        {
-                            var history = await response.Content.ReadFromJsonAsync<List<EodBarPointDto>>(cancellationToken: ct);
-                            if (history != null && history.Count > 0)
-                            {
-                                logger.LogInformation("Successfully fetched {Count} bars for {Symbol} from VnStock", history.Count, normalized);
-                                return Results.Ok(new EodBarsResponseDto
-                                {
-                                    Symbol = normalized,
-                                    Exchange = exchange,
-                                    Bars = history
-                                });
-                            }
-                        }
-                        else
-                        {
-                            logger.LogWarning("VnStock history for {Symbol} failed with status {Status}", normalized, response.StatusCode);
-                        }
-                    }
+                    // Re-fetch from DB after sync
+                    rows = await repo.GetBarsAsync(normalized, exchange, from, to, limit, ct);
                 }
                 catch (Exception ex)
                 {
-                    logger.LogError(ex, "Error in EodData fallback for {Symbol}", normalized);
-                    // Ignore and fallback to returning empty rows
+                    logger.LogError(ex, "Error in EodData auto-sync for {Symbol}", normalized);
+                    // Continue with empty rows if sync fails
                 }
             }
 
@@ -163,10 +137,11 @@ public static class EodDataEndpoints
         })
         .WithName("SyncSymbolEodBars");
 
-        // Allow anonymous access to sync triggers in development for easier testing/automation
+        // Allow anonymous access to sync triggers and bars in development for easier testing/automation
         var env = routes.ServiceProvider.GetService<IWebHostEnvironment>();
         if (env?.IsDevelopment() == true)
         {
+            getBars.AllowAnonymous();
             syncAll.AllowAnonymous();
             syncSymbol.AllowAnonymous();
         }

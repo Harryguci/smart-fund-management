@@ -10,6 +10,7 @@ using Npgsql;
 using RabbitMQ.Client;
 using StackExchange.Redis;
 using Dapper;
+using System.Data;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -80,6 +81,7 @@ builder.Services.AddScoped<MarketDataPollingService>();
 // Dapper Type Handlers
 SqlMapper.AddTypeHandler(new TimeOnlyTypeHandler());
 SqlMapper.AddTypeHandler(new DateOnlyTypeHandler());
+SqlMapper.AddTypeMap(typeof(DateOnly), DbType.Date);
 
 builder.Services.AddSingleton<IQuoteCache, RedisQuoteCache>();
 

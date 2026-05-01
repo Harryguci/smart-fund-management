@@ -57,7 +57,7 @@ internal static class EodDataSoapParsing
                 continue;
             }
 
-            var barDate = DateTime.SpecifyKind(dt.Date, DateTimeKind.Utc);
+            var barDate = DateOnly.FromDateTime(dt);
             var sourceTs = new DateTimeOffset(DateTime.SpecifyKind(dt, DateTimeKind.Utc), TimeSpan.Zero);
 
             if (!TryParseDecimal(q.Attribute("Open")?.Value, out var o)

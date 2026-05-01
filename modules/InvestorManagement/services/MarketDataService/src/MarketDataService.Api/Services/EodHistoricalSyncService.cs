@@ -131,7 +131,7 @@ internal sealed class EodHistoricalSyncService : IEodHistoricalSyncService
                             Provider = "vnstock",
                             Symbol = normalized,
                             Exchange = "VN", // Default for vnstock
-                            BarDate = DateTime.Parse(h.BarDate),
+                            BarDate = DateOnly.Parse(h.BarDate),
                             Open = h.Open,
                             High = h.High,
                             Low = h.Low,

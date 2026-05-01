@@ -43,7 +43,7 @@ internal sealed class DapperEodBarRepository : IEodBarRepository
                         b.Provider,
                         b.Exchange,
                         b.Symbol,
-                        BarDate = b.BarDate.Date,
+                        b.BarDate,
                         Open = b.Open,
                         High = b.High,
                         Low = b.Low,
