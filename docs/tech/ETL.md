@@ -18,48 +18,48 @@ You're absolutely right to question this. Let me reframe the architecture with .
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
-│                    .NET 10 ETL CORE SERVICE                          │
+│                    .NET 10 ETL CORE SERVICE                         │
 │                                                                     │
-│  ┌─────────────────────────────────────────────────────────────┐   │
-│  │  Extractors (C#)                                            │   │
-│  │  • NewsExtractor — reads from NewsCrawlerService DB         │   │
-│  │  • MarketDataExtractor — reads from MarketDataService DB    │   │
-│  │  • SentimentExtractor — reads from SentimentAnalysis DB     │   │
-│  │  • BusinessExtractor — reads from Core Platform DB          │   │
-│  │  • CDCConsumer — RabbitMQ event consumer                    │   │
-│  └─────────────────────────────────────────────────────────────┘   │
+│  ┌─────────────────────────────────────────────────────────────┐    │
+│  │  Extractors (C#)                                            │    │
+│  │  • NewsExtractor — reads from NewsCrawlerService DB         │    │
+│  │  • MarketDataExtractor — reads from MarketDataService DB    │    │
+│  │  • SentimentExtractor — reads from SentimentAnalysis DB     │    │
+│  │  • BusinessExtractor — reads from Core Platform DB          │    │
+│  │  • CDCConsumer — RabbitMQ event consumer                    │    │
+│  └─────────────────────────────────────────────────────────────┘    │
 │                              │                                      │
-│  ┌─────────────────────────────────────────────────────────────┐   │
-│  │  Transformers (C#)                                         │   │
-│  │  • TextCleaner — HTML stripping, normalization              │   │
-│  │  • FeatureEngineer — technical indicators (RSI, MACD...)    │   │
-│  │  • Aggregator — time-series aggregation                     │   │
-│  │  • EntityLinker — ticker → company mapping                  │   │
-│  └─────────────────────────────────────────────────────────────┘   │
+│  ┌─────────────────────────────────────────────────────────────┐    │
+│  │  Transformers (C#)                                         │     │
+│  │  • TextCleaner — HTML stripping, normalization              │    │
+│  │  • FeatureEngineer — technical indicators (RSI, MACD...)    │    │
+│  │  • Aggregator — time-series aggregation                     │    │
+│  │  • EntityLinker — ticker → company mapping                  │    │
+│  └─────────────────────────────────────────────────────────────┘    │
 │                              │                                      │
-│  ┌─────────────────────────────────────────────────────────────┐   │
-│  │  Loaders (C#)                                              │   │
-│  │  • FeatureStoreLoader — PostgreSQL upsert                   │   │
-│  │  • DataLakeWriter — Parquet via Parquet.NET                  │   │
-│  │  • CacheWarmer — Redis pipeline                             │   │
-│  └─────────────────────────────────────────────────────────────┘   │
+│  ┌─────────────────────────────────────────────────────────────┐    │
+│  │  Loaders (C#)                                               │    │
+│  │  • FeatureStoreLoader — PostgreSQL upsert                   │    │
+│  │  • DataLakeWriter — Parquet via Parquet.NET                 │    │
+│  │  • CacheWarmer — Redis pipeline                             │    │
+│  └─────────────────────────────────────────────────────────────┘    │
 │                              │                                      │
-│  ┌─────────────────────────────────────────────────────────────┐   │
-│  │  Orchestrator (C#)                                         │   │
-│  │  • PipelineDag — TPL Dataflow pipeline                      │   │
-│  │  • Scheduler — Quartz.NET / PeriodicTimer                   │   │
-│  │  • HealthChecks — ASP.NET Core Health Checks                │   │
-│  └─────────────────────────────────────────────────────────────┘   │
+│  ┌─────────────────────────────────────────────────────────────┐    │
+│  │  Orchestrator (C#)                                          │    │
+│  │  • PipelineDag — TPL Dataflow pipeline                      │    │
+│  │  • Scheduler — Quartz.NET / PeriodicTimer                   │    │
+│  │  • HealthChecks — ASP.NET Core Health Checks                │    │
+│  └─────────────────────────────────────────────────────────────┘    │
 └─────────────────────────────────────────────────────────────────────┘
                               │
                               ▼
 ┌─────────────────────────────────────────────────────────────────────┐
 │              PYTHON (only where .NET can't)                         │
 │                                                                     │
-│  • Embedding Generation → Option C (RAG API) for MVP, Option A (ONNX) for Prod │
+│  • Embedding Generation → Option C (RAG API) for MVP, Option A (ONNX) for Prod │                                                                    │
 │    (BGE-large-en-v1.5 via ML.NET + ONNX Runtime for Production)     │
-│  • Complex ML Training → existing PriceForecastingService          │
-│    (Python) consumes features from .NET ETL                        │
+│  • Complex ML Training → existing PriceForecastingService           │
+│    (Python) consumes features from .NET ETL                         │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -186,6 +186,7 @@ For the **vector embedding** piece (BGE-large-en-v1.5), we have three options:
 | **C) Call FinancialRAGService** | ETL calls RAG's embedding API           | Zero new code for embeddings                 | Network hop, coupling   |
 
 **Decision: Hybrid Approach**
+
 - **MVP**: Option C (Call FinancialRAGService) for rapid development.
 - **Production**: Option A (ONNX Runtime) for performance and reliability.
 
@@ -193,13 +194,12 @@ For the **vector embedding** piece (BGE-large-en-v1.5), we have three options:
 
 For **Option A**, the ONNX models and tokenizers will be managed as follows:
 
-*   **Download Source**: [Qdrant/bge-large-en-v1.5-onnx](https://huggingface.co/Qdrant/bge-large-en-v1.5-onnx) (Hugging Face).
-*   **Storage Path**: `src/ETLPipelineService.Infrastructure/MLModels/`
-*   **Required Files**: 
-    *   `model.onnx` (Weights)
-    *   `tokenizer.json` (For text preprocessing in .NET)
-*   **Deployment**: Models should be excluded from Git via `.gitignore` and downloaded during the CI/CD build or via a setup script.
-
+- **Download Source**: [Qdrant/bge-large-en-v1.5-onnx](https://huggingface.co/Qdrant/bge-large-en-v1.5-onnx) (Hugging Face).
+- **Storage Path**: `src/ETLPipelineService.Infrastructure/MLModels/`
+- **Required Files**:
+  - `model.onnx` (Weights)
+  - `tokenizer.json` (For text preprocessing in .NET)
+- **Deployment**: Models should be excluded from Git via `.gitignore` and downloaded during the CI/CD build or via a setup script.
 
 ### 📊 Revised Timeline with .NET 10
 

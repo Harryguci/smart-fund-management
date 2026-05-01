@@ -1,0 +1,1 @@
+./TriggerHistoricalSync.ps1 -Symbol "FPT" -Years 5

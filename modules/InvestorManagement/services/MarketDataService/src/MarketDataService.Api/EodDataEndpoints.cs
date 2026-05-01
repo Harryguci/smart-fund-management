@@ -107,7 +107,7 @@ public static class EodDataEndpoints
         })
         .WithName("GetEodBars");
 
-        group.MapPost("/sync", async (
+        var syncAll = group.MapPost("/sync", async (
             IEodHistoricalSyncService sync,
             CancellationToken ct) =>
         {
@@ -130,6 +130,46 @@ public static class EodDataEndpoints
             });
         })
         .WithName("SyncEodBars");
+
+        var syncSymbol = group.MapPost("/sync/{symbol}", async (
+            string symbol,
+            HttpContext httpContext,
+            IEodHistoricalSyncService sync,
+            CancellationToken ct) =>
+        {
+            var yearsRaw = httpContext.Request.Query["years"].ToString();
+            if (!int.TryParse(yearsRaw, out var years))
+            {
+                years = 1;
+            }
+
+            var result = await sync.SyncSymbolAsync(symbol, years, ct);
+            if (result.BarsUpserted == 0 && result.Message is not null)
+            {
+                return Results.BadRequest(new EodSyncResponseDto
+                {
+                    SymbolCount = 0,
+                    BarsUpserted = 0,
+                    Message = result.Message
+                });
+            }
+
+            return Results.Ok(new EodSyncResponseDto
+            {
+                SymbolCount = 1,
+                BarsUpserted = result.BarsUpserted,
+                Message = result.Message
+            });
+        })
+        .WithName("SyncSymbolEodBars");
+
+        // Allow anonymous access to sync triggers in development for easier testing/automation
+        var env = routes.ServiceProvider.GetService<IWebHostEnvironment>();
+        if (env?.IsDevelopment() == true)
+        {
+            syncAll.AllowAnonymous();
+            syncSymbol.AllowAnonymous();
+        }
 
         return routes;
     }

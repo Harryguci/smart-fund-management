@@ -1,3 +1,5 @@
+using System.Net.Http.Json;
+using MarketDataService.Api.Contracts;
 using MarketDataService.Api.Infrastructure;
 using MarketDataService.Api.Providers;
 using Microsoft.Extensions.Options;
@@ -11,6 +13,7 @@ internal sealed class EodHistoricalSyncService : IEodHistoricalSyncService
     private readonly ISymbolRepository _symbolRepo;
     private readonly IOptionsMonitor<EodDataOptions> _eodOpt;
     private readonly IConfiguration _configuration;
+    private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<EodHistoricalSyncService> _logger;
 
     public EodHistoricalSyncService(
@@ -19,6 +22,7 @@ internal sealed class EodHistoricalSyncService : IEodHistoricalSyncService
         ISymbolRepository symbolRepo,
         IOptionsMonitor<EodDataOptions> eodOpt,
         IConfiguration configuration,
+        IHttpClientFactory httpClientFactory,
         ILogger<EodHistoricalSyncService> logger)
     {
         _eodClient = eodClient;
@@ -26,6 +30,7 @@ internal sealed class EodHistoricalSyncService : IEodHistoricalSyncService
         _symbolRepo = symbolRepo;
         _eodOpt = eodOpt;
         _configuration = configuration;
+        _httpClientFactory = httpClientFactory;
         _logger = logger;
     }
 
@@ -91,6 +96,97 @@ internal sealed class EodHistoricalSyncService : IEodHistoricalSyncService
         }
 
         return new EodSyncResult(pairs.Count, upserted, null);
+    }
+
+    public async Task<EodSyncResult> SyncSymbolAsync(string symbol, int years, CancellationToken ct)
+    {
+        var normalized = (symbol ?? "").Trim().ToUpperInvariant();
+        if (string.IsNullOrEmpty(normalized)) return new EodSyncResult(0, 0, "Symbol is required.");
+
+        years = Math.Clamp(years, 1, 10);
+        var end = DateTime.UtcNow.Date;
+        var start = end.AddYears(-years);
+
+        long upserted = 0;
+        var messages = new List<string>();
+
+        // 1. Try VnStock if BaseUrl is configured
+        var vnBaseUrl = _configuration["MarketData:Provider:BaseUrl"]?.TrimEnd('/');
+        if (!string.IsNullOrEmpty(vnBaseUrl))
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient();
+                var url = $"{vnBaseUrl}/history/{normalized}?start={start:yyyy-MM-dd}&end={end:yyyy-MM-dd}";
+
+                _logger.LogInformation("Triggering VnStock historical sync for {Symbol}: {Url}", normalized, url);
+                var response = await client.GetAsync(url, ct);
+                if (response.IsSuccessStatusCode)
+                {
+                    var history = await response.Content.ReadFromJsonAsync<List<EodBarPointDto>>(cancellationToken: ct);
+                    if (history != null && history.Count > 0)
+                    {
+                        var rows = history.Select(h => new EodBarRow
+                        {
+                            Provider = "vnstock",
+                            Symbol = normalized,
+                            Exchange = "VN", // Default for vnstock
+                            BarDate = DateTime.Parse(h.BarDate),
+                            Open = h.Open,
+                            High = h.High,
+                            Low = h.Low,
+                            Close = h.Close,
+                            Volume = h.Volume,
+                            Currency = h.Currency ?? "VND",
+                            SourceTsUtc = DateTimeOffset.UtcNow
+                        }).ToList();
+
+                        await _eodRepo.UpsertBarsAsync(rows, ct);
+                        upserted += rows.Count;
+                        _logger.LogInformation("VnStock historical sync completed for {Symbol}, {Count} bars.", normalized, rows.Count);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "VnStock historical sync failed for {Symbol}", normalized);
+                messages.Add($"VnStock failed: {ex.Message}");
+            }
+        }
+
+        // 2. Try EODData if enabled
+        var eodOpt = _eodOpt.CurrentValue;
+        if (eodOpt.Enabled && !string.IsNullOrWhiteSpace(eodOpt.Username))
+        {
+            try
+            {
+                // Find exchange if defined in settings
+                var defEx = eodOpt.DefaultExchange ?? "NASDAQ";
+                var entry = eodOpt.Symbols.FirstOrDefault(s => string.Equals(s.Symbol, normalized, StringComparison.OrdinalIgnoreCase));
+                var exchange = entry?.Exchange ?? defEx;
+
+                _logger.LogInformation("Triggering EODData historical sync for {Exchange}:{Symbol}", exchange, normalized);
+                var fetched = await _eodClient.FetchDailyBarsAsync(exchange, normalized, start, end, ct);
+                if (fetched.Count > 0)
+                {
+                    await _eodRepo.UpsertBarsAsync(fetched, ct);
+                    upserted += fetched.Count;
+                    _logger.LogInformation("EODData historical sync completed for {Exchange}:{Symbol}, {Count} bars.", exchange, normalized, fetched.Count);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "EODData historical sync failed for {Symbol}", normalized);
+                messages.Add($"EODData failed: {ex.Message}");
+            }
+        }
+
+        if (upserted == 0 && messages.Count > 0)
+        {
+            return new EodSyncResult(1, 0, string.Join("; ", messages));
+        }
+
+        return new EodSyncResult(1, upserted, upserted > 0 ? null : "No data found in any source.");
     }
 
     internal static List<(string Exchange, string Symbol)> ResolvePairs(EodDataOptions eod, string[]? marketSymbols)
