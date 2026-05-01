@@ -36,9 +36,12 @@ builder.Services.AddSwaggerGen(c =>
     c.SwaggerDoc("v1", new OpenApiInfo { Title = "SmartFund ETL Pipeline API", Version = "v1" });
 });
 
-// Register Core and Infrastructure services
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddCore();
+
+// Register Pipelines
+builder.Services.AddScoped<MarketDataPipeline>();
+builder.Services.AddScoped<NewsDataPipeline>();
 
 // Register Transformers
 builder.Services.AddScoped<ITransformer<RawMarketData, TickerFeature>, FeatureEngineer>();
@@ -59,15 +62,22 @@ builder.Services.AddScoped<ILoader<TickerFeature>, FeatureStoreLoader>(sp =>
 
 // Configure Quartz
 builder.Services.AddQuartz(q =>
-
 {
-    var jobKey = new JobKey("MarketDataETLJob");
-    q.AddJob<ETLPipelineService.Api.Workers.ETLPipelineJob>(opts => opts.WithIdentity(jobKey));
+    var marketJobKey = new JobKey("MarketDataETLJob");
+    q.AddJob<ETLPipelineService.Api.Workers.ETLPipelineJob>(opts => opts.WithIdentity(marketJobKey));
 
     q.AddTrigger(opts => opts
-        .ForJob(jobKey)
+        .ForJob(marketJobKey)
         .WithIdentity("MarketDataETLTrigger")
         .WithCronSchedule("0 0 * * * ?")); // Every hour
+
+    var newsJobKey = new JobKey("NewsDataETLJob");
+    q.AddJob<ETLPipelineService.Api.Workers.NewsDataETLJob>(opts => opts.WithIdentity(newsJobKey));
+
+    q.AddTrigger(opts => opts
+        .ForJob(newsJobKey)
+        .WithIdentity("NewsDataETLTrigger")
+        .WithCronSchedule("0 30 * * * ?")); // Every hour at :30
 });
 
 builder.Services.AddQuartzHostedService(q => q.WaitForJobsToComplete = true);
@@ -111,8 +121,20 @@ pipelineGroup.MapPost("/trigger/{name}", (string name, IServiceProvider serviceP
         using var scope = serviceProvider.CreateScope();
         try 
         {
-            var pipeline = scope.ServiceProvider.GetRequiredService<MarketDataPipeline>();
-            await pipeline.ExecuteAsync();
+            if (name.ToLower() == "market-data")
+            {
+                var pipeline = scope.ServiceProvider.GetRequiredService<MarketDataPipeline>();
+                await pipeline.ExecuteAsync();
+            }
+            else if (name.ToLower() == "news-data")
+            {
+                var pipeline = scope.ServiceProvider.GetRequiredService<NewsDataPipeline>();
+                await pipeline.ExecuteAsync();
+            }
+            else
+            {
+                logger.LogWarning("Unknown pipeline name: {Name}", name);
+            }
         }
         catch (Exception ex)
         {

@@ -143,17 +143,55 @@ public class DatabaseMigrator
         var newsBuilder = new NpgsqlConnectionStringBuilder(_configuration.GetConnectionString("NewsCrawlerConnection"));
         using var newsConn = new NpgsqlConnection(newsBuilder.ToString());
         await newsConn.OpenAsync();
+
+        // Self-healing: Check if crawled_articles exists but missing 'author' column
+        var authorExists = await newsConn.ExecuteScalarAsync<bool>(@"
+            SELECT EXISTS (
+                SELECT 1 FROM information_schema.columns 
+                WHERE table_name = 'crawled_articles' AND column_name = 'author'
+            );");
+        
+        var newsTableExists = await newsConn.ExecuteScalarAsync<bool>(@"
+            SELECT EXISTS (
+                SELECT 1 FROM information_schema.tables 
+                WHERE table_name = 'crawled_articles'
+            );");
+
+        if (newsTableExists && !authorExists)
+        {
+            _logger.LogWarning("Incomplete crawled_articles table detected. Dropping and recreating...");
+            await newsConn.ExecuteAsync("DROP TABLE IF EXISTS crawled_articles;");
+        }
+
         await newsConn.ExecuteAsync(@"
             CREATE TABLE IF NOT EXISTS crawled_articles (
-                id SERIAL PRIMARY KEY,
-                url TEXT,
-                source VARCHAR(100),
-                title TEXT,
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                url TEXT UNIQUE NOT NULL,
+                source VARCHAR(100) NOT NULL,
+                title TEXT NOT NULL,
                 summary TEXT,
                 content TEXT,
-                tickers TEXT,
-                published_at TIMESTAMP WITH TIME ZONE,
-                crawled_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+                author VARCHAR(256),
+                published_at TIMESTAMP,
+                crawled_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                tickers TEXT[],
+                tags TEXT[],
+                thumbnail_url TEXT,
+                file_path TEXT,
+                metadata JSONB
+            );
+
+            CREATE TABLE IF NOT EXISTS crawl_jobs (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                finished_at TIMESTAMP,
+                status VARCHAR(32) DEFAULT 'running',
+                pages_crawled INTEGER DEFAULT 0,
+                articles_found INTEGER DEFAULT 0,
+                articles_new INTEGER DEFAULT 0,
+                articles_failed INTEGER DEFAULT 0,
+                error_message TEXT,
+                trigger VARCHAR(32) DEFAULT 'scheduler'
             );");
 
         // Add some mock seed data if empty
@@ -163,8 +201,8 @@ public class DatabaseMigrator
             _logger.LogInformation("Seeding mock news data...");
             await newsConn.ExecuteAsync(@"
                 INSERT INTO crawled_articles (url, source, title, summary, content, tickers, published_at) VALUES
-                ('https://news.com/1', 'Reuters', 'AAPL hits record high', 'Apple stock price increased today.', 'Full content about Apple...', 'AAPL', CURRENT_TIMESTAMP),
-                ('https://news.com/2', 'Bloomberg', 'Tech sector growth', 'Tech stocks are seeing massive inflows.', 'General tech news...', 'AAPL,MSFT,GOOG', CURRENT_TIMESTAMP);");
+                ('https://news.com/1', 'Reuters', 'AAPL hits record high', 'Apple stock price increased today.', 'Full content about Apple...', ARRAY['AAPL'], CURRENT_TIMESTAMP),
+                ('https://news.com/2', 'Bloomberg', 'Tech sector growth', 'Tech stocks are seeing massive inflows.', 'General tech news...', ARRAY['AAPL','MSFT','GOOG'], CURRENT_TIMESTAMP);");
         }
 
         _logger.LogInformation("Migration completed successfully.");

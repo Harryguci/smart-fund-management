@@ -8,10 +8,14 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
 from app.core.config import settings
-from app.db.session import Base, engine
+from app.db.session import Base, engine, get_db, get_etl_db
 from app.schemas.forecast import HealthResponse
 from app.ml.ensemble_forecaster import EnsembleForecaster
 from app.services.forecast_service import ForecastService
+from app.services.transformer_service import TransformerForecastService
+from app.db.repositories.feature_store import FeatureStoreRepository
+from app.db.repositories.forecast_repository import ForecastRepository
+from sqlalchemy.ext.asyncio import AsyncSession
 
 # Configure logging
 logging.basicConfig(
@@ -35,6 +39,19 @@ def get_forecast_service() -> ForecastService:
     """Dependency factory for ForecastService."""
     forecaster = get_ensemble_forecaster()
     return ForecastService(forecaster=forecaster)
+
+async def get_transformer_service(
+    db: AsyncSession = Depends(get_db),
+    etl_db: AsyncSession = Depends(get_etl_db)
+) -> TransformerForecastService:
+    """Dependency factory for TransformerForecastService."""
+    feature_store = FeatureStoreRepository(etl_db)
+    forecast_repo = ForecastRepository(db)
+    return TransformerForecastService(
+        feature_store=feature_store,
+        forecast_repo=forecast_repo,
+        device=settings.DEVICE
+    )
 
 
 @asynccontextmanager

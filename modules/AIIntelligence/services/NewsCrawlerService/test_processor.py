@@ -7,7 +7,9 @@ sys.path.append(r"e:\Finace\SmartFund\modules\AIIntelligence\services\NewsCrawle
 from app.processing.processor import NewsProcessor
 from app.crawler.cafef_scraper import ArticleDetail
 
-def test_processor():
+import asyncio
+
+async def test_processor():
     processor = NewsProcessor()
     
     # Test case 1: Banking
@@ -30,13 +32,13 @@ def test_processor():
         tags=[]
     )
 
-    p1 = processor.process_article(article1)
+    p1 = await processor.process_article(article1)
     print(f"Article 1 Tickers: {p1.tickers}")
     print(f"Article 1 Tags: {p1.tags}")
     
-    p2 = processor.process_article(article2)
+    p2 = await processor.process_article(article2)
     print(f"Article 2 Tickers: {p2.tickers}")
     print(f"Article 2 Tags: {p2.tags}")
 
 if __name__ == "__main__":
-    test_processor()
+    asyncio.run(test_processor())

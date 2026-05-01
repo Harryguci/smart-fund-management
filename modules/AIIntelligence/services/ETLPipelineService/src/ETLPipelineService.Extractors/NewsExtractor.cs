@@ -32,6 +32,7 @@ public class NewsExtractor : IExtractor<RawArticle>
                 title as Title, 
                 summary as Summary, 
                 content as Content, 
+                author as Author,
                 tickers as Tickers, 
                 published_at as PublishedAt, 
                 crawled_at as CrawledAt

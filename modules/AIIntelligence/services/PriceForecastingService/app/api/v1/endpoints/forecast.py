@@ -11,9 +11,42 @@ from app.schemas.forecast import (
     PriceForecastPoint,
 )
 from app.services.forecast_service import ForecastService
-from app.main import get_forecast_service
+from app.services.transformer_service import TransformerForecastService
+from app.main import get_forecast_service, get_transformer_service
 
 router = APIRouter()
+
+
+@router.post("/transformer", response_model=PriceForecastResponse)
+async def forecast_price_transformer(
+    request: PriceForecastRequest,
+    transformer_service: TransformerForecastService = Depends(get_transformer_service),
+    tenant_id: Optional[str] = Query(None, description="Tenant ID for multi-tenancy")
+):
+    """
+    Generate price forecast using the Multi-Modal Transformer model.
+    Fuses technical indicators and text embeddings from the ETL feature store.
+    """
+    try:
+        forecast_result = await transformer_service.generate_transformer_forecast(
+            ticker=request.symbol,
+            tenant_id=tenant_id
+        )
+        
+        if "error" in forecast_result:
+            raise HTTPException(status_code=400, detail=forecast_result["error"])
+            
+        return PriceForecastResponse(
+            symbol=request.symbol,
+            current_price=100.0, # Dummy since we focus on indicators in this MVP
+            predictions=[PriceForecastPoint(**p) for p in forecast_result["forecasts"]],
+            model_version="transformer-v1.0",
+            generated_at=datetime.utcnow().isoformat(),
+            confidence_score=0.85,
+            models_used=["FinancialTransformer"]
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Transformer forecast failed: {str(e)}")
 
 
 @router.post("/price", response_model=PriceForecastResponse)

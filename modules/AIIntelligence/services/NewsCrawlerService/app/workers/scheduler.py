@@ -50,14 +50,16 @@ async def crawl_and_persist(trigger: str = "scheduler") -> None:
     # ── Enrich Articles ───────────────────────────────────────────────────────
     from app.processing.processor import NewsProcessor
     processor = NewsProcessor()
-    processed_details = []
-    for detail in details:
+    
+    async def enrich_one(detail):
         try:
-            enriched = processor.process_article(detail)
-            processed_details.append(enriched)
+            return await processor.process_article(detail)
         except Exception as pe:
             logger.warning("Processing error for %s: %s", detail.url, pe)
-            processed_details.append(detail)
+            return detail
+
+    enrich_tasks = [enrich_one(d) for d in details]
+    processed_details = await asyncio.gather(*enrich_tasks)
 
     # ── Persist to DB (if DATABASE_URL is configured) ─────────────────────────
     db_available = bool(settings.DATABASE_URL)

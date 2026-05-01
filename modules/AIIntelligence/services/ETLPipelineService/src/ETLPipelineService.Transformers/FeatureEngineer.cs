@@ -35,9 +35,12 @@ public class FeatureEngineer : ITransformer<RawMarketData, TickerFeature>, ITran
         var textToEmbed = $"{input.Title} {input.Summary}";
         var embedding = await _embeddingService.GetEmbeddingAsync(textToEmbed, ct);
 
+        // Pick the first ticker for the feature key
+        var primaryTicker = input.Tickers?.FirstOrDefault() ?? "UNKNOWN";
+
         return new TickerFeature
         {
-            Key = new TickerFeatureKey(input.Tickers?.FirstOrDefault() ?? "UNKNOWN", DateOnly.FromDateTime(input.PublishedAt ?? DateTime.UtcNow)),
+            Key = new TickerFeatureKey(primaryTicker, DateOnly.FromDateTime(input.PublishedAt ?? DateTime.UtcNow)),
             Embedding = embedding,
             ProcessedAt = DateTime.UtcNow
         };

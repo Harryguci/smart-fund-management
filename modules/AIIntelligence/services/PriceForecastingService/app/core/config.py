@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     
     # Database
     DATABASE_URL: str = os.getenv("DATABASE_URL", "postgresql://user:password@localhost:5432/price_forecasting")
+    ETL_DATABASE_URL: str = os.getenv("ETL_DATABASE_URL", "postgresql://sfms:changeme_postgres@localhost:5432/SmartFund_ETL")
     DATABASE_POOL_SIZE: int = int(os.getenv("DATABASE_POOL_SIZE", "10"))
     DATABASE_MAX_OVERFLOW: int = int(os.getenv("DATABASE_MAX_OVERFLOW", "20"))
     
