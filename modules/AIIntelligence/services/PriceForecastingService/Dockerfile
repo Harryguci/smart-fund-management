@@ -18,13 +18,13 @@ COPY pyproject.toml poetry.lock* ./
 
 # Install dependencies
 RUN poetry config virtualenvs.create false && \
-    poetry install --no-dev --no-root
+    poetry install --only main --no-root
 
 # Copy application code
 COPY . .
 
 # Install project
-RUN poetry install --no-dev
+RUN poetry install --only main --no-root
 
 # Create models directory
 RUN mkdir -p models

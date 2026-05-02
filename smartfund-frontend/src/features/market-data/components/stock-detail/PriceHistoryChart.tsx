@@ -40,7 +40,7 @@ const RANGES = [
 
 export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
   const t = useTranslations("AdminMarket");
-  const [selectedRange, setSelectedRange] = React.useState(RANGES[1]); // Default 1M (now index 1)
+  const [selectedRange, setSelectedRange] = React.useState(RANGES[4]); // Default 1M (now index 1)
   const [zoomRange, setZoomRange] = React.useState<{
     start?: number;
     end?: number;
@@ -131,6 +131,7 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
       predictedPrice: p.predicted_price,
       confidenceLower: p.confidence_lower,
       confidenceUpper: p.confidence_upper,
+      confidenceRange: [p.confidence_lower, p.confidence_upper],
       isForecast: true,
       // For candlestick rendering (if needed, but usually we just show a line for forecast)
       bodyRange: [p.predicted_price, p.predicted_price],
@@ -337,9 +338,23 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
               margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
             >
               <defs>
-                <linearGradient id="forecastGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#1890ff" stopOpacity={0.1} />
-                  <stop offset="95%" stopColor="#1890ff" stopOpacity={0.01} />
+                <linearGradient
+                  id="forecastGradient"
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="1"
+                >
+                  <stop
+                    offset="5%"
+                    stopColor="var(--mg-info)"
+                    stopOpacity={0.15}
+                  />
+                  <stop
+                    offset="95%"
+                    stopColor="var(--mg-info)"
+                    stopOpacity={0.01}
+                  />
                 </linearGradient>
               </defs>
               <CartesianGrid
@@ -384,8 +399,44 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                   marginBottom: "4px",
                 }}
                 formatter={(value: any, name: string, props: any) => {
+                  const payload = props.payload;
+                  if (payload.isForecast) {
+                    // Only show tooltip content once (for the predictedPrice line/area)
+                    if (name !== "predictedPrice") return [null, null];
+
+                    return [
+                      <div key="forecast" className="space-y-1">
+                        <div className="flex justify-between gap-4">
+                          <span className="text-[var(--mg-accent-start)] font-bold">
+                            AI Prediction:
+                          </span>
+                          <span className="font-bold">
+                            {payload.predictedPrice?.toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-4 border-t border-[var(--mg-border)] pt-1 mt-1">
+                          <span className="text-[var(--mg-text-muted)]">
+                            Confidence Upper:
+                          </span>
+                          <span>
+                            {payload.confidenceUpper?.toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-4">
+                          <span className="text-[var(--mg-text-muted)]">
+                            Confidence Lower:
+                          </span>
+                          <span>
+                            {payload.confidenceLower?.toLocaleString()}
+                          </span>
+                        </div>
+                      </div>,
+                      "",
+                    ];
+                  }
+
                   if (name === "bodyRange") {
-                    const { open, high, low, close, volume } = props.payload;
+                    const { open, high, low, close, volume } = payload;
                     return [
                       <div key="ohlc" className="space-y-1">
                         <div className="flex justify-between gap-4">
@@ -393,20 +444,20 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                             Price:
                           </span>
                           <span className="font-bold">
-                            {close.toLocaleString()}
+                            {close?.toLocaleString()}
                           </span>
                         </div>
                         <div className="flex justify-between gap-4">
                           <span className="text-[var(--mg-text-muted)]">
                             Top (H):
                           </span>
-                          <span>{high.toLocaleString()}</span>
+                          <span>{high?.toLocaleString()}</span>
                         </div>
                         <div className="flex justify-between gap-4">
                           <span className="text-[var(--mg-text-muted)]">
                             Bottom (L):
                           </span>
-                          <span>{low.toLocaleString()}</span>
+                          <span>{low?.toLocaleString()}</span>
                         </div>
                         <div className="flex justify-between gap-4 border-t border-[var(--mg-border)] pt-1 mt-1">
                           <span className="text-[var(--mg-text-muted)]">
@@ -418,27 +469,29 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                       "",
                     ];
                   }
-                  return [null, null]; // Hide other entries (wickRange)
+                  return [null, null]; // Hide other entries (wickRange, confidenceUpper)
                 }}
               />
 
               {showForecast && (
                 <Area
+                  xAxisId="body"
                   type="monotone"
                   dataKey="confidenceUpper"
+                  baseValue="confidenceLower"
                   stroke="none"
                   fill="url(#forecastGradient)"
                   connectNulls
                   isAnimationActive={false}
-                  baseValue="confidenceLower"
                 />
               )}
 
               {showForecast && (
                 <Line
+                  xAxisId="body"
                   type="monotone"
                   dataKey="predictedPrice"
-                  stroke="#1890ff"
+                  stroke="var(--mg-info)"
                   strokeWidth={2}
                   strokeDasharray="5 5"
                   dot={false}

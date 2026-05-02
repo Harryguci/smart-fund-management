@@ -27,11 +27,11 @@ class Settings(BaseSettings):
     MARKET_DATA_EOD_BENCHMARK_EXCHANGE: Optional[str] = "NYSE"
 
     # RabbitMQ (optional, for publishing prediction.forecast_updated)
-    RABBITMQ_URL: Optional[str] = None
+    RABBITMQ_URL: Optional[str] = "amqp://sfms:changeme_rabbit@localhost:5672/sfms"
     RABBITMQ_EXCHANGE: str = "SFMS.AIIntelligence"
 
     # Feature Store (PostgreSQL)
-    FEATURE_STORE_DATABASE_URL: Optional[str] = None
+    FEATURE_STORE_DATABASE_URL: str = "postgresql://sfms:changeme_postgres@localhost:5432/SmartFund_ETL"
 
     # Redis (Real-time data recalibration)
     REDIS_URL: Optional[str] = "redis://localhost:6379/0"

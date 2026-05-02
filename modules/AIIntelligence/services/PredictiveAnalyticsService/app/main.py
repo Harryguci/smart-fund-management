@@ -1,6 +1,7 @@
 """PredictiveAnalyticsService FastAPI application."""
 
 import logging
+import asyncio
 from datetime import datetime
 
 from fastapi import FastAPI
@@ -10,6 +11,7 @@ from contextlib import asynccontextmanager
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.integrations.redis_client import redis_client
+from app.db.session import init_db
 from app.services.background_tasks import run_scheduled_forecasts
 
 logging.basicConfig(
@@ -22,6 +24,15 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     """Manage application lifecycle."""
     logger.info("Starting PredictiveAnalyticsService...")
+    
+    # Initialize Database
+    try:
+        await init_db()
+        logger.info("Database tables initialized successfully.")
+    except Exception as e:
+        logger.error(f"Failed to initialize database: {e}")
+        # Depending on criticality, you might want to raise e here
+    
     # Initialize Redis
     await redis_client.connect()
     

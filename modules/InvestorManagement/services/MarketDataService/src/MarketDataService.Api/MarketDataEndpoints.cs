@@ -138,6 +138,18 @@ public static class MarketDataEndpoints
         })
         .WithName("GetSymbols");
 
+        // Internal discovery endpoint for other microservices (PredictiveAnalytics, etc.)
+        // Does not require user authorization.
+        var internalGroup = routes.MapGroup("/api/internal/v1")
+            .WithTags("MarketDataInternal");
+
+        internalGroup.MapGet("/symbols", async (ISymbolRepository repo, CancellationToken ct) =>
+        {
+            var rows = await repo.GetAllSymbolsAsync(ct);
+            return Results.Ok(rows.Select(s => new { s.Symbol, s.IsActive }));
+        })
+        .WithName("InternalGetSymbols");
+
         group.MapPost("/symbols", async (UpsertSymbolRequest req, ISymbolRepository repo, CancellationToken ct) =>
         {
             var symbol = NormalizeSymbol(req.Symbol);
@@ -215,7 +227,7 @@ public static class MarketDataEndpoints
             return Results.Ok(new { message = "Sync triggered successfully" });
         })
         .WithName("TriggerSync");
-        
+
         group.MapGet("/debug/count", async (Func<NpgsqlConnection> connectionFactory) =>
         {
             await using var conn = connectionFactory();

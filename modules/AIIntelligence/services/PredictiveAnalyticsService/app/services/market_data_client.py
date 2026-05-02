@@ -70,7 +70,9 @@ async def fetch_active_symbols(bearer_token: Optional[str] = None) -> list[str]:
     if not base:
         return []
 
-    url = f"{base}/symbols"
+    # The /symbols endpoint used for background discovery is moved to an internal unauthenticated path
+    internal_base = base.replace("/api/v1", "/api/internal/v1")
+    url = f"{internal_base}/symbols"
     headers = {}
     if bearer_token:
         headers["Authorization"] = f"Bearer {bearer_token}"
