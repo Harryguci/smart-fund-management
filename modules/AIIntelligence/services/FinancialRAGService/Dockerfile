@@ -7,7 +7,7 @@ ENV PYTHONUNBUFFERED=1 \
 
 # Install system dependencies for PyMuPDF (fitz) + psycopg2
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libgl1-mesa-glx \
+    libgl1 \
     libglib2.0-0 \
     libpq-dev \
     gcc \
@@ -18,7 +18,7 @@ RUN pip install --no-cache-dir poetry && \
     poetry config virtualenvs.create false
 
 COPY pyproject.toml ./
-RUN poetry install --no-dev --no-interaction --no-ansi
+RUN poetry install --without dev --no-interaction --no-ansi --no-root
 
 COPY app ./app
 

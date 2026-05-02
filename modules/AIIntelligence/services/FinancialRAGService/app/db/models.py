@@ -11,7 +11,7 @@ from pgvector.sqlalchemy import Vector
 
 from app.db.session import Base
 
-# BAAI/bge-large-en-v1.5 output dimension (replaces text-embedding-3-small 1536d)
+# BAAI/bge-m3 output dimension (Multilingual, replaces bge-large-en)
 EMBEDDING_DIM = 1024
 
 

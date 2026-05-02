@@ -1,60 +1,6 @@
 version: "3.8"
 
 services:
-  # ── Redis (Celery broker + result backend) ──────────────────────────
-  redis:
-    image: redis:7-alpine
-    container_name: sfms-rag-redis
-    ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-    networks:
-      - sfms-network
-
-  # ── vLLM: Self-hosted LLM Model (optional profile) ─────────────────
-  # Start with: docker compose --profile self_hosted up -d
-  vllm-llm:
-    image: vllm/vllm-openai:latest
-    container_name: sfms-vllm-llm
-    profiles: ["self_hosted"]
-    ports:
-      - "8003:8003"
-    command:
-      - "--model"
-      - "mistralai/Mistral-7B-Instruct-v0.3"
-      - "--port"
-      - "8003"
-      - "--max-model-len"
-      - "16384"
-      - "--gpu-memory-utilization"
-      - "0.85"
-      - "--tensor-parallel-size"
-      - "1"
-      - "--api-key"
-      - "EMPTY"
-    volumes:
-      - vllm-hf-cache:/root/.cache/huggingface
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8003/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-      start_period: 180s
-    networks:
-      - sfms-network
-    restart: unless-stopped
-
   # ── Text-Embeddings-Inference: Self-hosted Embedding Model ──────────
   embedding-api:
     image: ghcr.io/huggingface/text-embeddings-inference:cpu-latest
@@ -63,7 +9,7 @@ services:
       - "8002:80"
     command:
       - "--model-id"
-      - "BAAI/bge-large-en-v1.5"
+      - "BAAI/bge-m3"
       - "--port"
       - "80"
       - "--max-client-batch-size"
@@ -90,33 +36,22 @@ services:
       # Database
       - DATABASE_URL=${RAG_DATABASE_URL:-}
       # Provider selection
-      - LLM_PROVIDER=${LLM_PROVIDER:-self_hosted}
+      - LLM_PROVIDER=${LLM_PROVIDER:-gemini}
       - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-self_hosted}
-      # Self-hosted LLM provider
-      - SELF_HOSTED_LLM_BASE_URL=http://vllm-llm:8003/v1
-      - SELF_HOSTED_LLM_API_KEY=EMPTY
-      - RAG_LLM_MODEL=${RAG_LLM_MODEL:-mistralai/Mistral-7B-Instruct-v0.3}
+      # Shared Redis (from InvestorManagement)
+      - CELERY_BROKER_URL=redis://:changeme_redis@sfms-redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://:changeme_redis@sfms-redis:6379/1
       # Self-hosted Embedding provider
       - SELF_HOSTED_EMBEDDING_BASE_URL=http://embedding-api:80/v1
       - SELF_HOSTED_EMBEDDING_API_KEY=EMPTY
-      - SELF_HOSTED_EMBEDDING_MODEL=BAAI/bge-large-en-v1.5
+      - SELF_HOSTED_EMBEDDING_MODEL=BAAI/bge-m3
       # Gemini provider (direct API)
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
-      - GEMINI_LLM_MODEL=${GEMINI_LLM_MODEL:-gemini-1.5-pro}
-      # Hosted embeddings (VoyageAI)
-      - VOYAGE_API_KEY=${VOYAGE_API_KEY:-}
-      - VOYAGE_EMBEDDING_MODEL=${VOYAGE_EMBEDDING_MODEL:-voyage-large-2-instruct}
-      - EMBEDDING_DIMENSION=1024
-      # Celery (Redis broker)
-      - CELERY_BROKER_URL=redis://:changeme_redis@redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://:changeme_redis@redis:6379/1
+      - GEMINI_LLM_MODEL=${GEMINI_LLM_MODEL:-gemini-2.5-flash-lite}
       # Storage
       - STORAGE_BASE_PATH=/app/data/documents
     volumes:
       - rag-documents:/app/data/documents
-    depends_on:
-      redis:
-        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
       interval: 30s
@@ -128,34 +63,25 @@ services:
     restart: unless-stopped
 
   # ── Celery Worker (Document Ingestion) ─────────────────────────────
-  # Can be scaled horizontally: docker-compose up --scale rag-worker=3
   rag-worker:
     build: .
     container_name: sfms-rag-worker
     command: celery -A app.tasks worker --concurrency=4 --loglevel=info
     environment:
       - DATABASE_URL=${RAG_DATABASE_URL:-}
-      - LLM_PROVIDER=${LLM_PROVIDER:-self_hosted}
+      - LLM_PROVIDER=${LLM_PROVIDER:-gemini}
       - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-self_hosted}
-      - SELF_HOSTED_LLM_BASE_URL=http://vllm-llm:8003/v1
-      - SELF_HOSTED_LLM_API_KEY=EMPTY
-      - RAG_LLM_MODEL=${RAG_LLM_MODEL:-mistralai/Mistral-7B-Instruct-v0.3}
+      # Shared Redis (from InvestorManagement)
+      - CELERY_BROKER_URL=redis://:changeme_redis@sfms-redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://:changeme_redis@sfms-redis:6379/1
       - SELF_HOSTED_EMBEDDING_BASE_URL=http://embedding-api:80/v1
       - SELF_HOSTED_EMBEDDING_API_KEY=EMPTY
-      - SELF_HOSTED_EMBEDDING_MODEL=BAAI/bge-large-en-v1.5
+      - SELF_HOSTED_EMBEDDING_MODEL=BAAI/bge-m3
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
-      - GEMINI_LLM_MODEL=${GEMINI_LLM_MODEL:-gemini-1.5-pro}
-      - VOYAGE_API_KEY=${VOYAGE_API_KEY:-}
-      - VOYAGE_EMBEDDING_MODEL=${VOYAGE_EMBEDDING_MODEL:-voyage-large-2-instruct}
-      - EMBEDDING_DIMENSION=1024
-      - CELERY_BROKER_URL=redis://:changeme_redis@redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://:changeme_redis@redis:6379/1
+      - GEMINI_LLM_MODEL=${GEMINI_LLM_MODEL:-gemini-2.5-flash-lite}
       - STORAGE_BASE_PATH=/app/data/documents
     volumes:
       - rag-documents:/app/data/documents
-    depends_on:
-      redis:
-        condition: service_healthy
     networks:
       - sfms-network
     restart: unless-stopped

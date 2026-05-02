@@ -1,7 +1,7 @@
 """Embedding service using LangChain + vLLM (self-hosted).
 
 Replaces the previous OpenAI-based embedding service.
-Uses vLLM's OpenAI-compatible API with BAAI/bge-large-en-v1.5 via langchain-openai.
+Uses vLLM's OpenAI-compatible API with BAAI/bge-m3 via langchain-openai.
 """
 
 from langchain_openai import OpenAIEmbeddings

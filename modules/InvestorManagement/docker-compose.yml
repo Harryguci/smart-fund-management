@@ -493,6 +493,46 @@ services:
     networks:
       - sfms-network
 
+  # ETL Pipeline Service - Data Processing & Embedding
+  etl-pipeline-service:
+    build:
+      context: ../AIIntelligence/services/ETLPipelineService
+      dockerfile: Dockerfile
+    image: sfms/etl-pipeline-service:dev
+    container_name: sfms-etl-pipeline-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: Host=sfms-postgres;Database=SmartFund_ETL;Username=sfms;Password=changeme_postgres
+      ConnectionStrings__MarketDataConnection: Host=sfms-postgres;Database=sfms_market_data;Username=sfms;Password=changeme_postgres
+      ConnectionStrings__NewsCrawlerConnection: Host=sfms-postgres;Database=smartfund_crawler;Username=sfms;Password=changeme_postgres
+      Redis__Configuration: sfms-redis:6379,password=changeme_redis
+    ports:
+      - "5202:5202"
+    depends_on:
+      - postgres
+      - redis
+      - etl-pipeline-db-migrator
+    networks:
+      - sfms-network
+
+  # ETL Pipeline DB Migrator
+  etl-pipeline-db-migrator:
+    build:
+      context: ../AIIntelligence/services/ETLPipelineService
+      dockerfile: Dockerfile
+    container_name: sfms-etl-pipeline-db-migrator
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: Host=sfms-postgres;Database=SmartFund_ETL;Username=sfms;Password=changeme_postgres
+      ConnectionStrings__MarketDataConnection: Host=sfms-postgres;Database=sfms_market_data;Username=sfms;Password=changeme_postgres
+      ConnectionStrings__NewsCrawlerConnection: Host=sfms-postgres;Database=smartfund_crawler;Username=sfms;Password=changeme_postgres
+    entrypoint: ["dotnet", "ETLPipelineService.Api.dll", "--migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - sfms-network
+
   # VnStock Microservice - Python
   vnstock-service:
     build:
@@ -529,6 +569,7 @@ services:
       ReverseProxy__Clusters__notification-cluster__Destinations__primary__Address: http://sfms-notification-service:8080
       ReverseProxy__Clusters__trading-cluster__Destinations__primary__Address: http://sfms-trading-service:8080
       ReverseProxy__Clusters__market-data-cluster__Destinations__primary__Address: http://sfms-market-data-service:8080
+      ReverseProxy__Clusters__etl-pipeline-cluster__Destinations__primary__Address: http://sfms-etl-pipeline-service:5202
       Authentication__JwtBearer__Authority: http://sfms-api-gateway:8080
       Authentication__JwtBearer__RequireHttpsMetadata: "false"
       ASPNETCORE_URLS: http://+:8080
