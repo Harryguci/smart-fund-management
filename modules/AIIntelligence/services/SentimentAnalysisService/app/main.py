@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -62,7 +62,7 @@ app = FastAPI(
 # CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],  # Frontend URL
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -80,12 +80,22 @@ async def health_check():
     Returns:
         HealthResponse with service status
     """
+    db_connected = False
+    try:
+        from sqlalchemy import text
+        async with engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
+        db_connected = True
+    except Exception as e:
+        logger.error(f"Health check DB connection failed: {e}")
+
     return HealthResponse(
-        status="healthy",
+        status="healthy" if db_connected else "degraded",
         service=settings.APP_NAME,
         version=settings.APP_VERSION,
         model_loaded=getattr(app.state, "model_loaded", False),
-        timestamp=datetime.utcnow(),
+        database_connected=db_connected,
+        timestamp=datetime.now(timezone.utc),
     )
 
 

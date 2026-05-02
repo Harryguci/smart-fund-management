@@ -2,7 +2,7 @@
 
 import logging
 import asyncio
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -62,7 +62,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -74,11 +74,31 @@ app.include_router(api_router, prefix="/api/v1")
 @app.get("/health", tags=["health"])
 async def health_check():
     """Health check for gateway and probes."""
+    # Check Database
+    db_ok = False
+    try:
+        from sqlalchemy import text
+        from app.db.session import feature_store_engine
+        async with feature_store_engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
+        db_ok = True
+    except Exception as e:
+        logger.error(f"Health check DB failed: {e}")
+
+    # Check Redis
+    redis_ok = False
+    try:
+        redis_ok = await redis_client.ping()
+    except Exception as e:
+        logger.error(f"Health check Redis failed: {e}")
+
     return {
-        "status": "healthy",
+        "status": "healthy" if db_ok and redis_ok else "degraded",
         "service": settings.APP_NAME,
         "version": settings.APP_VERSION,
-        "timestamp": datetime.utcnow().isoformat() + "Z",
+        "database": "connected" if db_ok else "disconnected",
+        "redis": "connected" if redis_ok else "disconnected",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
 

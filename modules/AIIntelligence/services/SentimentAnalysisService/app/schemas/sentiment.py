@@ -1,6 +1,6 @@
 """Pydantic schemas for sentiment analysis."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
@@ -56,7 +56,8 @@ class HealthResponse(BaseModel):
     service: str
     version: str
     model_loaded: bool = False
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    database_connected: bool = False
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     class Config:
         """Pydantic config."""
@@ -67,6 +68,7 @@ class HealthResponse(BaseModel):
                 "service": "SentimentAnalysisService",
                 "version": "1.0.0",
                 "model_loaded": True,
+                "database_connected": True,
                 "timestamp": "2026-02-11T09:30:00Z",
             }
         }
