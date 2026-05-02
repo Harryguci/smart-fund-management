@@ -6,8 +6,11 @@ from datetime import datetime
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from contextlib import asynccontextmanager
 from app.api.v1.router import api_router
 from app.core.config import settings
+from app.integrations.redis_client import redis_client
+from app.services.background_tasks import run_scheduled_forecasts
 
 logging.basicConfig(
     level=settings.LOG_LEVEL,
@@ -15,12 +18,35 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Manage application lifecycle."""
+    logger.info("Starting PredictiveAnalyticsService...")
+    # Initialize Redis
+    await redis_client.connect()
+    
+    # Start background forecast task
+    forecast_task = asyncio.create_task(run_scheduled_forecasts())
+    
+    yield
+    
+    # Cleanup
+    forecast_task.cancel()
+    try:
+        await forecast_task
+    except asyncio.CancelledError:
+        pass
+        
+    await redis_client.disconnect()
+    logger.info("Shutting down PredictiveAnalyticsService...")
+
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
-    description="Predictive Analytics Service for SmartFund - flows forecast and liquidity alerts",
+    description="Predictive Analytics Service for SmartFund - flows and price forecasting",
     docs_url="/docs",
     redoc_url="/redoc",
+    lifespan=lifespan,
 )
 
 app.add_middleware(

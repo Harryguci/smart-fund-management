@@ -30,6 +30,16 @@ class Settings(BaseSettings):
     RABBITMQ_URL: Optional[str] = None
     RABBITMQ_EXCHANGE: str = "SFMS.AIIntelligence"
 
+    # Feature Store (PostgreSQL)
+    FEATURE_STORE_DATABASE_URL: Optional[str] = None
+
+    # Redis (Real-time data recalibration)
+    REDIS_URL: Optional[str] = "redis://localhost:6379/0"
+
+    # Forecast Settings
+    DEFAULT_FORECAST_HORIZON: int = 30
+    CONFIDENCE_LEVEL: float = 0.95
+
     class Config:
         env_file = ".env"
         case_sensitive = True

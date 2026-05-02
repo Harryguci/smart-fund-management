@@ -61,6 +61,32 @@ async def fetch_eod_bars(
     return bars if isinstance(bars, list) else []
 
 
+async def fetch_active_symbols(bearer_token: Optional[str] = None) -> list[str]:
+    """
+    GET /api/v1/symbols from MarketDataService.
+    Returns list of active ticker symbols.
+    """
+    base = (settings.MARKET_DATA_SERVICE_URL or "").rstrip("/")
+    if not base:
+        return []
+
+    url = f"{base}/symbols"
+    headers = {}
+    if bearer_token:
+        headers["Authorization"] = f"Bearer {bearer_token}"
+
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(url, headers=headers)
+            resp.raise_for_status()
+            data = resp.json()
+            # Expecting list of { "symbol": "...", "isActive": true, ... }
+            return [s["symbol"] for s in data if s.get("isActive") is True]
+    except Exception as e:
+        logger.warning("Failed to fetch symbols from MarketDataService: %s", e)
+        return []
+
+
 def avg_daily_close_return_pct(bars: list[dict[str, Any]]) -> Optional[float]:
     """Mean close-to-close return over consecutive bars (as percentage), or None if insufficient data."""
     if len(bars) < 2:

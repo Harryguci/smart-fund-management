@@ -12,6 +12,7 @@ import {
   ResponsiveContainer,
   Cell,
   Brush,
+  Line,
 } from "recharts";
 import {
   useStockHistory,
@@ -19,6 +20,9 @@ import {
   type EodBar,
   type IntradayPoint,
 } from "../../queries/use-stock-history";
+import { usePriceForecast } from "../../queries/use-price-forecast";
+import { Switch, Badge } from "antd";
+import { RobotOutlined } from "@ant-design/icons";
 
 interface PriceHistoryChartProps {
   symbol: string;
@@ -41,6 +45,7 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
     start?: number;
     end?: number;
   }>({});
+  const [showForecast, setShowForecast] = React.useState(false);
 
   const isIntraday = selectedRange.type === "intraday";
 
@@ -55,6 +60,11 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
     isLoading: intraLoading,
     isError: intraError,
   } = useStockIntraday(symbol, selectedRange.limit);
+
+  const { data: forecastData, isLoading: forecastLoading } = usePriceForecast(
+    symbol,
+    30,
+  );
 
   const isLoading = isIntraday ? intraLoading : eodLoading;
   const isError = isIntraday ? intraError : eodError;
@@ -112,6 +122,24 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
     }
   }, [rawData, isIntraday]);
 
+  const combinedData = React.useMemo(() => {
+    if (!showForecast || !forecastData || isIntraday) return chartData;
+
+    const forecastPoints = forecastData.points.map((p) => ({
+      dateLabel: p.timestamp.split("T")[0],
+      close: p.predicted_price,
+      predictedPrice: p.predicted_price,
+      confidenceLower: p.confidence_lower,
+      confidenceUpper: p.confidence_upper,
+      isForecast: true,
+      // For candlestick rendering (if needed, but usually we just show a line for forecast)
+      bodyRange: [p.predicted_price, p.predicted_price],
+      wickRange: [p.confidence_lower, p.confidence_upper],
+    }));
+
+    return [...chartData, ...forecastPoints];
+  }, [chartData, forecastData, showForecast, isIntraday]);
+
   const timeSpan = React.useMemo(() => {
     if (!isIntraday || chartData.length < 2) return 0;
     const minTime = (chartData[0] as any).time;
@@ -122,19 +150,19 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
   const { minLow, maxHigh } = React.useMemo(() => {
     const visibleData =
       zoomRange.start !== undefined && zoomRange.end !== undefined
-        ? chartData.slice(zoomRange.start, zoomRange.end + 1)
-        : chartData;
+        ? combinedData.slice(zoomRange.start, zoomRange.end + 1)
+        : combinedData;
 
     if (visibleData.length === 0) return { minLow: 0, maxHigh: 0 };
 
-    const lows = visibleData.map((b: any) => b.low);
-    const highs = visibleData.map((b: any) => b.high);
+    const lows = visibleData.map((b: any) => b.confidenceLower ?? b.low);
+    const highs = visibleData.map((b: any) => b.confidenceUpper ?? b.high);
 
     return {
       minLow: Math.min(...lows),
       maxHigh: Math.max(...highs),
     };
-  }, [chartData, zoomRange]);
+  }, [combinedData, zoomRange]);
 
   if (isLoading) {
     return (
@@ -173,20 +201,41 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
             : t("priceHistoryTitle", { defaultValue: "Price History" })}
         </h3>
 
-        <div className="flex gap-1 p-1 bg-[var(--mg-bg-elevated)] rounded-lg border border-[var(--mg-border)]">
-          {RANGES.map((r) => (
-            <button
-              key={r.label}
-              onClick={() => setSelectedRange(r)}
-              className={`px-3 py-1 text-[10px] font-bold rounded-md transition-all ${
-                selectedRange.label === r.label
-                  ? "bg-[var(--mg-accent-start)] text-white shadow-lg"
-                  : "text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] hover:bg-[var(--mg-bg-primary)]"
-              }`}
-            >
-              {r.label}
-            </button>
-          ))}
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 px-3 py-1 bg-[var(--mg-bg-elevated)] rounded-lg border border-[var(--mg-border)]">
+            <RobotOutlined
+              className={
+                showForecast
+                  ? "text-[var(--mg-accent-start)]"
+                  : "text-[var(--mg-text-muted)]"
+              }
+            />
+            <span className="text-[10px] font-bold text-[var(--mg-text-secondary)] uppercase">
+              AI Forecast
+            </span>
+            <Switch
+              size="small"
+              checked={showForecast}
+              onChange={setShowForecast}
+              disabled={isIntraday || !forecastData}
+            />
+          </div>
+
+          <div className="flex gap-1 p-1 bg-[var(--mg-bg-elevated)] rounded-lg border border-[var(--mg-border)]">
+            {RANGES.map((r) => (
+              <button
+                key={r.label}
+                onClick={() => setSelectedRange(r)}
+                className={`px-3 py-1 text-[10px] font-bold rounded-md transition-all ${
+                  selectedRange.label === r.label
+                    ? "bg-[var(--mg-accent-start)] text-white shadow-lg"
+                    : "text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] hover:bg-[var(--mg-bg-primary)]"
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -284,9 +333,15 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
             </AreaChart>
           ) : (
             <ComposedChart
-              data={chartData}
+              data={combinedData}
               margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
             >
+              <defs>
+                <linearGradient id="forecastGradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#1890ff" stopOpacity={0.1} />
+                  <stop offset="95%" stopColor="#1890ff" stopOpacity={0.01} />
+                </linearGradient>
+              </defs>
               <CartesianGrid
                 strokeDasharray="3 3"
                 stroke="var(--mg-border)"
@@ -366,6 +421,31 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                   return [null, null]; // Hide other entries (wickRange)
                 }}
               />
+
+              {showForecast && (
+                <Area
+                  type="monotone"
+                  dataKey="confidenceUpper"
+                  stroke="none"
+                  fill="url(#forecastGradient)"
+                  connectNulls
+                  isAnimationActive={false}
+                  baseValue="confidenceLower"
+                />
+              )}
+
+              {showForecast && (
+                <Line
+                  type="monotone"
+                  dataKey="predictedPrice"
+                  stroke="#1890ff"
+                  strokeWidth={2}
+                  strokeDasharray="5 5"
+                  dot={false}
+                  connectNulls
+                  isAnimationActive={false}
+                />
+              )}
 
               <Bar
                 xAxisId="wick"
