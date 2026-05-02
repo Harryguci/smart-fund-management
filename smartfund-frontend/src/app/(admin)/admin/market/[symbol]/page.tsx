@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { PriceHistoryChart } from "@/features/market-data/components/stock-detail/PriceHistoryChart";
 import { CompanyNews } from "@/features/market-data/components/stock-detail/CompanyNews";
 import { KeyMetricsPanel } from "@/features/market-data/components/stock-detail/KeyMetricsPanel";
+import { AIAnalysisReport } from "@/features/market-data/components/stock-detail/AIAnalysisReport";
 import { useMarketQuotesBatch } from "@/features/market-data/queries/use-market-quotes-batch";
 import { ArrowLeft } from "lucide-react";
 
@@ -62,6 +63,7 @@ export default function StockDetailPage() {
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div className="xl:col-span-2 space-y-6">
           <PriceHistoryChart symbol={symbol} />
+          <AIAnalysisReport symbol={symbol} />
           <KeyMetricsPanel symbol={symbol} />
         </div>
         

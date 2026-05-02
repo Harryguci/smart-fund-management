@@ -12,11 +12,11 @@ services:
       - ENVIRONMENT=development
       - LOG_LEVEL=INFO
       # Points to shared system infrastructure
-      - FEATURE_STORE_DATABASE_URL=postgresql://sfms:changeme_postgres@sfms-postgres:5432/SmartFund_ETL
+      - FEATURE_STORE_DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-sfms}:${POSTGRES_PASSWORD:-changeme_postgres}@sfms-postgres:5432/SmartFund_ETL
       - REDIS_URL=redis://:changeme_redis@sfms-redis:6379/0
       - RABBITMQ_URL=amqp://sfms:changeme_rabbit@sfms-rabbitmq:5672/sfms
-      - FUND_BALANCE_SERVICE_URL=http://host.docker.internal:5191
-      - MARKET_DATA_SERVICE_URL=http://host.docker.internal:5200/api/v1
+      - FUND_BALANCE_SERVICE_URL=http://sfms-fund-balance-service:8080
+      - MARKET_DATA_SERVICE_URL=http://sfms-market-data-service:8080/api/v1
     restart: unless-stopped
     networks:
       - sfms-network
@@ -24,5 +24,4 @@ services:
 networks:
   sfms-network:
     external: true
-    # This matches the network created by the sfms-investor-management project
     name: sfms-investor-management_sfms-network

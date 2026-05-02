@@ -21,3 +21,10 @@ class PriceForecastResponse(BaseModel):
     points: List[PriceForecastPoint]
     model_version: str
     confidence_level: float = 0.95
+
+class AnalysisReportResponse(BaseModel):
+    symbol: str
+    generated_at: datetime
+    content: str
+    metadata: Optional[dict] = None
+    forecast_id: Optional[int] = None

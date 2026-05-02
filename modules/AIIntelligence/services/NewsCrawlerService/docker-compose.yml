@@ -12,13 +12,17 @@ services:
     env_file:
       - .env
     environment:
+      - APP_NAME=NewsCrawlerService
+      - ENVIRONMENT=development
+      - LOG_LEVEL=INFO
       # Override DB URL to use the shared postgres service
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-password}@postgres:5432/${POSTGRES_DB:-smartfund_crawler}
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-sfms}:${POSTGRES_PASSWORD:-changeme_postgres}@sfms-postgres:5432/${POSTGRES_DB:-smartfund_crawler}
+      - REDIS_URL=redis://:changeme_redis@sfms-redis:6379/2
     volumes:
       # Persist crawled article JSON files
       - crawler_articles:/app/data/articles
     networks:
-      - smartfund-network
+      - sfms-network
     healthcheck:
       test:
         [
@@ -36,5 +40,6 @@ volumes:
   crawler_articles:
 
 networks:
-  smartfund-network:
-    driver: bridge
+  sfms-network:
+    external: true
+    name: sfms-investor-management_sfms-network

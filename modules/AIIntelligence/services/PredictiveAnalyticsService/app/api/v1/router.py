@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import flows, price
+from app.api.v1.endpoints import flows, price, analysis
 
 api_router = APIRouter()
 
@@ -16,4 +16,10 @@ api_router.include_router(
     price.router,
     prefix="/price",
     tags=["price"],
+)
+
+api_router.include_router(
+    analysis.router,
+    prefix="/analysis",
+    tags=["analysis"],
 )

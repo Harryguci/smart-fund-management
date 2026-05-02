@@ -477,8 +477,7 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                 <Area
                   xAxisId="body"
                   type="monotone"
-                  dataKey="confidenceUpper"
-                  baseValue="confidenceLower"
+                  dataKey="confidenceRange"
                   stroke="none"
                   fill="url(#forecastGradient)"
                   connectNulls

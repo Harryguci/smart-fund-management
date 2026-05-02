@@ -96,4 +96,5 @@ volumes:
 
 networks:
   sfms-network:
-    driver: bridge
+    external: true
+    name: sfms-investor-management_sfms-network

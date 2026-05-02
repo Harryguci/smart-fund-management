@@ -35,9 +35,42 @@ AsyncSessionLocal = async_sessionmaker(
     class_=AsyncSession,
 )
 
+# Feature Store (SmartFund_ETL) engine
+feature_store_engine = create_async_engine(
+    settings.FEATURE_STORE_DATABASE_URL,
+    echo=settings.DEBUG,
+)
+
+FeatureStoreSessionLocal = async_sessionmaker(
+    bind=feature_store_engine,
+    expire_on_commit=False,
+    class_=AsyncSession,
+)
 
 async def get_db() -> AsyncSession:
     """FastAPI dependency that yields an async DB session."""
     async with AsyncSessionLocal() as session:
+        yield session
+
+async def get_feature_store_db() -> AsyncSession:
+    """Yield a session to the SmartFund_ETL database."""
+    async with FeatureStoreSessionLocal() as session:
+        yield session
+
+# News Crawler (SmartFund_News) engine
+news_crawler_engine = create_async_engine(
+    settings.NEWS_CRAWLER_DATABASE_URL,
+    echo=settings.DEBUG,
+)
+
+NewsCrawlerSessionLocal = async_sessionmaker(
+    bind=news_crawler_engine,
+    expire_on_commit=False,
+    class_=AsyncSession,
+)
+
+async def get_news_crawler_db() -> AsyncSession:
+    """Yield a session to the SmartFund_News database."""
+    async with NewsCrawlerSessionLocal() as session:
         yield session
 

@@ -61,120 +61,6 @@ services:
     networks:
       - sfms-network
 
-  # pgAdmin - PostgreSQL Management Tool (Optional)
-  pgadmin:
-    image: dpage/pgadmin4:latest
-    container_name: sfms-pgadmin
-    environment:
-      PGADMIN_DEFAULT_EMAIL: admin@sfms.local
-      PGADMIN_DEFAULT_PASSWORD: admin
-      PGADMIN_CONFIG_SERVER_MODE: "False"
-    ports:
-      - "5052:80"
-    volumes:
-      - pgadmin_data:/var/lib/pgadmin
-    depends_on:
-      - postgres
-    networks:
-      - sfms-network
-    profiles:
-      - tools
-
-  # Redis Commander - Redis Management Tool (Optional)
-  redis-commander:
-    image: rediscommander/redis-commander:latest
-    container_name: sfms-redis-commander
-    environment:
-      REDIS_HOSTS: local:sfms-redis:6379:0:changeme_redis
-    ports:
-      - "8081:8081"
-    depends_on:
-      - redis
-    networks:
-      - sfms-network
-    profiles:
-      - tools
-
-  # Seq - Structured Logging (Optional)
-  seq:
-    image: datalust/seq:latest
-    container_name: sfms-seq
-    environment:
-      ACCEPT_EULA: Y
-    ports:
-      - "5341:80"
-      - "5342:5341"
-    volumes:
-      - seq_data:/data
-    networks:
-      - sfms-network
-    profiles:
-      - observability
-
-  # Jaeger - Distributed Tracing (Optional)
-  jaeger:
-    image: jaegertracing/all-in-one:latest
-    container_name: sfms-jaeger
-    environment:
-      COLLECTOR_ZIPKIN_HOST_PORT: :9411
-      COLLECTOR_OTLP_ENABLED: true
-    ports:
-      - "5775:5775/udp"
-      - "6831:6831/udp"
-      - "6832:6832/udp"
-      - "5778:5778"
-      - "16686:16686" # Jaeger UI
-      - "14250:14250"
-      - "14268:14268"
-      - "14269:14269"
-      - "4317:4317" # OTLP gRPC
-      - "4318:4318" # OTLP HTTP
-      - "9411:9411"
-    networks:
-      - sfms-network
-    profiles:
-      - observability
-
-  # Prometheus - Metrics Collection (Optional)
-  prometheus:
-    image: prom/prometheus:latest
-    container_name: sfms-prometheus
-    command:
-      - "--config.file=/etc/prometheus/prometheus.yml"
-      - "--storage.tsdb.path=/prometheus"
-      - "--web.console.libraries=/usr/share/prometheus/console_libraries"
-      - "--web.console.templates=/usr/share/prometheus/consoles"
-    ports:
-      - "9090:9090"
-    volumes:
-      - ./infrastructure/config/prometheus.yml:/etc/prometheus/prometheus.yml
-      - prometheus_data:/prometheus
-    networks:
-      - sfms-network
-    profiles:
-      - observability
-
-  # Grafana - Metrics Visualization (Optional)
-  grafana:
-    image: grafana/grafana:latest
-    container_name: sfms-grafana
-    environment:
-      GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: admin
-      GF_USERS_ALLOW_SIGN_UP: false
-    ports:
-      - "3000:3000"
-    volumes:
-      - grafana_data:/var/lib/grafana
-      - ./infrastructure/config/grafana/dashboards:/etc/grafana/provisioning/dashboards
-      - ./infrastructure/config/grafana/datasources:/etc/grafana/provisioning/datasources
-    depends_on:
-      - prometheus
-    networks:
-      - sfms-network
-    profiles:
-      - observability
-
   # IDENTITY DB MIGRATOR
   identity-db-migrator:
     build:
@@ -290,7 +176,7 @@ services:
       RabbitMQ__Connections__Default__Password: changeme_rabbit
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
     ports:
-      - "5002:8080"
+      - "44302:8080"
     depends_on:
       - postgres
       - redis
@@ -315,7 +201,7 @@ services:
       RabbitMQ__Connections__Default__Password: changeme_rabbit
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
     ports:
-      - "5003:8080"
+      - "5004:8080"
     depends_on:
       - postgres
       - rabbitmq
@@ -388,7 +274,7 @@ services:
       RabbitMQ__Connections__Default__Password: changeme_rabbit
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
     ports:
-      - "5006:8080"
+      - "5191:8080"
     depends_on:
       - postgres
       - rabbitmq
@@ -436,7 +322,7 @@ services:
       RabbitMQ__Connections__Default__Password: changeme_rabbit
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
     ports:
-      - "5008:8080"
+      - "5201:8080"
     depends_on:
       - postgres
       - rabbitmq
@@ -485,7 +371,7 @@ services:
       Redis__ConnectionString: sfms-redis:6379,password=changeme_redis
       MarketData__Provider__BaseUrl: http://sfms-vnstock-service:5050
     ports:
-      - "5009:8080"
+      - "5200:8080"
     depends_on:
       - postgres
       - rabbitmq
@@ -502,9 +388,9 @@ services:
     container_name: sfms-etl-pipeline-service
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__DefaultConnection: Host=sfms-postgres;Database=SmartFund_ETL;Username=sfms;Password=changeme_postgres
-      ConnectionStrings__MarketDataConnection: Host=sfms-postgres;Database=sfms_market_data;Username=sfms;Password=changeme_postgres
-      ConnectionStrings__NewsCrawlerConnection: Host=sfms-postgres;Database=smartfund_crawler;Username=sfms;Password=changeme_postgres
+      ConnectionStrings__DefaultConnection: Host=postgres;Database=SmartFund_ETL;Username=sfms;Password=changeme_postgres
+      ConnectionStrings__MarketDataConnection: Host=postgres;Database=sfms_market_data;Username=sfms;Password=changeme_postgres
+      ConnectionStrings__NewsCrawlerConnection: Host=postgres;Database=smartfund_crawler;Username=sfms;Password=changeme_postgres
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
     ports:
       - "5202:5202"
@@ -523,9 +409,9 @@ services:
     container_name: sfms-etl-pipeline-db-migrator
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__DefaultConnection: Host=sfms-postgres;Database=SmartFund_ETL;Username=sfms;Password=changeme_postgres
-      ConnectionStrings__MarketDataConnection: Host=sfms-postgres;Database=sfms_market_data;Username=sfms;Password=changeme_postgres
-      ConnectionStrings__NewsCrawlerConnection: Host=sfms-postgres;Database=smartfund_crawler;Username=sfms;Password=changeme_postgres
+      ConnectionStrings__DefaultConnection: Host=postgres;Database=SmartFund_ETL;Username=sfms;Password=changeme_postgres
+      ConnectionStrings__MarketDataConnection: Host=postgres;Database=sfms_market_data;Username=sfms;Password=changeme_postgres
+      ConnectionStrings__NewsCrawlerConnection: Host=postgres;Database=smartfund_crawler;Username=sfms;Password=changeme_postgres
     entrypoint: ["dotnet", "ETLPipelineService.Api.dll", "--migrate"]
     depends_on:
       postgres:
@@ -559,17 +445,17 @@ services:
     container_name: sfms-api-gateway
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ReverseProxy__Clusters__identity-cluster__Destinations__primary__Address: http://sfms-identity-service:8080
-      ReverseProxy__Clusters__investor-profile-cluster__Destinations__primary__Address: http://sfms-investor-profile-service:8080
-      ReverseProxy__Clusters__ekyc-cluster__Destinations__primary__Address: http://sfms-ekyc-service:8080
-      ReverseProxy__Clusters__compliance-cluster__Destinations__primary__Address: http://sfms-compliance-service:8080
-      ReverseProxy__Clusters__audit-cluster__Destinations__primary__Address: http://sfms-audit-service:8080
-      ReverseProxy__Clusters__fund-balance-cluster__Destinations__primary__Address: http://sfms-fund-balance-service:8080
-      ReverseProxy__Clusters__payment-cluster__Destinations__primary__Address: http://sfms-payment-service:8080
-      ReverseProxy__Clusters__notification-cluster__Destinations__primary__Address: http://sfms-notification-service:8080
-      ReverseProxy__Clusters__trading-cluster__Destinations__primary__Address: http://sfms-trading-service:8080
-      ReverseProxy__Clusters__market-data-cluster__Destinations__primary__Address: http://sfms-market-data-service:8080
-      ReverseProxy__Clusters__etl-pipeline-cluster__Destinations__primary__Address: http://sfms-etl-pipeline-service:5202
+      ReverseProxy__Clusters__identity-service-cluster__Destinations__primary__Address: http://sfms-identity-service:8080
+      ReverseProxy__Clusters__investor-profile-service-cluster__Destinations__primary__Address: http://sfms-investor-profile-service:8080
+      ReverseProxy__Clusters__ekyc-service-cluster__Destinations__primary__Address: http://sfms-ekyc-service:8080
+      ReverseProxy__Clusters__compliance-service-cluster__Destinations__primary__Address: http://sfms-compliance-service:8080
+      ReverseProxy__Clusters__audit-service-cluster__Destinations__primary__Address: http://sfms-audit-service:8080
+      ReverseProxy__Clusters__fund-balance-service-cluster__Destinations__primary__Address: http://sfms-fund-balance-service:8080
+      ReverseProxy__Clusters__payment-service-cluster__Destinations__primary__Address: http://sfms-payment-service:8080
+      ReverseProxy__Clusters__notification-service-cluster__Destinations__primary__Address: http://sfms-notification-service:8080
+      ReverseProxy__Clusters__trading-service-cluster__Destinations__primary__Address: http://sfms-trading-service:8080
+      ReverseProxy__Clusters__market-data-service-cluster__Destinations__primary__Address: http://sfms-market-data-service:8080
+      ReverseProxy__Clusters__etl-pipeline-service-cluster__Destinations__primary__Address: http://sfms-etl-pipeline-service:5202
       Authentication__JwtBearer__Authority: http://sfms-api-gateway:8080
       Authentication__JwtBearer__RequireHttpsMetadata: "false"
       ASPNETCORE_URLS: http://+:8080
@@ -595,14 +481,6 @@ volumes:
   redis_data:
     driver: local
   rabbitmq_data:
-    driver: local
-  pgadmin_data:
-    driver: local
-  seq_data:
-    driver: local
-  prometheus_data:
-    driver: local
-  grafana_data:
     driver: local
 
 networks:

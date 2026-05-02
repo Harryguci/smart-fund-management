@@ -23,6 +23,9 @@ class Settings(BaseSettings):
 
     # MarketDataService base URL for EOD benchmark context (e.g. http://localhost:5200 or gateway /api/market-data)
     MARKET_DATA_SERVICE_URL: Optional[str] = None
+    
+    # Sentiment Analysis Service URL
+    SENTIMENT_ANALYSIS_SERVICE_URL: str = "http://localhost:8000/api/v1"
     MARKET_DATA_EOD_BENCHMARK_SYMBOL: str = "SPY"
     MARKET_DATA_EOD_BENCHMARK_EXCHANGE: Optional[str] = "NYSE"
 
@@ -39,6 +42,14 @@ class Settings(BaseSettings):
     # Forecast Settings
     DEFAULT_FORECAST_HORIZON: int = 30
     CONFIDENCE_LEVEL: float = 0.95
+
+    # LLM Settings
+    LLM_PROVIDER: str = "gemini" # gemini or openai
+    GEMINI_API_KEY: Optional[str] = None
+    OPENAI_API_KEY: Optional[str] = None
+    LLM_MODEL: str = "gemini-1.5-flash" # or gpt-4o
+    LLM_TEMPERATURE: float = 0.2
+    LLM_MAX_TOKENS: int = 1000
 
     class Config:
         env_file = ".env"

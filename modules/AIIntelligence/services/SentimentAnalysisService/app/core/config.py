@@ -21,8 +21,10 @@ class Settings(BaseSettings):
     PORT: int = 8000
     WORKERS: int = 4
 
-    # Database (optional for Phase 1)
+    # Database
     DATABASE_URL: Optional[str] = None
+    FEATURE_STORE_DATABASE_URL: str = "postgresql+asyncpg://sfms:changeme_postgres@localhost:5432/SmartFund_ETL"
+    NEWS_CRAWLER_DATABASE_URL: str = "postgresql+asyncpg://sfms:changeme_postgres@localhost:5432/SmartFund_News"
     DATABASE_POOL_SIZE: int = 20
     DATABASE_MAX_OVERFLOW: int = 0
 
@@ -30,9 +32,10 @@ class Settings(BaseSettings):
     REDIS_URL: Optional[str] = None
     CACHE_TTL: int = 3600
 
-    # RabbitMQ (optional for Phase 1)
-    RABBITMQ_URL: Optional[str] = None
+    # RabbitMQ
+    RABBITMQ_URL: str = "amqp://sfms:changeme_rabbit@localhost:5672/sfms"
     RABBITMQ_EXCHANGE: str = "SFMS.AIIntelligence"
+    RABBITMQ_ENRICHMENT_QUEUE: str = "sentiment.enrichment.requests"
 
     # JWT (optional for Phase 1)
     JWT_ALGORITHM: str = "RS256"

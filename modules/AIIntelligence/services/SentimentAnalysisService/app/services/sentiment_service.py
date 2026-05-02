@@ -16,6 +16,10 @@ from app.schemas.sentiment import (
 from app.services.providers.news_provider import NewsProvider
 from app.services.providers.provider_factory import get_news_provider
 from app.utils import cache as cache_utils
+from app.db.repositories.feature_store_repository import FeatureStoreRepository
+from app.db.session import FeatureStoreSessionLocal
+from app.models.ticker_feature import TickerFeature
+from sqlalchemy import select, desc
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +98,13 @@ class SentimentService:
 
         normalized_ticker = ticker.upper()
 
-        # Check cache first
+        # 1. Check Feature Store first (pre-calculated via ETL)
+        db_result = await self.get_ticker_sentiment_from_feature_store(normalized_ticker)
+        if db_result:
+            logger.info("Feature Store hit for ticker %s", normalized_ticker)
+            return TickerSentimentResult(**db_result)
+
+        # 2. Check local cache
         cache_key = f"sentiment:ticker:{normalized_ticker}:{lookback_hours}"
         cached = cache_utils.get_json(cache_key)
         if cached:
@@ -212,6 +222,37 @@ class SentimentService:
         )
 
         return result
+
+    async def get_ticker_sentiment_from_feature_store(self, ticker: str) -> Optional[dict]:
+        """Fetch the latest pre-calculated sentiment from the Feature Store."""
+        async with FeatureStoreSessionLocal() as session:
+            stmt = select(TickerFeature).where(
+                TickerFeature.ticker == ticker.upper()
+            ).order_by(desc(TickerFeature.date)).limit(1)
+            
+            result = await session.execute(stmt)
+            feature = result.scalar_one_or_none()
+            
+            if feature and feature.sentiment_score is not None:
+                # Map Feature Store score back to TickerSentimentResult structure
+                # Note: This is an approximation since Feature Store stores a single float
+                sentiment = "neutral"
+                if feature.sentiment_score > 0.2: sentiment = "bullish"
+                elif feature.sentiment_score < -0.2: sentiment = "bearish"
+                
+                return {
+                    "sentiment": sentiment,
+                    "confidence": abs(feature.sentiment_score),
+                    "bullish_score": max(0, feature.sentiment_score),
+                    "bearish_score": max(0, -feature.sentiment_score),
+                    "neutral_score": 1.0 - abs(feature.sentiment_score),
+                    "ticker": ticker.upper(),
+                    "from_timestamp": datetime.combine(feature.date, datetime.min.time()),
+                    "to_timestamp": datetime.combine(feature.date, datetime.max.time()),
+                    "provider_used": "feature_store",
+                    "cache_hit": True
+                }
+        return None
 
     async def get_news_with_sentiment(
         self,

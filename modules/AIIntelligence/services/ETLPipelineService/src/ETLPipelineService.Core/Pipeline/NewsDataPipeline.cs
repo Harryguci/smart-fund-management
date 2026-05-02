@@ -1,4 +1,5 @@
-using System.Threading;
+using System.Collections.Concurrent;
+using System.Linq;
 using System.Threading.Tasks.Dataflow;
 using ETLPipelineService.Core.Interfaces;
 using ETLPipelineService.Core.Models;
@@ -11,17 +12,20 @@ public class NewsDataPipeline
     private readonly IExtractor<RawArticle> _extractor;
     private readonly ITransformer<RawArticle, TickerFeature> _transformer;
     private readonly ILoader<TickerFeature> _loader;
+    private readonly IMessageBus _messageBus;
     private readonly ILogger<NewsDataPipeline> _logger;
 
     public NewsDataPipeline(
         IExtractor<RawArticle> extractor,
         ITransformer<RawArticle, TickerFeature> transformer,
         ILoader<TickerFeature> loader,
+        IMessageBus messageBus,
         ILogger<NewsDataPipeline> logger)
     {
         _extractor = extractor;
         _transformer = transformer;
         _loader = loader;
+        _messageBus = messageBus;
         _logger = logger;
     }
 
@@ -29,9 +33,16 @@ public class NewsDataPipeline
     {
         _logger.LogInformation("Initializing News Data Pipeline");
 
+        // Track articles by ticker and date for sentiment enrichment
+        var enrichmentMap = new ConcurrentDictionary<(string Ticker, DateOnly Date), ConcurrentBag<Guid>>();
+
         // Define blocks
-        var transformBlock = new TransformBlock<RawArticle, TickerFeature>(
-            async data => await _transformer.TransformAsync(data, ct),
+        var transformBlock = new TransformBlock<RawArticle, (RawArticle Raw, TickerFeature Feature)>(
+            async data =>
+            {
+                var feature = await _transformer.TransformAsync(data, ct);
+                return (data, feature);
+            },
             new ExecutionDataflowBlockOptions
             {
                 MaxDegreeOfParallelism = 4,
@@ -39,10 +50,16 @@ public class NewsDataPipeline
             });
 
         int loadedCount = 0;
-        var loadBlock = new ActionBlock<TickerFeature>(
-            async feature => 
+        var loadBlock = new ActionBlock<(RawArticle Raw, TickerFeature Feature)>(
+            async pair =>
             {
-                await _loader.LoadAsync(feature, ct);
+                await _loader.LoadAsync(pair.Feature, ct);
+
+                // Track for enrichment
+                var key = (pair.Feature.Key.Ticker, pair.Feature.Key.Date);
+                var bag = enrichmentMap.GetOrAdd(key, _ => new ConcurrentBag<Guid>());
+                bag.Add(pair.Raw.Id);
+
                 Interlocked.Increment(ref loadedCount);
             },
             new ExecutionDataflowBlockOptions
@@ -56,7 +73,7 @@ public class NewsDataPipeline
 
         // Feed extractor data into the pipeline
         _logger.LogInformation("Streaming news articles from extractor into pipeline");
-        
+
         int extractedCount = 0;
         await foreach (var item in _extractor.ExtractAsync(ct))
         {
@@ -66,11 +83,25 @@ public class NewsDataPipeline
                 break;
             }
         }
-        
+
         _logger.LogInformation("Extracted {Count} articles. Waiting for transformation and loading...", extractedCount);
 
         transformBlock.Complete();
         await loadBlock.Completion;
+
+        // Publish enrichment requests
+        _logger.LogInformation("Publishing {Count} enrichment requests to RabbitMQ", enrichmentMap.Count);
+        foreach (var entry in enrichmentMap)
+        {
+            var request = new
+            {
+                ticker = entry.Key.Ticker,
+                date = entry.Key.Date.ToString("yyyy-MM-dd"),
+                article_ids = entry.Value.ToArray()
+            };
+
+            await _messageBus.PublishAsync(request, "news.enriched.request", ct);
+        }
 
         _logger.LogInformation("News Data Pipeline completed successfully. Total Features Loaded: {LoadedCount}", loadedCount);
     }

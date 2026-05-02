@@ -11,13 +11,14 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Poetry
-RUN pip install poetry==1.7.1
+RUN pip install --trusted-host pypi.org --trusted-host files.pythonhosted.org --trusted-host pypi.python.org poetry==1.7.1
 
 # Copy project files
 COPY pyproject.toml poetry.lock* ./
 
 # Install dependencies
-RUN poetry config virtualenvs.create false && \
+RUN poetry config certificates.pypi.cert false && \
+    poetry config virtualenvs.create false && \
     poetry install --only main --no-root
 
 # Copy application code

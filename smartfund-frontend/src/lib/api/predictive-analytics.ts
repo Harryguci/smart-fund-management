@@ -35,3 +35,25 @@ export async function getPriceForecast(
   
   return apiRequest<PriceForecastResponse>(path, { accessToken });
 }
+
+export type AnalysisReportResponse = {
+  symbol: string;
+  generated_at: string;
+  content: string;
+  metadata?: Record<string, any>;
+  forecast_id?: number;
+};
+
+/**
+ * Fetch the latest AI-generated investment report for a ticker.
+ */
+export async function getAIAnalysisReport(
+  symbol: string,
+  accessToken: string,
+  forceRefresh: boolean = false
+): Promise<AnalysisReportResponse> {
+  const path = `/api/predictive/api/v1/analysis/${encodeURIComponent(
+    symbol
+  )}?force_refresh=${forceRefresh}`;
+  return apiRequest<AnalysisReportResponse>(path, { accessToken });
+}

@@ -14,8 +14,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-RUN pip install --no-cache-dir poetry && \
-    poetry config virtualenvs.create false
+RUN pip install --no-cache-dir --trusted-host pypi.org --trusted-host files.pythonhosted.org --trusted-host pypi.python.org poetry && \
+    poetry config virtualenvs.create false && \
+    poetry config certificates.pypi.cert false
 
 COPY pyproject.toml ./
 RUN poetry install --without dev --no-interaction --no-ansi --no-root

@@ -35,6 +35,9 @@ public static class DependencyInjection
         // Database Migrator
         services.AddScoped<DatabaseMigrator>();
 
+        // RabbitMQ
+        services.AddSingleton<IMessageBus, RabbitMQMessageBus>();
+
         // Register Extractors
         return services;
     }

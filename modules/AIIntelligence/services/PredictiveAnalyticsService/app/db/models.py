@@ -24,7 +24,22 @@ class PriceForecastResult(Base):
     current_price = Column(Float, nullable=False)
     
     # Store points as JSON for simplicity in this service
-    # Alternatively, we could have a separate table for points
     forecast_data = Column(JSON, nullable=False) 
     
     confidence_level = Column(Float, default=0.95)
+
+class AnalysisReport(Base):
+    __tablename__ = "analysis_reports"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    symbol = Column(String, nullable=False, index=True)
+    generated_at = Column(DateTime, nullable=False, index=True)
+    
+    # The narrative content (Markdown)
+    content = Column(String, nullable=False)
+    
+    # Metadata for the report (e.g. sentiment score used, technical signal detected)
+    metadata_json = Column(JSON, nullable=True)
+    
+    # Link to a specific forecast if relevant
+    forecast_id = Column(Integer, ForeignKey("price_forecast_results.id"), nullable=True)
