@@ -3,6 +3,7 @@ version: '3.8'
 services:
   sentiment-api:
     build: .
+    image: chuhuy/sfms:sentiment-api
     container_name: sfms-sentiment-api
     ports:
       - "8000:8000"

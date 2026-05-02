@@ -132,7 +132,7 @@ services:
     build:
       context: ./services/IdentityService
       dockerfile: Dockerfile
-    image: sfms/identity-service:dev
+    image: chuhuy/sfms:identity-service
     container_name: sfms-identity-service
     environment:
       ASPNETCORE_ENVIRONMENT: Development
@@ -165,7 +165,7 @@ services:
     build:
       context: ./services/InvestorProfileService
       dockerfile: Dockerfile
-    image: sfms/investor-profile-service:dev
+    image: chuhuy/sfms:investor-profile-service
     container_name: sfms-investor-profile-service
     environment:
       ASPNETCORE_ENVIRONMENT: Development
@@ -190,7 +190,7 @@ services:
     build:
       context: ./services/EkycService
       dockerfile: Dockerfile
-    image: sfms/ekyc-service:dev
+    image: chuhuy/sfms:ekyc-service
     container_name: sfms-ekyc-service
     environment:
       ASPNETCORE_ENVIRONMENT: Development
@@ -215,7 +215,7 @@ services:
     build:
       context: ./services/ComplianceService
       dockerfile: Dockerfile
-    image: sfms/compliance-service:dev
+    image: chuhuy/sfms:compliance-service
     container_name: sfms-compliance-service
     environment:
       ASPNETCORE_ENVIRONMENT: Development
@@ -239,7 +239,7 @@ services:
     build:
       context: ./services/AuditService
       dockerfile: Dockerfile
-    image: sfms/audit-service:dev
+    image: chuhuy/sfms:audit-service
     container_name: sfms-audit-service
     environment:
       ASPNETCORE_ENVIRONMENT: Development
@@ -263,7 +263,7 @@ services:
     build:
       context: ./services/FundBalanceService
       dockerfile: Dockerfile
-    image: sfms/fund-balance-service:dev
+    image: chuhuy/sfms:fund-balance-service
     container_name: sfms-fund-balance-service
     environment:
       ASPNETCORE_ENVIRONMENT: Development
@@ -287,7 +287,7 @@ services:
     build:
       context: ./services/PaymentService
       dockerfile: Dockerfile
-    image: sfms/payment-service:dev
+    image: chuhuy/sfms:payment-service
     container_name: sfms-payment-service
     environment:
       ASPNETCORE_ENVIRONMENT: Development
@@ -311,7 +311,7 @@ services:
     build:
       context: ./services/NotificationService
       dockerfile: Dockerfile
-    image: sfms/notification-service:dev
+    image: chuhuy/sfms:notification-service
     container_name: sfms-notification-service
     environment:
       ASPNETCORE_ENVIRONMENT: Development
@@ -335,7 +335,7 @@ services:
     build:
       context: ./services/TradingService
       dockerfile: Dockerfile
-    image: sfms/trading-service:dev
+    image: chuhuy/sfms:trading-service
     container_name: sfms-trading-service
     environment:
       ASPNETCORE_ENVIRONMENT: Development
@@ -359,7 +359,7 @@ services:
     build:
       context: ./services/MarketDataService
       dockerfile: Dockerfile
-    image: sfms/market-data-service:dev
+    image: chuhuy/sfms:market-data-service
     container_name: sfms-market-data-service
     environment:
       ASPNETCORE_ENVIRONMENT: Development
@@ -384,7 +384,7 @@ services:
     build:
       context: ../AIIntelligence/services/ETLPipelineService
       dockerfile: Dockerfile
-    image: sfms/etl-pipeline-service:dev
+    image: chuhuy/sfms:etl-pipeline-service
     container_name: sfms-etl-pipeline-service
     environment:
       ASPNETCORE_ENVIRONMENT: Development
@@ -424,7 +424,7 @@ services:
     build:
       context: ./services/VnStockService
       dockerfile: Dockerfile
-    image: sfms/vnstock-service:dev
+    image: chuhuy/sfms:vnstock-service
     container_name: sfms-vnstock-service
     ports:
       - "5050:5050"
@@ -441,7 +441,7 @@ services:
     build:
       context: ./gateway/ApiGateway
       dockerfile: Dockerfile
-    image: sfms/api-gateway:dev
+    image: chuhuy/sfms:api-gateway
     container_name: sfms-api-gateway
     environment:
       ASPNETCORE_ENVIRONMENT: Development

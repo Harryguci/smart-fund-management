@@ -6,7 +6,7 @@ services:
     image: ghcr.io/huggingface/text-embeddings-inference:cpu-latest
     container_name: sfms-embedding-api
     ports:
-      - "8002:80"
+      - "8003:80"
     command:
       - "--model-id"
       - "BAAI/bge-m3"
@@ -25,6 +25,7 @@ services:
   # ── Financial RAG API (FastAPI) ────────────────────────────────────
   financial-rag-api:
     build: .
+    image: chuhuy/sfms:financial-rag-api
     container_name: sfms-financial-rag-api
     ports:
       - "8001:8001"
@@ -65,6 +66,7 @@ services:
   # ── Celery Worker (Document Ingestion) ─────────────────────────────
   rag-worker:
     build: .
+    image: chuhuy/sfms:rag-worker
     container_name: sfms-rag-worker
     command: celery -A app.tasks worker --concurrency=4 --loglevel=info
     environment:

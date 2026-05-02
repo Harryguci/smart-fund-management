@@ -3,6 +3,7 @@ version: "3.8"
 services:
   predictive-analytics-api:
     build: .
+    image: chuhuy/sfms:predictive-analytics-api
     container_name: sfms-predictive-analytics-api
     ports:
       - "8002:8002"
