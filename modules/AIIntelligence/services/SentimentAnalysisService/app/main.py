@@ -24,13 +24,12 @@ async def lifespan(app: FastAPI):
     logger.info(f"Starting {settings.APP_NAME} v{settings.APP_VERSION}")
     logger.info(f"Environment: {settings.ENVIRONMENT}")
 
-    # Create database tables for all models on startup (minimal migration strategy for now)
+    # Initialize Database
     try:
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
-        logger.info("Database tables created or already exist")
-    except Exception as db_error:  # pragma: no cover - defensive logging
-        logger.error("Failed to create database tables: %s", db_error, exc_info=True)
+        from app.db.session import init_db
+        await init_db()
+    except Exception as db_error:
+        logger.error("Failed to initialize database: %s", db_error, exc_info=True)
 
     # Pre-load FinBERT model at startup
     try:
@@ -101,6 +100,17 @@ async def health_check():
 
 if __name__ == "__main__":
     import uvicorn
+    import sys
+    import asyncio
+    import os
+
+    # Check for migrate command or environment variable
+    if len(sys.argv) > 1 and sys.argv[1] == "migrate" or os.environ.get("DB_MIGRATE") == "true":
+        from app.db.session import init_db
+        logger.info("Running database migrations...")
+        asyncio.run(init_db())
+        logger.info("Migrations completed. Exiting.")
+        sys.exit(0)
 
     uvicorn.run(
         "app.main:app",

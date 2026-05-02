@@ -1,10 +1,11 @@
-"""Database session and base model setup."""
-
-from sqlalchemy import MetaData
+import logging
+from sqlalchemy import MetaData, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
@@ -73,4 +74,29 @@ async def get_news_crawler_db() -> AsyncSession:
     """Yield a session to the SmartFund_News database."""
     async with NewsCrawlerSessionLocal() as session:
         yield session
+
+async def init_db():
+    """
+    Initialize the database:
+    1. Ensure the database itself exists
+    2. Create all tables defined in models
+    """
+    from app.db.database import ensure_database_exists
+    
+    # Run database existence check (synchronous)
+    ensure_database_exists()
+    
+    # Import models to ensure they are registered with Base.metadata
+    from app.models.analysis_job import AnalysisJob
+    from app.models.sentiment_result import SentimentResult
+    from app.models.sentiment_aggregate import SentimentAggregate
+    from app.models.ticker_feature import TickerFeature
+    
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        logger.info("Database initialized successfully (tables created or already exist)")
+    except Exception as e:
+        logger.error(f"Failed to initialize database tables: {e}")
+        raise
 

@@ -1,10 +1,20 @@
-version: '3.8'
-
 services:
+  sentiment-migrator:
+    build: .
+    image: chuhuy/sfms:sentiment-api
+    container_name: sfms-sentiment-migrator
+    command: python -m app.main migrate
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-sfms}:${POSTGRES_PASSWORD:-changeme_postgres}@sfms-postgres:5432/${POSTGRES_DB:-sfms_sentiment}
+    networks:
+      - sfms-network
+
   sentiment-api:
     build: .
     image: chuhuy/sfms:sentiment-api
     container_name: sfms-sentiment-api
+    depends_on:
+      - sentiment-migrator
     ports:
       - "8000:8000"
     environment:
@@ -18,8 +28,8 @@ services:
       - REDIS_URL=redis://:changeme_redis@sfms-redis:6379/0
       - RABBITMQ_URL=amqp://sfms:changeme_rabbit@sfms-rabbitmq:5672/sfms
     volumes:
-      - ./app:/app/app  # Mount for hot reload during development
-      - model_cache:/root/.cache/huggingface  # Cache downloaded models
+      - ./app:/app/app # Mount for hot reload during development
+      - model_cache:/root/.cache/huggingface # Cache downloaded models
     restart: unless-stopped
     networks:
       - sfms-network
