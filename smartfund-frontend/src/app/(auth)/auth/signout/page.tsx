@@ -23,11 +23,23 @@ export default function SignOutPage() {
       }
 
       const env = getClientEnv();
-      const openIdConfig = (await fetch(
-        `${env.NEXT_PUBLIC_AUTH_AUTHORITY}/.well-known/openid-configuration`,
-      ).then((response) => response.json())) as { end_session_endpoint: string };
+      const authority = env.NEXT_PUBLIC_AUTH_AUTHORITY.replace(/\/$/, "");
+      
+      let endSessionEndpoint: string;
+      try {
+        const response = await fetch(`${authority}/.well-known/openid-configuration`);
+        if (!response.ok) {
+          console.error("DEBUG: OIDC config fetch failed with status:", response.status);
+          throw new Error("Failed to fetch OIDC config");
+        }
+        const config = await response.json();
+        endSessionEndpoint = config.end_session_endpoint;
+      } catch (error) {
+        console.error("DEBUG: Failed to fetch end_session_endpoint, falling back to default:", error);
+        endSessionEndpoint = `${authority}/connect/logout`;
+      }
 
-      const logoutUrl = new URL(openIdConfig.end_session_endpoint);
+      const logoutUrl = new URL(endSessionEndpoint);
       logoutUrl.searchParams.set("id_token_hint", session.idToken);
       logoutUrl.searchParams.set("post_logout_redirect_uri", `${window.location.origin}/auth/signout`);
 
