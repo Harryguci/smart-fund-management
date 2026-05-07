@@ -301,7 +301,57 @@
   "Dashboard": {
     "title": "Dashboard",
     "subtitle": "Your intelligence platform for SmartFund investments.",
-    "marketSentiment": "Market Sentiment"
+    "marketSentiment": "Market Sentiment",
+    "subscribe": "Subscribe to Fund",
+    "kpi": {
+      "totalPortfolioValue": "Total Portfolio Value",
+      "totalUnits": "Total Units",
+      "activePositions": "Active Positions",
+      "cashBalance": "Cash Balance",
+      "acrossNFunds": "Across {count} funds",
+      "nFundPositions": "{count} fund positions",
+      "walletBalance": "Wallet balance"
+    },
+    "allocationChart": {
+      "title": "Fund Allocation",
+      "subtitle": "Unit distribution across funds",
+      "totalUnits": "Total units",
+      "noPositions": "No fund positions yet.",
+      "noPositionsHint": "Subscribe to a fund to see your allocation."
+    },
+    "positionsTable": {
+      "title": "Fund Holdings",
+      "colFund": "Fund",
+      "colUnits": "Your Units",
+      "colOwnership": "Ownership",
+      "colUpdated": "Last Updated",
+      "colAction": "Action",
+      "actionInvest": "Invest More",
+      "loading": "Loading positions…",
+      "empty": "No fund positions found.",
+      "emptyHint": "Subscribed funds will appear here.",
+      "error": "Failed to load positions."
+    },
+    "transactions": {
+      "title": "Recent Transactions",
+      "subtitle": "Certificate issuances and redemptions",
+      "colType": "Type",
+      "colFund": "Fund",
+      "colUnits": "Units",
+      "colAmount": "Amount",
+      "colDate": "Date",
+      "typeIssuance": "Buy",
+      "typeRedemption": "Sell",
+      "loading": "Loading transactions…",
+      "empty": "No transactions yet.",
+      "emptyHint": "Certificate movements will appear here.",
+      "error": "Failed to load transactions.",
+      "viewAll": "View all"
+    },
+    "benchmarks": {
+      "title": "Market Benchmarks",
+      "subtitle": "Global index snapshot"
+    }
   },
   "Balances": {
     "title": "Wallet Balances",

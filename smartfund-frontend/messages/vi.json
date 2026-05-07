@@ -295,9 +295,59 @@
     "newDeposit": "Start a New Deposit"
   },
   "Dashboard": {
-    "title": "Dashboard",
-    "subtitle": "Your intelligence platform for SmartFund investments.",
-    "marketSentiment": "Market Sentiment"
+    "title": "Tổng quan",
+    "subtitle": "Nền tảng thông minh cho các khoản đầu tư SmartFund của bạn.",
+    "marketSentiment": "Tâm lý thị trường",
+    "subscribe": "Đăng ký mua quỹ",
+    "kpi": {
+      "totalPortfolioValue": "Tổng giá trị danh mục",
+      "totalUnits": "Tổng chứng chỉ",
+      "activePositions": "Vị thế đang hoạt động",
+      "cashBalance": "Số dư tiền mặt",
+      "acrossNFunds": "Trên {count} quỹ",
+      "nFundPositions": "{count} vị thế quỹ",
+      "walletBalance": "Số dư ví"
+    },
+    "allocationChart": {
+      "title": "Phân bổ quỹ",
+      "subtitle": "Phân phối chứng chỉ theo từng quỹ",
+      "totalUnits": "Tổng chứng chỉ",
+      "noPositions": "Chưa có vị thế quỹ nào.",
+      "noPositionsHint": "Đăng ký mua quỹ để xem phân bổ của bạn."
+    },
+    "positionsTable": {
+      "title": "Danh mục nắm giữ",
+      "colFund": "Quỹ",
+      "colUnits": "Chứng chỉ của bạn",
+      "colOwnership": "Tỷ lệ sở hữu",
+      "colUpdated": "Cập nhật lần cuối",
+      "colAction": "Thao tác",
+      "actionInvest": "Đầu tư thêm",
+      "loading": "Đang tải vị thế…",
+      "empty": "Chưa có vị thế quỹ nào.",
+      "emptyHint": "Các quỹ đã đăng ký sẽ hiển thị tại đây.",
+      "error": "Không tải được vị thế."
+    },
+    "transactions": {
+      "title": "Giao dịch gần đây",
+      "subtitle": "Các lần phát hành và mua lại chứng chỉ",
+      "colType": "Loại",
+      "colFund": "Quỹ",
+      "colUnits": "Chứng chỉ",
+      "colAmount": "Số tiền",
+      "colDate": "Ngày",
+      "typeIssuance": "Mua",
+      "typeRedemption": "Bán",
+      "loading": "Đang tải giao dịch…",
+      "empty": "Chưa có giao dịch nào.",
+      "emptyHint": "Các biến động chứng chỉ sẽ hiển thị tại đây.",
+      "error": "Không tải được giao dịch.",
+      "viewAll": "Xem tất cả"
+    },
+    "benchmarks": {
+      "title": "Chỉ số thị trường",
+      "subtitle": "Ảnh chụp chỉ số toàn cầu"
+    }
   },
   "Balances": {
     "title": "Wallet Balances",
