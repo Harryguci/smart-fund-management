@@ -13,6 +13,9 @@ public sealed record SymbolConfigDto
     [JsonPropertyName("pollingTier")]
     public string PollingTier { get; init; } = "default";
 
+    [JsonPropertyName("providerName")]
+    public string ProviderName { get; init; } = "";
+
     [JsonPropertyName("createdAt")]
     public DateTimeOffset CreatedAt { get; init; }
 }
@@ -27,5 +30,8 @@ public sealed record UpsertSymbolRequest
 
     [JsonPropertyName("pollingTier")]
     public string PollingTier { get; init; } = "default";
+
+    [JsonPropertyName("providerName")]
+    public string? ProviderName { get; init; }
 }
 

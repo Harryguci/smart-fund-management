@@ -5,6 +5,7 @@ internal sealed class SymbolConfig
     public string Symbol { get; init; } = "";
     public bool IsActive { get; init; }
     public string PollingTier { get; init; } = "";
+    public string ProviderName { get; init; } = "";     // e.g. "vnstock", "alphavantage", "massive"
     public DateTimeOffset CreatedAt { get; init; }
 }
 
@@ -34,4 +35,3 @@ internal sealed class NormalizedQuote
     public string Provider { get; init; } = "";
     public long? Sequence { get; init; }
 }
-

@@ -14,6 +14,7 @@ internal static class DatabaseInitializer
                 symbol text primary key,
                 is_active boolean not null default true,
                 polling_tier text not null default 'default',
+                provider_name text not null default '',
                 created_at timestamptz not null default now()
             );
 

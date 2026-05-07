@@ -18,6 +18,7 @@ internal sealed class DapperSymbolRepository : ISymbolRepository
             select symbol as Symbol,
                    is_active as IsActive,
                    polling_tier as PollingTier,
+                   coalesce(provider_name, '') as ProviderName,
                    created_at as CreatedAt
             from market_data.market_symbols
             where is_active = true
@@ -35,6 +36,7 @@ internal sealed class DapperSymbolRepository : ISymbolRepository
             select symbol as Symbol,
                    is_active as IsActive,
                    polling_tier as PollingTier,
+                   coalesce(provider_name, '') as ProviderName,
                    created_at as CreatedAt
             from market_data.market_symbols
             order by symbol asc
@@ -45,18 +47,19 @@ internal sealed class DapperSymbolRepository : ISymbolRepository
         return rows.ToList();
     }
 
-    public async Task UpsertSymbolAsync(string symbol, bool isActive, string pollingTier, CancellationToken ct)
+    public async Task UpsertSymbolAsync(string symbol, bool isActive, string pollingTier, string? providerName, CancellationToken ct)
     {
         const string sql = """
-            insert into market_data.market_symbols(symbol, is_active, polling_tier)
-            values (@symbol, @isActive, @pollingTier)
+            insert into market_data.market_symbols(symbol, is_active, polling_tier, provider_name)
+            values (@symbol, @isActive, @pollingTier, @providerName)
             on conflict (symbol)
             do update set is_active = excluded.is_active,
-                          polling_tier = excluded.polling_tier
+                          polling_tier = excluded.polling_tier,
+                          provider_name = excluded.provider_name
             """;
 
         await using var connection = _connectionFactory();
-        await connection.ExecuteAsync(new CommandDefinition(sql, new { symbol, isActive, pollingTier }, cancellationToken: ct));
+        await connection.ExecuteAsync(new CommandDefinition(sql, new { symbol, isActive, pollingTier, providerName }, cancellationToken: ct));
     }
 
     public async Task DeleteSymbolAsync(string symbol, CancellationToken ct)

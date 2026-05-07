@@ -132,6 +132,7 @@ public static class MarketDataEndpoints
                 Symbol = s.Symbol,
                 IsActive = s.IsActive,
                 PollingTier = s.PollingTier,
+                ProviderName = s.ProviderName,
                 CreatedAt = s.CreatedAt
             });
             return Results.Ok(dtos);
@@ -156,8 +157,9 @@ public static class MarketDataEndpoints
             if (string.IsNullOrWhiteSpace(symbol)) return Results.BadRequest(new { error = "symbol is required" });
 
             var tier = string.IsNullOrWhiteSpace(req.PollingTier) ? "default" : req.PollingTier.Trim();
-            await repo.UpsertSymbolAsync(symbol, req.IsActive, tier, ct);
-            return Results.Ok(new { symbol, isActive = req.IsActive, pollingTier = tier });
+            var providerName = string.IsNullOrWhiteSpace(req.ProviderName) ? null : req.ProviderName.Trim();
+            await repo.UpsertSymbolAsync(symbol, req.IsActive, tier, providerName, ct);
+            return Results.Ok(new { symbol, isActive = req.IsActive, pollingTier = tier, providerName });
         })
         .WithName("UpsertSymbol");
 

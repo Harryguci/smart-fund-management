@@ -131,27 +131,11 @@ builder.Services.AddSingleton<IMassiveSnapshotAdapter, MassiveSnapshotAdapter>()
 builder.Services.AddSingleton<IMassiveLastTradeAdapter, MassiveLastTradeAdapter>();
 builder.Services.AddSingleton<IMassiveLastQuoteAdapter, MassiveLastQuoteAdapter>();
 builder.Services.AddTransient<MassiveQuoteProvider>();
-builder.Services.AddSingleton<IStockQuoteProvider>(sp =>
-{
-    var opts = configuration.GetSection("MarketData:Provider").Get<ProviderOptions>() ?? new ProviderOptions();
-    if (string.Equals(opts.Mode, "Massive", StringComparison.OrdinalIgnoreCase))
-    {
-        return sp.GetRequiredService<MassiveQuoteProvider>();
-    }
+builder.Services.AddTransient<MockQuoteProvider>();
 
-    if (string.Equals(opts.Mode, "AlphaVantage", StringComparison.OrdinalIgnoreCase))
-    {
-        return sp.GetRequiredService<AlphaVantageQuoteProvider>();
-    }
-
-    if (string.Equals(opts.Mode, "Rest", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(opts.Mode, "RestJson", StringComparison.OrdinalIgnoreCase))
-    {
-        return sp.GetRequiredService<RestJsonQuoteProvider>();
-    }
-
-    return new MockQuoteProvider();
-});
+// Register CompositeQuoteProvider as the main IStockQuoteProvider
+// Sub-providers (RestJson, AlphaVantage, Massive, Mock) are injected via DI
+builder.Services.AddSingleton<IStockQuoteProvider, CompositeQuoteProvider>();
 
 // Background workers
 builder.Services.AddHostedService<MarketDataPollingWorker>();
