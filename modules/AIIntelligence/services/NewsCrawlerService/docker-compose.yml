@@ -5,7 +5,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: smartfund-news-crawler
+    container_name: sfms-news-crawler-service
     restart: unless-stopped
     ports:
       - "8007:8007"
@@ -42,4 +42,4 @@ volumes:
 networks:
   sfms-network:
     external: true
-    name: sfms-investor-management_sfms-network
+    name: sfms-network

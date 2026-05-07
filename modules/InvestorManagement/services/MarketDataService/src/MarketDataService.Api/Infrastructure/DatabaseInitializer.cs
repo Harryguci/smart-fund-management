@@ -106,6 +106,13 @@ internal static class DatabaseInitializer
             insert into market_data.scheduler_settings (id)
             values (1)
             on conflict do nothing;
+
+            -- Migration for existing tables
+            alter table market_data.market_symbols add column if not exists provider_name text not null default '';
+            alter table market_data.market_symbols add column if not exists polling_tier text not null default 'default';
+            alter table market_data.market_quotes add column if not exists provider text not null default 'unknown';
+            alter table market_data.market_quotes add column if not exists provider_ts_utc timestamptz null;
+            alter table market_data.market_quotes add column if not exists sequence bigint null;
             """;
 
 

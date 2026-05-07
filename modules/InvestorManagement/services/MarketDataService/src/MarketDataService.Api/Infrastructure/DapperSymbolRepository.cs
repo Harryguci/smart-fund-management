@@ -47,7 +47,7 @@ internal sealed class DapperSymbolRepository : ISymbolRepository
         return rows.ToList();
     }
 
-    public async Task UpsertSymbolAsync(string symbol, bool isActive, string pollingTier, string? providerName, CancellationToken ct)
+    public async Task UpsertSymbolAsync(string symbol, bool isActive, string pollingTier, string providerName, CancellationToken ct)
     {
         const string sql = """
             insert into market_data.market_symbols(symbol, is_active, polling_tier, provider_name)

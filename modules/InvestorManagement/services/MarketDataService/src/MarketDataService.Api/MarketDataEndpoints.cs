@@ -157,7 +157,7 @@ public static class MarketDataEndpoints
             if (string.IsNullOrWhiteSpace(symbol)) return Results.BadRequest(new { error = "symbol is required" });
 
             var tier = string.IsNullOrWhiteSpace(req.PollingTier) ? "default" : req.PollingTier.Trim();
-            var providerName = string.IsNullOrWhiteSpace(req.ProviderName) ? null : req.ProviderName.Trim();
+            var providerName = (req.ProviderName ?? string.Empty).Trim();
             await repo.UpsertSymbolAsync(symbol, req.IsActive, tier, providerName, ct);
             return Results.Ok(new { symbol, isActive = req.IsActive, pollingTier = tier, providerName });
         })

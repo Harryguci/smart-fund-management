@@ -69,12 +69,12 @@ builder.Services.Configure<MarketDataOptions>(configuration.GetSection("MarketDa
 builder.Services.Configure<EodDataOptions>(configuration.GetSection("EodData"));
 
 // Repositories & cache
-builder.Services.AddScoped<IQuoteRepository, DapperQuoteRepository>();
-builder.Services.AddScoped<ISymbolRepository, DapperSymbolRepository>();
-builder.Services.AddScoped<ISchedulerRepository, DapperSchedulerRepository>();
-builder.Services.AddScoped<IAlertRepository, DapperAlertRepository>();
-builder.Services.AddScoped<IPriceOverrideRepository, DapperPriceOverrideRepository>();
-builder.Services.AddScoped<IEodBarRepository, DapperEodBarRepository>();
+builder.Services.AddSingleton<IQuoteRepository, DapperQuoteRepository>();
+builder.Services.AddSingleton<ISymbolRepository, DapperSymbolRepository>();
+builder.Services.AddSingleton<ISchedulerRepository, DapperSchedulerRepository>();
+builder.Services.AddSingleton<IAlertRepository, DapperAlertRepository>();
+builder.Services.AddSingleton<IPriceOverrideRepository, DapperPriceOverrideRepository>();
+builder.Services.AddSingleton<IEodBarRepository, DapperEodBarRepository>();
 builder.Services.AddScoped<MarketDataPollingService>();
 
 

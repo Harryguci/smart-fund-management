@@ -352,3 +352,6 @@ modules/AIIntelligence/services/FinancialRAGService/data/*
 .next/*
 modules/AIIntelligence/services/NewsCrawlerService/data/*
 modules/AIIntelligence/services/ETLPipelineService/src/ETLPipelineService.Infrastructure/MLModels/model.onnx
+modules/AIIntelligence/services/FinancialRAGService/poetry.lock
+modules/AIIntelligence/services/PredictiveAnalyticsService/uv.lock
+modules/AIIntelligence/services/PredictiveAnalyticsService/poetry.lock

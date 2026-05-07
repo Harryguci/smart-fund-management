@@ -75,7 +75,7 @@ export async function getTickerSentiment(
     search.set("limit", String(params.limit));
   }
   const query = search.toString();
-  const path = `/api/sentiment/v1/sentiment/ticker/${encodeURIComponent(ticker)}${
+  const path = `/api/sentiment/v1/ticker/${encodeURIComponent(ticker)}${
     query ? `?${query}` : ""
   }`;
   return apiRequest<TickerSentimentResult>(path, { accessToken });
@@ -92,7 +92,7 @@ export async function getTickerSentimentHistory(
     search.set("days", String(params.days));
   }
   const query = search.toString();
-  const path = `/api/sentiment/v1/sentiment/history/${encodeURIComponent(ticker)}${
+  const path = `/api/sentiment/v1/history/${encodeURIComponent(ticker)}${
     query ? `?${query}` : ""
   }`;
   return apiRequest<TickerAggregateHistoryResponse>(path, { accessToken });
@@ -108,7 +108,7 @@ export async function getTickerSentimentHistoryRaw(
     search.set("days", String(params.days));
   }
   const query = search.toString();
-  const path = `/api/sentiment/v1/sentiment/history/raw/${encodeURIComponent(ticker)}${
+  const path = `/api/sentiment/v1/history/raw/${encodeURIComponent(ticker)}${
     query ? `?${query}` : ""
   }`;
   return apiRequest<TickerSentimentHistoryResponse>(path, { accessToken });

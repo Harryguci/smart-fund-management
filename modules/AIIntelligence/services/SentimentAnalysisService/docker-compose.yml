@@ -27,6 +27,9 @@ services:
       - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-sfms}:${POSTGRES_PASSWORD:-changeme_postgres}@sfms-postgres:5432/${POSTGRES_DB:-sfms_sentiment}
       - REDIS_URL=redis://:changeme_redis@sfms-redis:6379/0
       - RABBITMQ_URL=amqp://sfms:changeme_rabbit@sfms-rabbitmq:5672/sfms
+      - CAFEF_CRAWLER_BASE_URL=http://sfms-news-crawler-service:8007
+      - FEATURE_STORE_DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-sfms}:${POSTGRES_PASSWORD:-changeme_postgres}@sfms-postgres:5432/SmartFund_ETL
+      - NEWS_CRAWLER_DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-sfms}:${POSTGRES_PASSWORD:-changeme_postgres}@sfms-postgres:5432/SmartFund_News
     volumes:
       - ./app:/app/app # Mount for hot reload during development
       - model_cache:/root/.cache/huggingface # Cache downloaded models
@@ -41,4 +44,4 @@ volumes:
 networks:
   sfms-network:
     external: true
-    name: sfms-investor-management_sfms-network
+    name: sfms-network

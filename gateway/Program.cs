@@ -207,7 +207,7 @@ app.Map("/diagnostics/upstream", async (HttpContext context) =>
         { "Notification Service", ("http://sfms-notification-service:8080/health", 8080) },
         { "Market Data", ("http://sfms-market-data-service:8080/health", 8080) },
         { "Trading Service", ("http://sfms-trading-service:8080/health", 8080) },
-        { "Sentiment Analysis", ("http://sfms-sentiment-analysis-service:8080/health", 8080) },
+        { "Sentiment Analysis", ("http://sfms-sentiment-api:8000/health", 8000) },
         { "Predictive Analytics", ("http://sfms-predictive-analytics-service:8002/health", 8002) }
     };
 

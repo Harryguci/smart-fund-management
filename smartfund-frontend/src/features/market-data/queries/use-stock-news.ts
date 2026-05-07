@@ -21,10 +21,8 @@ export function useStockNews(symbol: string) {
     queryKey: ["stock-news", symbol],
     queryFn: async () => {
       if (!accessToken) throw new Error("No access token");
-      // Mapping: /api/sentiment/{**catch-all} -> {**catch-all}
-      // Sentiment Service full path: /api/v1/sentiment/news/{ticker}
       return apiRequest<StockNewsItem[]>(
-        `/api/sentiment/api/v1/sentiment/news/${symbol}`,
+        `/api/sentiment/v1/news/${symbol}`,
         {
           accessToken,
         },

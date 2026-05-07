@@ -150,6 +150,8 @@ services:
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
       ForwardedHeaders__AllowedHosts: "localhost:5000"
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
+      RemoteServices__InvestorProfile__BaseUrl: http://sfms-investor-profile-service:8080
+      DocumentAgent__BaseUrl: http://sfms-etl-pipeline-service:5202
     ports:
       - "44301:8080"
     depends_on:
@@ -175,6 +177,8 @@ services:
       RabbitMQ__Connections__Default__UserName: sfms
       RabbitMQ__Connections__Default__Password: changeme_rabbit
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
+      AuthServer__Authority: http://sfms-identity-service:8080
+      AuthServer__RequireHttpsMetadata: "false"
     ports:
       - "44302:8080"
     depends_on:
@@ -225,6 +229,8 @@ services:
       RabbitMQ__Connections__Default__UserName: sfms
       RabbitMQ__Connections__Default__Password: changeme_rabbit
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
+      Authentication__JwtBearer__Authority: http://sfms-identity-service:8080
+      Authentication__JwtBearer__RequireHttpsMetadata: "false"
     ports:
       - "5004:8080"
     depends_on:
@@ -249,6 +255,8 @@ services:
       RabbitMQ__Connections__Default__UserName: sfms
       RabbitMQ__Connections__Default__Password: changeme_rabbit
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
+      Authentication__JwtBearer__Authority: http://sfms-identity-service:8080
+      Authentication__JwtBearer__RequireHttpsMetadata: "false"
     ports:
       - "5005:8080"
     depends_on:
@@ -273,6 +281,14 @@ services:
       RabbitMQ__Connections__Default__UserName: sfms
       RabbitMQ__Connections__Default__Password: changeme_rabbit
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
+      Authentication__JwtBearer__Authority: http://sfms-identity-service:8080
+      Authentication__JwtBearer__RequireHttpsMetadata: "false"
+      MarketDataService__BaseUrl: http://sfms-market-data-service:8080
+      AccountingService__BaseUrl: http://sfms-accounting-service:8080
+      PaymentEvents__Host: sfms-rabbitmq
+      PaymentEvents__Port: "5672"
+      PaymentEvents__UserName: sfms
+      PaymentEvents__Password: changeme_rabbit
     ports:
       - "5191:8080"
     depends_on:
@@ -297,6 +313,8 @@ services:
       RabbitMQ__Connections__Default__UserName: sfms
       RabbitMQ__Connections__Default__Password: changeme_rabbit
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
+      Authentication__JwtBearer__Authority: http://sfms-identity-service:8080
+      Authentication__JwtBearer__RequireHttpsMetadata: "false"
     ports:
       - "5007:8080"
     depends_on:
@@ -321,6 +339,8 @@ services:
       RabbitMQ__Connections__Default__UserName: sfms
       RabbitMQ__Connections__Default__Password: changeme_rabbit
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
+      Authentication__JwtBearer__Authority: http://sfms-identity-service:8080
+      Authentication__JwtBearer__RequireHttpsMetadata: "false"
     ports:
       - "5201:8080"
     depends_on:
@@ -345,6 +365,10 @@ services:
       RabbitMQ__Connections__Default__UserName: sfms
       RabbitMQ__Connections__Default__Password: changeme_rabbit
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
+      Authentication__JwtBearer__Authority: http://sfms-identity-service:8080
+      Authentication__JwtBearer__RequireHttpsMetadata: "false"
+      MarketDataService__BaseUrl: http://sfms-market-data-service:8080
+      ComplianceService__BaseUrl: http://sfms-compliance-service:8080
     ports:
       - "5010:8080"
     depends_on:
@@ -364,12 +388,15 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Default: Host=postgres;Port=5432;Database=sfms_market_data;User ID=sfms;Password=changeme_postgres;
-      RabbitMQ__Connections__Default__HostName: sfms-rabbitmq
-      RabbitMQ__Connections__Default__Port: "5672"
-      RabbitMQ__Connections__Default__UserName: sfms
-      RabbitMQ__Connections__Default__Password: changeme_rabbit
+      RabbitMQ__Host: sfms-rabbitmq
+      RabbitMQ__Port: "5672"
+      RabbitMQ__Username: sfms
+      RabbitMQ__Password: changeme_rabbit
+      RabbitMQ__VirtualHost: sfms
       Redis__ConnectionString: sfms-redis:6379,password=changeme_redis
       MarketData__Provider__BaseUrl: http://sfms-vnstock-service:5050
+      Authentication__JwtBearer__Authority: http://sfms-identity-service:8080
+      Authentication__JwtBearer__RequireHttpsMetadata: "false"
     ports:
       - "5200:8080"
     depends_on:
@@ -391,12 +418,14 @@ services:
       ConnectionStrings__DefaultConnection: Host=postgres;Database=SmartFund_ETL;Username=sfms;Password=changeme_postgres
       ConnectionStrings__MarketDataConnection: Host=postgres;Database=sfms_market_data;Username=sfms;Password=changeme_postgres
       ConnectionStrings__NewsCrawlerConnection: Host=postgres;Database=smartfund_crawler;Username=sfms;Password=changeme_postgres
+      ConnectionStrings__RabbitMQConnection: amqp://sfms:changeme_rabbit@sfms-rabbitmq:5672/sfms
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
     ports:
       - "5202:5202"
     depends_on:
       - postgres
       - redis
+      - rabbitmq
       - etl-pipeline-db-migrator
     networks:
       - sfms-network
@@ -435,7 +464,6 @@ services:
       retries: 3
     networks:
       - sfms-network
-
 
 volumes:
   postgres_data:

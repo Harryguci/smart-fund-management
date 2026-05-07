@@ -11,7 +11,7 @@ internal static class SymbolSeeder
         {
             var symbol = (s ?? string.Empty).Trim().ToUpperInvariant();
             if (string.IsNullOrWhiteSpace(symbol)) continue;
-            await repo.UpsertSymbolAsync(symbol, isActive: true, pollingTier: "default", providerName: null, ct);
+            await repo.UpsertSymbolAsync(symbol, isActive: true, pollingTier: "default", providerName: string.Empty, ct);
         }
     }
 }

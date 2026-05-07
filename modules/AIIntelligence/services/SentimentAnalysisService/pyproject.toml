@@ -17,7 +17,7 @@ asyncpg = "^0.29.0"
 alembic = "^1.13.0"
 psycopg2-binary = "^2.9.9"
 transformers = "^4.37.0"
-torch = "^2.2.0"
+torch = {version = "^2.2.0", source = "torch-cpu"}
 redis = "^5.0.1"
 celery = "^5.3.6"
 python-dotenv = "^1.0.0"
@@ -53,3 +53,8 @@ testpaths = ["tests"]
 python_files = "test_*.py"
 python_classes = "Test*"
 python_functions = "test_*"
+
+[[tool.poetry.source]]
+name = "torch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+priority = "explicit"

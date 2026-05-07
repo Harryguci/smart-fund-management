@@ -26,7 +26,7 @@ services:
   financial-rag-api:
     build: .
     image: chuhuy/sfms:financial-rag-api
-    container_name: sfms-financial-rag-api
+    container_name: sfms-financial-rag-service
     ports:
       - "8001:8001"
     environment:
@@ -99,4 +99,4 @@ volumes:
 networks:
   sfms-network:
     external: true
-    name: sfms-investor-management_sfms-network
+    name: sfms-network

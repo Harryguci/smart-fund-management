@@ -20,7 +20,7 @@ COPY pyproject.toml poetry.lock* ./
 ENV POETRY_HTTP_TIMEOUT=1200
 RUN poetry config virtualenvs.create false \
     && poetry config certificates.pypi.cert false \
-    && poetry config installer.max-workers 1 \
+    && poetry config installer.parallel false \
     && poetry install --no-interaction --no-ansi --no-root --only main
 
 # Copy application code
@@ -30,8 +30,8 @@ COPY app ./app
 EXPOSE 8000
 
 # Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-    CMD python -c "import requests; requests.get('http://localhost:8000/health')"
+HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
 
 # Run application
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

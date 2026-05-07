@@ -4,7 +4,7 @@ services:
   predictive-analytics-api:
     build: .
     image: chuhuy/sfms:predictive-analytics-api
-    container_name: sfms-predictive-analytics-api
+    container_name: sfms-predictive-analytics-service
     ports:
       - "8002:8002"
     environment:
@@ -25,4 +25,4 @@ services:
 networks:
   sfms-network:
     external: true
-    name: sfms-investor-management_sfms-network
+    name: sfms-network
