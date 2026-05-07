@@ -90,4 +90,30 @@ public class PublicInvestorRegistrationController : AbpControllerBase
 
         return Ok(new { success = true });
     }
+
+    /// <summary>Extracts identity document details using DocumentAgent.</summary>
+    [HttpPost("ocr-identity-document")]
+    [RequestSizeLimit(12 * 1024 * 1024)]
+    [Consumes("multipart/form-data")]
+    [DisableValidation]
+    public virtual async Task<IActionResult> ExtractIdentityDocumentAsync(
+        [FromServices] IDocumentAgentClient documentAgentClient)
+    {
+        var document = Request.Form.Files.GetFile("document");
+        if (document == null || document.Length == 0)
+        {
+            return BadRequest(new { error = new { message = "Identity document file is required" } });
+        }
+
+        try
+        {
+            await using var docStream = document.OpenReadStream();
+            var result = await documentAgentClient.ExtractIdentityDocumentAsync(docStream, document.FileName);
+            return Ok(result);
+        }
+        catch (System.Exception ex)
+        {
+            return StatusCode(500, new { error = new { message = "Failed to process identity document", details = ex.Message } });
+        }
+    }
 }

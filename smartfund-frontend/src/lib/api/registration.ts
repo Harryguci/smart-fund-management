@@ -74,3 +74,32 @@ export async function registerSpecialistPublic(body: PublicRegisterSpecialistPay
     body: JSON.stringify(body),
   });
 }
+
+export type OcrIdentityResult = {
+  fullName?: string;
+  identityNumber?: string;
+  dateOfBirth?: string;
+  street?: string;
+  city?: string;
+  province?: string;
+  country?: string;
+};
+
+/** Call DocumentAgent via IdentityService to OCR the document. */
+export async function ocrIdentityDocument(document: File): Promise<OcrIdentityResult> {
+  const env = getClientEnv();
+  const fd = new FormData();
+  fd.append("document", document);
+  const correlationId = globalThis.crypto?.randomUUID?.() ?? `cid-${Date.now()}`;
+  const res = await fetch(`${env.NEXT_PUBLIC_API_URL}/api/public/registration/ocr-identity-document`, {
+    method: "POST",
+    body: fd,
+    headers: { "X-Correlation-Id": correlationId },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw await parseJsonError(res);
+  }
+  return (await res.json()) as OcrIdentityResult;
+}
+

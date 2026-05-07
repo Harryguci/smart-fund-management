@@ -9,25 +9,29 @@ using Yarp.ReverseProxy.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Configure Kestrel to use HTTPS with development certificate
-builder.WebHost.ConfigureKestrel(serverOptions =>
+// Configure Kestrel - only use explicit ports if not running in a container
+// In containers, we rely on ASPNETCORE_URLS environment variable
+if (Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") != "true")
 {
-    serverOptions.ConfigureEndpointDefaults(listenOptions =>
+    builder.WebHost.ConfigureKestrel(serverOptions =>
     {
-        listenOptions.Protocols = HttpProtocols.Http1AndHttp2AndHttp3;
+        serverOptions.ConfigureEndpointDefaults(listenOptions =>
+        {
+            listenOptions.Protocols = HttpProtocols.Http1AndHttp2AndHttp3;
+        });
+
+        serverOptions.ListenLocalhost(5000, listenOptions =>
+        {
+            // Only try HTTPS if we're in Development and not in a container
+            if (builder.Environment.IsDevelopment())
+            {
+                try { listenOptions.UseHttps(); } catch { /* Ignore if cert not found */ }
+            }
+        });
+
+        serverOptions.ListenLocalhost(5001);
     });
-    
-    // Configure HTTPS on port 5000 with a more reliable approach
-    serverOptions.ListenLocalhost(5000, listenOptions =>
-    {
-        // Try to use the ASP.NET Core default HTTPS certificate
-        // This will use the certificate configured via 'dotnet dev-certs https'
-        listenOptions.UseHttps();
-    });
-    
-    // Also listen on HTTP port 5001 for flexibility
-    serverOptions.ListenLocalhost(5001);
-});
+}
 
 // Configure Serilog
 builder.Host.UseSerilog((context, configuration) =>
@@ -72,15 +76,17 @@ builder.Services.AddSingleton<IRateLimitConfiguration, RateLimitConfiguration>()
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        options.Authority = builder.Configuration["Jwt:Authority"];
+        // Point to the internal Identity Service URL
+        options.Authority = "http://sfms-identity-service:8080";
         options.Audience = builder.Configuration["Jwt:Audience"];
-        options.RequireHttpsMetadata = false; // Set to true in production
+        options.RequireHttpsMetadata = false;
     });
 
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("RequireAuthenticated", policy =>
         policy.RequireAuthenticatedUser());
+
     options.AddPolicy("FinanceAdminOnly", policy =>
         policy.RequireRole("FinanceSpecialist", "Backoffice", "Admin", "admin"));
 });
@@ -101,8 +107,8 @@ builder.Services.AddReverseProxy()
     {
         // Add custom transforms if needed
     });
-    
-    
+
+
 // Add health checks for upstream services
 builder.Services.AddHealthChecks();
 
@@ -138,9 +144,9 @@ app.Use(async (context, next) =>
     var startTime = DateTime.UtcNow;
     var requestId = Guid.NewGuid().ToString();
     context.Items["RequestId"] = requestId;
-    
+
     Log.Information("[{RequestId}] Request started: {Method} {Path}", requestId, context.Request.Method, context.Request.Path);
-    
+
     try
     {
         await next();
@@ -151,18 +157,18 @@ app.Use(async (context, next) =>
         context.Response.StatusCode = 500;
         await context.Response.WriteAsync($"Internal server error. Request ID: {requestId}");
     }
-    
+
     var elapsed = DateTime.UtcNow - startTime;
     var statusCode = context.Response.StatusCode;
-    
+
     // Log 502 errors with more details
     if (statusCode == 502)
     {
-        Log.Warning("[{RequestId}] Bad Gateway (502) for {Method} {Path} - upstream service may be down", 
+        Log.Warning("[{RequestId}] Bad Gateway (502) for {Method} {Path} - upstream service may be down",
             requestId, context.Request.Method, context.Request.Path);
     }
-    
-    Log.Information("[{RequestId}] Request completed: {Method} {Path} - {StatusCode} in {ElapsedMs}ms", 
+
+    Log.Information("[{RequestId}] Request completed: {Method} {Path} - {StatusCode} in {ElapsedMs}ms",
         requestId, context.Request.Method, context.Request.Path, statusCode, elapsed.TotalMilliseconds);
 });
 
@@ -174,12 +180,9 @@ app.MapControllers();
 // Add middleware to log routing decisions
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/api"))
-    {
-        var routeMatch = context.GetEndpoint()?.DisplayName;
-        Log.Information("Routing request: {Method} {Path} -> {RouteMatch}", 
-            context.Request.Method, context.Request.Path, routeMatch ?? "unknown");
-    }
+    var routeMatch = context.GetEndpoint()?.DisplayName;
+    Log.Information("Routing request: {Method} {Path} -> {RouteMatch}",
+        context.Request.Method, context.Request.Path, routeMatch ?? "unknown");
     await next();
 });
 
@@ -191,25 +194,25 @@ app.Map("/diagnostics/upstream", async (HttpContext context) =>
     var httpClientFactory = context.RequestServices.GetRequiredService<IHttpClientFactory>();
     var client = httpClientFactory.CreateClient();
     client.Timeout = TimeSpan.FromSeconds(3);
-    
+
     var services = new Dictionary<string, (string Url, int Port)>
     {
-        { "Core Platform", ("http://localhost:5001/health", 5001) },
-        { "Identity Service", ("http://localhost:5002/health", 5002) },
-        { "Investor Profile", ("http://localhost:5003/health", 5003) },
-        { "eKYC Service", ("http://localhost:5004/health", 5004) },
-        { "Audit Service", ("http://localhost:5005/health", 5005) },
-        { "Fund Balance", ("http://localhost:5006/health", 5006) },
-        { "Payment Service", ("http://localhost:5007/health", 5007) },
-        { "Notification Service", ("http://localhost:5008/health", 5008) },
-        { "Market Data", ("http://localhost:5009/health", 5009) },
-        { "Trading Service", ("http://localhost:5010/health", 5010) },
-        { "Sentiment Analysis", ("http://localhost:5011/health", 5011) },
-        { "Predictive Analytics", ("http://localhost:5012/health", 5012) }
+        { "Core Platform", ("http://sfms-core-platform:8080/health", 8080) },
+        { "Identity Service", ("http://sfms-identity-service:8080/health", 8080) },
+        { "Investor Profile", ("http://sfms-investor-profile-service:8080/health", 8080) },
+        { "eKYC Service", ("http://sfms-ekyc-service:8080/health", 8080) },
+        { "Audit Service", ("http://sfms-audit-service:8080/health", 8080) },
+        { "Fund Balance", ("http://sfms-fund-balance-service:8080/health", 8080) },
+        { "Payment Service", ("http://sfms-payment-service:8080/health", 8080) },
+        { "Notification Service", ("http://sfms-notification-service:8080/health", 8080) },
+        { "Market Data", ("http://sfms-market-data-service:8080/health", 8080) },
+        { "Trading Service", ("http://sfms-trading-service:8080/health", 8080) },
+        { "Sentiment Analysis", ("http://sfms-sentiment-analysis-service:8080/health", 8080) },
+        { "Predictive Analytics", ("http://sfms-predictive-analytics-service:8002/health", 8002) }
     };
-    
+
     var results = new List<object>();
-    
+
     foreach (var service in services)
     {
         var (url, port) = service.Value;
@@ -217,7 +220,7 @@ app.Map("/diagnostics/upstream", async (HttpContext context) =>
         {
             // First, check if the port is listening using a TCP connection test
             bool isPortListening = await IsPortListeningAsync("localhost", port, TimeSpan.FromSeconds(1));
-            
+
             if (!isPortListening)
             {
                 results.Add(new
@@ -230,7 +233,7 @@ app.Map("/diagnostics/upstream", async (HttpContext context) =>
                 });
                 continue;
             }
-            
+
             // Try to reach the health endpoint
             var response = await client.GetAsync(url);
             results.Add(new
@@ -255,7 +258,7 @@ app.Map("/diagnostics/upstream", async (HttpContext context) =>
             });
         }
     }
-    
+
     return Results.Json(new
     {
         Timestamp = DateTime.UtcNow,
@@ -272,7 +275,7 @@ static async Task<bool> IsPortListeningAsync(string host, int port, TimeSpan tim
         using var tcpClient = new System.Net.Sockets.TcpClient();
         var task = tcpClient.ConnectAsync(host, port);
         var completedTask = await Task.WhenAny(task, Task.Delay(timeout));
-        
+
         if (completedTask == task && tcpClient.Connected)
         {
             tcpClient.Close();

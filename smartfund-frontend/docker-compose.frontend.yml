@@ -3,7 +3,17 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    container_name: sfms-frontend
     ports:
       - "3000:3000"
+    environment:
+      - NEXTAUTH_DEBUG=true
     env_file:
-      - .env.local
+      - .env
+    networks:
+      - sfms-network
+
+networks:
+  sfms-network:
+    external: true
+    name: sfms-network

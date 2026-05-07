@@ -129,6 +129,7 @@
     "heroTitle": "Smart Fund Management",
     "heroSubtitle": "Powered by AI",
     "heroDescription": "A comprehensive platform for modern investors and fund managers. Leverage artificial intelligence for market insights, automated NAV calculations, and intelligent portfolio management.",
+    "latestNewsTitle": "Latest Market Insights",
     "ctaRegister": "Start Investing Free",
     "ctaSignIn": "Sign In to Dashboard",
     "whyTitle": "Why Choose SmartFund?",
@@ -251,7 +252,11 @@
     "worth25p": "$25M+",
     "submitting": "Submitting...",
     "createAccount": "Create Account",
-    "submitSpecialist": "Submit Specialist Application"
+    "submitSpecialist": "Submit Specialist Application",
+    "scanIdentity": "Scan Identity Document",
+    "scanning": "Scanning document...",
+    "scanSuccess": "Identity document scanned successfully.",
+    "scanError": "Failed to scan document. Please check the file quality."
   },
   "AuthError": {
     "title": "Authentication failed",
@@ -958,5 +963,25 @@
     "noIlliquidAssetsHint": "Only positions marked as Real Estate or Other appear here for manual appraisal.",
     "selectPortfolioHint": "Please select a portfolio to manage its manual appraisals.",
     "createNewAssetOrder": "Create Asset Order"
+  },
+  "News": {
+    "investorPageTitle": "Market News",
+    "investorPageSubtitle": "Stay updated with the latest market trends and financial news.",
+    "adminPageTitle": "News Feed Monitor",
+    "adminPageSubtitle": "Monitor the crawled news articles available in the system.",
+    "searchKeyword": "Search Keyword",
+    "searchPlaceholder": "Search articles...",
+    "filterTicker": "Ticker",
+    "filterSource": "Source",
+    "searchBtn": "Search",
+    "loading": "Loading news...",
+    "fetchError": "Failed to load news articles.",
+    "noResults": "No articles found matching your criteria.",
+    "readMore": "Read more",
+    "showing": "Showing",
+    "of": "of",
+    "results": "results",
+    "prev": "Previous",
+    "next": "Next"
   }
 }

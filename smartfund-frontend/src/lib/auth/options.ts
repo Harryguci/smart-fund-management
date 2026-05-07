@@ -34,15 +34,18 @@ async function refreshAccessToken(token: JWT): Promise<JWT> {
       cache: "no-store",
     };
 
-    // Add agent only in Node.js environment
-    if (typeof window === 'undefined' && allowSelfSignedCerts) {
+    // Add agent only in Node.js environment and if using HTTPS
+    if (typeof window === 'undefined' && allowSelfSignedCerts && (env.INTERNAL_AUTH_AUTHORITY || env.NEXT_PUBLIC_AUTH_AUTHORITY).startsWith("https")) {
       const { Agent: HttpsAgent } = await import('https');
       fetchOptions.agent = new HttpsAgent({ rejectUnauthorized: false });
     }
 
-    const response = await fetch(`${env.NEXT_PUBLIC_AUTH_AUTHORITY}/connect/token`, fetchOptions);
+    const authAuthority = (env.INTERNAL_AUTH_AUTHORITY || env.NEXT_PUBLIC_AUTH_AUTHORITY).replace(/\/$/, "");
+    const response = await fetch(`${authAuthority}/connect/token`, fetchOptions);
 
     if (!response.ok) {
+      const errorText = await response.text();
+      console.error("DEBUG: Refresh token failed:", response.status, errorText);
       return { ...token, error: "RefreshAccessTokenError" };
     }
 
@@ -53,6 +56,8 @@ async function refreshAccessToken(token: JWT): Promise<JWT> {
       id_token?: string;
     };
 
+    console.log("DEBUG: Token refreshed successfully");
+
     return {
       ...token,
       accessToken: refreshed.access_token,
@@ -61,22 +66,30 @@ async function refreshAccessToken(token: JWT): Promise<JWT> {
       idToken: refreshed.id_token ?? token.idToken,
       error: undefined,
     };
-  } catch {
+  } catch (error) {
+    console.error("DEBUG: Refresh token exception:", error);
     return { ...token, error: "RefreshAccessTokenError" };
   }
 }
 
 export function getAuthOptions(): NextAuthOptions {
   const env = getServerEnv();
-  // Always allow self-signed certificates if the environment variable is set
   const allowSelfSignedCerts = env.AUTH_ACCEPT_SELF_SIGNED_CERTS === "true";
-  const insecureHttpsAgent = allowSelfSignedCerts
-    ? new HttpsAgent({ rejectUnauthorized: false })
-    : undefined;
-
+  
   if (allowSelfSignedCerts) {
     process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
   }
+
+  const publicAuthority = env.NEXT_PUBLIC_AUTH_AUTHORITY.replace(/\/$/, "");
+  const internalAuthority = (env.INTERNAL_AUTH_AUTHORITY || publicAuthority).replace(/\/$/, "");
+  
+  const isHttps = publicAuthority.startsWith("https") || internalAuthority.startsWith("https");
+  const insecureHttpsAgent = (allowSelfSignedCerts && isHttps)
+    ? new HttpsAgent({ rejectUnauthorized: false })
+    : undefined;
+  
+  // The issuer usually needs a trailing slash if the server provides one (like OpenIddict does by default for the root)
+  const issuerUrl = `${publicAuthority}/`;
 
   const abpProvider: OAuthConfig<OidcProfile> = {
     id: "abp",
@@ -85,13 +98,58 @@ export function getAuthOptions(): NextAuthOptions {
     clientId: env.NEXT_PUBLIC_CLIENT_ID,
     clientSecret: env.AUTH_CLIENT_SECRET,
     checks: ["pkce", "state"],
-    issuer: env.NEXT_PUBLIC_AUTH_AUTHORITY,
-    wellKnown: `${env.NEXT_PUBLIC_AUTH_AUTHORITY}/.well-known/openid-configuration`,
     authorization: {
+      url: `${publicAuthority}/connect/authorize`,
       params: {
-        scope:
-          "openid profile email phone roles offline_access SmartFundManagementSystemApplication",
+        scope: "openid profile email phone roles offline_access SmartFundManagementSystemApplication",
       },
+    },
+    token: {
+      url: `${internalAuthority}/connect/token`,
+      async request(context) {
+        const params = new URLSearchParams({
+          grant_type: "authorization_code",
+          code: context.params.code!,
+          redirect_uri: context.provider.callbackUrl!,
+          client_id: context.provider.clientId!,
+          client_secret: context.provider.clientSecret!,
+        });
+
+        if (context.checks.code_verifier) {
+          params.append("code_verifier", context.checks.code_verifier);
+        }
+
+        const response = await fetch(`${internalAuthority}/connect/token`, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: params,
+        });
+
+        if (!response.ok) {
+          throw new Error(`Token request failed: ${response.status} ${await response.text()}`);
+        }
+
+        return { tokens: await response.json() };
+      },
+    },
+    userinfo: {
+      url: `${internalAuthority}/connect/userinfo`,
+      async request(context) {
+        const response = await fetch(`${internalAuthority}/connect/userinfo`, {
+          headers: {
+            Authorization: `Bearer ${context.tokens.access_token}`,
+          },
+        });
+
+        if (!response.ok) {
+          throw new Error(`Userinfo request failed: ${response.status} ${await response.text()}`);
+        }
+
+        return await response.json();
+      },
+    },
+    client: {
+      token_endpoint_auth_method: "client_secret_post",
     },
     profile(profile: OidcProfile) {
       const rolesClaim = profile.roles || profile.role || [];
@@ -120,7 +178,13 @@ export function getAuthOptions(): NextAuthOptions {
     callbacks: {
       async jwt({ token, account, profile }) {
         if (account && profile) {
+          console.log("DEBUG: Initial sign-in. Account:", { 
+            type: account.type, 
+            provider: account.provider,
+            expires_at: account.expires_at 
+          });
           console.log("DEBUG: Raw Profile from ABP:", profile);
+          
           const profileWithId = profile as OidcProfile & Record<string, any>;
           const rolesClaim = profileWithId.roles || profileWithId.role || profileWithId["http://schemas.microsoft.com/ws/2008/06/identity/claims/role"] || [];
           const roles = Array.isArray(rolesClaim) ? rolesClaim : [rolesClaim];

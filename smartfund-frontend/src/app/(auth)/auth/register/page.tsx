@@ -8,8 +8,11 @@ import { ApiError, mapApiError } from "@/lib/api/errors";
 import {
   registerInvestorPublic,
   registerSpecialistPublic,
+  ocrIdentityDocument,
   type PublicRegisterInvestorMetadata,
+  type OcrIdentityResult,
 } from "@/lib/api/registration";
+import { Scan } from "lucide-react";
 
 type RegistrationRole = "investor" | "specialist";
 
@@ -32,7 +35,9 @@ export default function RegisterPage() {
   const router = useRouter();
   const [role, setRole] = useState<RegistrationRole>("investor");
   const [isLoading, setIsLoading] = useState(false);
+  const [isScanning, setIsScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [scanInfo, setScanInfo] = useState<string | null>(null);
   const [account, setAccount] = useState({ userName: "", emailAddress: "", password: "" });
   const [investorPersonal, setInvestorPersonal] = useState({
     fullName: "",
@@ -61,6 +66,32 @@ export default function RegisterPage() {
     setFinancialProfile((p) => ({ ...p, [e.target.name]: e.target.value }));
   const handleSpecialistChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setSpecialistApp((p) => ({ ...p, [e.target.name]: e.target.value }));
+
+  const handleScanIdentity = async () => {
+    if (!identityFile) return;
+    setIsScanning(true);
+    setError(null);
+    setScanInfo(null);
+    try {
+      const result = await ocrIdentityDocument(identityFile);
+      setInvestorPersonal((p) => ({
+        ...p,
+        fullName: result.fullName || p.fullName,
+        identityNumber: result.identityNumber || p.identityNumber,
+        dateOfBirth: result.dateOfBirth || p.dateOfBirth,
+        street: result.street || p.street,
+        city: result.city || p.city,
+        province: result.province || p.province,
+        country: result.country || p.country,
+      }));
+      setScanInfo(t("scanSuccess"));
+    } catch (err) {
+      console.error("OCR Error:", err);
+      setError(t("scanError"));
+    } finally {
+      setIsScanning(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -142,6 +173,7 @@ export default function RegisterPage() {
         </div>
 
         {error && <div className="mx-5 mb-4 rounded-md border border-red-100 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+        {scanInfo && <div className="mx-5 mb-4 rounded-md border border-blue-100 bg-blue-50 p-3 text-sm text-blue-700">{scanInfo}</div>}
 
         <form onSubmit={handleSubmit} className="space-y-4 px-5 pb-6 text-black">
           <section className="space-y-4 rounded-xl border border-slate-100 bg-[#fcfcfd] p-4">
@@ -213,9 +245,26 @@ export default function RegisterPage() {
                     required
                     accept="application/pdf,image/*"
                     className={inputCls}
-                    onChange={(e) => setIdentityFile(e.target.files?.[0] ?? null)}
+                    onChange={(e) => {
+                      setIdentityFile(e.target.files?.[0] ?? null);
+                      setScanInfo(null);
+                    }}
                   />
                 </Field>
+                <button
+                  type="button"
+                  disabled={!identityFile || isScanning || isLoading}
+                  onClick={handleScanIdentity}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  {isScanning ? (
+                    t("scanning")
+                  ) : (
+                    <>
+                      <Scan size={16} /> {t("scanIdentity")}
+                    </>
+                  )}
+                </button>
               </section>
 
               <section className="space-y-4 rounded-xl border border-slate-100 bg-[#fcfcfd] p-4">

@@ -4,6 +4,7 @@ const serverEnvSchema = z.object({
   NEXTAUTH_URL: z.string().url(),
   NEXTAUTH_SECRET: z.string().min(16),
   NEXT_PUBLIC_AUTH_AUTHORITY: z.string().url(),
+  INTERNAL_AUTH_AUTHORITY: z.string().url().optional(),
   NEXT_PUBLIC_CLIENT_ID: z.string().min(1),
   AUTH_CLIENT_SECRET: z.string().min(1),
   AUTH_ACCEPT_SELF_SIGNED_CERTS: z

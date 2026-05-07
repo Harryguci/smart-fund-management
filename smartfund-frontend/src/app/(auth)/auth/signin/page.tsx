@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 
 function SignInForm() {
   const t = useTranslations("AuthSignIn");
+  const tCommon = useTranslations("Common");
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -31,13 +32,14 @@ function SignInForm() {
   }, [pathname, router, status]);
 
   useEffect(() => {
-    if (status !== "unauthenticated" || signInTriggeredRef.current) {
+    const error = searchParams.get("error");
+    if (status !== "unauthenticated" || signInTriggeredRef.current || error) {
       return;
     }
 
     signInTriggeredRef.current = true;
     void signIn("abp", { callbackUrl: "/dashboard" });
-  }, [status]);
+  }, [status, searchParams]);
 
   return (
     <div className="mx-auto flex min-h-[calc(100vh-6rem)] max-w-md items-center justify-center">
@@ -50,6 +52,11 @@ function SignInForm() {
         {isSpecialistPending && (
           <div className="mb-6 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
             {t("specialistPending")}
+          </div>
+        )}
+        {searchParams.get("error") && (
+          <div className="mb-6 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+            <span className="font-semibold">{tCommon("error")}:</span> {searchParams.get("error")}
           </div>
         )}
         <h1 className="text-2xl font-semibold">{t("title")}</h1>

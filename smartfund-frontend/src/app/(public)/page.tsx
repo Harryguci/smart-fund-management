@@ -3,7 +3,8 @@ import { getSession } from "@/lib/auth/session";
 import { canAccessAdminConsole } from "@/lib/auth/portal-roles";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { ArrowRight, BarChart3, Shield, Brain, Zap, TrendingUp } from "lucide-react";
+import { ArrowRight, BarChart3, Shield, Brain, Zap, TrendingUp, Newspaper } from "lucide-react";
+import { NewsBrowser } from "@/components/news/NewsBrowser";
 
 export const dynamic = "force-dynamic";
 
@@ -92,6 +93,16 @@ export default async function EntryPage() {
               </div>
               <h3 className="text-xl font-semibold text-slate-900 mb-4">{t("featureInvestorTypesTitle")}</h3>
               <p className="text-slate-600">{t("featureInvestorTypesBody")}</p>
+            </div>
+          </div>
+
+          <div className="mb-20 text-left">
+            <h2 className="text-3xl font-bold text-slate-900 mb-8 flex items-center gap-3">
+              <Newspaper className="text-blue-600 h-8 w-8" />
+              {t("latestNewsTitle")}
+            </h2>
+            <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200">
+              <NewsBrowser />
             </div>
           </div>
 

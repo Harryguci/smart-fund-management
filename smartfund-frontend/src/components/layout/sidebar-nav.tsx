@@ -37,6 +37,7 @@ import {
   Bell,
   Megaphone,
   Building,
+  Newspaper,
   type LucideIcon,
 } from "lucide-react";
 import { useMyUnreadNotificationCount } from "@/features/investor/queries/use-notifications";
@@ -178,6 +179,11 @@ const ADMIN_NAV: NavGroup[] = [
         icon: BrainCircuit,
         requiredPermission: "SmartFund.AI.Forecast",
       },
+      {
+        href: "/admin/news",
+        label: "News Feed",
+        icon: Newspaper,
+      },
     ],
   },
   {
@@ -237,6 +243,7 @@ const INVESTOR_NAV: NavItem[] = [
   { href: "/ekyc", label: "eKYC", icon: BadgeCheck },
   { href: "/balances", label: "Balances", icon: Wallet },
   { href: "/sentiment", label: "Sentiment", icon: BrainCircuit },
+  { href: "/news", label: "News", icon: Newspaper },
   {
     href: "/notifications",
     label: "Notifications",

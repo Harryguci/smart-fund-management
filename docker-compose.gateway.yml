@@ -1,0 +1,22 @@
+name: sfms-gateway
+
+services:
+  api-gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile
+    image: chuhuy/sfms:api-gateway
+    container_name: sfms-api-gateway
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      # Note: Service addresses are now in appsettings.json
+      # Overrides can be added here if needed
+    ports:
+      - "5000:8080"
+    networks:
+      - sfms-network
+
+networks:
+  sfms-network:
+    external: true
+    name: sfms-network
