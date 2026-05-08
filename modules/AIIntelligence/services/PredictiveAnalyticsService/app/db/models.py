@@ -1,6 +1,7 @@
-from sqlalchemy import Column, String, Date, Float, DateTime, JSON, ForeignKey, Integer
+from sqlalchemy import Column, String, Date, Float, DateTime, JSON, ForeignKey, Integer, Boolean, Text, BigInteger
 from sqlalchemy.orm import relationship
 from app.db.session import Base
+
 
 class TickerFeature(Base):
     __tablename__ = "ticker_features"
@@ -12,6 +13,7 @@ class TickerFeature(Base):
     sentiment_score = Column(Float, nullable=True)
     embedding = Column(JSON, nullable=True) # Using JSON for general vector storage if pgvector is not explicitly used via SQLAlchemy
     processed_at = Column(DateTime, nullable=False)
+
 
 class PriceForecastResult(Base):
     __tablename__ = "price_forecast_results"
@@ -28,6 +30,7 @@ class PriceForecastResult(Base):
     
     confidence_level = Column(Float, default=0.95)
 
+
 class AnalysisReport(Base):
     __tablename__ = "analysis_reports"
 
@@ -36,10 +39,35 @@ class AnalysisReport(Base):
     generated_at = Column(DateTime, nullable=False, index=True)
     
     # The narrative content (Markdown)
-    content = Column(String, nullable=False)
+    content = Column(Text, nullable=False)
     
     # Metadata for the report (e.g. sentiment score used, technical signal detected)
     metadata_json = Column(JSON, nullable=True)
     
     # Link to a specific forecast if relevant
     forecast_id = Column(Integer, ForeignKey("price_forecast_results.id"), nullable=True)
+    
+    # Path to the generated .docx physical file
+    file_path = Column(String, nullable=True)
+    
+    # Generation status: pending, completed, failed
+    status = Column(String, nullable=False, default="completed")
+    
+    # Error message if generation failed
+    error_message = Column(String, nullable=True)
+
+
+class AnalysisSchedulerSettings(Base):
+    """Settings for the scheduled AI analysis report generation."""
+    
+    __tablename__ = "analysis_scheduler_settings"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    enabled = Column(Boolean, nullable=False, default=True)
+    cron_expression = Column(String, nullable=False, default="0 6 * * 1-5")
+    
+    # JSON array of symbols, or ["*"] for all active symbols
+    symbol_filter = Column(JSON, nullable=False, default=["*"])
+    
+    last_run_at = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, nullable=False)

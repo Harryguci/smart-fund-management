@@ -1,6 +1,7 @@
 from datetime import date, datetime
-from typing import List, Optional
+from typing import List, Optional, Any, Dict
 from pydantic import BaseModel, Field
+
 
 class PriceForecastPoint(BaseModel):
     timestamp: str = Field(..., description="ISO 8601 timestamp")
@@ -8,10 +9,12 @@ class PriceForecastPoint(BaseModel):
     confidence_lower: Optional[float] = Field(None, description="Lower bound of confidence interval")
     confidence_upper: Optional[float] = Field(None, description="Upper bound of confidence interval")
 
+
 class PriceForecastRequest(BaseModel):
     symbol: str = Field(..., example="AAPL")
     horizon_days: int = Field(30, ge=1, le=90)
     include_confidence: bool = True
+
 
 class PriceForecastResponse(BaseModel):
     symbol: str
@@ -22,9 +25,60 @@ class PriceForecastResponse(BaseModel):
     model_version: str
     confidence_level: float = 0.95
 
+
 class AnalysisReportResponse(BaseModel):
     symbol: str
     generated_at: datetime
     content: str
     metadata: Optional[dict] = None
     forecast_id: Optional[int] = None
+    file_path: Optional[str] = None
+    status: Optional[str] = "completed"
+
+
+class AnalysisReportSummaryItem(BaseModel):
+    symbol: str
+    generated_at: datetime
+    status: str
+    has_file: bool
+    report_id: int
+
+
+class AnalysisTriggerRequest(BaseModel):
+    symbols: List[str] = Field(
+        ...,
+        description="List of symbols, or ['*'] for all active symbols",
+        example=["VNM", "AAPL"]
+    )
+    force_regenerate: bool = Field(
+        False,
+        description="If True, regenerate even if a report already exists"
+    )
+
+
+class AnalysisTriggerResponse(BaseModel):
+    symbols_requested: List[str]
+    completed: int
+    failed: int
+    skipped: int
+    total: int
+
+
+class AnalysisSchedulerSettingsResponse(BaseModel):
+    enabled: bool
+    cron_expression: str
+    symbol_filter: List[str]
+    last_run_at: Optional[datetime] = None
+    updated_at: datetime
+
+
+class AnalysisSchedulerSettingsRequest(BaseModel):
+    enabled: Optional[bool] = None
+    cron_expression: Optional[str] = Field(
+        None,
+        description="Standard 5-field cron expression (e.g. '0 6 * * 1-5')"
+    )
+    symbol_filter: Optional[List[str]] = Field(
+        None,
+        description="List of symbols, or ['*'] for all active symbols"
+    )

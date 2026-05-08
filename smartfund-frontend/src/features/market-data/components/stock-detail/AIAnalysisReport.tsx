@@ -2,17 +2,57 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
+import { useSession } from "next-auth/react";
 import { useAnalysisReport } from "../../queries/use-analysis-report";
-import { RobotOutlined, ThunderboltOutlined, InfoCircleOutlined } from "@ant-design/icons";
-import { Skeleton, Empty, Badge } from "antd";
+import {
+  getAnalysisReportDocxUrl,
+  triggerAnalysisReport,
+} from "@/lib/api/predictive-analytics";
+import {
+  RobotOutlined,
+  ThunderboltOutlined,
+  InfoCircleOutlined,
+  DownloadOutlined,
+  ReloadOutlined,
+} from "@ant-design/icons";
+import { Skeleton, Empty, Badge, Button, Tooltip, message } from "antd";
 
 interface AIAnalysisReportProps {
   symbol: string;
+  isAdmin?: boolean;
 }
 
-export function AIAnalysisReport({ symbol }: AIAnalysisReportProps) {
+export function AIAnalysisReport({
+  symbol,
+  isAdmin = false,
+}: AIAnalysisReportProps) {
   const t = useTranslations("MarketData");
-  const { data, isLoading, error } = useAnalysisReport(symbol);
+  const { data: session } = useSession();
+  const { data, isLoading, error, refetch } = useAnalysisReport(symbol);
+  const [regenerating, setRegenerating] = React.useState(false);
+
+  const handleRegenerate = async () => {
+    if (!session?.accessToken) return;
+    setRegenerating(true);
+    try {
+      const result = await triggerAnalysisReport(
+        { symbols: [symbol], force_regenerate: true },
+        session.accessToken,
+      );
+      if (result.completed > 0) {
+        message.success(`Report regenerated for ${symbol}`);
+        refetch();
+      } else if (result.failed > 0) {
+        message.error(`Failed to regenerate report for ${symbol}`);
+      } else {
+        message.info(`Report generation skipped for ${symbol}`);
+      }
+    } catch (err) {
+      message.error("Failed to trigger report generation");
+    } finally {
+      setRegenerating(false);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -31,23 +71,39 @@ export function AIAnalysisReport({ symbol }: AIAnalysisReportProps) {
   if (error || !data) {
     return (
       <div className="mg-card p-6 flex flex-col items-center justify-center min-h-[200px]">
-        <Empty 
-          image={Empty.PRESENTED_IMAGE_SIMPLE} 
+        <Empty
+          image={Empty.PRESENTED_IMAGE_SIMPLE}
           description={
             <span className="text-[var(--mg-text-muted)] text-sm">
-              AI analysis is temporarily unavailable for {symbol}
+              AI analysis is not yet available for {symbol}. Reports are
+              generated on a schedule.
             </span>
           }
         />
+        {isAdmin && session?.accessToken && (
+          <Button
+            type="primary"
+            icon={<ReloadOutlined />}
+            loading={regenerating}
+            onClick={handleRegenerate}
+            className="mt-4"
+            size="small"
+          >
+            Generate Now
+          </Button>
+        )}
       </div>
     );
   }
+
+  const sentimentScore = data.metadata?.sentiment_score as number | undefined;
+  const rsiValue = data.metadata?.rsi as number | undefined;
 
   return (
     <div className="mg-card p-6 space-y-6 relative overflow-hidden group">
       {/* Decorative background glow */}
       <div className="absolute -top-24 -right-24 w-48 h-48 bg-[var(--mg-accent-glow)] rounded-full blur-[80px] opacity-20 pointer-events-none group-hover:opacity-30 transition-opacity" />
-      
+
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-[var(--mg-accent-glow)] flex items-center justify-center border border-[var(--mg-accent-start)]/20 shadow-lg">
@@ -58,19 +114,42 @@ export function AIAnalysisReport({ symbol }: AIAnalysisReportProps) {
               SmartFund AI Agent
             </h3>
             <div className="flex items-center gap-2">
-              <Badge status="processing" color="var(--mg-success)" />
+              <Badge
+                status={data.status === "completed" ? "success" : "default"}
+              />
               <span className="text-[10px] text-[var(--mg-text-muted)] uppercase tracking-widest font-bold">
-                Real-time Intelligence
+                {data.status === "completed"
+                  ? "Scheduled Report"
+                  : data.status || "Report"}
               </span>
             </div>
           </div>
         </div>
-        
-        <div className="text-right">
-          <span className="text-[10px] text-[var(--mg-text-muted)] block uppercase mb-1">Last Analysis</span>
-          <span className="text-xs font-medium text-[var(--mg-text-secondary)]">
-            {new Date(data.generated_at).toLocaleDateString()} {new Date(data.generated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-          </span>
+
+        <div className="flex items-center gap-2">
+          {isAdmin && (
+            <Tooltip title="Regenerate report">
+              <Button
+                type="text"
+                icon={<ReloadOutlined />}
+                loading={regenerating}
+                onClick={handleRegenerate}
+                size="small"
+              />
+            </Tooltip>
+          )}
+          <div className="text-right">
+            <span className="text-[10px] text-[var(--mg-text-muted)] block uppercase mb-1">
+              Last Analysis
+            </span>
+            <span className="text-xs font-medium text-[var(--mg-text-secondary)]">
+              {new Date(data.generated_at).toLocaleDateString()}{" "}
+              {new Date(data.generated_at).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -85,18 +164,35 @@ export function AIAnalysisReport({ symbol }: AIAnalysisReportProps) {
 
       {/* Footer / Meta Info */}
       <div className="flex items-center gap-4 pt-4 mt-6 border-t border-[var(--mg-border-ghost)]">
-        <div className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--mg-bg-subtle)] rounded-lg border border-[var(--mg-border)]">
-          <ThunderboltOutlined className="text-[var(--mg-warning)] text-xs" />
-          <span className="text-[10px] font-bold text-[var(--mg-text-secondary)] uppercase">
-            Sentiment: {data.metadata?.sentiment_score?.toFixed(2) || "N/A"}
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--mg-bg-subtle)] rounded-lg border border-[var(--mg-border)]">
-          <InfoCircleOutlined className="text-[var(--mg-info)] text-xs" />
-          <span className="text-[10px] font-bold text-[var(--mg-text-secondary)] uppercase">
-            Signals: {data.metadata?.rsi?.toFixed(1) || "N/A"} RSI
-          </span>
-        </div>
+        {sentimentScore !== undefined && (
+          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--mg-bg-subtle)] rounded-lg border border-[var(--mg-border)]">
+            <ThunderboltOutlined className="text-[var(--mg-warning)] text-xs" />
+            <span className="text-[10px] font-bold text-[var(--mg-text-secondary)] uppercase">
+              Sentiment: {sentimentScore.toFixed(2)}
+            </span>
+          </div>
+        )}
+        {rsiValue !== undefined && (
+          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--mg-bg-subtle)] rounded-lg border border-[var(--mg-border)]">
+            <InfoCircleOutlined className="text-[var(--mg-info)] text-xs" />
+            <span className="text-[10px] font-bold text-[var(--mg-text-secondary)] uppercase">
+              Signals: {rsiValue.toFixed(1)} RSI
+            </span>
+          </div>
+        )}
+        {data.file_path && (
+          <a
+            href={getAnalysisReportDocxUrl(symbol)}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--mg-bg-subtle)] rounded-lg border border-[var(--mg-border)] hover:border-[var(--mg-accent-start)] transition-colors ml-auto"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <DownloadOutlined className="text-[var(--mg-accent-start)] text-xs" />
+            <span className="text-[10px] font-bold text-[var(--mg-text-secondary)] uppercase">
+              Download DOCX
+            </span>
+          </a>
+        )}
       </div>
     </div>
   );

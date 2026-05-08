@@ -52,6 +52,11 @@ class Settings(BaseSettings):
     LLM_TEMPERATURE: float = 0.2
     LLM_MAX_TOKENS: int = 1000
 
+    # Analysis Report Settings
+    REPORTS_DIR: str = "./reports"  # Directory to store .docx report files
+    ANALYSIS_SCHEDULE_ENABLED: bool = True  # Master toggle for scheduled analysis
+    ANALYSIS_SCHEDULE_CRON: str = "0 6 * * 1-5"  # Default: weekdays at 6AM
+
     class Config:
         env_file = ".env"
         case_sensitive = True

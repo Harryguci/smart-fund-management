@@ -7,6 +7,7 @@ from app.core.config import settings
 from app.db.repositories.feature_store import FeatureStoreRepository
 from app.integrations.sentiment_client import sentiment_client
 from app.db.session import feature_store_session_maker
+from app.services.docx_generator import DocxReportGenerator
 
 logger = logging.getLogger(__name__)
 
@@ -18,6 +19,7 @@ class AnalysisAgentService:
         """
         Generate a comprehensive AI report for a ticker forecast.
         Combines technical features, news sentiment, and forecast results.
+        Also generates a .docx file and stores its path in the DB.
         """
         logger.info(f"Generating AI analysis report for {symbol}...")
         
@@ -50,23 +52,73 @@ class AnalysisAgentService:
         try:
             content = await self._call_llm(prompt)
             
-            # 4. Save Report
+            # 4. Build Metadata
             metadata = {
                 "sentiment_score": sentiment_summary.get("sentiment_score") if sentiment_summary else None,
                 "rsi": latest_feature.rsi_14 if latest_feature else None,
                 "model_version": forecast.model_version if forecast else "baseline"
             }
             
+            # 5. Save Report to DB (initial status = "pending")
             report = await self.repo.save_analysis_report(
                 symbol=symbol,
                 content=content,
                 metadata_json=metadata,
-                forecast_id=forecast.id if forecast else None
+                forecast_id=forecast.id if forecast else None,
+                status="pending"
             )
+            
+            # 6. Generate .docx file
+            docx_gen = DocxReportGenerator(symbol)
+            file_path = docx_gen.generate(
+                content=content,
+                report_id=report.id,
+                metadata=metadata
+            )
+            
+            # 7. Update report with file path and final status
+            if file_path:
+                report.file_path = file_path
+                report.status = "completed"
+            else:
+                report.status = "failed"
+                report.error_message = "DOCX generation failed"
+            
+            await self.repo.session.commit()
+            await self.repo.session.refresh(report)
+            
             return report
         except Exception as e:
             logger.error(f"Failed to generate AI report for {symbol}: {e}")
+            # Save failed status
+            try:
+                await self.repo.save_analysis_report(
+                    symbol=symbol,
+                    content="",
+                    metadata_json={"error": str(e)},
+                    status="failed",
+                    error_message=str(e)
+                )
+            except Exception:
+                pass
             return None
+
+    async def generate_report_for_symbol(
+        self,
+        symbol: str,
+        force_regenerate: bool = False
+    ) -> Optional[Any]:
+        """
+        Generate (or regenerate) an analysis report for a single symbol.
+        If force_regenerate is True, replaces the latest report.
+        """
+        if not force_regenerate:
+            existing = await self.repo.get_latest_analysis_report(symbol)
+            if existing and existing.status == "completed":
+                logger.info(f"Report already exists for {symbol}, skipping (use force_regenerate=True to override)")
+                return existing
+        
+        return await self.generate_forecast_report(symbol)
 
     def _build_analysis_prompt(
         self, 
@@ -143,9 +195,10 @@ Report:
             # Placeholder for OpenAI or others
             return f"AI Analysis for {datetime.utcnow().date()}: The market shows balanced signals. (Mock Report)"
 
-async def generate_ticker_report(symbol: str):
+
+async def generate_ticker_report(symbol: str, force_regenerate: bool = False):
     """Convenience function to generate a report."""
     async with feature_store_session_maker() as session:
         repo = FeatureStoreRepository(session)
         service = AnalysisAgentService(repo)
-        return await service.generate_forecast_report(symbol)
+        return await service.generate_report_for_symbol(symbol, force_regenerate=force_regenerate)

@@ -13,6 +13,7 @@ from app.core.config import settings
 from app.integrations.redis_client import redis_client
 from app.db.session import init_db
 from app.services.background_tasks import run_scheduled_forecasts
+from app.services.analysis_background import run_scheduled_analysis_reports
 
 logging.basicConfig(
     level=settings.LOG_LEVEL,
@@ -39,12 +40,21 @@ async def lifespan(app: FastAPI):
     # Start background forecast task
     forecast_task = asyncio.create_task(run_scheduled_forecasts())
     
+    # Start background analysis report generation task
+    analysis_task = asyncio.create_task(run_scheduled_analysis_reports())
+    
     yield
     
     # Cleanup
     forecast_task.cancel()
     try:
         await forecast_task
+    except asyncio.CancelledError:
+        pass
+        
+    analysis_task.cancel()
+    try:
+        await analysis_task
     except asyncio.CancelledError:
         pass
         
