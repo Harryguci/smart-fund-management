@@ -986,6 +986,70 @@
     "snapshot": "Current Snapshot",
     "failedLoad": "Failed to load sentiment for {ticker}."
   },
+  "MarketData": {
+    "aiAnalysisTitle": "AI Market Analysis",
+    "aiAnalysisDesc": "Reports generated on a schedule from market data and AI.",
+    "reportGenerated": "Scheduled Report",
+    "generateNow": "Generate Now",
+    "regenerate": "Regenerate",
+    "downloadDocx": "Download DOCX",
+    "lastAnalysis": "Last Analysis",
+    "sentiment": "Sentiment",
+    "signals": "Signals"
+  },
+  "News": {
+    "investorPageTitle": "Market News",
+    "investorPageSubtitle": "Stay updated with the latest market trends and financial news.",
+    "adminPageTitle": "News Feed Monitor",
+    "adminPageSubtitle": "Monitor the crawled news articles available in the system.",
+    "searchKeyword": "Search Keyword",
+    "searchPlaceholder": "Search articles...",
+    "filterTicker": "Ticker",
+    "filterSource": "Source",
+    "searchBtn": "Search",
+    "loading": "Loading news...",
+    "fetchError": "Failed to load news articles.",
+    "noResults": "No articles found matching your criteria.",
+    "readMore": "Read more",
+    "showing": "Showing",
+    "of": "of",
+    "results": "results",
+    "prev": "Previous",
+    "next": "Next"
+  },
+  "AdminAiSentiment": {
+    "title": "Market Sentiment Analysis",
+    "subtitle": "FinBERT-based AI analysis of news and social data for specific tickers.",
+    "tickerLabel": "Enter Ticker Symbol",
+    "analyze": "Analyze",
+    "presets": "Quick:",
+    "currentSnapshot": "Current Snapshot",
+    "failedSentiment": "Failed to load sentiment for",
+    "historicalTrend": "Historical Trend (30d)",
+    "failedHistory": "Historical data unavailable for"
+  },
+  "AdminFundRag": {
+    "title": "Financial RAG",
+    "subtitle": "AI-powered document analysis for fund portfolios. Ask questions about fund documents and get instant answers.",
+    "selectFund": "Select Fund",
+    "loadingFunds": "Loading funds...",
+    "selectFundPrompt": "Select a fund to begin"
+  },
+  "AdminAiForecast": {
+    "title": "Flow Forecast",
+    "subtitle": "AI-powered cash flow forecasting and liquidity intelligence. Predict subscription and redemption patterns using machine learning.",
+    "selectFund": "Select Fund",
+    "loadingFunds": "Loading funds...",
+    "aiForecast": "AI Cash Flow Forecast",
+    "selectFundForecast": "Select a fund to view the forecast",
+    "forecastError": "Failed to load forecast data.",
+    "intelligenceAlerts": "Liquidity Intelligence",
+    "liquidityInactive": "Select a fund to view liquidity alerts",
+    "noLiquidityThreats": "No liquidity threats detected",
+    "alertsError": "Failed to load liquidity alerts.",
+    "modelInfo": "Forecast Model",
+    "modelDescription": "30-day cash flow projection using ensemble of time-series models with seasonal decomposition."
+  },
   "AdminAppraisals": {
     "title": "Asset Appraisals",
     "subtitle": "Manually update the market value for illiquid assets like Real Estate and Private Equity.",
@@ -1013,25 +1077,5 @@
     "noIlliquidAssetsHint": "Only positions marked as Real Estate or Other appear here for manual appraisal.",
     "selectPortfolioHint": "Please select a portfolio to manage its manual appraisals.",
     "createNewAssetOrder": "Create Asset Order"
-  },
-  "News": {
-    "investorPageTitle": "Market News",
-    "investorPageSubtitle": "Stay updated with the latest market trends and financial news.",
-    "adminPageTitle": "News Feed Monitor",
-    "adminPageSubtitle": "Monitor the crawled news articles available in the system.",
-    "searchKeyword": "Search Keyword",
-    "searchPlaceholder": "Search articles...",
-    "filterTicker": "Ticker",
-    "filterSource": "Source",
-    "searchBtn": "Search",
-    "loading": "Loading news...",
-    "fetchError": "Failed to load news articles.",
-    "noResults": "No articles found matching your criteria.",
-    "readMore": "Read more",
-    "showing": "Showing",
-    "of": "of",
-    "results": "results",
-    "prev": "Previous",
-    "next": "Next"
   }
 }
