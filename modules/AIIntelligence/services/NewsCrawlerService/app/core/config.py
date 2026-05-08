@@ -20,9 +20,40 @@ class Settings(BaseSettings):
 
     # ── CafeF crawler settings ───────────────────────────────────────────────
     CAFEF_BASE_URL: str = "https://cafef.vn"
-    # Sections to crawl: comma-separated relative paths
-    CAFEF_SECTIONS: str = "/thi-truong-chung-khoan.chn,/chung-khoan.chn"
-    # Number of listing pages to fetch per crawl cycle (per section)
+    
+    # Category ID mapping: {name: category_id}
+    # Pagination: https://cafef.vn/timelinelist/{category_id}/{page}.chn
+    CAFEF_CATEGORIES: dict[str, int] = {
+        "chung-khoan": 18831,
+        "bat-dong-san": 18835,
+        "doanh-nghiep": 18836,
+        "ngan-hang": 18834,
+        "smart-money": 1882020,
+        "tai-chinh-quoc-te": 18832,
+        "vi-mo": 18833,
+        "kinh-te-so": 188127,
+        "thi-truong": 18839,
+    }
+
+    # ── VNEconomy crawler settings ───────────────────────────────────────────
+    VNE_BASE_URL: str = "https://vneconomy.vn"
+    
+    # Category path mapping: {name: path_segment}
+    # Pagination: https://vneconomy.vn/{path}.htm?page={page}
+    VNE_CATEGORIES: dict[str, str] = {
+        "tai-chinh": "tai-chinh",
+        "kinh-doanh": "kinh-doanh",
+        "chung-khoan": "chung-khoan",
+        "the-gioi": "the-gioi",
+        "dau-tu": "dau-tu",
+        "bat-dong-san": "bat-dong-san",
+        "ngan-hang": "ngan-hang",
+        "doanh-nghiep": "doanh-nghiep",
+        "vi-mo": "vi-mo",
+    }
+
+    # ── Shared crawler settings ──────────────────────────────────────────────
+    # Number of listing pages to fetch per crawl cycle (per category)
     CRAWL_MAX_PAGES: int = 3
     # Seconds between crawl cycles (APScheduler interval)
     CRAWL_INTERVAL_SECONDS: int = 300

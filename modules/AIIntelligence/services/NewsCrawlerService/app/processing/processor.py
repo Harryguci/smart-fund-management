@@ -1,13 +1,13 @@
 """
 News processing pipeline — classifies and enriches crawled articles.
+Supports both CafeF (ArticleDetail) and VNEconomy (VneArticleDetail) types.
 """
 
 from __future__ import annotations
 
 import logging
-from typing import List, Set
+from typing import Any, List, Set
 
-from app.crawler.cafef_scraper import ArticleDetail
 from app.crawler.ticker_extractor import (
     extract_tickers_from_tags,
     extract_tickers_from_text,
@@ -19,7 +19,6 @@ from app.processing.llm_classifier import LLMClassifier
 logger = logging.getLogger(__name__)
 
 # ── Sector Mappings ────────────────────────────────────────────────────────────
-# Mapping of keywords to sectors
 _SECTOR_KEYWORDS = {
     "Ngân hàng": ["ngân hàng", "lãi suất", "tín dụng", "vcb", "bid", "ctg", "tcb", "mbb", "vp b", "acb"],
     "Bất động sản": ["bất động sản", "nhà đất", "dự án", "căn hộ", "vhm", "vic", "nvl", "dxg", "pdr", "dig"],
@@ -33,7 +32,6 @@ _SECTOR_KEYWORDS = {
     "Xây dựng & Vật liệu": ["xây dựng", "đầu tư công", "ximăng", "vgc", "hbc", "ctd", "vcg", "hhv"],
 }
 
-# Ticker to Sector mapping (top companies)
 _TICKER_TO_SECTOR = {
     "VCB": "Ngân hàng", "BID": "Ngân hàng", "CTG": "Ngân hàng", "TCB": "Ngân hàng", "MBB": "Ngân hàng",
     "VPB": "Ngân hàng", "ACB": "Ngân hàng", "STB": "Ngân hàng", "HDB": "Ngân hàng", "TPB": "Ngân hàng",
@@ -47,19 +45,25 @@ _TICKER_TO_SECTOR = {
     "PVS": "Dầu khí", "PVD": "Dầu khí", "GAS": "Dầu khí", "PLX": "Dầu khí", "BSR": "Dầu khí",
 }
 
+
 class NewsProcessor:
     """
     Enriches crawled articles with improved ticker extraction, 
     sector classification, and tag identification.
+    
+    Works with any article-like object that has:
+      - title, summary, content, tickers, tags attributes
     """
 
     def __init__(self) -> None:
         self.llm = LLMClassifier()
 
-    async def process_article(self, detail: ArticleDetail) -> ArticleDetail:
+    async def process_article(self, detail: Any) -> Any:
         """
         Analyze and enrich the article detail object.
         Modifies the object in-place and returns it.
+        
+        Accepts both CafeF ArticleDetail and VNEconomy VneArticleDetail.
         """
         # 1. Rule-based refinement
         self._refine_tickers_rules(detail)
@@ -87,27 +91,24 @@ class NewsProcessor:
 
         return detail
 
-    def _refine_tickers_rules(self, detail: ArticleDetail) -> None:
+    def _refine_tickers_rules(self, detail: Any) -> None:
         """Improve ticker extraction using combined text (rules)."""
         combined_text = f"{detail.title} {detail.summary or ''} {detail.content or ''}"
         
         tickers_text = extract_tickers_from_text(combined_text)
         tickers_tags = extract_tickers_from_tags(detail.tags)
         
-        # Merge with existing
         detail.tickers = merge_tickers(detail.tickers, tickers_text, tickers_tags)
 
-    def _classify_sectors_rules(self, detail: ArticleDetail) -> List[str]:
+    def _classify_sectors_rules(self, detail: Any) -> List[str]:
         """Classify the article into one or more sectors using rules."""
         found_sectors: Set[str] = set()
         
-        # Strategy A: Ticker-based mapping
         for ticker in detail.tickers:
             sector = _TICKER_TO_SECTOR.get(ticker)
             if sector:
                 found_sectors.add(sector)
 
-        # Strategy B: Keyword-based mapping
         combined_text = f"{detail.title} {detail.summary or ''}".lower()
         for sector, keywords in _SECTOR_KEYWORDS.items():
             if any(kw in combined_text for kw in keywords):

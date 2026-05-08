@@ -74,8 +74,8 @@ app = FastAPI(
     version=settings.APP_VERSION,
     description=(
         "NewsCrawlerService — crawls Vietnamese financial news from cafef.vn "
-        "and exposes articles via REST API for sentiment analysis and other "
-        "AI Intelligence services."
+        "and vneconomy.vn, and exposes articles via REST API for sentiment "
+        "analysis and other AI Intelligence services."
     ),
     lifespan=lifespan,
     docs_url="/docs",
@@ -111,7 +111,14 @@ async def health():
             "crawl_interval_seconds": settings.CRAWL_INTERVAL_SECONDS,
             "crawl_workers": settings.CRAWL_WORKERS,
             "crawl_max_pages": settings.CRAWL_MAX_PAGES,
-            "sections": settings.CAFEF_SECTIONS,
+            "cafef": {
+                "categories": list(settings.CAFEF_CATEGORIES.keys()),
+                "category_count": len(settings.CAFEF_CATEGORIES),
+            },
+            "vneconomy": {
+                "categories": list(settings.VNE_CATEGORIES.keys()),
+                "category_count": len(settings.VNE_CATEGORIES),
+            },
             "file_storage_enabled": settings.ENABLE_FILE_STORAGE,
             "db_connected": bool(settings.DATABASE_URL),
         },
