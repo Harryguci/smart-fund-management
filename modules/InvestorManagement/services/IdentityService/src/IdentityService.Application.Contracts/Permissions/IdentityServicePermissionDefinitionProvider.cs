@@ -59,6 +59,10 @@ public class IdentityServicePermissionDefinitionProvider : PermissionDefinitionP
         var notifications = smartFundGroup.AddPermission(IdentityServicePermissions.Notifications.Default, L("Permission:Notifications"));
         notifications.AddChild(IdentityServicePermissions.Notifications.View, L("Permission:Notifications.View"));
         notifications.AddChild(IdentityServicePermissions.Notifications.Admin, L("Permission:Notifications.Admin"));
+
+        var news = smartFundGroup.AddPermission(IdentityServicePermissions.News.Default, L("Permission:News"));
+        news.AddChild(IdentityServicePermissions.News.View, L("Permission:News.View"));
+        news.AddChild(IdentityServicePermissions.News.Management, L("Permission:News.Management"));
     }
 
     private static LocalizableString L(string name)

@@ -77,7 +77,8 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
             IdentityServicePermissions.Accounting.Flows,
 
             IdentityServicePermissions.Notifications.Default,
-            IdentityServicePermissions.Notifications.View
+            IdentityServicePermissions.Notifications.View,
+            IdentityServicePermissions.News.View
         };
 
         await _permissionDataSeeder.SeedAsync(
@@ -92,7 +93,8 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
         var permissions = new[]
         {
             IdentityServicePermissions.Notifications.Default,
-            IdentityServicePermissions.Notifications.View
+            IdentityServicePermissions.Notifications.View,
+            IdentityServicePermissions.News.View
         };
 
         await _permissionDataSeeder.SeedAsync(
@@ -140,7 +142,8 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
 
             IdentityServicePermissions.Notifications.Default,
             IdentityServicePermissions.Notifications.View,
-            IdentityServicePermissions.Notifications.Admin
+            IdentityServicePermissions.Notifications.Admin,
+            IdentityServicePermissions.News.View
         };
 
         await _permissionDataSeeder.SeedAsync(
@@ -185,6 +188,7 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
             IdentityServicePermissions.Notifications.Default,
             IdentityServicePermissions.Notifications.View,
             IdentityServicePermissions.Notifications.Admin,
+            IdentityServicePermissions.News.View,
 
             IdentityServicePermissions.Staffing.Default,
             IdentityServicePermissions.Staffing.ApproveSpecialistRegistration
@@ -244,6 +248,8 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
             IdentityServicePermissions.Notifications.Default,
             IdentityServicePermissions.Notifications.View,
             IdentityServicePermissions.Notifications.Admin,
+            IdentityServicePermissions.News.View,
+            IdentityServicePermissions.News.Management,
 
             IdentityServicePermissions.Staffing.Default,
             IdentityServicePermissions.Staffing.ApproveSpecialistRegistration

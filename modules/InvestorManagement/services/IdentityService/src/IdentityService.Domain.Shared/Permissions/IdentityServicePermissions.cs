@@ -78,4 +78,11 @@ public static class IdentityServicePermissions
         /// <summary>View operational/role-targeted notifications in admin console.</summary>
         public const string Admin = Default + ".Admin";
     }
+
+    public static class News
+    {
+        public const string Default = GroupName + ".News";
+        public const string View = Default + ".View";
+        public const string Management = Default + ".Management";
+    }
 }

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { Search, Calendar, ExternalLink, RefreshCw, FilterX } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useSession } from "next-auth/react";
 import { getArticles, type ArticleResponse, type GetArticlesParams } from "@/lib/api/news";
 
 interface NewsBrowserProps {
@@ -13,6 +14,8 @@ interface NewsBrowserProps {
 
 export function NewsBrowser({ initialTicker, initialSource, hideFilters = false }: NewsBrowserProps) {
   const t = useTranslations("News");
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken as string | undefined;
 
   const [articles, setArticles] = useState<ArticleResponse[]>([]);
   const [total, setTotal] = useState(0);
@@ -27,6 +30,7 @@ export function NewsBrowser({ initialTicker, initialSource, hideFilters = false 
   const limit = 20;
 
   const fetchNews = useCallback(async () => {
+    if (!accessToken) return;
     setIsLoading(true);
     setError(null);
     try {
@@ -38,7 +42,7 @@ export function NewsBrowser({ initialTicker, initialSource, hideFilters = false 
       if (ticker.trim()) params.ticker = ticker.trim();
       if (source.trim()) params.source = source.trim();
 
-      const response = await getArticles(params);
+      const response = await getArticles(params, accessToken);
       setArticles(response.items);
       setTotal(response.total);
     } catch (err: any) {
@@ -46,11 +50,13 @@ export function NewsBrowser({ initialTicker, initialSource, hideFilters = false 
     } finally {
       setIsLoading(false);
     }
-  }, [keyword, ticker, source, page, limit, t]);
+  }, [keyword, ticker, source, page, limit, t, accessToken]);
 
   useEffect(() => {
-    fetchNews();
-  }, [fetchNews]);
+    if (accessToken) {
+      fetchNews();
+    }
+  }, [fetchNews, accessToken]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();

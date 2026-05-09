@@ -1,0 +1,100 @@
+name: sfms-accounting
+
+services:
+  # AccountingService - Fund Accounting & NAV Calculation
+  accounting-service:
+    build:
+      context: ./services/AccountingService
+      dockerfile: Dockerfile
+    image: chuhuy/sfms:accounting-service
+    container_name: sfms-accounting-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__AccountingService: Host=sfms-accounting-postgres;Port=5432;Database=sfms_accounting;User ID=sfms;Password=changeme_postgres;
+      RabbitMQ__Connections__Default__HostName: sfms-accounting-rabbitmq
+      RabbitMQ__Connections__Default__Port: "5672"
+      RabbitMQ__Connections__Default__UserName: sfms
+      RabbitMQ__Connections__Default__Password: changeme_rabbit
+      Redis__Configuration: sfms-accounting-redis:6379,password=changeme_redis
+      Authentication__JwtBearer__Authority: http://localhost:5000
+      Authentication__JwtBearer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
+      Authentication__JwtBearer__RequireHttpsMetadata: "false"
+    ports:
+      - "5008:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - sfms-network
+
+  # PostgreSQL Database
+  postgres:
+    image: pgvector/pgvector:pg14
+    container_name: sfms-accounting-postgres
+    environment:
+      POSTGRES_USER: sfms
+      POSTGRES_PASSWORD: changeme_postgres
+      POSTGRES_DB: sfms_accounting
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_accounting_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sfms"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - sfms-network
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: sfms-accounting-redis
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis_accounting_data:/data
+    command: redis-server --appendonly yes --requirepass changeme_redis
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - sfms-network
+
+  # RabbitMQ Message Broker
+  rabbitmq:
+    image: rabbitmq:3.12-management-alpine
+    container_name: sfms-accounting-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: sfms
+      RABBITMQ_DEFAULT_PASS: changeme_rabbit
+      RABBITMQ_DEFAULT_VHOST: sfms
+    ports:
+      - "5673:5672"
+      - "15673:15672"
+    volumes:
+      - rabbitmq_accounting_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+    networks:
+      - sfms-network
+
+networks:
+  sfms-network:
+    name: sfms-network
+    driver: bridge
+
+volumes:
+  postgres_accounting_data:
+  redis_accounting_data:
+  rabbitmq_accounting_data:

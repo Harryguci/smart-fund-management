@@ -81,7 +81,7 @@ class ArticleRepository:
         stmt = select(CrawledArticle).order_by(CrawledArticle.published_at.desc().nulls_last())
 
         if ticker:
-            stmt = stmt.where(CrawledArticle.tickers.contains([ticker.upper()]))
+            stmt = stmt.where(CrawledArticle.tickers.any(ticker.upper()))
         if source:
             stmt = stmt.where(CrawledArticle.source == source)
         if from_date:
@@ -107,7 +107,7 @@ class ArticleRepository:
     ) -> int:
         stmt = select(func.count()).select_from(CrawledArticle)
         if ticker:
-            stmt = stmt.where(CrawledArticle.tickers.contains([ticker.upper()]))
+            stmt = stmt.where(CrawledArticle.tickers.any(ticker.upper()))
         if source:
             stmt = stmt.where(CrawledArticle.source == source)
         if from_date:

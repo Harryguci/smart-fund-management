@@ -28,7 +28,7 @@ export interface GetArticlesParams {
   offset?: number;
 }
 
-export async function getArticles(params?: GetArticlesParams): Promise<ArticleListResponse> {
+export async function getArticles(params?: GetArticlesParams, accessToken?: string): Promise<ArticleListResponse> {
   const searchParams = new URLSearchParams();
   if (params) {
     if (params.ticker) searchParams.append("ticker", params.ticker);
@@ -42,9 +42,9 @@ export async function getArticles(params?: GetArticlesParams): Promise<ArticleLi
 
   const queryStr = searchParams.toString();
   const path = `/api/news/v1/articles${queryStr ? `?${queryStr}` : ""}`;
-  return apiRequest<ArticleListResponse>(path);
+  return apiRequest<ArticleListResponse>(path, { accessToken });
 }
 
-export async function getArticleById(id: string): Promise<ArticleResponse> {
-  return apiRequest<ArticleResponse>(`/api/news/v1/articles/${id}`);
+export async function getArticleById(id: string, accessToken?: string): Promise<ArticleResponse> {
+  return apiRequest<ArticleResponse>(`/api/news/v1/articles/${id}`, { accessToken });
 }

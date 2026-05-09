@@ -76,10 +76,19 @@ builder.Services.AddSingleton<IRateLimitConfiguration, RateLimitConfiguration>()
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        // Point to the internal Identity Service URL
-        options.Authority = "http://sfms-identity-service:8080";
-        options.Audience = builder.Configuration["Jwt:Audience"];
+        var jwtConfig = builder.Configuration.GetSection("Jwt");
+        options.Authority = jwtConfig["Authority"] ?? "http://sfms-identity-service:8080";
+        options.Audience = jwtConfig["Audience"];
         options.RequireHttpsMetadata = false;
+
+        options.TokenValidationParameters = new Microsoft.IdentityModel.Tokens.TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuers = new[] { options.Authority, "http://localhost:5000", "https://localhost:5000", "http://sfms-api-gateway:8080" },
+            ValidateAudience = true,
+            ValidAudience = options.Audience,
+            ValidateLifetime = true
+        };
     });
 
 builder.Services.AddAuthorization(options =>

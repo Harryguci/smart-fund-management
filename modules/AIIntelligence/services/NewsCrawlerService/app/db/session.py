@@ -52,6 +52,14 @@ def get_session_factory() -> async_sessionmaker[AsyncSession]:
     return _session_factory
 
 
+def reset_db_engine():
+    """Reset the engine and session factory (e.g. after changing DATABASE_URL)."""
+    global _engine, _session_factory
+    _engine = None
+    _session_factory = None
+    logger.info("Database engine and session factory have been reset")
+
+
 async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
     """FastAPI dependency that yields an async DB session."""
     factory = get_session_factory()

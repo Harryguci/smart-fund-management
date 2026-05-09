@@ -48,6 +48,7 @@ class CrawledArticle(Base):
 
     __table_args__ = (
         Index("ix_crawled_articles_published_at", "published_at"),
+        Index("ix_crawled_articles_crawled_at", "crawled_at"),
         Index("ix_crawled_articles_source", "source"),
         # GIN index enables fast array containment queries: tickers @> ARRAY['HPG']
         Index("ix_crawled_articles_tickers", "tickers", postgresql_using="gin"),
@@ -82,6 +83,10 @@ class CrawlJob(Base):
 
     # Trigger: "scheduler" | "manual"
     trigger: Mapped[str] = mapped_column(String(32), nullable=False, default="scheduler")
+
+    __table_args__ = (
+        Index("ix_crawl_jobs_started_at", "started_at"),
+    )
 
     def __repr__(self) -> str:
         return f"<CrawlJob id={self.id} status={self.status}>"

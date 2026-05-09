@@ -355,3 +355,4 @@ modules/AIIntelligence/services/ETLPipelineService/src/ETLPipelineService.Infras
 modules/AIIntelligence/services/FinancialRAGService/poetry.lock
 modules/AIIntelligence/services/PredictiveAnalyticsService/uv.lock
 modules/AIIntelligence/services/PredictiveAnalyticsService/poetry.lock
+modules/AIIntelligence/services/NewsCrawlerService/poetry.lock

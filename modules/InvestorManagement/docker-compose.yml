@@ -146,6 +146,7 @@ services:
       RabbitMQ__EventBus__ExchangeName: SFMS.InvestorManagement
       App__SelfUrl: http://localhost:5000
       AuthServer__Authority: http://localhost:5000
+      AuthServer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
       AuthServer__RequireHttpsMetadata: "false"
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
       ForwardedHeaders__AllowedHosts: "localhost:5000"
@@ -177,7 +178,8 @@ services:
       RabbitMQ__Connections__Default__UserName: sfms
       RabbitMQ__Connections__Default__Password: changeme_rabbit
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
-      AuthServer__Authority: http://sfms-identity-service:8080
+      AuthServer__Authority: http://localhost:5000
+      Authentication__JwtBearer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
       AuthServer__RequireHttpsMetadata: "false"
     ports:
       - "44302:8080"
@@ -229,7 +231,8 @@ services:
       RabbitMQ__Connections__Default__UserName: sfms
       RabbitMQ__Connections__Default__Password: changeme_rabbit
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
-      Authentication__JwtBearer__Authority: http://sfms-identity-service:8080
+      Authentication__JwtBearer__Authority: http://localhost:5000
+      Authentication__JwtBearer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
       Authentication__JwtBearer__RequireHttpsMetadata: "false"
     ports:
       - "5004:8080"
@@ -255,7 +258,8 @@ services:
       RabbitMQ__Connections__Default__UserName: sfms
       RabbitMQ__Connections__Default__Password: changeme_rabbit
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
-      Authentication__JwtBearer__Authority: http://sfms-identity-service:8080
+      Authentication__JwtBearer__Authority: http://localhost:5000
+      Authentication__JwtBearer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
       Authentication__JwtBearer__RequireHttpsMetadata: "false"
     ports:
       - "5005:8080"
@@ -281,7 +285,8 @@ services:
       RabbitMQ__Connections__Default__UserName: sfms
       RabbitMQ__Connections__Default__Password: changeme_rabbit
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
-      Authentication__JwtBearer__Authority: http://sfms-identity-service:8080
+      Authentication__JwtBearer__Authority: http://localhost:5000
+      Authentication__JwtBearer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
       Authentication__JwtBearer__RequireHttpsMetadata: "false"
       MarketDataService__BaseUrl: http://sfms-market-data-service:8080
       AccountingService__BaseUrl: http://sfms-accounting-service:8080
@@ -313,7 +318,8 @@ services:
       RabbitMQ__Connections__Default__UserName: sfms
       RabbitMQ__Connections__Default__Password: changeme_rabbit
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
-      Authentication__JwtBearer__Authority: http://sfms-identity-service:8080
+      Authentication__JwtBearer__Authority: http://localhost:5000
+      Authentication__JwtBearer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
       Authentication__JwtBearer__RequireHttpsMetadata: "false"
     ports:
       - "5007:8080"
@@ -339,7 +345,8 @@ services:
       RabbitMQ__Connections__Default__UserName: sfms
       RabbitMQ__Connections__Default__Password: changeme_rabbit
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
-      Authentication__JwtBearer__Authority: http://sfms-identity-service:8080
+      Authentication__JwtBearer__Authority: http://localhost:5000
+      Authentication__JwtBearer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
       Authentication__JwtBearer__RequireHttpsMetadata: "false"
     ports:
       - "5201:8080"
@@ -365,7 +372,8 @@ services:
       RabbitMQ__Connections__Default__UserName: sfms
       RabbitMQ__Connections__Default__Password: changeme_rabbit
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
-      Authentication__JwtBearer__Authority: http://sfms-identity-service:8080
+      Authentication__JwtBearer__Authority: http://localhost:5000
+      Authentication__JwtBearer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
       Authentication__JwtBearer__RequireHttpsMetadata: "false"
       MarketDataService__BaseUrl: http://sfms-market-data-service:8080
       ComplianceService__BaseUrl: http://sfms-compliance-service:8080
@@ -395,7 +403,8 @@ services:
       RabbitMQ__VirtualHost: sfms
       Redis__ConnectionString: sfms-redis:6379,password=changeme_redis
       MarketData__Provider__BaseUrl: http://sfms-vnstock-service:5050
-      Authentication__JwtBearer__Authority: http://sfms-identity-service:8080
+      Authentication__JwtBearer__Authority: http://localhost:5000
+      Authentication__JwtBearer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
       Authentication__JwtBearer__RequireHttpsMetadata: "false"
     ports:
       - "5200:8080"

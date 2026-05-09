@@ -99,3 +99,21 @@ retrieve Vietnamese news articles for sentiment analysis.
 ```bash
 poetry run pytest tests/ -v
 ```
+
+## Desktop Dashboard UI
+
+A modern desktop dashboard is available to monitor crawl progress and view news history.
+
+**Requirements:**
+- Install `flet` and `sqlalchemy` (if not already installed)
+- Configure `DATABASE_URL` in `.env`
+
+**Run the UI:**
+```bash
+poetry run python -m app.ui.dashboard
+```
+
+The UI allows you to:
+- **Monitor Progress**: View real-time status of crawl jobs, pages scanned, and articles found.
+- **View History**: Browse all crawled articles in a searchable list.
+- **Detail View**: Read article content and directly open source URLs in your browser.

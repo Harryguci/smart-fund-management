@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Optional
+from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.encoders import jsonable_encoder
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.repositories import ArticleRepository
@@ -18,6 +19,31 @@ router = APIRouter(prefix="/articles", tags=["articles"])
 
 def _get_repo(session: AsyncSession = Depends(get_db_session)) -> ArticleRepository:
     return ArticleRepository(session)
+
+
+def _article_to_dict(article) -> Dict[str, Any]:
+    """Convert CrawledArticle ORM instance to a plain dict for Pydantic validation.
+    
+    This is necessary because Pydantic's from_attributes collides with SQLAlchemy's
+    Base.metadata class property when the column is named 'metadata'.
+    """
+    data = {
+        "id": article.id,
+        "url": article.url,
+        "source": article.source,
+        "title": article.title,
+        "content": article.content,
+        "summary": article.summary,
+        "author": article.author,
+        "published_at": article.published_at,
+        "crawled_at": article.crawled_at,
+        "thumbnail_url": article.thumbnail_url,
+        "file_path": article.file_path,
+        "tickers": article.tickers or [],
+        "tags": article.tags or [],
+        "metadata_": article.metadata_,  # matches Pydantic field name
+    }
+    return jsonable_encoder(data, exclude_none=True)
 
 
 @router.get("", response_model=ArticleListResponse, summary="List articles with filters")
@@ -52,7 +78,7 @@ async def list_articles(
         total=total,
         limit=limit,
         offset=offset,
-        items=[ArticleResponse.model_validate(a) for a in items],
+        items=[ArticleResponse.model_validate(_article_to_dict(a)) for a in items],
     )
 
 
@@ -79,7 +105,7 @@ async def articles_by_ticker(
         total=total,
         limit=limit,
         offset=offset,
-        items=[ArticleResponse.model_validate(a) for a in items],
+        items=[ArticleResponse.model_validate(_article_to_dict(a)) for a in items],
     )
 
 
@@ -99,7 +125,7 @@ async def search_articles(
     total = await repo.count_articles()
     return ArticleListResponse(
         total=total, limit=limit, offset=offset,
-        items=[ArticleResponse.model_validate(a) for a in items],
+        items=[ArticleResponse.model_validate(_article_to_dict(a)) for a in items],
     )
 
 
@@ -116,4 +142,4 @@ async def get_article(
     article = await repo.get_by_id(article_id)
     if not article:
         raise HTTPException(status_code=404, detail="Article not found")
-    return ArticleResponse.model_validate(article)
+    return ArticleResponse.model_validate(_article_to_dict(article))

@@ -27,7 +27,7 @@ class ArticleResponse(ArticleBase):
     content: Optional[str] = None
     crawled_at: datetime
     file_path: Optional[str] = None
-    metadata_: Optional[Dict[str, Any]] = Field(None, alias="metadata")
+    metadata_: Optional[Dict[str, Any]] = Field(None)
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
