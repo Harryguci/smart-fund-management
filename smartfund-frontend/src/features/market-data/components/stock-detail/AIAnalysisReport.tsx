@@ -3,6 +3,8 @@
 import * as React from "react";
 import { useTranslations } from "next-intl";
 import { useSession } from "next-auth/react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { useAnalysisReport } from "../../queries/use-analysis-report";
 import {
   getAnalysisReportDocxUrl,
@@ -155,16 +157,16 @@ export function AIAnalysisReport({
 
       <div className="mg-divider !my-0 opacity-10" />
 
-      {/* Main Narrative Content */}
-      <div className="prose prose-sm max-w-none">
-        <div className="text-[var(--mg-text-secondary)] leading-relaxed whitespace-pre-wrap font-sans text-sm selection:bg-[var(--mg-accent-glow)]">
+      {/* Main Narrative Content — rendered as Markdown */}
+      <div className="prose prose-sm max-w-none prose-headings:text-[var(--mg-text-primary)] prose-p:text-[var(--mg-text-secondary)] prose-strong:text-[var(--mg-text-primary)] prose-li:text-[var(--mg-text-secondary)] prose-a:text-[var(--mg-accent-start)] prose-code:bg-[var(--mg-bg-subtle)] prose-code:px-1 prose-code:rounded prose-code:text-xs selection:bg-[var(--mg-accent-glow)]">
+        <ReactMarkdown remarkPlugins={[remarkGfm]}>
           {data.content}
-        </div>
+        </ReactMarkdown>
       </div>
 
       {/* Footer / Meta Info */}
       <div className="flex items-center gap-4 pt-4 mt-6 border-t border-[var(--mg-border-ghost)]">
-        {sentimentScore !== undefined && (
+        {sentimentScore != null && (
           <div className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--mg-bg-subtle)] rounded-lg border border-[var(--mg-border)]">
             <ThunderboltOutlined className="text-[var(--mg-warning)] text-xs" />
             <span className="text-[10px] font-bold text-[var(--mg-text-secondary)] uppercase">
@@ -172,7 +174,7 @@ export function AIAnalysisReport({
             </span>
           </div>
         )}
-        {rsiValue !== undefined && (
+        {rsiValue != null && (
           <div className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--mg-bg-subtle)] rounded-lg border border-[var(--mg-border)]">
             <InfoCircleOutlined className="text-[var(--mg-info)] text-xs" />
             <span className="text-[10px] font-bold text-[var(--mg-text-secondary)] uppercase">

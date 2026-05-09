@@ -12,6 +12,8 @@ services:
       - PORT=8002
       - ENVIRONMENT=development
       - LOG_LEVEL=INFO
+      # Gemini AI API key for generating AI analysis reports
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       # Points to shared system infrastructure
       - FEATURE_STORE_DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-sfms}:${POSTGRES_PASSWORD:-changeme_postgres}@sfms-postgres:5432/SmartFund_ETL
       - REDIS_URL=redis://:changeme_redis@sfms-redis:6379/0

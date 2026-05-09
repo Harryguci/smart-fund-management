@@ -40,4 +40,16 @@ class RedisClient:
         if self._redis:
             await self._redis.set(key, value, ex=expire)
 
+    async def ping(self) -> bool:
+        """Check if Redis is reachable."""
+        if not self._redis:
+            await self.connect()
+        if self._redis:
+            try:
+                return await self._redis.ping()
+            except Exception as e:
+                logger.error("Redis ping failed: %s", e)
+                return False
+        return False
+
 redis_client = RedisClient()

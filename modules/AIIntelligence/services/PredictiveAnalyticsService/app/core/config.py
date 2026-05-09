@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     MARKET_DATA_SERVICE_URL: Optional[str] = None
     
     # Sentiment Analysis Service URL
-    SENTIMENT_ANALYSIS_SERVICE_URL: str = "http://localhost:8000/api/v1"
+    SENTIMENT_ANALYSIS_SERVICE_URL: str = "http://sfms-sentiment-api:8000/api/v1"
     MARKET_DATA_EOD_BENCHMARK_SYMBOL: str = "SPY"
     MARKET_DATA_EOD_BENCHMARK_EXCHANGE: Optional[str] = "NYSE"
 
@@ -48,7 +48,7 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "gemini" # gemini or openai
     GEMINI_API_KEY: Optional[str] = None
     OPENAI_API_KEY: Optional[str] = None
-    LLM_MODEL: str = "gemini-1.5-flash" # or gpt-4o
+    LLM_MODEL: str = "gemini-3.1-flash-lite" # or gpt-4o, gemini-1.5-pro, gemini-2.0-flash
     LLM_TEMPERATURE: float = 0.2
     LLM_MAX_TOKENS: int = 1000
 

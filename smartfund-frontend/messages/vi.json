@@ -771,7 +771,18 @@
     "symbolLabel": "Symbol",
     "symbolPlaceholder": "e.g. NVDA",
     "registering": "Registering…",
-    "registerAndAdd": "Register & add to watchlist"
+    "registerAndAdd": "Register & add to watchlist",
+    "backToMarket": "Quay lại thị trường",
+    "realTimeQuote": "Báo giá thời gian thực",
+    "noData": "Không có dữ liệu",
+    "lastPrice": "Giá gần nhất",
+    "change": "Thay đổi",
+    "volume": "Khối lượng",
+    "bidAsk": "Mua/Bán",
+    "currency": "Tiền tệ",
+    "keyMetricsTitle": "Chỉ số chính",
+    "companyNewsTitle": "Tin tức công ty",
+    "noNewsFound": "Không tìm thấy tin tức nào"
   },
   "AdminOrders": {
     "title": "Quản lý lệnh",

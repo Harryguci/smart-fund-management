@@ -132,68 +132,83 @@ class AnalysisAgentService:
         
         tech_str = "N/A"
         if latest_feature:
-            tech_str = f"RSI: {latest_feature.rsi_14:.2f}, MACD: {latest_feature.macd:.2f}"
+            rsi = latest_feature.rsi_14
+            macd = latest_feature.macd
+            rsi_str = f"{rsi:.2f}" if rsi is not None else "N/A"
+            macd_str = f"{macd:.2f}" if macd is not None else "N/A"
+            tech_str = f"RSI: {rsi_str}, MACD: {macd_str}"
             
         sent_str = "Neutral"
         if sentiment:
             score = sentiment.get("sentiment_score", 0)
-            if score > 0.2: sent_str = "Bullish"
-            elif score < -0.2: sent_str = "Bearish"
-            sent_str += f" (Score: {score:.2f})"
+            if score is not None:
+                if score > 0.2: sent_str = "Bullish"
+                elif score < -0.2: sent_str = "Bearish"
+                sent_str += f" (Score: {score:.2f})"
 
-        news_bullets = "\n".join([f"- {n.get('title')} ({n.get('sentiment_label')})" for n in news])
+        news_bullets = "\n".join([f"- {n.get('title')} ({n.get('sentiment_label', 'N/A')})" for n in news])
         
         forecast_str = "N/A"
         if forecast:
             points = forecast.forecast_data
-            target_price = points[-1].get("predicted_price") if points else 0
-            change = ((target_price / forecast.current_price) - 1) * 100 if forecast.current_price else 0
-            forecast_str = f"Target: {target_price:.2f} ({change:+.2f}% over {forecast.horizon_days} days)"
+            target_price = points[-1].get("predicted_price") if points else None
+            if target_price is not None and forecast.current_price:
+                change = ((target_price / forecast.current_price) - 1) * 100
+                forecast_str = f"Target: {target_price:.2f} ({change:+.2f}% over {forecast.horizon_days} days)"
+            else:
+                forecast_str = f"Target: N/A (over {forecast.horizon_days} days)"
 
         prompt = f"""
-You are a professional financial analyst agent for SmartFund. 
-Analyze the following data for {symbol} and provide a concise investment report in Markdown.
+Bạn là chuyên viên phân tích tài chính chuyên nghiệp của SmartFund.
+Hãy phân tích dữ liệu sau cho mã {symbol} và viết báo cáo đầu tư ngắn gọn bằng Markdown, bằng tiếng Việt.
 
-### MARKET DATA
-Ticker: {symbol}
-Technical Indicators: {tech_str}
-Sentiment: {sent_str}
+### DỮ LIỆU THỊ TRƯỜNG
+Mã chứng khoán: {symbol}
+Chỉ báo kỹ thuật: {tech_str}
+Tâm lý thị trường (Sentiment): {sent_str}
 
-### RECENT NEWS
+### TIN TỨC GẦN ĐÂY
 {news_bullets}
 
-### AI FORECAST MODEL RESULTS
-Current Price: {forecast.current_price if forecast else 'N/A'}
+### KẾT QUẢ DỰ BÁO AI
+Giá hiện tại: {forecast.current_price if forecast else 'N/A'}
 {forecast_str}
 
-### INSTRUCTIONS
-1. Summarize the current market state for {symbol}.
-2. Explain the correlation between news sentiment and technical indicators.
-3. Interpret the AI forecast results. Do you agree with the direction based on the sentiment?
-4. Provide a "SmartFund Insight" - a clear, actionable summary.
-5. Keep the report professional, factual, and concise (max 250 words).
-6. Format using Markdown (headings, bullets).
+### YÊU CẦU
+1. Tóm tắt tình trạng thị trường hiện tại của {symbol}.
+2. Giải thích mối tương quan giữa tâm lý tin tức và các chỉ báo kỹ thuật.
+3. Diễn giải kết quả dự báo AI. Bạn có đồng ý với xu hướng dựa trên tâm lý thị trường không?
+4. Đưa ra "SmartFund Insight" — tóm tắt rõ ràng, có thể hành động được.
+5. Giữ báo cáo chuyên nghiệp, chính xác và ngắn gọn (tối đa 250 từ).
+6. Định dạng bằng Markdown (tiêu đề, danh sách).
 
-Report:
+Báo cáo:
 """
         return prompt
 
     async def _call_llm(self, prompt: str) -> str:
         """Call the configured LLM provider."""
-        if settings.LLM_PROVIDER == "gemini":
-            from langchain_google_genai import ChatGoogleGenerativeAI
-            
-            llm = ChatGoogleGenerativeAI(
-                model=settings.LLM_MODEL,
-                google_api_key=settings.GEMINI_API_KEY,
-                temperature=settings.LLM_TEMPERATURE,
-                max_output_tokens=settings.LLM_MAX_TOKENS,
-            )
-            response = await llm.ainvoke(prompt)
-            return response.content or ""
+        if settings.LLM_PROVIDER == "gemini" and settings.GEMINI_API_KEY:
+            try:
+                from langchain_google_genai import ChatGoogleGenerativeAI
+                
+                llm = ChatGoogleGenerativeAI(
+                    model=settings.LLM_MODEL,
+                    google_api_key=settings.GEMINI_API_KEY,
+                    temperature=settings.LLM_TEMPERATURE,
+                    max_output_tokens=settings.LLM_MAX_TOKENS,
+                )
+                response = await llm.ainvoke(prompt)
+                return response.content or ""
+            except Exception as e:
+                logger.error(f"Gemini LLM call failed: {e}")
+                return self._generate_mock_report()
         else:
-            # Placeholder for OpenAI or others
-            return f"AI Analysis for {datetime.utcnow().date()}: The market shows balanced signals. (Mock Report)"
+            return self._generate_mock_report()
+
+    def _generate_mock_report(self) -> str:
+        """Generate a placeholder analysis report when no LLM is configured."""
+        return f"AI Analysis for {datetime.utcnow().date()}: The market shows balanced signals. (Mock Report)"
 
 
 async def generate_ticker_report(symbol: str, force_regenerate: bool = False):
