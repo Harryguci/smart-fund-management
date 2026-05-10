@@ -1,0 +1,348 @@
+
+<h2 class="sr-only">Financial Safety Ratio Report for Apex Growth Fund LP — compliance monitoring dashboard showing 18 investment limit ratios against charter and regulatory thresholds as of December 31, 2024</h2>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+.rpt-header{padding:1.5rem 0 1rem;border-bottom:0.5px solid var(--color-border-tertiary);margin-bottom:1.25rem;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.rpt-left .rpt-name{font-size:19px;font-weight:500;color:var(--color-text-primary);}
+.rpt-left .rpt-meta{font-size:12px;color:var(--color-text-secondary);margin-top:3px;}
+.rpt-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.status-pill{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:var(--border-radius-md);font-size:12px;font-weight:500;}
+.pill-ok{background:var(--color-background-success);color:var(--color-text-success);}
+.pill-warn{background:var(--color-background-warning);color:var(--color-text-warning);}
+.pill-breach{background:var(--color-background-danger);color:var(--color-text-danger);}
+
+.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:1.25rem;}
+.sum-card{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:10px 14px;}
+.sum-label{font-size:11px;color:var(--color-text-secondary);margin-bottom:4px;}
+.sum-val{font-size:20px;font-weight:500;color:var(--color-text-primary);}
+.sum-sub{font-size:11px;color:var(--color-text-secondary);margin-top:2px;}
+.ok{color:#1D9E75;}.warn{color:#BA7517;}.breach{color:#A32D2D;}
+
+.section-label{font-size:11px;font-weight:500;color:var(--color-text-secondary);text-transform:uppercase;letter-spacing:0.05em;margin:1.25rem 0 8px;}
+
+.ratio-table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed;}
+.ratio-table th{padding:5px 8px;text-align:left;color:var(--color-text-secondary);font-weight:500;font-size:11px;border-bottom:0.5px solid var(--color-border-tertiary);}
+.ratio-table th.r{text-align:right;}
+.ratio-table td{padding:6px 8px;border-bottom:0.5px solid var(--color-border-tertiary);color:var(--color-text-primary);vertical-align:middle;}
+.ratio-table td.r{text-align:right;}
+.ratio-table tr:last-child td{border-bottom:none;}
+.ratio-table tr:hover td{background:var(--color-background-secondary);}
+
+.gauge-track{background:var(--color-background-secondary);border-radius:2px;height:6px;position:relative;overflow:visible;}
+.gauge-fill{height:100%;border-radius:2px;position:absolute;left:0;top:0;}
+.gauge-limit{position:absolute;top:-3px;width:1.5px;background:var(--color-text-primary);height:12px;opacity:0.5;}
+.gauge-warn-line{position:absolute;top:-2px;width:1px;height:10px;opacity:0.4;}
+
+.tag{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:var(--border-radius-md);font-size:11px;font-weight:500;}
+.tag-ok{background:#EAF3DE;color:#27500A;}
+.tag-warn{background:#FAEEDA;color:#633806;}
+.tag-breach{background:#FCEBEB;color:#791F1F;}
+.tag-na{background:var(--color-background-secondary);color:var(--color-text-secondary);}
+
+.breach-box{border:0.5px solid var(--color-border-danger);border-radius:var(--border-radius-md);padding:12px 14px;margin-top:1.25rem;background:var(--color-background-danger);}
+.breach-title{font-size:12px;font-weight:500;color:var(--color-text-danger);margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+.breach-item{font-size:12px;color:var(--color-text-danger);margin-bottom:4px;display:flex;gap:8px;}
+.breach-item::before{content:"▲";flex-shrink:0;}
+
+.note-box{border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:12px 14px;margin-top:1.25rem;}
+.note-title{font-size:11px;font-weight:500;color:var(--color-text-secondary);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:8px;}
+.note-item{font-size:12px;color:var(--color-text-secondary);margin-bottom:4px;padding-left:12px;position:relative;}
+.note-item::before{content:"•";position:absolute;left:0;}
+
+.col-ratio{width:28%;}
+.col-curr{width:10%;}
+.col-warn{width:10%;}
+.col-limit{width:10%;}
+.col-headroom{width:10%;}
+.col-bar{width:22%;}
+.col-status{width:10%;}
+
+.trend-up::after{content:" ↑";font-size:10px;opacity:0.6;}
+.trend-dn::after{content:" ↓";font-size:10px;opacity:0.6;}
+.trend-flat::after{content:" →";font-size:10px;opacity:0.6;}
+</style>
+
+<div class="rpt-header">
+  <div class="rpt-left">
+    <div class="rpt-name">Financial Safety Ratio Report</div>
+    <div class="rpt-meta">Apex Growth Fund, L.P. &nbsp;·&nbsp; As of December 31, 2024 &nbsp;·&nbsp; Monitoring period: Q4 2024 &nbsp;·&nbsp; USD (thousands)</div>
+  </div>
+  <div class="rpt-right">
+    <span class="status-pill pill-warn"><i class="ti ti-alert-triangle" aria-hidden="true" style="font-size:13px;"></i> 2 warnings</span>
+    <span class="status-pill pill-breach"><i class="ti ti-alert-circle" aria-hidden="true" style="font-size:13px;"></i> 1 breach</span>
+    <span class="status-pill pill-ok"><i class="ti ti-circle-check" aria-hidden="true" style="font-size:13px;"></i> 15 compliant</span>
+  </div>
+</div>
+
+<div class="summary-grid">
+  <div class="sum-card">
+    <div class="sum-label">Ratios monitored</div>
+    <div class="sum-val">18</div>
+    <div class="sum-sub">Across 4 categories</div>
+  </div>
+  <div class="sum-card">
+    <div class="sum-label">Overall status</div>
+    <div class="sum-val warn" style="font-size:15px;margin-top:3px;">Action required</div>
+    <div class="sum-sub">1 breach to remediate</div>
+  </div>
+  <div class="sum-card">
+    <div class="sum-label">Compliance score</div>
+    <div class="sum-val">83%</div>
+    <div class="sum-sub">15/18 within limits</div>
+  </div>
+  <div class="sum-card">
+    <div class="sum-label">Days to next review</div>
+    <div class="sum-val">31</div>
+    <div class="sum-sub">January 31, 2025</div>
+  </div>
+</div>
+
+<div class="breach-box">
+  <div class="breach-title"><i class="ti ti-alert-circle" aria-hidden="true" style="font-size:14px;"></i> Active limit breaches — immediate remediation required</div>
+  <div class="breach-item">Single-issuer concentration (Tech sector — AAPL): current 12.4% exceeds charter hard limit of 10.0% by 240 bps. Requires reduction of ~$6,480K by Jan 15, 2025.</div>
+</div>
+
+<div class="section-label"><i class="ti ti-building-bank" aria-hidden="true" style="font-size:13px;vertical-align:-2px;margin-right:4px;"></i> I. Asset allocation limits</div>
+<table class="ratio-table">
+  <thead>
+    <tr>
+      <th class="col-ratio">Ratio / limit</th>
+      <th class="r col-curr">Current</th>
+      <th class="r col-warn">Warning</th>
+      <th class="r col-limit">Hard limit</th>
+      <th class="r col-headroom">Headroom</th>
+      <th class="col-bar">Utilisation</th>
+      <th class="r col-status">Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><span class="trend-flat">Equity securities (max)</span></td>
+      <td class="r">42.3%</td><td class="r">60%</td><td class="r">70%</td>
+      <td class="r ok">+27.7pp</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:60.4%;background:#1D9E75;"></div><div class="gauge-limit" style="left:85.7%;"></div><div class="gauge-warn-line" style="left:85.7%;background:#BA7517;left:85.7%;"></div></div></td>
+      <td class="r"><span class="tag tag-ok"><i class="ti ti-check" style="font-size:11px;" aria-hidden="true"></i> Pass</span></td>
+    </tr>
+    <tr>
+      <td><span class="trend-up">Private equity / illiquid (max)</span></td>
+      <td class="r">35.7%</td><td class="r">40%</td><td class="r">50%</td>
+      <td class="r ok">+14.3pp</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:71.4%;background:#1D9E75;"></div><div class="gauge-limit" style="left:80%;"></div></div></td>
+      <td class="r"><span class="tag tag-ok"><i class="ti ti-check" style="font-size:11px;" aria-hidden="true"></i> Pass</span></td>
+    </tr>
+    <tr>
+      <td><span class="trend-dn">Fixed income (min)</span></td>
+      <td class="r">14.5%</td><td class="r">15%</td><td class="r">10%</td>
+      <td class="r warn">+4.5pp</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:96.7%;background:#EF9F27;"></div><div class="gauge-limit" style="left:66.7%;"></div></div></td>
+      <td class="r"><span class="tag tag-warn"><i class="ti ti-alert-triangle" style="font-size:11px;" aria-hidden="true"></i> Watch</span></td>
+    </tr>
+    <tr>
+      <td><span class="trend-flat">Real assets (max)</span></td>
+      <td class="r">7.5%</td><td class="r">20%</td><td class="r">25%</td>
+      <td class="r ok">+17.5pp</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:30%;background:#1D9E75;"></div><div class="gauge-limit" style="left:80%;"></div></div></td>
+      <td class="r"><span class="tag tag-ok"><i class="ti ti-check" style="font-size:11px;" aria-hidden="true"></i> Pass</span></td>
+    </tr>
+    <tr>
+      <td><span class="trend-flat">Cash &amp; equivalents (min)</span></td>
+      <td class="r">4.5%</td><td class="r">5%</td><td class="r">3%</td>
+      <td class="r ok">+1.5pp</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:50%;background:#1D9E75;"></div><div class="gauge-limit" style="left:33.3%;"></div></div></td>
+      <td class="r"><span class="tag tag-ok"><i class="ti ti-check" style="font-size:11px;" aria-hidden="true"></i> Pass</span></td>
+    </tr>
+    <tr>
+      <td><span class="trend-flat">Derivatives / leverage (max)</span></td>
+      <td class="r">0.0%</td><td class="r">10%</td><td class="r">15%</td>
+      <td class="r ok">+15.0pp</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:0%;background:#1D9E75;"></div><div class="gauge-limit" style="left:66.7%;"></div></div></td>
+      <td class="r"><span class="tag tag-ok"><i class="ti ti-check" style="font-size:11px;" aria-hidden="true"></i> Pass</span></td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="section-label"><i class="ti ti-focus" aria-hidden="true" style="font-size:13px;vertical-align:-2px;margin-right:4px;"></i> II. Concentration limits</div>
+<table class="ratio-table">
+  <thead>
+    <tr>
+      <th class="col-ratio">Ratio / limit</th>
+      <th class="r col-curr">Current</th>
+      <th class="r col-warn">Warning</th>
+      <th class="r col-limit">Hard limit</th>
+      <th class="r col-headroom">Headroom</th>
+      <th class="col-bar">Utilisation</th>
+      <th class="r col-status">Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><span class="trend-up">Single issuer concentration (max)</span></td>
+      <td class="r breach">12.4%</td><td class="r">8%</td><td class="r">10%</td>
+      <td class="r breach">–2.4pp</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:100%;background:#E24B4A;"></div><div class="gauge-limit" style="left:80.6%;"></div></div></td>
+      <td class="r"><span class="tag tag-breach"><i class="ti ti-alert-circle" style="font-size:11px;" aria-hidden="true"></i> Breach</span></td>
+    </tr>
+    <tr>
+      <td><span class="trend-flat">Top-5 holdings concentration (max)</span></td>
+      <td class="r">38.2%</td><td class="r">40%</td><td class="r">50%</td>
+      <td class="r ok">+11.8pp</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:76.4%;background:#1D9E75;"></div><div class="gauge-limit" style="left:80%;"></div></div></td>
+      <td class="r"><span class="tag tag-ok"><i class="ti ti-check" style="font-size:11px;" aria-hidden="true"></i> Pass</span></td>
+    </tr>
+    <tr>
+      <td><span class="trend-flat">Single sector concentration (max)</span></td>
+      <td class="r">28.6%</td><td class="r">30%</td><td class="r">40%</td>
+      <td class="r ok">+11.4pp</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:71.5%;background:#1D9E75;"></div><div class="gauge-limit" style="left:75%;"></div></div></td>
+      <td class="r"><span class="tag tag-ok"><i class="ti ti-check" style="font-size:11px;" aria-hidden="true"></i> Pass</span></td>
+    </tr>
+    <tr>
+      <td><span class="trend-flat">Geographic concentration — single country (max)</span></td>
+      <td class="r">55.0%</td><td class="r">60%</td><td class="r">75%</td>
+      <td class="r ok">+20.0pp</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:73.3%;background:#1D9E75;"></div><div class="gauge-limit" style="left:80%;"></div></div></td>
+      <td class="r"><span class="tag tag-ok"><i class="ti ti-check" style="font-size:11px;" aria-hidden="true"></i> Pass</span></td>
+    </tr>
+    <tr>
+      <td><span class="trend-flat">Emerging market exposure (max)</span></td>
+      <td class="r">18.4%</td><td class="r">25%</td><td class="r">30%</td>
+      <td class="r ok">+11.6pp</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:61.3%;background:#1D9E75;"></div><div class="gauge-limit" style="left:83.3%;"></div></div></td>
+      <td class="r"><span class="tag tag-ok"><i class="ti ti-check" style="font-size:11px;" aria-hidden="true"></i> Pass</span></td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="section-label"><i class="ti ti-droplet" aria-hidden="true" style="font-size:13px;vertical-align:-2px;margin-right:4px;"></i> III. Liquidity & leverage ratios</div>
+<table class="ratio-table">
+  <thead>
+    <tr>
+      <th class="col-ratio">Ratio / limit</th>
+      <th class="r col-curr">Current</th>
+      <th class="r col-warn">Warning</th>
+      <th class="r col-limit">Hard limit</th>
+      <th class="r col-headroom">Headroom</th>
+      <th class="col-bar">Utilisation</th>
+      <th class="r col-status">Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><span class="trend-dn">Illiquid assets ratio (max)</span></td>
+      <td class="r warn">38.1%</td><td class="r">35%</td><td class="r">45%</td>
+      <td class="r warn">+6.9pp</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:84.7%;background:#EF9F27;"></div><div class="gauge-limit" style="left:77.8%;"></div></div></td>
+      <td class="r"><span class="tag tag-warn"><i class="ti ti-alert-triangle" style="font-size:11px;" aria-hidden="true"></i> Watch</span></td>
+    </tr>
+    <tr>
+      <td><span class="trend-flat">Gross leverage ratio (max)</span></td>
+      <td class="r">1.03×</td><td class="r">1.5×</td><td class="r">2.0×</td>
+      <td class="r ok">+0.97×</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:51.5%;background:#1D9E75;"></div><div class="gauge-limit" style="left:75%;"></div></div></td>
+      <td class="r"><span class="tag tag-ok"><i class="ti ti-check" style="font-size:11px;" aria-hidden="true"></i> Pass</span></td>
+    </tr>
+    <tr>
+      <td><span class="trend-flat">Net leverage ratio (max)</span></td>
+      <td class="r">0.97×</td><td class="r">1.2×</td><td class="r">1.5×</td>
+      <td class="r ok">+0.53×</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:64.7%;background:#1D9E75;"></div><div class="gauge-limit" style="left:80%;"></div></div></td>
+      <td class="r"><span class="tag tag-ok"><i class="ti ti-check" style="font-size:11px;" aria-hidden="true"></i> Pass</span></td>
+    </tr>
+    <tr>
+      <td><span class="trend-flat">Borrowing-to-equity ratio (max)</span></td>
+      <td class="r">2.7%</td><td class="r">20%</td><td class="r">33%</td>
+      <td class="r ok">+30.3pp</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:8.2%;background:#1D9E75;"></div><div class="gauge-limit" style="left:60.6%;"></div></div></td>
+      <td class="r"><span class="tag tag-ok"><i class="ti ti-check" style="font-size:11px;" aria-hidden="true"></i> Pass</span></td>
+    </tr>
+    <tr>
+      <td><span class="trend-flat">Redemption coverage ratio (min)</span></td>
+      <td class="r">3.4×</td><td class="r">2.0×</td><td class="r">1.5×</td>
+      <td class="r ok">+1.9×</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:44.1%;background:#1D9E75;"></div><div class="gauge-limit" style="left:100%;"></div></div></td>
+      <td class="r"><span class="tag tag-ok"><i class="ti ti-check" style="font-size:11px;" aria-hidden="true"></i> Pass</span></td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="section-label"><i class="ti ti-shield" aria-hidden="true" style="font-size:13px;vertical-align:-2px;margin-right:4px;"></i> IV. Regulatory & counterparty limits</div>
+<table class="ratio-table">
+  <thead>
+    <tr>
+      <th class="col-ratio">Ratio / limit</th>
+      <th class="r col-curr">Current</th>
+      <th class="r col-warn">Warning</th>
+      <th class="r col-limit">Hard limit</th>
+      <th class="r col-headroom">Headroom</th>
+      <th class="col-bar">Utilisation</th>
+      <th class="r col-status">Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><span class="trend-flat">Single counterparty exposure (max)</span></td>
+      <td class="r">8.2%</td><td class="r">8%</td><td class="r">10%</td>
+      <td class="r ok">+1.8pp</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:82%;background:#1D9E75;"></div><div class="gauge-limit" style="left:80%;"></div></div></td>
+      <td class="r"><span class="tag tag-ok"><i class="ti ti-check" style="font-size:11px;" aria-hidden="true"></i> Pass</span></td>
+    </tr>
+    <tr>
+      <td><span class="trend-flat">Related-party transactions (max)</span></td>
+      <td class="r">0.0%</td><td class="r">3%</td><td class="r">5%</td>
+      <td class="r ok">+5.0pp</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:0%;background:#1D9E75;"></div><div class="gauge-limit" style="left:60%;"></div></div></td>
+      <td class="r"><span class="tag tag-ok"><i class="ti ti-check" style="font-size:11px;" aria-hidden="true"></i> Pass</span></td>
+    </tr>
+    <tr>
+      <td><span class="trend-flat">Unrated / sub-investment grade bonds (max)</span></td>
+      <td class="r">14.8%</td><td class="r">15%</td><td class="r">20%</td>
+      <td class="r ok">+5.2pp</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:74%;background:#1D9E75;"></div><div class="gauge-limit" style="left:75%;"></div></div></td>
+      <td class="r"><span class="tag tag-ok"><i class="ti ti-check" style="font-size:11px;" aria-hidden="true"></i> Pass</span></td>
+    </tr>
+    <tr>
+      <td><span class="trend-flat">Short selling exposure (max)</span></td>
+      <td class="r">0.0%</td><td class="r">5%</td><td class="r">10%</td>
+      <td class="r ok">+10.0pp</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:0%;background:#1D9E75;"></div><div class="gauge-limit" style="left:50%;"></div></div></td>
+      <td class="r"><span class="tag tag-ok"><i class="ti ti-check" style="font-size:11px;" aria-hidden="true"></i> Pass</span></td>
+    </tr>
+    <tr>
+      <td><span class="trend-flat">Regulatory capital adequacy (min)</span></td>
+      <td class="r">148%</td><td class="r">120%</td><td class="r">110%</td>
+      <td class="r ok">+38pp</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:74%;background:#1D9E75;"></div><div class="gauge-limit" style="left:55%;"></div></div></td>
+      <td class="r"><span class="tag tag-ok"><i class="ti ti-check" style="font-size:11px;" aria-hidden="true"></i> Pass</span></td>
+    </tr>
+    <tr>
+      <td><span class="trend-flat">FX unhedged exposure (max)</span></td>
+      <td class="r">22.4%</td><td class="r">25%</td><td class="r">35%</td>
+      <td class="r ok">+12.6pp</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:64%;background:#1D9E75;"></div><div class="gauge-limit" style="left:71.4%;"></div></div></td>
+      <td class="r"><span class="tag tag-ok"><i class="ti ti-check" style="font-size:11px;" aria-hidden="true"></i> Pass</span></td>
+    </tr>
+    <tr>
+      <td><span class="trend-flat">ESG exclusion compliance</span></td>
+      <td class="r">0 violations</td><td class="r">—</td><td class="r">0 violations</td>
+      <td class="r ok">Full</td>
+      <td><div class="gauge-track"><div class="gauge-fill" style="width:0%;background:#1D9E75;"></div></div></td>
+      <td class="r"><span class="tag tag-ok"><i class="ti ti-check" style="font-size:11px;" aria-hidden="true"></i> Pass</span></td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="note-box">
+  <div class="note-title">Certification & methodology notes</div>
+  <div class="note-item">Limits sourced from: Fund Charter (Art. 7 §3), Limited Partnership Agreement Schedule B, and applicable state statutes (Investment Company Act Rule 5b-3, SEC Rule 18f-4).</div>
+  <div class="note-item">Warning thresholds are set at 80% of the distance between the current value and the hard limit (internal early-warning buffer), triggering mandatory reporting to the Investment Committee.</div>
+  <div class="note-item">All fair values as of December 31, 2024 using NAV = $277,250K. Ratios are calculated on net asset basis unless otherwise stated.</div>
+  <div class="note-item">Trend arrows (↑ ↓ →) indicate direction of ratio movement vs. prior quarter (Q3 2024). A downward trend for a maximum ratio is adverse; for a minimum ratio it is favourable.</div>
+  <div class="note-item">Report prepared by: Risk Management &amp; Compliance team. Certified by: Chief Compliance Officer. Next mandatory review: January 31, 2025.</div>
+</div>
+
+<div style="display:flex;gap:16px;margin-top:1.25rem;flex-wrap:wrap;">
+  <button onclick="sendPrompt('Explain the single-issuer breach in detail and suggest remediation steps for the AAPL position')">Remediation plan for breach ↗</button>
+  <button onclick="sendPrompt('What happens if the fixed income ratio falls below the 10% hard limit? What are the regulatory consequences?')">Fixed income limit consequences ↗</button>
+  <button onclick="sendPrompt('Generate a stress test scenario: what ratios would breach if equity markets drop 20%?')">Stress-test ratios ↗</button>
+</div>

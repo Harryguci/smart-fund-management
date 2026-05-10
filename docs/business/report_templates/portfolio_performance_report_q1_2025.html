@@ -1,0 +1,314 @@
+
+<h2 class="sr-only">VCEGF Fund Investment Performance and Portfolio Report for Q1 2025, showing returns, allocation, transactions, and risk metrics.</h2>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+.hdr{background:#0A1628;border-radius:var(--border-radius-lg);padding:1.1rem 1.4rem;margin-bottom:.9rem}
+.hdr-top{display:flex;justify-content:space-between;align-items:flex-start;gap:.5rem;flex-wrap:wrap}
+.fund-nm{font-size:17px;font-weight:500;color:#C9A84C}
+.fund-sb{font-size:10px;color:#A0B8D0;margin-top:2px}
+.badge{font-size:10px;padding:3px 10px;border-radius:4px;background:#C9A84C22;border:0.5px solid #C9A84C66;color:#C9A84C;white-space:nowrap}
+.hdr-meta{display:flex;gap:1.2rem;margin-top:.7rem;font-size:10px;color:#8BA8C4;flex-wrap:wrap}
+.hdr-meta strong{color:#DCE9F5}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:9px;margin-bottom:.9rem}
+.kpi{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:.8rem 1rem;position:relative;overflow:hidden}
+.kpi-lbl{font-size:10px;color:var(--color-text-secondary);margin-bottom:4px}
+.kpi-val{font-size:19px;font-weight:500}
+.kpi-sub{font-size:10px;color:var(--color-text-secondary);margin-top:2px}
+.kpi-bar{position:absolute;bottom:0;left:0;right:0;height:3px}
+.pos{color:#1A7A4A}.neg{color:#A32D2D}.gold{color:#C9A84C}.steel{color:#1B3A5C}
+.tabs{display:flex;gap:0;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);overflow:hidden;margin-bottom:.9rem}
+.tab{flex:1;padding:.5rem .3rem;font-size:11px;text-align:center;cursor:pointer;border:none;background:transparent;color:var(--color-text-secondary)}
+.tab.on{background:var(--color-background-secondary);color:var(--color-text-primary);font-weight:500}
+.tab:hover:not(.on){background:var(--color-background-secondary)55}
+.pnl{display:none}.pnl.on{display:block}
+.tbl{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}
+.tbl th{background:var(--color-background-secondary);color:var(--color-text-secondary);font-weight:500;font-size:10px;padding:6px 8px;border-bottom:0.5px solid var(--color-border-tertiary)}
+.tbl th.r,.tbl td.r{text-align:right}
+.tbl th.c,.tbl td.c{text-align:center}
+.tbl td{padding:6px 8px;border-bottom:0.5px solid var(--color-border-tertiary);color:var(--color-text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbl tr.sub{background:var(--color-background-secondary)55}
+.tbl tr.tot td{font-weight:500;background:var(--color-background-secondary);border-top:0.5px solid var(--color-border-secondary)}
+.tbl tr.grand td{font-weight:500;background:#0A1628;color:#C9A84C}
+.action{display:inline-block;font-size:10px;font-weight:500;padding:1px 7px;border-radius:3px}
+.buy{background:#E1F5EE;color:#0F6E56}.sell{background:#FCEBEB;color:#A32D2D}
+.add{background:#EAF3DE;color:#27500A}.trim{background:#FAEEDA;color:#633806}
+.cw{position:relative;width:100%;margin-bottom:.9rem}
+.leg{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:6px;font-size:11px;color:var(--color-text-secondary)}
+.leg span{display:flex;align-items:center;gap:4px}
+.leg .sq{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.sec-hd{font-size:10px;font-weight:500;color:var(--color-text-secondary);letter-spacing:.07em;text-transform:uppercase;padding:.75rem 0 .35rem;margin-top:.3rem;border-top:0.5px solid var(--color-border-tertiary)}
+.attrib-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:0.5px solid var(--color-border-tertiary);font-size:11px}
+.attrib-row:last-child{border-bottom:none}
+.attrib-bar-wrap{flex:1;height:6px;background:var(--color-background-secondary);border-radius:3px;overflow:hidden}
+.attrib-bar{height:100%;border-radius:3px}
+.risk-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:0.5px solid var(--color-border-tertiary);font-size:12px}
+.risk-row:last-child{border-bottom:none}
+.risk-val{font-weight:500}
+.status{font-size:10px;font-weight:500;padding:2px 8px;border-radius:3px}
+.ok{background:#EAF3DE;color:#27500A}.warn{background:#FAEEDA;color:#633806}.info{background:#E6F1FB;color:#0C447C}
+.commentary{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:.9rem 1rem;font-size:12px;line-height:1.65;color:var(--color-text-primary);margin-bottom:.7rem}
+.commentary strong{color:var(--color-text-primary);font-weight:500}
+</style>
+
+<div class="hdr">
+  <div class="hdr-top">
+    <div>
+      <div class="fund-nm">Viet Capital Equity Growth Fund</div>
+      <div class="fund-sb">VCEGF · Investment Performance &amp; Portfolio Report · Q1 2025</div>
+    </div>
+    <div class="badge">Q1 2025 REPORT</div>
+  </div>
+  <div class="hdr-meta">
+    <span>Period: <strong>01 Jan – 31 Mar 2025</strong></span>
+    <span>Benchmark: <strong>VN-Index</strong></span>
+    <span>Currency: <strong>VND</strong></span>
+    <span>Ref: <strong>VCEGF-PPR-2025-Q1</strong></span>
+    <span>Published: <strong>09-May-2025</strong></span>
+  </div>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi"><div class="kpi-lbl">Fund NAV (end Q1)</div><div class="kpi-val gold">1,924.5B</div><div class="kpi-sub">VND</div><div class="kpi-bar" style="background:#C9A84C"></div></div>
+  <div class="kpi"><div class="kpi-lbl">NAV per Certificate</div><div class="kpi-val gold">10,468</div><div class="kpi-sub">VND (+4.68% since inception)</div><div class="kpi-bar" style="background:#C9A84C"></div></div>
+  <div class="kpi"><div class="kpi-lbl">Q1 Fund Return</div><div class="kpi-val pos">+8.74%</div><div class="kpi-sub">Gross of fees</div><div class="kpi-bar" style="background:#1A7A4A"></div></div>
+  <div class="kpi"><div class="kpi-lbl">VN-Index Return</div><div class="kpi-val steel">+5.87%</div><div class="kpi-sub">Benchmark Q1 2025</div><div class="kpi-bar" style="background:#1B3A5C"></div></div>
+  <div class="kpi"><div class="kpi-lbl">Alpha vs Benchmark</div><div class="kpi-val pos">+2.87 pp</div><div class="kpi-sub">Active return</div><div class="kpi-bar" style="background:#0F6E56"></div></div>
+  <div class="kpi"><div class="kpi-lbl">Sharpe Ratio</div><div class="kpi-val">1.42</div><div class="kpi-sub">Risk-adjusted return</div><div class="kpi-bar" style="background:#534AB7"></div></div>
+  <div class="kpi"><div class="kpi-lbl">Max Drawdown</div><div class="kpi-val neg">-3.21%</div><div class="kpi-sub">Within -15% limit</div><div class="kpi-bar" style="background:#A32D2D"></div></div>
+  <div class="kpi"><div class="kpi-lbl">Annualized Vol.</div><div class="kpi-val">14.8%</div><div class="kpi-sub">vs 16.2% benchmark</div><div class="kpi-bar" style="background:#BA7517"></div></div>
+</div>
+
+<div class="tabs">
+  <button class="tab on" onclick="sw('alloc')">Allocation</button>
+  <button class="tab" onclick="sw('perf')">Performance</button>
+  <button class="tab" onclick="sw('holdings')">Holdings</button>
+  <button class="tab" onclick="sw('txn')">Transactions</button>
+  <button class="tab" onclick="sw('attrib')">Attribution</button>
+  <button class="tab" onclick="sw('risk')">Risk</button>
+</div>
+
+<div id="p-alloc" class="pnl on">
+  <div class="leg">
+    <span><span class="sq" style="background:#1B3A5C"></span>Listed equities 70.6%</span>
+    <span><span class="sq" style="background:#0F6E56"></span>Fixed income 12.8%</span>
+    <span><span class="sq" style="background:#C9A84C"></span>Cash 7.3%</span>
+    <span><span class="sq" style="background:#534AB7"></span>Other assets 9.3%</span>
+  </div>
+  <div class="cw" style="height:230px"><canvas id="allocChart" role="img" aria-label="Doughnut chart: equities 70.6%, fixed income 12.8%, cash 7.3%, other 9.3%">Asset allocation Q1 2025 end: listed equities 70.6%, fixed income 12.8%, cash 7.3%, other 9.3%</canvas></div>
+  <div class="sec-hd" style="border-top:none;padding-top:0">Allocation shift — beginning vs end of Q1 2025</div>
+  <table class="tbl">
+    <thead><tr><th>Asset class</th><th class="c">Begin</th><th class="c">End</th><th class="c">Change</th><th class="r">Value (VND B)</th><th class="c">Contribution</th></tr></thead>
+    <tbody>
+      <tr><td>Listed equities</td><td class="c">66.5%</td><td class="c">70.6%</td><td class="c pos">+4.1 pp</td><td class="r">1,358.8</td><td class="c pos">+7.45 pp</td></tr>
+      <tr class="sub"><td>Fixed income / bonds</td><td class="c">14.8%</td><td class="c">12.8%</td><td class="c neg">−2.0 pp</td><td class="r">246.5</td><td class="c pos">+0.40 pp</td></tr>
+      <tr><td>Cash &amp; equivalents</td><td class="c">12.4%</td><td class="c">7.3%</td><td class="c neg">−5.1 pp</td><td class="r">140.3</td><td class="c pos">+0.35 pp</td></tr>
+      <tr class="sub"><td>Other / receivables</td><td class="c">6.3%</td><td class="c">9.3%</td><td class="c pos">+3.0 pp</td><td class="r">179.0</td><td class="c pos">+0.54 pp</td></tr>
+      <tr class="grand"><td>Total</td><td class="c">100%</td><td class="c">100%</td><td class="c">—</td><td class="r">1,924.5</td><td class="c">+8.74 pp</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div id="p-perf" class="pnl">
+  <div class="leg">
+    <span><span class="sq" style="background:#1B3A5C"></span>Fund (VCEGF)</span>
+    <span><span class="sq" style="background:#C9A84C;border:1px dashed #C9A84C"></span>VN-Index</span>
+  </div>
+  <div class="cw" style="height:220px"><canvas id="perfChart" role="img" aria-label="Line chart comparing VCEGF monthly returns versus VN-Index from January to March 2025">Monthly performance comparison: Jan fund +3.21% vs VN +2.14%; Feb fund +2.18% vs VN +1.89%; Mar fund +3.10% vs VN +1.81%</canvas></div>
+  <div class="sec-hd" style="border-top:none;padding-top:0">Return summary table</div>
+  <table class="tbl">
+    <thead><tr><th>Period</th><th class="r">Fund</th><th class="r">VN-Index</th><th class="r">Alpha</th><th class="r">Sharpe</th><th class="r">Max DD</th></tr></thead>
+    <tbody>
+      <tr><td>January 2025</td><td class="r pos">+3.21%</td><td class="r">+2.14%</td><td class="r pos">+1.07 pp</td><td class="r">1.38</td><td class="r neg">-1.82%</td></tr>
+      <tr class="sub"><td>February 2025</td><td class="r pos">+2.18%</td><td class="r">+1.89%</td><td class="r pos">+0.29 pp</td><td class="r">1.35</td><td class="r neg">-0.94%</td></tr>
+      <tr><td>March 2025</td><td class="r pos">+3.10%</td><td class="r">+1.81%</td><td class="r pos">+1.29 pp</td><td class="r">1.51</td><td class="r neg">-1.12%</td></tr>
+      <tr class="tot"><td>Q1 2025</td><td class="r pos">+8.74%</td><td class="r">+5.87%</td><td class="r pos">+2.87 pp</td><td class="r">1.42</td><td class="r neg">-3.21%</td></tr>
+      <tr class="sub"><td>1 Year</td><td class="r pos">+15.43%</td><td class="r">+11.87%</td><td class="r pos">+3.56 pp</td><td class="r">1.47</td><td class="r neg">-5.80%</td></tr>
+      <tr><td>Since inception (ann.)</td><td class="r pos">+10.63%</td><td class="r">+8.21%</td><td class="r pos">+2.42 pp</td><td class="r">1.28</td><td class="r neg">-12.50%</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div id="p-holdings" class="pnl">
+  <div class="sec-hd" style="border-top:none;padding-top:0">Top equity holdings by weight</div>
+  <div class="cw" style="height:300px"><canvas id="holdChart" role="img" aria-label="Horizontal bar chart of top 8 equity holdings by portfolio weight, FPT leads at 12.25%">Top holdings: FPT 12.25%, MSN 12.26%, VIC 11.34%, VCB 10.04%, HPG 8.48%, SSI 7.75%, TCB 7.61%, VHM 7.28%</canvas></div>
+  <table class="tbl">
+    <thead><tr><th>Security</th><th class="c">Ticker</th><th class="r">Shares</th><th class="r">Avg cost</th><th class="r">Price</th><th class="r">Mkt value (B)</th><th class="r">Return</th><th class="r">Weight</th></tr></thead>
+    <tbody>
+      <tr><td>FPT Corporation</td><td class="c">FPT</td><td class="r">1,800,000</td><td class="r">110,500</td><td class="r">131,000</td><td class="r">235.8</td><td class="r pos">+18.55%</td><td class="r">12.25%</td></tr>
+      <tr class="sub"><td>Masan Group</td><td class="c">MSN</td><td class="r">3,300,000</td><td class="r">68,200</td><td class="r">71,500</td><td class="r">235.95</td><td class="r pos">+4.84%</td><td class="r">12.26%</td></tr>
+      <tr><td>Vinhomes JSC</td><td class="c">VIC</td><td class="r">4,500,000</td><td class="r">52,100</td><td class="r">48,500</td><td class="r">218.25</td><td class="r neg">-6.91%</td><td class="r">11.34%</td></tr>
+      <tr class="sub"><td>Vietcombank</td><td class="c">VCB</td><td class="r">2,100,000</td><td class="r">80,500</td><td class="r">92,000</td><td class="r">193.2</td><td class="r pos">+14.25%</td><td class="r">10.04%</td></tr>
+      <tr><td>Hoa Phat Group</td><td class="c">HPG</td><td class="r">6,000,000</td><td class="r">28,800</td><td class="r">27,200</td><td class="r">163.2</td><td class="r neg">-5.56%</td><td class="r">8.48%</td></tr>
+      <tr class="sub"><td>SSI Securities</td><td class="c">SSI</td><td class="r">5,200,000</td><td class="r">23,400</td><td class="r">28,700</td><td class="r">149.24</td><td class="r pos">+22.65%</td><td class="r">7.75%</td></tr>
+      <tr><td>Techcombank</td><td class="c">TCB</td><td class="r">4,800,000</td><td class="r">28,100</td><td class="r">30,500</td><td class="r">146.4</td><td class="r pos">+8.54%</td><td class="r">7.61%</td></tr>
+      <tr class="sub"><td>Vinhomes (VHM)</td><td class="c">VHM</td><td class="r">3,600,000</td><td class="r">36,200</td><td class="r">38,900</td><td class="r">140.04</td><td class="r pos">+7.45%</td><td class="r">7.28%</td></tr>
+      <tr><td>Other (16 positions)</td><td class="c">—</td><td class="r">—</td><td class="r">—</td><td class="r">—</td><td class="r">574.1</td><td class="r pos">+5.2%</td><td class="r">29.80%</td></tr>
+      <tr class="grand"><td>Total equities</td><td class="c"></td><td class="r"></td><td class="r"></td><td class="r"></td><td class="r">1,358.8</td><td class="r pos">+9.73%</td><td class="r">70.60%</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div id="p-txn" class="pnl">
+  <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:.75rem">
+    <div class="kpi"><div class="kpi-lbl">Buy / Add trades</div><div class="kpi-val pos" style="font-size:22px">8</div><div class="kpi-sub">669.95 B VND</div></div>
+    <div class="kpi"><div class="kpi-lbl">Sell / Trim trades</div><div class="kpi-val neg" style="font-size:22px">4</div><div class="kpi-sub">426.57 B VND</div></div>
+    <div class="kpi"><div class="kpi-lbl">New positions</div><div class="kpi-val" style="font-size:22px">3</div><div class="kpi-sub">SSI, TCB, MBB</div></div>
+    <div class="kpi"><div class="kpi-lbl">Positions exited</div><div class="kpi-val neg" style="font-size:22px">2</div><div class="kpi-sub">GAS (+38.6B), PLX (−19.8B)</div></div>
+  </div>
+  <table class="tbl">
+    <thead><tr><th>Date</th><th>Security</th><th class="c">Action</th><th class="r">Shares</th><th class="r">Price</th><th class="r">Net value (B)</th><th>Rationale</th></tr></thead>
+    <tbody>
+      <tr><td>06-Jan</td><td>SSI Securities</td><td class="c"><span class="action buy">BUY</span></td><td class="r">5,200,000</td><td class="r">23,400</td><td class="r">121.92</td><td>New — brokerage recovery</td></tr>
+      <tr class="sub"><td>08-Jan</td><td>Techcombank</td><td class="c"><span class="action buy">BUY</span></td><td class="r">4,800,000</td><td class="r">28,100</td><td class="r">135.15</td><td>New — private bank re-rating</td></tr>
+      <tr><td>10-Jan</td><td>Vinhomes (VHM)</td><td class="c"><span class="action buy">BUY</span></td><td class="r">3,600,000</td><td class="r">36,200</td><td class="r">130.58</td><td>New — residential pipeline</td></tr>
+      <tr class="sub"><td>15-Jan</td><td>PV Gas (GAS)</td><td class="c"><span class="action sell">SELL</span></td><td class="r">2,400,000</td><td class="r">92,400</td><td class="r">221.32</td><td>Full exit — overvalued vs peers</td></tr>
+      <tr><td>22-Jan</td><td>Petrolimex (PLX)</td><td class="c"><span class="action sell">SELL</span></td><td class="r">3,100,000</td><td class="r">46,800</td><td class="r">144.79</td><td>Full exit — margin compression</td></tr>
+      <tr class="sub"><td>03-Feb</td><td>FPT Corporation</td><td class="c"><span class="action add">ADD</span></td><td class="r">600,000</td><td class="r">118,200</td><td class="r">71.06</td><td>Increase — AI / cloud catalyst</td></tr>
+      <tr><td>14-Feb</td><td>Hoa Phat (HPG)</td><td class="c"><span class="action trim">TRIM</span></td><td class="r">1,500,000</td><td class="r">29,500</td><td class="r">44.16</td><td>Reduce — steel demand outlook</td></tr>
+      <tr class="sub"><td>28-Feb</td><td>Vietcombank (VCB)</td><td class="c"><span class="action add">ADD</span></td><td class="r">400,000</td><td class="r">85,300</td><td class="r">34.19</td><td>Increase — NIM expansion</td></tr>
+      <tr><td>07-Mar</td><td>Military Bank (MBB)</td><td class="c"><span class="action buy">BUY</span></td><td class="r">7,200,000</td><td class="r">17,800</td><td class="r">128.42</td><td>New — cheap valuation</td></tr>
+      <tr class="sub"><td>18-Mar</td><td>Masan Group (MSN)</td><td class="c"><span class="action add">ADD</span></td><td class="r">500,000</td><td class="r">69,400</td><td class="r">34.77</td><td>Add on dip — consumer recovery</td></tr>
+      <tr><td>25-Mar</td><td>Vingroup (VGC)</td><td class="c"><span class="action trim">TRIM</span></td><td class="r">800,000</td><td class="r">45,100</td><td class="r">36.01</td><td>Portfolio trim — position sizing</td></tr>
+      <tr class="sub"><td>31-Mar</td><td>Vinhomes JSC (VIC)</td><td class="c"><span class="action trim">TRIM</span></td><td class="r">500,000</td><td class="r">49,200</td><td class="r">24.55</td><td>Trim — risk management</td></tr>
+    </tbody>
+  </table>
+  <div style="margin-top:.75rem;padding:.75rem 1rem;background:var(--color-background-secondary);border-radius:var(--border-radius-md);font-size:11px;color:var(--color-text-secondary);line-height:1.6">
+    <strong style="color:var(--color-text-primary)">Realized P&amp;L from exits:</strong> GAS exit generated +38.64B VND gain (+21.14% IRR). PLX exit resulted in −19.84B VND loss (−9.34% IRR). Net realized P&amp;L from full exits: <strong style="color:#1A7A4A">+18.80B VND</strong>. All transactions settled via HOSE/HNX standard T+2 cycle. Total brokerage fees paid: 2.19B VND.
+  </div>
+</div>
+
+<div id="p-attrib" class="pnl">
+  <div class="sec-hd" style="border-top:none;padding-top:0">Return attribution by sector (Brinson model — Q1 2025)</div>
+  <div class="leg" style="margin-bottom:.5rem">
+    <span><span class="sq" style="background:#1B3A5C"></span>Allocation effect</span>
+    <span><span class="sq" style="background:#0F6E56"></span>Selection effect</span>
+  </div>
+  <div class="cw" style="height:260px"><canvas id="attribChart" role="img" aria-label="Grouped bar chart of return attribution by sector. Technology leads with 1.40pp total attribution.">Attribution: Technology +1.40pp, Real estate +0.83pp, Consumer +0.25pp, Materials +0.17pp, Banking +0.33pp, Other +0.43pp, Energy -0.14pp</canvas></div>
+  <div class="sec-hd">Attribution detail</div>
+  <div id="attrib-rows"></div>
+  <div style="margin-top:.75rem;display:flex;justify-content:space-between;padding:.75rem 1rem;background:var(--color-background-secondary);border-radius:var(--border-radius-md);font-size:12px">
+    <span>Total allocation effect: <strong class="pos">+1.36 pp</strong></span>
+    <span>Total selection effect: <strong class="pos">+1.51 pp</strong></span>
+    <span>Total active return: <strong class="pos">+2.87 pp</strong></span>
+  </div>
+</div>
+
+<div id="p-risk" class="pnl">
+  <div class="commentary">
+    <strong>Market environment:</strong> Vietnam's equity market rallied in Q1 2025, driven by strong FDI inflows and improving export data. The VN-Index gained +5.87% over the quarter, supported by recovery in banking and real estate sectors.<br><br>
+    <strong>Fund performance:</strong> VCEGF outperformed its benchmark by 287bps. Outperformance was primarily attributed to overweighting FPT and VCB, which returned +18.4% and +14.2% respectively.<br><br>
+    <strong>Q2 outlook:</strong> We maintain a constructive view on Vietnamese equities. Key risks include USD/VND volatility and potential policy tightening from the State Bank of Vietnam.
+  </div>
+  <div class="sec-hd" style="border-top:none;padding-top:0">Risk metrics vs limits</div>
+  <div class="risk-row"><span>Annualized volatility</span><span><span class="risk-val">14.8%</span> <small style="color:var(--color-text-secondary)">(bench: 16.2%)</small></span><span class="status ok">WITHIN LIMIT</span></div>
+  <div class="risk-row"><span>Sharpe ratio</span><span class="risk-val pos">1.42 ≥ 1.0 limit</span><span class="status ok">OK</span></div>
+  <div class="risk-row"><span>Sortino ratio</span><span class="risk-val pos">2.11 ≥ 1.5 limit</span><span class="status ok">OK</span></div>
+  <div class="risk-row"><span>Maximum drawdown</span><span><span class="risk-val neg">-3.21%</span> <small style="color:var(--color-text-secondary)">(limit: -15%)</small></span><span class="status ok">WITHIN LIMIT</span></div>
+  <div class="risk-row"><span>Beta vs VN-Index</span><span><span class="risk-val">0.87</span> <small style="color:var(--color-text-secondary)">(target: 0.7–1.2)</small></span><span class="status ok">IN RANGE</span></div>
+  <div class="risk-row"><span>Tracking error (ann.)</span><span><span class="risk-val">4.62%</span> <small style="color:var(--color-text-secondary)">(limit: &lt;8%)</small></span><span class="status ok">WITHIN LIMIT</span></div>
+  <div class="risk-row"><span>VaR (95%, 1-day)</span><span><span class="risk-val neg">-0.82%</span> <small style="color:var(--color-text-secondary)">(limit: -1.5%)</small></span><span class="status ok">WITHIN LIMIT</span></div>
+  <div class="risk-row"><span>Information ratio</span><span class="risk-val pos">0.62</span><span class="status info">MONITOR</span></div>
+  <div style="margin-top:.75rem;padding:.75rem 1rem;background:#EAF3DE;border-radius:var(--border-radius-md);font-size:11px;color:#27500A;line-height:1.6">
+    <strong>Compliance status:</strong> All investment policy statement (IPS) limits are within bounds as of 31 March 2025. No regulatory breaches recorded during Q1 2025. Next compliance review: 30 June 2025.
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+function sw(name){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  document.querySelectorAll('.pnl').forEach(p=>p.classList.remove('on'));
+  document.querySelector(`[onclick="sw('${name}')"]`).classList.add('on');
+  document.getElementById('p-'+name).classList.add('on');
+}
+
+const isDark=matchMedia('(prefers-color-scheme:dark)').matches;
+const tc=isDark?'#A0A8B8':'#5F5E5A';
+const gc=isDark?'rgba(255,255,255,0.07)':'rgba(0,0,0,0.06)';
+
+new Chart(document.getElementById('allocChart'),{
+  type:'doughnut',
+  data:{labels:['Listed equities','Fixed income','Cash & equiv.','Other'],
+        datasets:[{data:[70.6,12.8,7.3,9.3],backgroundColor:['#1B3A5C','#0F6E56','#C9A84C','#534AB7'],borderWidth:2,borderColor:isDark?'#1a1a2e':'#fff'}]},
+  options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${ctx.raw}%`}}}}
+});
+
+new Chart(document.getElementById('perfChart'),{
+  type:'bar',
+  data:{
+    labels:['January','February','March'],
+    datasets:[
+      {label:'VCEGF',data:[3.21,2.18,3.10],backgroundColor:'#1B3A5C',borderRadius:3},
+      {label:'VN-Index',data:[2.14,1.89,1.81],backgroundColor:'#C9A84C',borderRadius:3}
+    ]
+  },
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{y:{ticks:{color:tc,callback:v=>v.toFixed(1)+'%'},grid:{color:gc}},x:{ticks:{color:tc},grid:{display:false}}}}
+});
+
+new Chart(document.getElementById('holdChart'),{
+  type:'bar',
+  data:{
+    labels:['MSN','FPT','VIC','VCB','HPG','SSI','TCB','VHM'],
+    datasets:[
+      {label:'Return %',data:[4.84,18.55,-6.91,14.25,-5.56,22.65,8.54,7.45],backgroundColor:d=>d.raw>=0?'#1A7A4A':'#A32D2D',borderRadius:3,yAxisID:'y1'},
+      {label:'Weight %',data:[12.26,12.25,11.34,10.04,8.48,7.75,7.61,7.28],backgroundColor:'#1B3A5C55',borderRadius:3,yAxisID:'y2'}
+    ]
+  },
+  options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{
+      y:{ticks:{color:tc},grid:{display:false}},
+      y1:{display:false},y2:{display:false},
+      x:{ticks:{color:tc,callback:v=>v+'%'},grid:{color:gc}}
+    }}
+});
+
+const sectors=[
+  {name:'Technology',alloc:0.77,sel:0.63,total:1.40},
+  {name:'Banking',alloc:-0.32,sel:0.65,total:0.33},
+  {name:'Real estate',alloc:0.40,sel:0.43,total:0.83},
+  {name:'Consumer',alloc:0.09,sel:0.16,total:0.25},
+  {name:'Materials',alloc:0.33,sel:-0.16,total:0.17},
+  {name:'Energy',alloc:-0.14,sel:0,total:-0.14},
+  {name:'Other/Cash',alloc:0.23,sel:0.20,total:0.43},
+];
+const rows=document.getElementById('attrib-rows');
+sectors.forEach(s=>{
+  const maxAbs=1.5;
+  const allocW=Math.abs(s.alloc)/maxAbs*100;
+  const selW=Math.abs(s.sel)/maxAbs*100;
+  const totC=s.total>=0?'#1A7A4A':'#A32D2D';
+  rows.innerHTML+=`<div class="attrib-row">
+    <div style="width:90px;font-size:11px;color:var(--color-text-primary);flex-shrink:0">${s.name}</div>
+    <div style="flex:1;display:flex;flex-direction:column;gap:3px">
+      <div style="display:flex;align-items:center;gap:6px;font-size:10px">
+        <span style="width:52px;color:var(--color-text-secondary);flex-shrink:0">Alloc</span>
+        <div class="attrib-bar-wrap"><div class="attrib-bar" style="width:${allocW}%;background:${s.alloc>=0?'#1B3A5C':'#A32D2D'}"></div></div>
+        <span style="width:52px;font-weight:500;color:${s.alloc>=0?'#1A7A4A':'#A32D2D'}">${s.alloc>=0?'+':''}${s.alloc.toFixed(2)} pp</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;font-size:10px">
+        <span style="width:52px;color:var(--color-text-secondary);flex-shrink:0">Select</span>
+        <div class="attrib-bar-wrap"><div class="attrib-bar" style="width:${selW}%;background:${s.sel>=0?'#0F6E56':'#A32D2D'}"></div></div>
+        <span style="width:52px;font-weight:500;color:${s.sel>=0?'#1A7A4A':'#A32D2D'}">${s.sel>=0?'+':''}${s.sel.toFixed(2)} pp</span>
+      </div>
+    </div>
+    <div style="width:60px;text-align:right;font-weight:500;font-size:12px;color:${totC};flex-shrink:0">${s.total>=0?'+':''}${s.total.toFixed(2)} pp</div>
+  </div>`;
+});
+
+new Chart(document.getElementById('attribChart'),{
+  type:'bar',
+  data:{
+    labels:sectors.map(s=>s.name),
+    datasets:[
+      {label:'Allocation',data:sectors.map(s=>s.alloc),backgroundColor:'#1B3A5C',borderRadius:3},
+      {label:'Selection',data:sectors.map(s=>s.sel),backgroundColor:'#0F6E56',borderRadius:3}
+    ]
+  },
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{
+      y:{ticks:{color:tc,callback:v=>(v>=0?'+':'')+v.toFixed(2)+' pp'},grid:{color:gc}},
+      x:{ticks:{color:tc,font:{size:10}},grid:{display:false}}
+    }}
+});
+</script>

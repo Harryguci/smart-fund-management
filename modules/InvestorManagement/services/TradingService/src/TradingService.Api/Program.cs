@@ -156,6 +156,7 @@ using (var scope = app.Services.CreateScope())
 
 // API endpoints
 app.MapTradingEndpoints();
+app.MapPortfolioReportEndpoints();
 
 // SignalR Hub endpoint
 app.MapHub<TradingHub>("/hubs/trading");

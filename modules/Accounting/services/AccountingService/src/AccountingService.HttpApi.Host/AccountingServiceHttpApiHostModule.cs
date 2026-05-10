@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Volo.Abp;
 using Volo.Abp.AspNetCore.Mvc;
 using Volo.Abp.Autofac;
 using Volo.Abp.Modularity;
 using AccountingService.Application;
+using AccountingService.Application.Accounting;
 using AccountingService.EntityFrameworkCore;
 using AccountingService.HttpApi;
 
@@ -22,6 +24,8 @@ public class AccountingServiceHttpApiHostModule : AbpModule
     public override void ConfigureServices(ServiceConfigurationContext context)
     {
         context.Services.AddHttpClient();
+        context.Services.AddHostedService<HoldingSyncWorker>();
+        context.Services.AddHostedService<NavAutoCalculationWorker>();
     }
 
     public override void OnApplicationInitialization(ApplicationInitializationContext context)

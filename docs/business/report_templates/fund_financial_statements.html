@@ -1,0 +1,456 @@
+
+<h2 class="sr-only">Fund Financial Statements: Balance Sheet, Income Statement, and Cash Flow Statement for Apex Growth Fund LP as of December 31, 2024</h2>
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); }
+
+.fund-header {
+  padding: 1.5rem 0 1rem;
+  border-bottom: 0.5px solid var(--color-border-tertiary);
+  margin-bottom: 1.5rem;
+}
+.fund-name { font-size: 20px; font-weight: 500; color: var(--color-text-primary); }
+.fund-meta { font-size: 13px; color: var(--color-text-secondary); margin-top: 4px; }
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 1.5rem;
+  border-bottom: 0.5px solid var(--color-border-tertiary);
+}
+.tab {
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  border: none;
+  background: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -0.5px;
+  transition: color 0.15s, border-color 0.15s;
+}
+.tab:hover { color: var(--color-text-primary); }
+.tab.active { color: var(--color-text-primary); border-bottom-color: var(--color-text-primary); }
+
+.statement { display: none; }
+.statement.active { display: block; }
+
+.stmt-title {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+  margin-bottom: 4px;
+}
+.stmt-subtitle {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  margin-bottom: 1.25rem;
+}
+
+.table-wrap { width: 100%; overflow-x: auto; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  table-layout: fixed;
+}
+th {
+  padding: 6px 12px;
+  text-align: right;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  border-bottom: 0.5px solid var(--color-border-tertiary);
+}
+th:first-child { text-align: left; }
+td {
+  padding: 5px 12px;
+  color: var(--color-text-primary);
+  text-align: right;
+  border-bottom: 0.5px solid var(--color-border-tertiary);
+}
+td:first-child { text-align: left; }
+
+tr.section-header td {
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  background: var(--color-background-secondary);
+  padding-top: 10px;
+  padding-bottom: 4px;
+  border-bottom: none;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+tr.subtotal td {
+  font-weight: 500;
+  border-top: 0.5px solid var(--color-border-secondary);
+  border-bottom: none;
+  color: var(--color-text-primary);
+}
+tr.total td {
+  font-weight: 500;
+  border-top: 1.5px solid var(--color-text-primary);
+  border-bottom: 2px solid var(--color-text-primary);
+  color: var(--color-text-primary);
+  font-size: 13px;
+}
+tr.spacer td { border: none; height: 8px; }
+
+.indent { padding-left: 28px !important; }
+.indent2 { padding-left: 44px !important; }
+
+.positive { color: #1D9E75; }
+.negative { color: #D85A30; }
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  margin-bottom: 1.5rem;
+}
+.metric-card {
+  background: var(--color-background-secondary);
+  border-radius: var(--border-radius-md);
+  padding: 12px 14px;
+}
+.metric-label { font-size: 12px; color: var(--color-text-secondary); margin-bottom: 4px; }
+.metric-value { font-size: 20px; font-weight: 500; color: var(--color-text-primary); }
+.metric-sub { font-size: 11px; color: var(--color-text-secondary); margin-top: 2px; }
+
+.badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: var(--border-radius-md);
+  background: var(--color-background-success);
+  color: var(--color-text-success);
+  margin-left: 8px;
+  vertical-align: middle;
+}
+.badge.warn {
+  background: var(--color-background-warning);
+  color: var(--color-text-warning);
+}
+
+.note-box {
+  margin-top: 1.25rem;
+  border: 0.5px solid var(--color-border-tertiary);
+  border-radius: var(--border-radius-md);
+  padding: 12px 14px;
+}
+.note-title { font-size: 12px; font-weight: 500; color: var(--color-text-secondary); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.04em; }
+.note-item { font-size: 12px; color: var(--color-text-secondary); margin-bottom: 4px; display: flex; align-items: flex-start; gap: 8px; }
+.note-item::before { content: "•"; flex-shrink: 0; }
+
+.chart-section { margin-top: 1.25rem; }
+.chart-label { font-size: 12px; color: var(--color-text-secondary); margin-bottom: 8px; }
+.mini-bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 12px; }
+.mini-bar-label { width: 160px; color: var(--color-text-secondary); flex-shrink: 0; text-align: right; }
+.mini-bar-track { flex: 1; background: var(--color-background-secondary); border-radius: 2px; height: 8px; overflow: hidden; }
+.mini-bar-fill { height: 100%; border-radius: 2px; }
+.mini-bar-value { width: 80px; color: var(--color-text-primary); font-weight: 500; }
+</style>
+
+<div class="fund-header">
+  <div class="fund-name">Apex Growth Fund, L.P.</div>
+  <div class="fund-meta">Private Equity / Multi-Asset Fund &nbsp;·&nbsp; Fiscal Year Ended December 31, 2024 &nbsp;·&nbsp; USD (thousands)</div>
+</div>
+
+<div class="metrics-grid">
+  <div class="metric-card">
+    <div class="metric-label">Net Asset Value</div>
+    <div class="metric-value">$284,750</div>
+    <div class="metric-sub">End of period</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-label">Total Return</div>
+    <div class="metric-value positive">+18.4%</div>
+    <div class="metric-sub">Net of fees, YTD</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-label">AUM</div>
+    <div class="metric-value">$312,400</div>
+    <div class="metric-sub">Committed capital</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-label">TVPI</div>
+    <div class="metric-value">1.84×</div>
+    <div class="metric-sub">Total value / paid-in</div>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="showTab('bs')">Balance Sheet</button>
+  <button class="tab" onclick="showTab('is')">Income Statement</button>
+  <button class="tab" onclick="showTab('cf')">Cash Flow</button>
+</div>
+
+<!-- BALANCE SHEET -->
+<div class="statement active" id="stmt-bs">
+  <div class="stmt-title">Statement of Financial Position (Balance Sheet)</div>
+  <div class="stmt-subtitle">As of December 31, 2024 and December 31, 2023</div>
+  <div class="table-wrap">
+  <table>
+    <colgroup><col style="width:52%"><col style="width:24%"><col style="width:24%"></colgroup>
+    <thead>
+      <tr>
+        <th></th>
+        <th>Dec 31, 2024</th>
+        <th>Dec 31, 2023</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="section-header"><td colspan="3">Assets</td></tr>
+      <tr><td class="indent"><i class="ti ti-chart-line" aria-hidden="true" style="font-size:14px;margin-right:6px;vertical-align:-2px;"></i>Investments at fair value</td><td>265,480</td><td>218,340</td></tr>
+      <tr><td class="indent2">Equity securities (listed)</td><td>112,250</td><td>89,100</td></tr>
+      <tr><td class="indent2">Private equity / PE co-investments</td><td>94,640</td><td>78,920</td></tr>
+      <tr><td class="indent2">Fixed income &amp; credit</td><td>38,590</td><td>35,420</td></tr>
+      <tr><td class="indent2">Real assets &amp; infrastructure</td><td>20,000</td><td>14,900</td></tr>
+      <tr class="spacer"><td colspan="3"></td></tr>
+      <tr><td class="indent"><i class="ti ti-cash" aria-hidden="true" style="font-size:14px;margin-right:6px;vertical-align:-2px;"></i>Cash and cash equivalents</td><td>12,840</td><td>19,620</td></tr>
+      <tr><td class="indent"><i class="ti ti-receipt" aria-hidden="true" style="font-size:14px;margin-right:6px;vertical-align:-2px;"></i>Dividends &amp; interest receivable</td><td>3,210</td><td>2,780</td></tr>
+      <tr><td class="indent"><i class="ti ti-file-invoice" aria-hidden="true" style="font-size:14px;margin-right:6px;vertical-align:-2px;"></i>Subscriptions receivable</td><td>2,100</td><td>1,450</td></tr>
+      <tr><td class="indent"><i class="ti ti-dots" aria-hidden="true" style="font-size:14px;margin-right:6px;vertical-align:-2px;"></i>Other assets &amp; prepaid expenses</td><td>1,120</td><td>890</td></tr>
+      <tr class="subtotal"><td>Total assets</td><td>284,750</td><td>243,080</td></tr>
+      <tr class="spacer"><td colspan="3"></td></tr>
+
+      <tr class="section-header"><td colspan="3">Liabilities</td></tr>
+      <tr><td class="indent">Management fees payable</td><td>1,580</td><td>1,320</td></tr>
+      <tr><td class="indent">Performance fees payable (accrued carry)</td><td>4,200</td><td>2,850</td></tr>
+      <tr><td class="indent">Redemptions payable</td><td>1,100</td><td>800</td></tr>
+      <tr><td class="indent">Accounts payable &amp; accrued expenses</td><td>620</td><td>510</td></tr>
+      <tr><td class="indent">Securities sold short, at fair value</td><td>—</td><td>1,240</td></tr>
+      <tr class="subtotal"><td>Total liabilities</td><td>7,500</td><td>6,720</td></tr>
+      <tr class="spacer"><td colspan="3"></td></tr>
+
+      <tr class="section-header"><td colspan="3">Partners' Capital (Net Assets)</td></tr>
+      <tr><td class="indent">Limited partners' capital</td><td>268,455</td><td>228,140</td></tr>
+      <tr><td class="indent">General partner's capital</td><td>8,795</td><td>8,220</td></tr>
+      <tr class="total"><td>Total partners' capital (NAV)</td><td><strong>277,250</strong></td><td><strong>236,360</strong></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="chart-section">
+    <div class="chart-label">Portfolio composition — Dec 31, 2024</div>
+    <div class="mini-bar-row">
+      <div class="mini-bar-label">Equity securities</div>
+      <div class="mini-bar-track"><div class="mini-bar-fill" style="width:42.3%;background:#185FA5;"></div></div>
+      <div class="mini-bar-value">42.3% · $112,250K</div>
+    </div>
+    <div class="mini-bar-row">
+      <div class="mini-bar-label">Private equity</div>
+      <div class="mini-bar-track"><div class="mini-bar-fill" style="width:35.7%;background:#0F6E56;"></div></div>
+      <div class="mini-bar-value">35.7% · $94,640K</div>
+    </div>
+    <div class="mini-bar-row">
+      <div class="mini-bar-label">Fixed income</div>
+      <div class="mini-bar-track"><div class="mini-bar-fill" style="width:14.5%;background:#534AB7;"></div></div>
+      <div class="mini-bar-value">14.5% · $38,590K</div>
+    </div>
+    <div class="mini-bar-row">
+      <div class="mini-bar-label">Real assets</div>
+      <div class="mini-bar-track"><div class="mini-bar-fill" style="width:7.5%;background:#BA7517;"></div></div>
+      <div class="mini-bar-value">7.5% · $20,000K</div>
+    </div>
+  </div>
+
+  <div class="note-box">
+    <div class="note-title">Notes</div>
+    <div class="note-item">All investments are stated at fair value per ASC 820 / IFRS 13; Level 3 assets (private equity) total $94,640K and are valued using discounted cash flow and precedent transaction multiples.</div>
+    <div class="note-item">Performance fees (carried interest) are accrued at 20% above an 8% preferred return hurdle rate.</div>
+    <div class="note-item">NAV per unit: $1,847.20 (2024) vs. $1,559.34 (2023) — a 18.5% increase year-over-year.</div>
+  </div>
+</div>
+
+<!-- INCOME STATEMENT -->
+<div class="statement" id="stmt-is">
+  <div class="stmt-title">Statement of Operations (Income Statement)</div>
+  <div class="stmt-subtitle">For the year ended December 31, 2024 and December 31, 2023</div>
+  <div class="table-wrap">
+  <table>
+    <colgroup><col style="width:52%"><col style="width:24%"><col style="width:24%"></colgroup>
+    <thead>
+      <tr>
+        <th></th>
+        <th>FY 2024</th>
+        <th>FY 2023</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="section-header"><td colspan="3">Investment Income</td></tr>
+      <tr><td class="indent">Dividend income</td><td>4,820</td><td>3,940</td></tr>
+      <tr><td class="indent">Interest income (bonds &amp; loans)</td><td>2,380</td><td>2,150</td></tr>
+      <tr><td class="indent">Other investment income</td><td>310</td><td>240</td></tr>
+      <tr class="subtotal"><td>Total investment income</td><td>7,510</td><td>6,330</td></tr>
+      <tr class="spacer"><td colspan="3"></td></tr>
+
+      <tr class="section-header"><td colspan="3">Operating Expenses</td></tr>
+      <tr><td class="indent">Management fees (2% of NAV)</td><td>(5,545)</td><td>(4,727)</td></tr>
+      <tr><td class="indent">Performance / incentive fees (carried interest)</td><td>(4,200)</td><td>(2,850)</td></tr>
+      <tr><td class="indent">Administration &amp; custody fees</td><td>(680)</td><td>(610)</td></tr>
+      <tr><td class="indent">Legal, audit &amp; compliance</td><td>(420)</td><td>(390)</td></tr>
+      <tr><td class="indent">Other fund expenses</td><td>(215)</td><td>(190)</td></tr>
+      <tr class="subtotal"><td>Total expenses</td><td class="negative">(11,060)</td><td class="negative">(8,767)</td></tr>
+      <tr class="spacer"><td colspan="3"></td></tr>
+
+      <tr class="subtotal"><td>Net investment income (loss)</td><td class="negative">(3,550)</td><td class="negative">(2,437)</td></tr>
+      <tr class="spacer"><td colspan="3"></td></tr>
+
+      <tr class="section-header"><td colspan="3">Realized &amp; Unrealized Gains / Losses</td></tr>
+      <tr><td class="indent">Net realized gain on investments sold</td><td class="positive">18,640</td><td class="positive">12,380</td></tr>
+      <tr><td class="indent">Net realized loss on investments sold</td><td class="negative">(2,150)</td><td class="negative">(3,410)</td></tr>
+      <tr class="subtotal"><td class="indent">Net realized gain (loss)</td><td class="positive">16,490</td><td class="positive">8,970</td></tr>
+      <tr class="spacer"><td colspan="3"></td></tr>
+
+      <tr><td class="indent">Unrealized appreciation — equity securities</td><td class="positive">22,680</td><td class="positive">15,230</td></tr>
+      <tr><td class="indent">Unrealized appreciation — private equity</td><td class="positive">15,820</td><td class="positive">10,140</td></tr>
+      <tr><td class="indent">Unrealized depreciation — fixed income</td><td class="negative">(1,240)</td><td class="negative">(880)</td></tr>
+      <tr><td class="indent">Unrealized appreciation — real assets</td><td class="positive">4,100</td><td class="positive">2,600</td></tr>
+      <tr class="subtotal"><td class="indent">Net change in unrealized appreciation</td><td class="positive">41,360</td><td class="positive">27,090</td></tr>
+      <tr class="spacer"><td colspan="3"></td></tr>
+
+      <tr class="subtotal"><td>Total net gain from investments</td><td class="positive">57,850</td><td class="positive">36,060</td></tr>
+      <tr class="spacer"><td colspan="3"></td></tr>
+
+      <tr class="total"><td>Net increase in partners' capital from operations</td><td class="positive"><strong>54,300</strong></td><td class="positive"><strong>33,623</strong></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="chart-section">
+    <div class="chart-label">Contribution to net income — FY 2024</div>
+    <div class="mini-bar-row">
+      <div class="mini-bar-label">Unrealized appreciation</div>
+      <div class="mini-bar-track"><div class="mini-bar-fill" style="width:76%;background:#1D9E75;"></div></div>
+      <div class="mini-bar-value positive">+$41,360K</div>
+    </div>
+    <div class="mini-bar-row">
+      <div class="mini-bar-label">Net realized gains</div>
+      <div class="mini-bar-track"><div class="mini-bar-fill" style="width:30%;background:#378ADD;"></div></div>
+      <div class="mini-bar-value positive">+$16,490K</div>
+    </div>
+    <div class="mini-bar-row">
+      <div class="mini-bar-label">Investment income</div>
+      <div class="mini-bar-track"><div class="mini-bar-fill" style="width:14%;background:#534AB7;"></div></div>
+      <div class="mini-bar-value positive">+$7,510K</div>
+    </div>
+    <div class="mini-bar-row">
+      <div class="mini-bar-label">Total expenses</div>
+      <div class="mini-bar-track"><div class="mini-bar-fill" style="width:20%;background:#D85A30;"></div></div>
+      <div class="mini-bar-value negative">–$11,060K</div>
+    </div>
+  </div>
+
+  <div class="note-box">
+    <div class="note-title">Notes</div>
+    <div class="note-item">Unrealized gains/losses represent changes in fair value of investments held at period end and have not yet been realized through a sale transaction.</div>
+    <div class="note-item">Management fee is 2.0% per annum; performance fee is 20% of profits exceeding the 8% hurdle rate with a full catch-up provision.</div>
+    <div class="note-item">Expense ratio (total expenses / average NAV): 4.2% in 2024 vs. 3.9% in 2023. Net expense ratio (ex-carry): 2.6%.</div>
+  </div>
+</div>
+
+<!-- CASH FLOW -->
+<div class="statement" id="stmt-cf">
+  <div class="stmt-title">Statement of Cash Flows</div>
+  <div class="stmt-subtitle">For the year ended December 31, 2024 and December 31, 2023</div>
+  <div class="table-wrap">
+  <table>
+    <colgroup><col style="width:52%"><col style="width:24%"><col style="width:24%"></colgroup>
+    <thead>
+      <tr>
+        <th></th>
+        <th>FY 2024</th>
+        <th>FY 2023</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="section-header"><td colspan="3">Operating Activities</td></tr>
+      <tr><td class="indent">Net increase from operations</td><td class="positive">54,300</td><td class="positive">33,623</td></tr>
+      <tr><td class="indent">Adjustments:</td><td></td><td></td></tr>
+      <tr><td class="indent2">Net change in unrealized appreciation on investments</td><td class="negative">(41,360)</td><td class="negative">(27,090)</td></tr>
+      <tr><td class="indent2">Net realized gain on investments</td><td class="negative">(16,490)</td><td class="negative">(8,970)</td></tr>
+      <tr><td class="indent2">Purchase of investments</td><td class="negative">(68,420)</td><td class="negative">(52,300)</td></tr>
+      <tr><td class="indent2">Proceeds from sale of investments</td><td class="positive">58,130</td><td class="positive">41,890</td></tr>
+      <tr><td class="indent2">Increase in dividends &amp; interest receivable</td><td class="negative">(430)</td><td class="negative">(310)</td></tr>
+      <tr><td class="indent2">Increase in management fees payable</td><td class="positive">260</td><td class="positive">180</td></tr>
+      <tr><td class="indent2">Increase in performance fees payable</td><td class="positive">1,350</td><td class="positive">820</td></tr>
+      <tr><td class="indent2">Change in other operating assets/liabilities</td><td class="negative">(180)</td><td class="positive">90</td></tr>
+      <tr class="subtotal"><td>Net cash used in operating activities</td><td class="negative">(12,840)</td><td class="negative">(12,067)</td></tr>
+      <tr class="spacer"><td colspan="3"></td></tr>
+
+      <tr class="section-header"><td colspan="3">Financing Activities</td></tr>
+      <tr><td class="indent">Capital contributions from limited partners</td><td class="positive">18,500</td><td class="positive">22,400</td></tr>
+      <tr><td class="indent">Capital contributions from general partner</td><td class="positive">600</td><td class="positive">700</td></tr>
+      <tr><td class="indent">Redemptions paid to limited partners</td><td class="negative">(12,880)</td><td class="negative">(8,500)</td></tr>
+      <tr><td class="indent">Distributions of realized gains</td><td class="negative">(10,160)</td><td class="negative">(5,800)</td></tr>
+      <tr class="subtotal"><td>Net cash from (used in) financing activities</td><td class="negative">(3,940)</td><td class="positive">8,800</td></tr>
+      <tr class="spacer"><td colspan="3"></td></tr>
+
+      <tr class="subtotal"><td>Net change in cash and cash equivalents</td><td class="negative">(6,780)</td><td class="negative">(3,267)</td></tr>
+      <tr><td class="indent">Cash at beginning of period</td><td>19,620</td><td>22,887</td></tr>
+      <tr class="total"><td>Cash at end of period</td><td><strong>12,840</strong></td><td><strong>19,620</strong></td></tr>
+      <tr class="spacer"><td colspan="3"></td></tr>
+
+      <tr class="section-header"><td colspan="3">Supplemental Disclosure</td></tr>
+      <tr><td class="indent">Dividends received (included in operating activities)</td><td>4,820</td><td>3,940</td></tr>
+      <tr><td class="indent">Interest received (included in operating activities)</td><td>2,380</td><td>2,150</td></tr>
+      <tr><td class="indent">Management &amp; admin fees paid</td><td class="negative">(6,225)</td><td class="negative">(5,337)</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="chart-section">
+    <div class="chart-label">Cash bridge — FY 2024 (USD thousands)</div>
+    <div class="mini-bar-row">
+      <div class="mini-bar-label">Opening cash</div>
+      <div class="mini-bar-track"><div class="mini-bar-fill" style="width:100%;background:#B5D4F4;"></div></div>
+      <div class="mini-bar-value">$19,620K</div>
+    </div>
+    <div class="mini-bar-row">
+      <div class="mini-bar-label">LP contributions</div>
+      <div class="mini-bar-track"><div class="mini-bar-fill" style="width:94%;background:#1D9E75;"></div></div>
+      <div class="mini-bar-value positive">+$19,100K</div>
+    </div>
+    <div class="mini-bar-row">
+      <div class="mini-bar-label">Investment sales</div>
+      <div class="mini-bar-track"><div class="mini-bar-fill" style="width:100%;background:#5DCAA5;"></div></div>
+      <div class="mini-bar-value positive">+$58,130K</div>
+    </div>
+    <div class="mini-bar-row">
+      <div class="mini-bar-label">Investment purchases</div>
+      <div class="mini-bar-track"><div class="mini-bar-fill" style="width:100%;background:#F0997B;"></div></div>
+      <div class="mini-bar-value negative">–$68,420K</div>
+    </div>
+    <div class="mini-bar-row">
+      <div class="mini-bar-label">Redemptions &amp; distributions</div>
+      <div class="mini-bar-track"><div class="mini-bar-fill" style="width:100%;background:#D85A30;"></div></div>
+      <div class="mini-bar-value negative">–$23,040K</div>
+    </div>
+    <div class="mini-bar-row">
+      <div class="mini-bar-label">Closing cash</div>
+      <div class="mini-bar-track"><div class="mini-bar-fill" style="width:65%;background:#378ADD;"></div></div>
+      <div class="mini-bar-value">$12,840K</div>
+    </div>
+  </div>
+
+  <div class="note-box">
+    <div class="note-title">Notes</div>
+    <div class="note-item">The fund uses the indirect method for operating cash flows, reconciling from net income to cash by reversing non-cash items (unrealized gains, accruals).</div>
+    <div class="note-item">The decrease in cash is primarily driven by net investment activity ($10.3M net outflow) and distributions to partners ($10.2M), partially offset by new LP subscriptions ($18.5M).</div>
+    <div class="note-item">Unfunded capital commitments outstanding at December 31, 2024: $27,650K — callable over the next 2–4 years.</div>
+  </div>
+</div>
+
+<script>
+function showTab(id) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.statement').forEach(s => s.classList.remove('active'));
+  document.getElementById('stmt-' + id).classList.add('active');
+  event.target.classList.add('active');
+}
+</script>

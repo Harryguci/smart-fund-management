@@ -28,7 +28,7 @@ public static class AccountingServiceDbContextModelCreatingExtensions
         builder.Entity<Holding>(b =>
         {
             b.ToTable("Holdings", "accounting");
-            b.Property(x => x.SecuritySymbol).IsRequired().HasMaxLength(16);
+            b.Property(x => x.SecuritySymbol).IsRequired().HasMaxLength(32);
             b.Property(x => x.SecurityType).HasMaxLength(32);
             b.Property(x => x.Quantity).HasColumnType("decimal(18,6)");
             b.Property(x => x.CostBasis).HasColumnType("decimal(18,6)");

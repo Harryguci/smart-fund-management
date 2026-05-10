@@ -91,6 +91,8 @@ app.MapGet("/", () => Results.Ok(new
 // Admin funds endpoints
 app.MapAdminFundsEndpoints();
 app.MapInvestorBalancesEndpoints();
+app.MapNavExportEndpoints();
+app.MapInvestorStatementEndpoints();
 
 // Initialize core tables via raw SQL (fund_admin_summaries, fund_flows, wallet tables, etc.)
 // These tables are not covered by EF Core migrations and must be created before migration runs.

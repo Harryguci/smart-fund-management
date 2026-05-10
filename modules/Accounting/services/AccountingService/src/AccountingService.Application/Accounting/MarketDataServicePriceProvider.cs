@@ -66,12 +66,32 @@ namespace AccountingService.Application.Accounting
                 _logger.LogWarning(ex, "Redis cache read failed for {Symbol}, falling through to DB", normalized);
             }
 
-            // 2. Query market_data.market_quotes table directly
+            // 2. Check price overrides (manual appraisals for illiquid assets)
             try
             {
                 await using var conn = new NpgsqlConnection(_connectionString);
                 await conn.OpenAsync();
 
+                // 2a. Check market_data.price_overrides first (RealEstate, Other, etc.)
+                await using var overrideCmd = new NpgsqlCommand(
+                    @"
+SELECT override_price
+FROM market_data.price_overrides
+WHERE symbol = @symbol",
+                    conn);
+                overrideCmd.Parameters.AddWithValue("symbol", normalized);
+                var overrideResult = await overrideCmd.ExecuteScalarAsync();
+                if (overrideResult != null && overrideResult is not DBNull)
+                {
+                    var overridePrice = Convert.ToDecimal(overrideResult);
+                    _logger.LogInformation(
+                        "Got override price for {Symbol} = {Price} (from market_data.price_overrides)",
+                        normalized,
+                        overridePrice);
+                    return overridePrice;
+                }
+
+                // 2b. Fallback to market_data.market_quotes (live market prices)
                 await using var cmd = new NpgsqlCommand(
                     @"
 SELECT last_price

@@ -3,7 +3,28 @@
 import * as React from "react";
 import { useTranslations } from "next-intl";
 import { Select } from "antd";
-import { RefreshCw, Download, Shuffle, Building, Calculator, Wallet, Landmark, BarChart3, HelpCircle, Layers } from "lucide-react";
+import {
+  RefreshCw,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  Shuffle,
+  Building,
+  Calculator,
+  Wallet,
+  Landmark,
+  BarChart3,
+  HelpCircle,
+  Layers,
+  Loader2,
+} from "lucide-react";
+import { useSession } from "next-auth/react";
+import {
+  downloadBlob,
+  reportFilename,
+  type ExportFormat,
+} from "@/lib/export-utils";
+import { exportPortfolioReport } from "@/lib/api/admin/funds";
 import {
   Bar,
   BarChart,
@@ -23,7 +44,10 @@ import { useTradingPortfolios } from "@/features/trading/queries/use-trading-por
 import { useTradingPositions } from "@/features/trading/queries/use-trading-positions";
 import { useTradingPortfolioValuationPreviewMutation } from "@/features/trading/queries/use-trading-valuation";
 import { FundRagPanel } from "@/features/admin-ops/components/fund-rag-panel";
-import type { PortfolioValuationPreview, TradingPosition } from "@/lib/api/admin/types";
+import type {
+  PortfolioValuationPreview,
+  TradingPosition,
+} from "@/lib/api/admin/types";
 
 type HoldingRow = {
   symbol: string;
@@ -39,10 +63,21 @@ type HoldingRow = {
   isStale: boolean;
 };
 
-const DONUT_COLORS = ["#1d4ed8", "#22d3ee", "#14b8a6", "#a78bfa", "#f59e0b", "#64748b"];
+const DONUT_COLORS = [
+  "#1d4ed8",
+  "#22d3ee",
+  "#14b8a6",
+  "#a78bfa",
+  "#f59e0b",
+  "#64748b",
+];
 const AUTO_REFRESH_MS = 30_000;
 
-function formatCurrency(value: number, currency: string, maxFractionDigits = 0) {
+function formatCurrency(
+  value: number,
+  currency: string,
+  maxFractionDigits = 0,
+) {
   return value.toLocaleString(undefined, {
     style: "currency",
     currency,
@@ -72,7 +107,9 @@ function toHoldings(
 
   const symbols = new Set<string>();
   positions.forEach((p) => symbols.add(p.symbol.toUpperCase()));
-  (valuation?.positions ?? []).forEach((p) => symbols.add(p.symbol.toUpperCase()));
+  (valuation?.positions ?? []).forEach((p) =>
+    symbols.add(p.symbol.toUpperCase()),
+  );
 
   const totalValue =
     valuation?.totalValue ??
@@ -125,16 +162,47 @@ export default function AdminFundPortfolioPage() {
     fundsQuery.data?.find((fund) => fund.fundId === fundId) ?? null;
   const portfolioCount = portfoliosQuery.data?.length ?? 0;
   const portfolioId =
-    portfolioCount === 1 ? portfoliosQuery.data?.[0]?.portfolioId ?? null : null;
+    portfolioCount === 1
+      ? (portfoliosQuery.data?.[0]?.portfolioId ?? null)
+      : null;
   const portfolioName =
-    portfolioCount === 1 ? portfoliosQuery.data?.[0]?.name ?? null : null;
+    portfolioCount === 1 ? (portfoliosQuery.data?.[0]?.name ?? null) : null;
 
   const positionsQuery = useTradingPositions(portfolioId);
-  const valuationMutation = useTradingPortfolioValuationPreviewMutation(portfolioId);
+  const valuationMutation =
+    useTradingPortfolioValuationPreviewMutation(portfolioId);
   const { mutateAsync: previewValuation } = valuationMutation;
-  const [valuation, setValuation] = React.useState<PortfolioValuationPreview | null>(null);
-  const [valuationError, setValuationError] = React.useState<string | null>(null);
+  const [valuation, setValuation] =
+    React.useState<PortfolioValuationPreview | null>(null);
+  const [valuationError, setValuationError] = React.useState<string | null>(
+    null,
+  );
   const [isRefreshing, setIsRefreshing] = React.useState(false);
+  const { data: session } = useSession();
+  const [isExporting, setIsExporting] = React.useState(false);
+
+  const handleExport = async (format: ExportFormat) => {
+    if (!portfolioId || !session?.accessToken) return;
+    setIsExporting(true);
+    try {
+      const blob = await exportPortfolioReport(
+        portfolioId,
+        format,
+        session.accessToken,
+      );
+      const filename = reportFilename(
+        "Portfolio",
+        portfolioId.slice(0, 8),
+        format,
+        new Date().toISOString().split("T")[0],
+      );
+      await downloadBlob(blob, filename);
+    } catch (err) {
+      console.error("Portfolio export failed", err);
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const refreshValuation = React.useCallback(async () => {
     if (!portfolioId) {
@@ -181,12 +249,20 @@ export default function AdminFundPortfolioPage() {
     [positionsQuery.data, valuation],
   );
 
-  const totalValue = valuation?.totalValue ?? holdings.reduce((sum, row) => sum + row.marketValue, 0);
-  const totalCost = holdings.reduce((sum, row) => sum + (row.costBasis ?? 0), 0);
+  const totalValue =
+    valuation?.totalValue ??
+    holdings.reduce((sum, row) => sum + row.marketValue, 0);
+  const totalCost = holdings.reduce(
+    (sum, row) => sum + (row.costBasis ?? 0),
+    0,
+  );
   const totalPnL = totalValue - totalCost;
   const staleCount = holdings.filter((h) => h.isStale).length;
   const topFive = holdings.slice(0, 5);
-  const othersWeight = Math.max(0, 100 - topFive.reduce((sum, row) => sum + row.weight, 0));
+  const othersWeight = Math.max(
+    0,
+    100 - topFive.reduce((sum, row) => sum + row.weight, 0),
+  );
   const donutSlices = [
     ...topFive.map((row, idx) => ({
       label: row.symbol,
@@ -203,17 +279,16 @@ export default function AdminFundPortfolioPage() {
     marketValue: row.marketValue,
   }));
 
-  const lineChartData = holdings.slice(0, 12).reduce<{ symbol: string; cumulativeWeight: number }[]>(
-    (acc, row) => {
+  const lineChartData = holdings
+    .slice(0, 12)
+    .reduce<{ symbol: string; cumulativeWeight: number }[]>((acc, row) => {
       const prev = acc.length > 0 ? acc[acc.length - 1].cumulativeWeight : 0;
       acc.push({
         symbol: row.symbol,
         cumulativeWeight: prev + row.weight,
       });
       return acc;
-    },
-    [],
-  );
+    }, []);
   const ragContext = React.useMemo(
     () => ({
       portfolioId: portfolioId ?? undefined,
@@ -227,8 +302,12 @@ export default function AdminFundPortfolioPage() {
   return (
     <section className="space-y-6">
       <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold text-white tracking-tight">{t("title")}</h2>
-        <p className="text-sm text-[var(--mg-text-secondary)]">{t("subtitle")}</p>
+        <h2 className="text-2xl font-bold text-white tracking-tight">
+          {t("title")}
+        </h2>
+        <p className="text-sm text-[var(--mg-text-secondary)]">
+          {t("subtitle")}
+        </p>
       </div>
 
       <div className="mg-card space-y-5">
@@ -241,7 +320,9 @@ export default function AdminFundPortfolioPage() {
               <Select
                 className="w-full"
                 showSearch
-                placeholder={fundsQuery.isLoading ? t("loadingFunds") : t("selectFund")}
+                placeholder={
+                  fundsQuery.isLoading ? t("loadingFunds") : t("selectFund")
+                }
                 value={fundId ?? undefined}
                 onChange={setFundId}
                 optionFilterProp="label"
@@ -291,7 +372,9 @@ export default function AdminFundPortfolioPage() {
                 onClick={() => void refreshValuation()}
                 disabled={!portfolioId || isRefreshing}
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`}
+                />
                 {t("refresh")}
               </button>
               <button
@@ -302,20 +385,53 @@ export default function AdminFundPortfolioPage() {
                 <Shuffle className="w-3.5 h-3.5" />
                 {t("rebalance")}
               </button>
-              <button
-                className="mg-button h-10 px-3 text-xs font-bold inline-flex items-center gap-2 disabled:opacity-50"
-                disabled
-                title={t("comingSoon")}
-              >
-                <Download className="w-3.5 h-3.5" />
-                {t("exportCsv")}
-              </button>
+              {isExporting ? (
+                <button
+                  className="mg-button h-10 px-3 text-xs font-bold inline-flex items-center gap-2 disabled:opacity-50"
+                  disabled
+                >
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  {t("exportReport")}
+                </button>
+              ) : (
+                <>
+                  <button
+                    className="mg-button h-10 px-3 text-xs font-bold inline-flex items-center gap-2 disabled:opacity-50"
+                    onClick={() => void handleExport("pdf")}
+                    disabled={!portfolioId}
+                    title="PDF"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    PDF
+                  </button>
+                  <button
+                    className="mg-button h-10 px-3 text-xs font-bold inline-flex items-center gap-2 disabled:opacity-50"
+                    onClick={() => void handleExport("xlsx")}
+                    disabled={!portfolioId}
+                    title="Excel"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    Excel
+                  </button>
+                  <button
+                    className="mg-button h-10 px-3 text-xs font-bold inline-flex items-center gap-2 disabled:opacity-50"
+                    onClick={() => void handleExport("csv")}
+                    disabled={!portfolioId}
+                    title="CSV"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    CSV
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
 
         {portfolioConstraintMessage && (
-          <p className={`text-[10px] ${portfolioCount > 1 ? "text-rose-400" : "text-amber-400"}`}>
+          <p
+            className={`text-[10px] ${portfolioCount > 1 ? "text-rose-400" : "text-amber-400"}`}
+          >
             {portfolioConstraintMessage}
           </p>
         )}
@@ -327,10 +443,14 @@ export default function AdminFundPortfolioPage() {
             {t("totalAum")}
           </p>
           <p className="mt-2 text-3xl font-bold text-white mg-data">
-            {selectedFund ? formatCurrency(selectedFund.aum, selectedFund.currency) : "—"}
+            {selectedFund
+              ? formatCurrency(selectedFund.aum, selectedFund.currency)
+              : "—"}
           </p>
           {selectedFund?.aumChange1d != null && (
-            <p className={`mt-2 text-xs font-semibold ${selectedFund.aumChange1d >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+            <p
+              className={`mt-2 text-xs font-semibold ${selectedFund.aumChange1d >= 0 ? "text-emerald-400" : "text-rose-400"}`}
+            >
               {selectedFund.aumChange1d >= 0 ? "+" : ""}
               {formatPercent(selectedFund.aumChange1d, 2)} {t("dayChange")}
             </p>
@@ -347,7 +467,9 @@ export default function AdminFundPortfolioPage() {
               : "—"}
           </p>
           <p className="mt-2 text-xs text-[var(--mg-text-muted)]">
-            {valuation ? new Date(valuation.asOf).toLocaleString() : t("noValuation")}
+            {valuation
+              ? new Date(valuation.asOf).toLocaleString()
+              : t("noValuation")}
           </p>
         </div>
 
@@ -355,11 +477,18 @@ export default function AdminFundPortfolioPage() {
           <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
             {t("unrealizedPnL")}
           </p>
-          <p className={`mt-2 text-3xl font-bold mg-data ${totalPnL >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-            {selectedFund ? formatCurrency(totalPnL, selectedFund.currency) : "—"}
+          <p
+            className={`mt-2 text-3xl font-bold mg-data ${totalPnL >= 0 ? "text-emerald-400" : "text-rose-400"}`}
+          >
+            {selectedFund
+              ? formatCurrency(totalPnL, selectedFund.currency)
+              : "—"}
           </p>
           <p className="mt-2 text-xs text-[var(--mg-text-muted)]">
-            {t("costBasis")}: {selectedFund ? formatCurrency(totalCost, selectedFund.currency) : "—"}
+            {t("costBasis")}:{" "}
+            {selectedFund
+              ? formatCurrency(totalCost, selectedFund.currency)
+              : "—"}
           </p>
         </div>
 
@@ -367,9 +496,13 @@ export default function AdminFundPortfolioPage() {
           <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
             {t("positions")}
           </p>
-          <p className="mt-2 text-3xl font-bold text-white mg-data">{holdings.length}</p>
+          <p className="mt-2 text-3xl font-bold text-white mg-data">
+            {holdings.length}
+          </p>
           <p className="mt-2 text-xs text-[var(--mg-text-muted)]">
-            {staleCount > 0 ? t("staleQuotesCount", { count: staleCount }) : t("freshQuotes")}
+            {staleCount > 0
+              ? t("staleQuotesCount", { count: staleCount })
+              : t("freshQuotes")}
           </p>
         </div>
       </div>
@@ -383,7 +516,9 @@ export default function AdminFundPortfolioPage() {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <div className="mg-card">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-bold text-white">{t("allocationByAsset")}</h3>
+            <h3 className="text-sm font-bold text-white">
+              {t("allocationByAsset")}
+            </h3>
             <span className="text-[10px] font-semibold uppercase tracking-widest text-[var(--mg-text-muted)]">
               {t("topHoldings")}
             </span>
@@ -417,7 +552,10 @@ export default function AdminFundPortfolioPage() {
                       border: "1px solid var(--mg-border-ghost)",
                       borderRadius: "10px",
                     }}
-                    labelStyle={{ color: "var(--mg-text-primary)", fontWeight: 600 }}
+                    labelStyle={{
+                      color: "var(--mg-text-primary)",
+                      fontWeight: 600,
+                    }}
                     itemStyle={{ color: "var(--mg-text-secondary)" }}
                   />
                 </PieChart>
@@ -428,7 +566,9 @@ export default function AdminFundPortfolioPage() {
 
         <div className="mg-card">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-bold text-white">{t("marketValueBySymbol")}</h3>
+            <h3 className="text-sm font-bold text-white">
+              {t("marketValueBySymbol")}
+            </h3>
             <span className="text-[10px] font-semibold uppercase tracking-widest text-[var(--mg-text-muted)]">
               Top 8
             </span>
@@ -441,8 +581,16 @@ export default function AdminFundPortfolioPage() {
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={barChartData}>
-                  <CartesianGrid stroke="rgba(255,255,255,0.08)" vertical={false} />
-                  <XAxis dataKey="symbol" tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <CartesianGrid
+                    stroke="rgba(255,255,255,0.08)"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="symbol"
+                    tick={{ fill: "#94a3b8", fontSize: 11 }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
                   <YAxis
                     tick={{ fill: "#94a3b8", fontSize: 11 }}
                     axisLine={false}
@@ -451,17 +599,26 @@ export default function AdminFundPortfolioPage() {
                   />
                   <Tooltip
                     formatter={(value: number) =>
-                      selectedFund ? formatCurrency(value, selectedFund.currency) : value.toLocaleString()
+                      selectedFund
+                        ? formatCurrency(value, selectedFund.currency)
+                        : value.toLocaleString()
                     }
                     contentStyle={{
                       background: "var(--mg-surface)",
                       border: "1px solid var(--mg-border-ghost)",
                       borderRadius: "10px",
                     }}
-                    labelStyle={{ color: "var(--mg-text-primary)", fontWeight: 600 }}
+                    labelStyle={{
+                      color: "var(--mg-text-primary)",
+                      fontWeight: 600,
+                    }}
                     itemStyle={{ color: "var(--mg-text-secondary)" }}
                   />
-                  <Bar dataKey="marketValue" radius={[6, 6, 0, 0]} fill="#22d3ee" />
+                  <Bar
+                    dataKey="marketValue"
+                    radius={[6, 6, 0, 0]}
+                    fill="#22d3ee"
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -470,7 +627,9 @@ export default function AdminFundPortfolioPage() {
 
         <div className="mg-card">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-bold text-white">{t("cumulativeExposureCurve")}</h3>
+            <h3 className="text-sm font-bold text-white">
+              {t("cumulativeExposureCurve")}
+            </h3>
             <span className="text-[10px] font-semibold uppercase tracking-widest text-[var(--mg-text-muted)]">
               Top 12
             </span>
@@ -483,8 +642,16 @@ export default function AdminFundPortfolioPage() {
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={lineChartData}>
-                  <CartesianGrid stroke="rgba(255,255,255,0.08)" vertical={false} />
-                  <XAxis dataKey="symbol" tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <CartesianGrid
+                    stroke="rgba(255,255,255,0.08)"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="symbol"
+                    tick={{ fill: "#94a3b8", fontSize: 11 }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
                   <YAxis
                     domain={[0, 100]}
                     tick={{ fill: "#94a3b8", fontSize: 11 }}
@@ -499,7 +666,10 @@ export default function AdminFundPortfolioPage() {
                       border: "1px solid var(--mg-border-ghost)",
                       borderRadius: "10px",
                     }}
-                    labelStyle={{ color: "var(--mg-text-primary)", fontWeight: 600 }}
+                    labelStyle={{
+                      color: "var(--mg-text-primary)",
+                      fontWeight: 600,
+                    }}
                     itemStyle={{ color: "var(--mg-text-secondary)" }}
                   />
                   <Line
@@ -520,7 +690,9 @@ export default function AdminFundPortfolioPage() {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[340px_1fr]">
         <div className="mg-card">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-white">{t("allocationByAsset")}</h3>
+            <h3 className="text-sm font-bold text-white">
+              {t("allocationByAsset")}
+            </h3>
             <span className="text-[10px] font-semibold uppercase tracking-widest text-[var(--mg-text-muted)]">
               {t("topHoldings")}
             </span>
@@ -534,7 +706,10 @@ export default function AdminFundPortfolioPage() {
               <div className="mx-auto h-44 w-44 rounded-full border border-white/10 relative bg-[var(--mg-surface)] flex items-center justify-center">
                 <div className="text-center">
                   <p className="text-lg font-bold text-white">
-                    {topFive.reduce((sum, row) => sum + row.weight, 0).toFixed(1)}%
+                    {topFive
+                      .reduce((sum, row) => sum + row.weight, 0)
+                      .toFixed(1)}
+                    %
                   </p>
                   <p className="text-[10px] uppercase tracking-widest text-[var(--mg-text-muted)]">
                     {t("top5Exposure")}
@@ -543,15 +718,22 @@ export default function AdminFundPortfolioPage() {
               </div>
               <div className="mt-5 space-y-2">
                 {donutSlices.map((slice) => (
-                  <div key={slice.label} className="flex items-center justify-between gap-2 text-xs">
+                  <div
+                    key={slice.label}
+                    className="flex items-center justify-between gap-2 text-xs"
+                  >
                     <div className="flex items-center gap-2 min-w-0">
                       <span
                         className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: slice.color }}
                       />
-                      <span className="truncate text-[var(--mg-text-secondary)]">{slice.label}</span>
+                      <span className="truncate text-[var(--mg-text-secondary)]">
+                        {slice.label}
+                      </span>
                     </div>
-                    <span className="font-bold text-white mg-data">{formatPercent(slice.weight, 1)}</span>
+                    <span className="font-bold text-white mg-data">
+                      {formatPercent(slice.weight, 1)}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -603,7 +785,10 @@ export default function AdminFundPortfolioPage() {
                 </thead>
                 <tbody className="divide-y divide-white/10 bg-transparent">
                   {holdings.map((row) => (
-                    <tr key={row.symbol} className="hover:bg-white/[0.03] transition-colors">
+                    <tr
+                      key={row.symbol}
+                      className="hover:bg-white/[0.03] transition-colors"
+                    >
                       <td className="px-4 py-3 text-xs font-bold text-white">
                         <div className="flex items-center gap-3">
                           <div className="flex h-7 w-7 items-center justify-center rounded bg-white/5 shrink-0">
@@ -640,22 +825,40 @@ export default function AdminFundPortfolioPage() {
                         {row.quantity.toLocaleString()}
                       </td>
                       <td className="px-4 py-3 text-right text-xs font-bold text-[var(--mg-text-secondary)] mg-data">
-                        {row.avgCost != null ? row.avgCost.toLocaleString(undefined, { maximumFractionDigits: 6 }) : "—"}
+                        {row.avgCost != null
+                          ? row.avgCost.toLocaleString(undefined, {
+                              maximumFractionDigits: 6,
+                            })
+                          : "—"}
                       </td>
                       <td className="px-4 py-3 text-right text-xs font-bold text-[var(--mg-text-secondary)] mg-data">
-                        {row.lastPrice != null ? row.lastPrice.toLocaleString(undefined, { maximumFractionDigits: 6 }) : "—"}
+                        {row.lastPrice != null
+                          ? row.lastPrice.toLocaleString(undefined, {
+                              maximumFractionDigits: 6,
+                            })
+                          : "—"}
                       </td>
                       <td className="px-4 py-3 text-right text-xs font-bold text-white mg-data">
-                        {selectedFund ? formatCurrency(row.marketValue, selectedFund.currency) : row.marketValue.toLocaleString()}
+                        {selectedFund
+                          ? formatCurrency(
+                              row.marketValue,
+                              selectedFund.currency,
+                            )
+                          : row.marketValue.toLocaleString()}
                       </td>
                       <td className="px-4 py-3 text-right text-xs font-bold text-cyan-300 mg-data">
                         {formatPercent(row.weight)}
                       </td>
-                      <td className={`px-4 py-3 text-right text-xs font-bold mg-data ${row.unrealizedPnL == null ? "text-[var(--mg-text-muted)]" : row.unrealizedPnL >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                      <td
+                        className={`px-4 py-3 text-right text-xs font-bold mg-data ${row.unrealizedPnL == null ? "text-[var(--mg-text-muted)]" : row.unrealizedPnL >= 0 ? "text-emerald-400" : "text-rose-400"}`}
+                      >
                         {row.unrealizedPnL == null
                           ? "—"
                           : selectedFund
-                            ? formatCurrency(row.unrealizedPnL, selectedFund.currency)
+                            ? formatCurrency(
+                                row.unrealizedPnL,
+                                selectedFund.currency,
+                              )
                             : row.unrealizedPnL.toLocaleString()}
                       </td>
                     </tr>
@@ -667,7 +870,9 @@ export default function AdminFundPortfolioPage() {
 
           <p className="mt-3 text-[10px] text-[var(--mg-text-muted)]">
             {valuation?.usedStaleQuotes
-              ? t("staleQuotesWarning", { seconds: valuation.maxQuoteAgeSeconds })
+              ? t("staleQuotesWarning", {
+                  seconds: valuation.maxQuoteAgeSeconds,
+                })
               : t("valuationUsesLiveQuotes")}
           </p>
         </div>
@@ -678,7 +883,11 @@ export default function AdminFundPortfolioPage() {
       </p>
 
       {selectedFund ? (
-        <FundRagPanel fundId={selectedFund.fundId} fundName={selectedFund.name} queryContext={ragContext} />
+        <FundRagPanel
+          fundId={selectedFund.fundId}
+          fundName={selectedFund.name}
+          queryContext={ragContext}
+        />
       ) : null}
     </section>
   );

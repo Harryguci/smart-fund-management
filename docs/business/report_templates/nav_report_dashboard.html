@@ -1,0 +1,316 @@
+
+<h2 class="sr-only">Net Asset Value (NAV) Report dashboard for Viet Capital Equity Growth Fund, valuation date 9 May 2025.</h2>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans);color:var(--color-text-primary)}
+.hdr{background:linear-gradient(135deg,#0D1F3C 0%,#1E3A5F 100%);border-radius:var(--border-radius-lg);padding:1.25rem 1.5rem;margin-bottom:1rem}
+.hdr-top{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:.5rem}
+.fund-name{font-size:18px;font-weight:500;color:#C9A84C;letter-spacing:.03em}
+.fund-sub{font-size:11px;color:#A0B8D0;margin-top:3px}
+.badge{background:#C9A84C22;border:0.5px solid #C9A84C66;color:#C9A84C;font-size:10px;padding:3px 10px;border-radius:4px}
+.date-row{display:flex;gap:1.5rem;margin-top:.75rem;font-size:11px;color:#8BA8C4;flex-wrap:wrap}
+.date-row span strong{color:#DCE9F5}
+
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:1rem}
+.mc{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:.9rem 1rem;position:relative;overflow:hidden}
+.mc-label{font-size:11px;color:var(--color-text-secondary);margin-bottom:5px}
+.mc-value{font-size:20px;font-weight:500}
+.mc-sub{font-size:10px;color:var(--color-text-secondary);margin-top:3px}
+.mc-accent{position:absolute;bottom:0;left:0;right:0;height:3px}
+.pos{color:#1A7A4A}.neg{color:#A32D2D}
+.gold{color:#C9A84C}
+
+.tabs{display:flex;gap:0;margin-bottom:1rem;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);overflow:hidden}
+.tab{flex:1;padding:.55rem .5rem;font-size:12px;text-align:center;cursor:pointer;border:none;background:transparent;color:var(--color-text-secondary);transition:background .15s}
+.tab.active{background:var(--color-background-secondary);color:var(--color-text-primary);font-weight:500}
+.tab:hover:not(.active){background:var(--color-background-secondary)44}
+
+.panel{display:none}.panel.active{display:block}
+
+.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th{background:var(--color-background-secondary);color:var(--color-text-secondary);font-weight:500;font-size:11px;padding:7px 10px;text-align:left;border-bottom:0.5px solid var(--color-border-tertiary)}
+.tbl th.r{text-align:right}
+.tbl td{padding:7px 10px;border-bottom:0.5px solid var(--color-border-tertiary);color:var(--color-text-primary)}
+.tbl td.r{text-align:right;font-variant-numeric:tabular-nums}
+.tbl tr.sub{background:var(--color-background-secondary)55}
+.tbl tr.total td{font-weight:500;background:var(--color-background-secondary);border-top:0.5px solid var(--color-border-secondary)}
+.tbl tr.grand td{font-weight:500;background:#0D1F3C;color:#C9A84C}
+.tbl tr.liab td.r{color:#A32D2D}
+.pct-bar{display:inline-block;height:6px;border-radius:3px;vertical-align:middle;margin-right:6px}
+
+.sec-head{font-size:11px;font-weight:500;color:var(--color-text-secondary);text-transform:uppercase;letter-spacing:.08em;padding:.9rem 0 .4rem;border-top:0.5px solid var(--color-border-tertiary);margin-top:.4rem}
+.sec-head:first-child{border-top:none;margin-top:0}
+
+.nav-box{background:#0D1F3C;border-radius:var(--border-radius-lg);padding:1.25rem 1.5rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+.nav-label{font-size:12px;color:#8BA8C4}
+.nav-val{font-size:32px;font-weight:500;color:#C9A84C;letter-spacing:.01em}
+.nav-change{font-size:13px;color:#1A7A4A;background:#1A7A4A22;padding:3px 10px;border-radius:4px}
+
+.cert-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:1rem}
+.cert-card{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:.85rem 1rem}
+.cert-card .lbl{font-size:10px;color:var(--color-text-secondary);margin-bottom:4px}
+.cert-card .val{font-size:17px;font-weight:500}
+
+.perf-row{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:0.5px solid var(--color-border-tertiary);font-size:13px}
+.perf-row:last-child{border-bottom:none}
+.perf-badge{padding:3px 10px;border-radius:4px;font-size:12px;font-weight:500}
+.perf-pos{background:#1A7A4A22;color:#1A7A4A}
+.perf-neg{background:#A32D2D22;color:#A32D2D}
+.perf-neu{background:var(--color-background-secondary);color:var(--color-text-secondary)}
+
+.chart-wrap{position:relative;width:100%;height:220px;margin-bottom:1rem}
+
+.approval-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:0.5px solid var(--color-border-tertiary);font-size:12px}
+.approval-row:last-child{border-bottom:none}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--color-background-info);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:500;color:var(--color-text-info);flex-shrink:0}
+.chk{width:18px;height:18px;border-radius:50%;background:#1A7A4A22;display:flex;align-items:center;justify-content:center;margin-left:auto;flex-shrink:0}
+
+.footer{font-size:10px;color:var(--color-text-secondary);text-align:center;padding:.75rem;background:var(--color-background-secondary);border-radius:var(--border-radius-md);margin-top:1rem;line-height:1.6}
+</style>
+
+<div class="hdr">
+  <div class="hdr-top">
+    <div>
+      <div class="fund-name">VIET CAPITAL EQUITY GROWTH FUND</div>
+      <div class="fund-sub">VCEGF · Managed by Viet Capital Asset Management JSC · Custodian: BIDV Securities</div>
+    </div>
+    <div class="badge">DAILY NAV</div>
+  </div>
+  <div class="date-row">
+    <span>Valuation date: <strong>09 May 2025 (Friday)</strong></span>
+    <span>Report ref: <strong>VCEGF-NAV-2025-0509</strong></span>
+    <span>Generated: <strong>09-May-2025 18:35 ICT</strong></span>
+    <span>Reg: <strong>Circular 98/2020/TT-BTC</strong></span>
+  </div>
+</div>
+
+<div class="nav-box">
+  <div>
+    <div class="nav-label">NAV per Certificate</div>
+    <div class="nav-val">10,468.23 VND</div>
+  </div>
+  <div style="text-align:right">
+    <div class="nav-label" style="margin-bottom:6px">vs prior day (08-May-2025: 10,412.50)</div>
+    <span class="nav-change">▲ +55.73 VND &nbsp;(+0.535%)</span>
+    <div style="font-size:11px;color:#8BA8C4;margin-top:6px">Total return since inception (01-Jan-2020): <strong style="color:#C9A84C">+4.68%</strong></div>
+  </div>
+</div>
+
+<div class="metrics">
+  <div class="mc">
+    <div class="mc-label">Total Assets</div>
+    <div class="mc-value">1,924.5B</div>
+    <div class="mc-sub">Vietnamese Dong</div>
+    <div class="mc-accent" style="background:#2563EB"></div>
+  </div>
+  <div class="mc">
+    <div class="mc-label">Total Liabilities</div>
+    <div class="mc-value neg">21.5B</div>
+    <div class="mc-sub">Fees + redemptions payable</div>
+    <div class="mc-accent" style="background:#A32D2D"></div>
+  </div>
+  <div class="mc">
+    <div class="mc-label">Net Assets (Fund NAV)</div>
+    <div class="mc-value gold">1,903.0B</div>
+    <div class="mc-sub">Total assets – liabilities</div>
+    <div class="mc-accent" style="background:#C9A84C"></div>
+  </div>
+  <div class="mc">
+    <div class="mc-label">Certificates Outstanding</div>
+    <div class="mc-value">181.65M</div>
+    <div class="mc-sub">+2.85M issued, −1.2M redeemed</div>
+    <div class="mc-accent" style="background:#0F6E56"></div>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('assets')">Assets</button>
+  <button class="tab" onclick="switchTab('liabilities')">Liabilities</button>
+  <button class="tab" onclick="switchTab('certificates')">Certificates</button>
+  <button class="tab" onclick="switchTab('performance')">Performance</button>
+  <button class="tab" onclick="switchTab('certification')">Certification</button>
+</div>
+
+<div id="tab-assets" class="panel active">
+  <div class="chart-wrap">
+    <canvas id="assetChart" role="img" aria-label="Doughnut chart showing asset allocation: listed equities 70.7%, cash equivalents 14.6%, other assets 1.3%">Listed equities: 70.7%, Cash & equivalents: 14.6%, Fixed income: 13.4%, Other assets: 1.3%</canvas>
+  </div>
+  <table class="tbl">
+    <thead><tr><th>Asset</th><th class="r">Amount (VND)</th><th class="r">% of Assets</th></tr></thead>
+    <tbody>
+      <tr><td colspan="3" style="padding:4px 10px;font-size:10px;font-weight:500;color:var(--color-text-secondary);background:var(--color-background-secondary)">A · Cash &amp; Cash Equivalents</td></tr>
+      <tr><td style="padding-left:24px">Cash at bank – VCB Main Account</td><td class="r">45,200,000,000</td><td class="r">2.35%</td></tr>
+      <tr class="sub"><td style="padding-left:24px">Cash at bank – Techcombank Settlement</td><td class="r">12,800,000,000</td><td class="r">0.66%</td></tr>
+      <tr><td style="padding-left:24px">Bank deposits (&lt; 3 months)</td><td class="r">80,000,000,000</td><td class="r">4.16%</td></tr>
+      <tr class="sub"><td style="padding-left:24px">Accrued interest receivable</td><td class="r">2,340,000,000</td><td class="r">0.12%</td></tr>
+      <tr class="total"><td>Sub-total: Cash &amp; Equivalents</td><td class="r">140,340,000,000</td><td class="r">7.29%</td></tr>
+
+      <tr><td colspan="3" style="padding:4px 10px;font-size:10px;font-weight:500;color:var(--color-text-secondary);background:var(--color-background-secondary)">B · Listed Equity Securities (Mark-to-Market)</td></tr>
+      <tr><td style="padding-left:24px">VIC – Vinhomes JSC (4.5M × 48,500)</td><td class="r">218,250,000,000</td><td class="r">11.34%</td></tr>
+      <tr class="sub"><td style="padding-left:24px">HPG – Hoa Phat Group (6.0M × 27,200)</td><td class="r">163,200,000,000</td><td class="r">8.48%</td></tr>
+      <tr><td style="padding-left:24px">VCB – Vietcombank (2.1M × 92,000)</td><td class="r">193,200,000,000</td><td class="r">10.04%</td></tr>
+      <tr class="sub"><td style="padding-left:24px">MSN – Masan Group (3.3M × 71,500)</td><td class="r">235,950,000,000</td><td class="r">12.26%</td></tr>
+      <tr><td style="padding-left:24px">FPT – FPT Corporation (1.8M × 131,000)</td><td class="r">235,800,000,000</td><td class="r">12.25%</td></tr>
+      <tr class="sub"><td style="padding-left:24px">Other listed equities (19 positions)</td><td class="r">312,400,000,000</td><td class="r">16.23%</td></tr>
+      <tr class="total"><td>Sub-total: Listed Equities</td><td class="r">1,358,800,000,000</td><td class="r">70.60%</td></tr>
+
+      <tr><td colspan="3" style="padding:4px 10px;font-size:10px;font-weight:500;color:var(--color-text-secondary);background:var(--color-background-secondary)">C · Other Assets &amp; Receivables</td></tr>
+      <tr><td style="padding-left:24px">Dividends receivable</td><td class="r">8,900,000,000</td><td class="r">0.46%</td></tr>
+      <tr class="sub"><td style="padding-left:24px">Subscriptions receivable (T+2)</td><td class="r">15,300,000,000</td><td class="r">0.79%</td></tr>
+      <tr><td style="padding-left:24px">Prepaid expenses</td><td class="r">1,200,000,000</td><td class="r">0.06%</td></tr>
+      <tr class="total"><td>Sub-total: Other Assets</td><td class="r">25,400,000,000</td><td class="r">1.32%</td></tr>
+
+      <tr class="grand"><td>★ TOTAL ASSETS</td><td class="r">1,924,540,000,000</td><td class="r">100.00%</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div id="tab-liabilities" class="panel">
+  <table class="tbl">
+    <thead><tr><th>Liability</th><th class="r">Amount (VND)</th><th class="r">Basis</th></tr></thead>
+    <tbody>
+      <tr><td>Management fee payable (1.75% p.a.)</td><td class="r liab">3,248,000,000</td><td class="r" style="font-size:11px;color:var(--color-text-secondary)">Accrued daily</td></tr>
+      <tr class="sub"><td>Custodian fee payable (0.08% p.a.)</td><td class="r liab">148,500,000</td><td class="r" style="font-size:11px;color:var(--color-text-secondary)">Accrued daily</td></tr>
+      <tr><td>Fund administration fee payable</td><td class="r liab">85,000,000</td><td class="r" style="font-size:11px;color:var(--color-text-secondary)">Monthly billing</td></tr>
+      <tr class="sub"><td>Auditor fees payable</td><td class="r liab">40,000,000</td><td class="r" style="font-size:11px;color:var(--color-text-secondary)">Quarterly accrual</td></tr>
+      <tr><td>Performance fee provision (15% over benchmark)</td><td class="r liab">4,820,000,000</td><td class="r" style="font-size:11px;color:var(--color-text-secondary)">Provisional; crystallizes annually</td></tr>
+      <tr class="sub"><td>Redemptions payable (T+3 pending)</td><td class="r liab">12,500,000,000</td><td class="r" style="font-size:11px;color:var(--color-text-secondary)">Processed 06-May-2025</td></tr>
+      <tr><td>Other accrued liabilities</td><td class="r liab">620,000,000</td><td class="r" style="font-size:11px;color:var(--color-text-secondary)">Misc. admin costs</td></tr>
+      <tr class="grand"><td>★ TOTAL LIABILITIES</td><td class="r" style="color:#F09595">21,461,500,000</td><td class="r">—</td></tr>
+    </tbody>
+  </table>
+  <div style="margin-top:1rem;padding:1rem;background:var(--color-background-secondary);border-radius:var(--border-radius-md);font-size:12px;color:var(--color-text-secondary)">
+    <strong style="color:var(--color-text-primary)">Note:</strong> All fees are accrued on a daily basis per the Fund's prospectus and Circular 98/2020/TT-BTC. Performance fee is provisional and will crystallize at the annual accounting date against the VN-Index benchmark. Redemptions payable represent T+3 settlements from 06-May-2025.
+  </div>
+</div>
+
+<div id="tab-certificates" class="panel">
+  <div class="chart-wrap">
+    <canvas id="certChart" role="img" aria-label="Bar chart showing certificate movement: 182M opening, plus 2.85M issued, minus 1.2M redeemed, equals 183.65M closing">Opening: 182M, Issued: +2.85M, Redeemed: −1.2M, Closing: 183.65M</canvas>
+  </div>
+  <div class="cert-grid">
+    <div class="cert-card">
+      <div class="lbl">Opening certificates</div>
+      <div class="val">182,000,000</div>
+    </div>
+    <div class="cert-card">
+      <div class="lbl">Issued (subscriptions)</div>
+      <div class="val pos">+2,850,000</div>
+    </div>
+    <div class="cert-card">
+      <div class="lbl">Redeemed</div>
+      <div class="val neg">−1,200,000</div>
+    </div>
+  </div>
+  <table class="tbl">
+    <tbody>
+      <tr class="grand"><td>TOTAL CERTIFICATES OUTSTANDING</td><td class="r">183,650,000</td></tr>
+      <tr><td>Net change this period</td><td class="r pos">+1,650,000 (+0.91%)</td></tr>
+      <tr class="sub"><td>Par value per certificate</td><td class="r">10,000 VND</td></tr>
+      <tr><td>Subscription price (today)</td><td class="r">10,468.23 VND</td></tr>
+      <tr class="sub"><td>Redemption price (today)</td><td class="r">10,468.23 VND</td></tr>
+      <tr><td>Settlement cycle — subscriptions</td><td class="r">T+2</td></tr>
+      <tr class="sub"><td>Settlement cycle — redemptions</td><td class="r">T+3</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div id="tab-performance" class="panel">
+  <div class="chart-wrap">
+    <canvas id="perfChart" role="img" aria-label="Line chart showing NAV per certificate trend over 5 trading days, rising from approximately 10,300 to 10,468">5-day NAV trend: 10,302 → 10,367 → 10,412 → 10,468</canvas>
+  </div>
+  <div class="perf-row"><span>NAV per certificate — today</span><span class="perf-badge perf-pos">10,468.23 VND</span></div>
+  <div class="perf-row"><span>NAV per certificate — prior day</span><span class="perf-badge perf-neu">10,412.50 VND</span></div>
+  <div class="perf-row"><span>Daily change (absolute)</span><span class="perf-badge perf-pos">+55.73 VND</span></div>
+  <div class="perf-row"><span>Daily change (%)</span><span class="perf-badge perf-pos">+0.535%</span></div>
+  <div class="perf-row"><span>1-month return</span><span class="perf-badge perf-pos">+3.21%</span></div>
+  <div class="perf-row"><span>YTD return (2025)</span><span class="perf-badge perf-pos">+8.74%</span></div>
+  <div class="perf-row"><span>1-year return</span><span class="perf-badge perf-pos">+15.43%</span></div>
+  <div class="perf-row"><span>Total return since inception (01-Jan-2020)</span><span class="perf-badge perf-pos">+4.68%</span></div>
+  <div class="perf-row"><span>VN-Index today</span><span class="perf-badge perf-neu">1,347.82</span></div>
+  <div class="perf-row"><span>Active return vs VN-Index (annualized)</span><span class="perf-badge perf-pos">+12.34%</span></div>
+  <div class="perf-row"><span>Benchmark (VN-Index) YTD</span><span class="perf-badge perf-neu">+5.87%</span></div>
+  <div class="perf-row"><span>Alpha vs benchmark (YTD)</span><span class="perf-badge perf-pos">+2.87 pp</span></div>
+</div>
+
+<div id="tab-certification" class="panel">
+  <div style="padding:.5rem 0">
+    <div class="approval-row">
+      <div class="avatar">NTL</div>
+      <div><div style="font-weight:500">Nguyen Thi Lan</div><div style="color:var(--color-text-secondary);font-size:11px">Fund Valuation Officer — Deputy Head of Fund Ops</div><div style="color:var(--color-text-secondary);font-size:11px">09-May-2025 17:30 ICT</div></div>
+      <div class="chk"><i class="ti ti-check" style="font-size:12px;color:#1A7A4A" aria-hidden="true"></i></div>
+    </div>
+    <div class="approval-row">
+      <div class="avatar" style="background:var(--color-background-warning);color:var(--color-text-warning)">TVD</div>
+      <div><div style="font-weight:500">Tran Van Duc</div><div style="color:var(--color-text-secondary);font-size:11px">Chief Risk &amp; Compliance Officer</div><div style="color:var(--color-text-secondary);font-size:11px">09-May-2025 17:45 ICT</div></div>
+      <div class="chk"><i class="ti ti-check" style="font-size:12px;color:#1A7A4A" aria-hidden="true"></i></div>
+    </div>
+    <div class="approval-row">
+      <div class="avatar" style="background:var(--color-background-success);color:var(--color-text-success)">BID</div>
+      <div><div style="font-weight:500">BIDV Securities</div><div style="color:var(--color-text-secondary);font-size:11px">Custodian — Asset Custody &amp; Verification Dept.</div><div style="color:var(--color-text-secondary);font-size:11px">09-May-2025 18:00 ICT</div></div>
+      <div class="chk"><i class="ti ti-check" style="font-size:12px;color:#1A7A4A" aria-hidden="true"></i></div>
+    </div>
+    <div class="approval-row">
+      <div class="avatar" style="background:var(--color-background-danger);color:var(--color-text-danger)">LQH</div>
+      <div><div style="font-weight:500">Le Quoc Hung</div><div style="color:var(--color-text-secondary);font-size:11px">Independent Board Member — Fund Supervisory Board</div><div style="color:var(--color-text-secondary);font-size:11px">09-May-2025 18:30 ICT</div></div>
+      <div class="chk"><i class="ti ti-check" style="font-size:12px;color:#1A7A4A" aria-hidden="true"></i></div>
+    </div>
+  </div>
+  <div style="margin-top:.75rem;padding:.85rem 1rem;background:var(--color-background-secondary);border-radius:var(--border-radius-md);font-size:11px;color:var(--color-text-secondary);line-height:1.7">
+    <strong style="color:var(--color-text-primary)">Regulatory declaration:</strong> This NAV report has been prepared in accordance with Circular 98/2020/TT-BTC issued by the Ministry of Finance of Vietnam. All equity positions are valued at the official closing price published by HOSE and HNX. The custodian has independently verified all cash balances and security holdings. Next valuation date: <strong style="color:var(--color-text-primary)">12-May-2025 (Monday)</strong>.
+  </div>
+</div>
+
+<div class="footer">
+  CONFIDENTIAL — For authorized recipients only &nbsp;·&nbsp; Circular 98/2020/TT-BTC (SSC Vietnam) &nbsp;·&nbsp; Auditor: PwC Vietnam &nbsp;·&nbsp; Custodian: BIDV Securities &nbsp;·&nbsp; Pricing source: HOSE / HNX official closing
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelector(`[onclick="switchTab('${name}')"]`).classList.add('active');
+  document.getElementById('tab-'+name).classList.add('active');
+}
+
+const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+const textColor = isDark ? '#A0A8B8' : '#5F5E5A';
+const gridColor = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)';
+
+new Chart(document.getElementById('assetChart'),{
+  type:'doughnut',
+  data:{
+    labels:['Listed Equities','Cash & Equiv.','Other Assets'],
+    datasets:[{data:[70.60,7.29,1.32],backgroundColor:['#1E3A5F','#C9A84C','#0F6E56'],borderWidth:2,borderColor:isDark?'#1a1a2e':'#fff'}]
+  },
+  options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${ctx.raw}%`}}}}
+});
+
+new Chart(document.getElementById('certChart'),{
+  type:'bar',
+  data:{
+    labels:['Opening','Issued','Redeemed','Closing'],
+    datasets:[{
+      data:[182000000,2850000,-1200000,183650000],
+      backgroundColor:['#1E3A5F','#1A7A4A','#A32D2D','#C9A84C'],
+      borderRadius:4
+    }]
+  },
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{color:textColor,callback:v=>v>=1000000?(v/1000000).toFixed(1)+'M':v},grid:{color:gridColor}},x:{ticks:{color:textColor},grid:{display:false}}}}
+});
+
+new Chart(document.getElementById('perfChart'),{
+  type:'line',
+  data:{
+    labels:['05-May','06-May','07-May','08-May','09-May'],
+    datasets:[{
+      label:'NAV per cert (VND)',
+      data:[10302.40,10298.75,10367.10,10412.50,10468.23],
+      borderColor:'#C9A84C',backgroundColor:'#C9A84C18',borderWidth:2,pointRadius:4,pointBackgroundColor:'#C9A84C',fill:true,tension:.35
+    }]
+  },
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{color:textColor,callback:v=>v.toLocaleString()},grid:{color:gridColor}},x:{ticks:{color:textColor},grid:{display:false}}}}
+});
+</script>
