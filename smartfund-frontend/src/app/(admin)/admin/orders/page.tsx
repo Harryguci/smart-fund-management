@@ -4,7 +4,22 @@ import * as React from "react";
 import { useTranslations } from "next-intl";
 import { useSession } from "next-auth/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Filter, History, Banknote, Clock,AlertTriangle, XCircle, ClipboardList, Wallet, Briefcase, Building, CircleDollarSign, LineChart, Package } from "lucide-react";
+import {
+  Plus,
+  Filter,
+  History,
+  Banknote,
+  Clock,
+  AlertTriangle,
+  XCircle,
+  ClipboardList,
+  Wallet,
+  Briefcase,
+  Building,
+  CircleDollarSign,
+  LineChart,
+  Package,
+} from "lucide-react";
 import { usePermissions } from "@/lib/auth/permissions";
 import {
   amendTradingOrder,
@@ -31,8 +46,14 @@ import type {
   AssetClass,
 } from "@/lib/api/admin/types";
 
-import { useTradingOrderHistory, useTradingOrders } from "@/features/trading/queries/use-trading-orders";
-import { useRecordTradingExecutionMutation, useTradingExecutions } from "@/features/trading/queries/use-trading-executions";
+import {
+  useTradingOrderHistory,
+  useTradingOrders,
+} from "@/features/trading/queries/use-trading-orders";
+import {
+  useRecordTradingExecutionMutation,
+  useTradingExecutions,
+} from "@/features/trading/queries/use-trading-executions";
 import { useTradingPositions } from "@/features/trading/queries/use-trading-positions";
 import { useTradingPortfolioValuationPreviewMutation } from "@/features/trading/queries/use-trading-valuation";
 import { useFundsSummary } from "@/features/admin-ops/queries/use-funds-summary";
@@ -83,13 +104,20 @@ function formatTifBadge(tif?: string | null) {
 
 function getAssetClassIcon(assetClass: AssetClass) {
   switch (assetClass) {
-    case "Stock": return <Briefcase className="w-3 h-3 text-blue-400" />;
-    case "Bond": return <Package className="w-3 h-3 text-indigo-400" />;
-    case "Cash": return <Banknote className="w-3 h-3 text-green-400" />;
-    case "ETF": return <LineChart className="w-3 h-3 text-teal-400" />;
-    case "RealEstate": return <Building className="w-3 h-3 text-purple-400" />;
-    case "Other": return <CircleDollarSign className="w-3 h-3 text-gray-400" />;
-    default: return null;
+    case "Stock":
+      return <Briefcase className="w-3 h-3 text-blue-400" />;
+    case "Bond":
+      return <Package className="w-3 h-3 text-indigo-400" />;
+    case "Cash":
+      return <Banknote className="w-3 h-3 text-green-400" />;
+    case "ETF":
+      return <LineChart className="w-3 h-3 text-teal-400" />;
+    case "RealEstate":
+      return <Building className="w-3 h-3 text-purple-400" />;
+    case "Other":
+      return <CircleDollarSign className="w-3 h-3 text-gray-400" />;
+    default:
+      return null;
   }
 }
 
@@ -102,22 +130,30 @@ export default function AdminOrdersPage() {
   const { hasPermission } = usePermissions();
 
   const canCreate = hasPermission("SmartFund.Portfolio.Orders.Create");
-  const canView = hasPermission("SmartFund.Portfolio.Orders.View") || hasPermission("SmartFund.Portfolio.Orders");
+  const canView =
+    hasPermission("SmartFund.Portfolio.Orders.View") ||
+    hasPermission("SmartFund.Portfolio.Orders");
   const canSubmit = hasPermission("SmartFund.Portfolio.Orders.Submit");
   const canApprove = hasPermission("SmartFund.Portfolio.Orders.Approve");
   const canReject = hasPermission("SmartFund.Portfolio.Orders.Reject");
   const canCancel = hasPermission("SmartFund.Portfolio.Orders.Cancel");
-  const canRecordExecution = hasPermission("SmartFund.Portfolio.Executions.Record");
+  const canRecordExecution = hasPermission(
+    "SmartFund.Portfolio.Executions.Record",
+  );
   const canViewPositions = hasPermission("SmartFund.Portfolio.Positions.View");
 
   const [status, setStatus] = React.useState<TradingOrderStatus | "">("");
   const [symbol, setSymbol] = React.useState<string>("");
   const [portfolioId, setPortfolioId] = React.useState<string>("");
-  const [selectedOrder, setSelectedOrder] = React.useState<TradingOrder | null>(null);
+  const [selectedOrder, setSelectedOrder] = React.useState<TradingOrder | null>(
+    null,
+  );
   const [isCreateOpen, setIsCreateOpen] = React.useState(false);
   const [isAmendOpen, setIsAmendOpen] = React.useState(false);
   const [isAddCommissionOpen, setIsAddCommissionOpen] = React.useState(false);
-  const [detailTab, setDetailTab] = React.useState<"details" | "amendments" | "commissions">("details");
+  const [detailTab, setDetailTab] = React.useState<
+    "details" | "amendments" | "commissions"
+  >("details");
   const [showSettlements, setShowSettlements] = React.useState(false);
   const [showUnsettled, setShowUnsettled] = React.useState(false);
 
@@ -131,7 +167,9 @@ export default function AdminOrdersPage() {
 
   const historyQuery = useTradingOrderHistory(selectedOrder?.orderId ?? null);
   const executionsQuery = useTradingExecutions(selectedOrder?.orderId ?? null);
-  const recordExecutionMutation = useRecordTradingExecutionMutation(selectedOrder?.orderId ?? null);
+  const recordExecutionMutation = useRecordTradingExecutionMutation(
+    selectedOrder?.orderId ?? null,
+  );
   const positionsQuery = useTradingPositions(
     selectedOrder && canViewPositions ? selectedOrder.portfolioId : null,
   );
@@ -141,14 +179,28 @@ export default function AdminOrdersPage() {
 
   // Phase 4 queries
   const amendmentsQuery = useQuery({
-    queryKey: ["admin", "trading", "orders", selectedOrder?.orderId, "amendments"],
-    queryFn: () => getTradingOrderAmendments(accessToken ?? "", selectedOrder!.orderId),
+    queryKey: [
+      "admin",
+      "trading",
+      "orders",
+      selectedOrder?.orderId,
+      "amendments",
+    ],
+    queryFn: () =>
+      getTradingOrderAmendments(accessToken ?? "", selectedOrder!.orderId),
     enabled: !!selectedOrder && !!accessToken && detailTab === "amendments",
   });
 
   const commissionsQuery = useQuery({
-    queryKey: ["admin", "trading", "orders", selectedOrder?.orderId, "commissions"],
-    queryFn: () => getTradingOrderCommissions(accessToken ?? "", selectedOrder!.orderId),
+    queryKey: [
+      "admin",
+      "trading",
+      "orders",
+      selectedOrder?.orderId,
+      "commissions",
+    ],
+    queryFn: () =>
+      getTradingOrderCommissions(accessToken ?? "", selectedOrder!.orderId),
     enabled: !!selectedOrder && !!accessToken && detailTab === "commissions",
   });
 
@@ -179,15 +231,22 @@ export default function AdminOrdersPage() {
   };
 
   const createMutation = useMutation({
-    mutationFn: async (payload: CreatePayload) => createTradingOrder(accessToken ?? "", payload),
+    mutationFn: async (payload: CreatePayload) =>
+      createTradingOrder(accessToken ?? "", payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "trading", "orders"] });
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "trading", "orders"],
+      });
       setIsCreateOpen(false);
     },
   });
 
   const transitionMutation = useMutation({
-    mutationFn: async (action: { type: "submit" | "approve" | "reject" | "cancel"; orderId: string; reason?: string | null }) => {
+    mutationFn: async (action: {
+      type: "submit" | "approve" | "reject" | "cancel";
+      orderId: string;
+      reason?: string | null;
+    }) => {
       const token = accessToken ?? "";
       switch (action.type) {
         case "submit":
@@ -201,29 +260,54 @@ export default function AdminOrdersPage() {
       }
     },
     onSuccess: (updated) => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "trading", "orders"] });
-      queryClient.invalidateQueries({ queryKey: ["admin", "trading", "orders", updated.orderId, "history"] });
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "trading", "orders"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "trading", "orders", updated.orderId, "history"],
+      });
       setSelectedOrder(updated);
     },
   });
 
   const amendMutation = useMutation({
-    mutationFn: async (payload: { orderId: string; data: Parameters<typeof amendTradingOrder>[2] }) =>
-      amendTradingOrder(accessToken ?? "", payload.orderId, payload.data),
+    mutationFn: async (payload: {
+      orderId: string;
+      data: Parameters<typeof amendTradingOrder>[2];
+    }) => amendTradingOrder(accessToken ?? "", payload.orderId, payload.data),
     onSuccess: (updated) => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "trading", "orders"] });
-      queryClient.invalidateQueries({ queryKey: ["admin", "trading", "orders", updated.orderId, "amendments"] });
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "trading", "orders"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "trading", "orders", updated.orderId, "amendments"],
+      });
       setSelectedOrder(updated);
       setIsAmendOpen(false);
     },
   });
 
   const addCommissionMutation = useMutation({
-    mutationFn: async (payload: { orderId: string; data: Parameters<typeof addTradingOrderCommission>[2] }) =>
-      addTradingOrderCommission(accessToken ?? "", payload.orderId, payload.data),
+    mutationFn: async (payload: {
+      orderId: string;
+      data: Parameters<typeof addTradingOrderCommission>[2];
+    }) =>
+      addTradingOrderCommission(
+        accessToken ?? "",
+        payload.orderId,
+        payload.data,
+      ),
     onSuccess: () => {
       if (selectedOrder) {
-        queryClient.invalidateQueries({ queryKey: ["admin", "trading", "orders", selectedOrder.orderId, "commissions"] });
+        queryClient.invalidateQueries({
+          queryKey: [
+            "admin",
+            "trading",
+            "orders",
+            selectedOrder.orderId,
+            "commissions",
+          ],
+        });
       }
       setIsAddCommissionOpen(false);
     },
@@ -232,7 +316,9 @@ export default function AdminOrdersPage() {
   const cancelExpiredTifMutation = useMutation({
     mutationFn: () => cancelExpiredTifOrders(accessToken ?? ""),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "trading", "orders"] });
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "trading", "orders"],
+      });
     },
   });
 
@@ -241,8 +327,12 @@ export default function AdminOrdersPage() {
       <div className="flex flex-col gap-1">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-white tracking-tight">{t("title")}</h2>
-            <p className="text-sm text-[var(--mg-text-secondary)]">{t("subtitle")}</p>
+            <h2 className="text-2xl font-bold text-white tracking-tight">
+              {t("title")}
+            </h2>
+            <p className="text-sm text-[var(--mg-text-secondary)]">
+              {t("subtitle")}
+            </p>
           </div>
           <div className="flex items-center gap-2">
             {canCreate && (
@@ -263,7 +353,9 @@ export default function AdminOrdersPage() {
             </button>
             <button
               onClick={() => {
-                showUnsettled ? setShowUnsettled(false) : setShowUnsettled(true);
+                showUnsettled
+                  ? setShowUnsettled(false)
+                  : setShowUnsettled(true);
               }}
               className={`mg-button h-10 px-4 text-sm font-bold inline-flex items-center gap-2 ${showUnsettled ? "bg-amber-500/20 text-amber-400" : ""}`}
             >
@@ -274,7 +366,12 @@ export default function AdminOrdersPage() {
               className="mg-button h-10 px-4 text-sm font-bold inline-flex items-center gap-2 disabled:opacity-50"
               disabled={cancelExpiredTifMutation.isPending}
               onClick={() => {
-                if (window.confirm(t("confirmCancelExpired") ?? "Cancel all expired Day orders?")) {
+                if (
+                  window.confirm(
+                    t("confirmCancelExpired") ??
+                      "Cancel all expired Day orders?",
+                  )
+                ) {
                   cancelExpiredTifMutation.mutate();
                 }
               }}
@@ -288,7 +385,9 @@ export default function AdminOrdersPage() {
 
       {!canView && (
         <div className="mg-card">
-          <p className="text-sm text-rose-400 font-medium">{t("noViewPermission")}</p>
+          <p className="text-sm text-rose-400 font-medium">
+            {t("noViewPermission")}
+          </p>
         </div>
       )}
 
@@ -298,69 +397,107 @@ export default function AdminOrdersPage() {
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <Wallet className="w-4 h-4 text-[var(--mg-text-muted)]" />
-              <h3 className="text-sm font-bold text-white tracking-tight">{t("settlementBatches") ?? "Settlement Batches"}</h3>
+              <h3 className="text-sm font-bold text-white tracking-tight">
+                {t("settlementBatches") ?? "Settlement Batches"}
+              </h3>
             </div>
             {settlementBatchesQuery.isLoading && (
               <div className="w-5 h-5 rounded-full border-2 border-[var(--mg-accent-start)]/20 border-t-[var(--mg-accent-start)] animate-spin" />
             )}
           </div>
           {settlementBatchesQuery.error && (
-            <p className="text-xs text-rose-400">{t("failedSettlementBatches") ?? "Failed to load settlement batches"}</p>
+            <p className="text-xs text-rose-400">
+              {t("failedSettlementBatches") ??
+                "Failed to load settlement batches"}
+            </p>
           )}
-          {settlementBatchesQuery.data && settlementBatchesQuery.data.length === 0 && (
-            <p className="text-xs text-[var(--mg-text-muted)]">{t("noSettlementBatches") ?? "No settlement batches found"}</p>
-          )}
-          {settlementBatchesQuery.data && settlementBatchesQuery.data.length > 0 && (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-white/5">
-                <thead className="bg-white/[0.01]">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Batch ID</th>
-                    <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Type</th>
-                    <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Settlement Date</th>
-                    <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Total Amount</th>
-                    <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Items</th>
-                    <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Settled</th>
-                    <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5 bg-transparent">
-                  {settlementBatchesQuery.data.slice(0, 10).map((batch: SettlementBatchDto) => (
-                    <tr key={batch.batchId} className="hover:bg-white/[0.03] transition-colors">
-                      <td className="px-4 py-3 text-xs font-bold text-white">
-                        {batch.batchId.slice(0, 8)}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-[var(--mg-text-secondary)]">
-                        {batch.batchType}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-[var(--mg-text-secondary)]">
-                        {new Date(batch.settlementDate).toLocaleDateString()}
-                      </td>
-                      <td className="px-4 py-3 text-right text-xs font-bold text-white mg-data">
-                        {batch.totalSettlementAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                      </td>
-                      <td className="px-4 py-3 text-right text-xs text-[var(--mg-text-secondary)]">
-                        {batch.totalItems}
-                      </td>
-                      <td className="px-4 py-3 text-right text-xs text-[var(--mg-text-secondary)]">
-                        {batch.settledItems}/{batch.totalItems}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <span className={`mg-badge ${
-                          batch.status === "Settled" ? "mg-badge-success" :
-                          batch.status === "Failed" ? "bg-rose-500/10 text-rose-400" :
-                          batch.status === "PartiallySettled" ? "bg-amber-500/10 text-amber-400" :
-                          "mg-badge-accent"
-                        }`}>
-                          {batch.status}
-                        </span>
-                      </td>
+          {settlementBatchesQuery.data &&
+            settlementBatchesQuery.data.length === 0 && (
+              <p className="text-xs text-[var(--mg-text-muted)]">
+                {t("noSettlementBatches") ?? "No settlement batches found"}
+              </p>
+            )}
+          {settlementBatchesQuery.data &&
+            settlementBatchesQuery.data.length > 0 && (
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-white/5">
+                  <thead className="bg-white/[0.01]">
+                    <tr>
+                      <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
+                        Batch ID
+                      </th>
+                      <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
+                        Type
+                      </th>
+                      <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
+                        Settlement Date
+                      </th>
+                      <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
+                        Total Amount
+                      </th>
+                      <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
+                        Items
+                      </th>
+                      <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
+                        Settled
+                      </th>
+                      <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
+                        Status
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  </thead>
+                  <tbody className="divide-y divide-white/5 bg-transparent">
+                    {settlementBatchesQuery.data
+                      .slice(0, 10)
+                      .map((batch: SettlementBatchDto) => (
+                        <tr
+                          key={batch.batchId}
+                          className="hover:bg-white/[0.03] transition-colors"
+                        >
+                          <td className="px-4 py-3 text-xs font-bold text-white">
+                            {batch.batchId.slice(0, 8)}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-[var(--mg-text-secondary)]">
+                            {batch.batchType}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-[var(--mg-text-secondary)]">
+                            {new Date(
+                              batch.settlementDate,
+                            ).toLocaleDateString()}
+                          </td>
+                          <td className="px-4 py-3 text-right text-xs font-bold text-white mg-data">
+                            {batch.totalSettlementAmount.toLocaleString(
+                              undefined,
+                              { minimumFractionDigits: 2 },
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-right text-xs text-[var(--mg-text-secondary)]">
+                            {batch.totalItems}
+                          </td>
+                          <td className="px-4 py-3 text-right text-xs text-[var(--mg-text-secondary)]">
+                            {batch.settledItems}/{batch.totalItems}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <span
+                              className={`mg-badge ${
+                                batch.status === "Settled"
+                                  ? "mg-badge-success"
+                                  : batch.status === "Failed"
+                                    ? "bg-rose-500/10 text-rose-400"
+                                    : batch.status === "PartiallySettled"
+                                      ? "bg-amber-500/10 text-amber-400"
+                                      : "mg-badge-accent"
+                              }`}
+                            >
+                              {batch.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
         </div>
       )}
 
@@ -370,7 +507,9 @@ export default function AdminOrdersPage() {
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-400" />
-              <h3 className="text-sm font-bold text-white tracking-tight">{t("unsettledOrders") ?? "Unsettled Orders"}</h3>
+              <h3 className="text-sm font-bold text-white tracking-tight">
+                {t("unsettledOrders") ?? "Unsettled Orders"}
+              </h3>
             </div>
             <button
               className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)] hover:text-white transition-colors"
@@ -383,53 +522,79 @@ export default function AdminOrdersPage() {
             <div className="w-8 h-8 mx-auto rounded-full border-2 border-[var(--mg-accent-start)]/20 border-t-[var(--mg-accent-start)] animate-spin" />
           )}
           {unsettledOrdersQuery.error && (
-            <p className="text-xs text-rose-400">{t("failedUnsettledOrders") ?? "Failed to load unsettled orders"}</p>
+            <p className="text-xs text-rose-400">
+              {t("failedUnsettledOrders") ?? "Failed to load unsettled orders"}
+            </p>
           )}
-          {unsettledOrdersQuery.data && unsettledOrdersQuery.data.length === 0 && (
-            <p className="text-xs text-[var(--mg-text-muted)]">{t("noUnsettledOrders") ?? "No unsettled orders found"}</p>
-          )}
-          {unsettledOrdersQuery.data && unsettledOrdersQuery.data.length > 0 && (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-white/5">
-                <thead className="bg-white/[0.01]">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Order</th>
-                    <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Side</th>
-                    <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Qty</th>
-                    <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Status</th>
-                    <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Settlement</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5 bg-transparent">
-                  {unsettledOrdersQuery.data.map((order: TradingOrder) => (
-                    <tr
-                      key={order.orderId}
-                      className="hover:bg-white/[0.03] transition-colors cursor-pointer"
-                      onClick={() => {
-                        setSelectedOrder(order);
-                        setShowUnsettled(false);
-                      }}
-                    >
-                      <td className="px-4 py-3 text-xs font-bold text-white">
-                        {order.symbol}
-                        <div className="text-[10px] text-[var(--mg-text-muted)]">{order.orderId.slice(0, 8)}</div>
-                      </td>
-                      <td className="px-4 py-3 text-right">{order.side}</td>
-                      <td className="px-4 py-3 text-right text-xs font-bold text-white mg-data">
-                        {order.quantity.toLocaleString()}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <span className={`mg-badge ${formatStatusBadge(order.status)}`}>{order.status}</span>
-                      </td>
-                      <td className="px-4 py-3 text-right text-xs text-[var(--mg-text-secondary)]">
-                        {order.settlementDate ? new Date(order.settlementDate).toLocaleDateString() : "—"}
-                      </td>
+          {unsettledOrdersQuery.data &&
+            unsettledOrdersQuery.data.length === 0 && (
+              <p className="text-xs text-[var(--mg-text-muted)]">
+                {t("noUnsettledOrders") ?? "No unsettled orders found"}
+              </p>
+            )}
+          {unsettledOrdersQuery.data &&
+            unsettledOrdersQuery.data.length > 0 && (
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-white/5">
+                  <thead className="bg-white/[0.01]">
+                    <tr>
+                      <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
+                        Order
+                      </th>
+                      <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
+                        Side
+                      </th>
+                      <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
+                        Qty
+                      </th>
+                      <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
+                        Status
+                      </th>
+                      <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
+                        Settlement
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  </thead>
+                  <tbody className="divide-y divide-white/5 bg-transparent">
+                    {unsettledOrdersQuery.data.map((order: TradingOrder) => (
+                      <tr
+                        key={order.orderId}
+                        className="hover:bg-white/[0.03] transition-colors cursor-pointer"
+                        onClick={() => {
+                          setSelectedOrder(order);
+                          setShowUnsettled(false);
+                        }}
+                      >
+                        <td className="px-4 py-3 text-xs font-bold text-white">
+                          {order.symbol}
+                          <div className="text-[10px] text-[var(--mg-text-muted)]">
+                            {order.orderId.slice(0, 8)}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-right">{order.side}</td>
+                        <td className="px-4 py-3 text-right text-xs font-bold text-white mg-data">
+                          {order.quantity.toLocaleString()}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <span
+                            className={`mg-badge ${formatStatusBadge(order.status)}`}
+                          >
+                            {order.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right text-xs text-[var(--mg-text-secondary)]">
+                          {order.settlementDate
+                            ? new Date(
+                                order.settlementDate,
+                              ).toLocaleDateString()
+                            : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
         </div>
       )}
 
@@ -485,14 +650,20 @@ export default function AdminOrdersPage() {
                   )}
                   {ordersQuery.error && (
                     <tr>
-                      <td colSpan={7} className="px-6 py-20 text-center text-sm text-rose-400 font-medium">
+                      <td
+                        colSpan={7}
+                        className="px-6 py-20 text-center text-sm text-rose-400 font-medium"
+                      >
                         {t("failedOrders")}
                       </td>
                     </tr>
                   )}
                   {!ordersQuery.isLoading && ordersQuery.data?.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="px-6 py-20 text-center text-sm text-[var(--mg-text-muted)] font-medium">
+                      <td
+                        colSpan={7}
+                        className="px-6 py-20 text-center text-sm text-[var(--mg-text-muted)] font-medium"
+                      >
                         {t("noOrders")}
                       </td>
                     </tr>
@@ -503,7 +674,9 @@ export default function AdminOrdersPage() {
                       <tr
                         key={order.orderId}
                         className={`transition-all duration-200 cursor-pointer group ${
-                          isSelected ? "bg-[var(--mg-accent-start)]/10" : "hover:bg-white/[0.03]"
+                          isSelected
+                            ? "bg-[var(--mg-accent-start)]/10"
+                            : "hover:bg-white/[0.03]"
                         }`}
                         onClick={() => setSelectedOrder(order)}
                       >
@@ -514,7 +687,8 @@ export default function AdminOrdersPage() {
                               {order.symbol}
                             </span>
                             <span className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-wider mt-0.5">
-                              {order.orderId.slice(0, 8)} • {new Date(order.createdAt).toLocaleString()}
+                              {order.orderId.slice(0, 8)} •{" "}
+                              {new Date(order.createdAt).toLocaleString()}
                             </span>
                           </div>
                         </td>
@@ -537,29 +711,37 @@ export default function AdminOrdersPage() {
                         </td>
                         <td className="px-6 py-5 text-right align-middle text-xs font-bold text-[var(--mg-text-secondary)]">
                           {order.orderType}
-                          {order.orderType === "Limit" && order.limitPrice != null && (
-                            <div className="text-[10px] text-[var(--mg-text-muted)] font-semibold mt-1 mg-data">
-                              @ {order.limitPrice.toLocaleString()}
-                            </div>
-                          )}
-                          {(order.orderType === "Stop" || order.orderType === "StopLimit") && order.stopPrice != null && (
-                            <div className="text-[10px] text-[var(--mg-text-muted)] font-semibold mt-1 mg-data">
-                              Stop {order.stopPrice.toLocaleString()}
-                            </div>
-                          )}
-                          {order.orderType === "TrailingStop" && order.trailingStopPercent != null && (
-                            <div className="text-[10px] text-[var(--mg-text-muted)] font-semibold mt-1 mg-data">
-                              Trail {order.trailingStopPercent}%
-                            </div>
-                          )}
+                          {order.orderType === "Limit" &&
+                            order.limitPrice != null && (
+                              <div className="text-[10px] text-[var(--mg-text-muted)] font-semibold mt-1 mg-data">
+                                @ {order.limitPrice.toLocaleString()}
+                              </div>
+                            )}
+                          {(order.orderType === "Stop" ||
+                            order.orderType === "StopLimit") &&
+                            order.stopPrice != null && (
+                              <div className="text-[10px] text-[var(--mg-text-muted)] font-semibold mt-1 mg-data">
+                                Stop {order.stopPrice.toLocaleString()}
+                              </div>
+                            )}
+                          {order.orderType === "TrailingStop" &&
+                            order.trailingStopPercent != null && (
+                              <div className="text-[10px] text-[var(--mg-text-muted)] font-semibold mt-1 mg-data">
+                                Trail {order.trailingStopPercent}%
+                              </div>
+                            )}
                         </td>
                         <td className="px-6 py-5 text-right align-middle">
-                          <span className={`mg-badge text-[10px] ${formatTifBadge(order.timeInForce)}`}>
+                          <span
+                            className={`mg-badge text-[10px] ${formatTifBadge(order.timeInForce)}`}
+                          >
                             {order.timeInForce ?? "—"}
                           </span>
                         </td>
                         <td className="px-6 py-5 text-right align-middle">
-                          <span className={`mg-badge ${formatStatusBadge(order.status)}`}>
+                          <span
+                            className={`mg-badge ${formatStatusBadge(order.status)}`}
+                          >
                             {order.status}
                           </span>
                         </td>
@@ -577,7 +759,9 @@ export default function AdminOrdersPage() {
                 <div className="flex items-center gap-2">
                   <History className="w-4 h-4 text-[var(--mg-text-muted)]" />
                   <h3 className="text-sm font-bold text-white tracking-tight">
-                    {selectedOrder ? t("orderDetail") ?? "Order Detail" : t("orderHistory")}
+                    {selectedOrder
+                      ? (t("orderDetail") ?? "Order Detail")
+                      : t("orderHistory")}
                   </h3>
                 </div>
                 {selectedOrder && (
@@ -590,21 +774,25 @@ export default function AdminOrdersPage() {
               {/* Tab Bar for Detail Panel */}
               {selectedOrder && (
                 <div className="flex gap-1 mb-4 border-b border-white/5 pb-2">
-                  {(["details", "amendments", "commissions"] as const).map((tab) => (
-                    <button
-                      key={tab}
-                      onClick={() => setDetailTab(tab)}
-                      className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest rounded-lg transition-all ${
-                        detailTab === tab
-                          ? "bg-[var(--mg-accent-start)]/20 text-[var(--mg-accent-start)]"
-                          : "text-[var(--mg-text-muted)] hover:text-white"
-                      }`}
-                    >
-                      {tab === "details" ? t("details") ?? "Details" :
-                       tab === "amendments" ? t("amendments") ?? "Amendments" :
-                       t("commissions") ?? "Commissions"}
-                    </button>
-                  ))}
+                  {(["details", "amendments", "commissions"] as const).map(
+                    (tab) => (
+                      <button
+                        key={tab}
+                        onClick={() => setDetailTab(tab)}
+                        className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest rounded-lg transition-all ${
+                          detailTab === tab
+                            ? "bg-[var(--mg-accent-start)]/20 text-[var(--mg-accent-start)]"
+                            : "text-[var(--mg-text-muted)] hover:text-white"
+                        }`}
+                      >
+                        {tab === "details"
+                          ? (t("details") ?? "Details")
+                          : tab === "amendments"
+                            ? (t("amendments") ?? "Amendments")
+                            : (t("commissions") ?? "Commissions")}
+                      </button>
+                    ),
+                  )}
                 </div>
               )}
 
@@ -640,18 +828,26 @@ export default function AdminOrdersPage() {
                       </p>
                       <p className="mt-1 text-xs text-white/90">
                         <span className="font-bold">{selectedOrder.side}</span>{" "}
-                        <span className="mg-data">{selectedOrder.quantity.toLocaleString()}</span>{" "}
-                        <span className="font-bold">{selectedOrder.symbol}</span>
+                        <span className="mg-data">
+                          {selectedOrder.quantity.toLocaleString()}
+                        </span>{" "}
+                        <span className="font-bold">
+                          {selectedOrder.symbol}
+                        </span>
                       </p>
                       <p className="text-[10px] text-[var(--mg-text-muted)] mt-1">
                         {selectedOrder.orderType}
-                        {selectedOrder.orderType === "Limit" && selectedOrder.limitPrice != null
+                        {selectedOrder.orderType === "Limit" &&
+                        selectedOrder.limitPrice != null
                           ? ` @ ${selectedOrder.limitPrice.toLocaleString()}`
                           : ""}
-                        {(selectedOrder.orderType === "Stop" || selectedOrder.orderType === "StopLimit") && selectedOrder.stopPrice != null
+                        {(selectedOrder.orderType === "Stop" ||
+                          selectedOrder.orderType === "StopLimit") &&
+                        selectedOrder.stopPrice != null
                           ? ` | Stop ${selectedOrder.stopPrice.toLocaleString()}`
                           : ""}
-                        {selectedOrder.orderType === "TrailingStop" && selectedOrder.trailingStopPercent != null
+                        {selectedOrder.orderType === "TrailingStop" &&
+                        selectedOrder.trailingStopPercent != null
                           ? ` | Trail ${selectedOrder.trailingStopPercent}%`
                           : ""}
                       </p>
@@ -664,7 +860,8 @@ export default function AdminOrdersPage() {
                         {selectedOrder.executedQuantity.toLocaleString()}
                       </p>
                       <p className="text-[10px] text-[var(--mg-text-muted)] mt-1 mg-data">
-                        {tc("notional")} {selectedOrder.executedNotional.toLocaleString()}
+                        {tc("notional")}{" "}
+                        {selectedOrder.executedNotional.toLocaleString()}
                       </p>
                     </div>
                   </div>
@@ -676,7 +873,9 @@ export default function AdminOrdersPage() {
                         {t("timeInForce") ?? "Time in Force"}
                       </p>
                       <p className="mt-1">
-                        <span className={`mg-badge text-[10px] ${formatTifBadge(selectedOrder.timeInForce)}`}>
+                        <span
+                          className={`mg-badge text-[10px] ${formatTifBadge(selectedOrder.timeInForce)}`}
+                        >
                           {selectedOrder.timeInForce ?? "—"}
                         </span>
                       </p>
@@ -687,13 +886,17 @@ export default function AdminOrdersPage() {
                       </p>
                       <p className="mt-1 text-xs text-white/90">
                         {selectedOrder.settlementDate
-                          ? new Date(selectedOrder.settlementDate).toLocaleDateString()
+                          ? new Date(
+                              selectedOrder.settlementDate,
+                            ).toLocaleDateString()
                           : "—"}
                       </p>
                     </div>
                   </div>
 
-                  {(selectedOrder.orderType === "Stop" || selectedOrder.orderType === "StopLimit" || selectedOrder.orderType === "TrailingStop") && (
+                  {(selectedOrder.orderType === "Stop" ||
+                    selectedOrder.orderType === "StopLimit" ||
+                    selectedOrder.orderType === "TrailingStop") && (
                     <div className="grid grid-cols-2 gap-3 pt-2 border-t border-white/10">
                       <div>
                         <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
@@ -703,10 +906,14 @@ export default function AdminOrdersPage() {
                           {selectedOrder.stopTriggered ? (
                             <span className="text-[var(--mg-success)] font-bold">
                               {t("triggered") ?? "Triggered"}
-                              {selectedOrder.stopTriggeredAt ? ` • ${new Date(selectedOrder.stopTriggeredAt).toLocaleString()}` : ""}
+                              {selectedOrder.stopTriggeredAt
+                                ? ` • ${new Date(selectedOrder.stopTriggeredAt).toLocaleString()}`
+                                : ""}
                             </span>
                           ) : (
-                            <span className="text-[var(--mg-text-muted)]">{t("notTriggered") ?? "Not triggered"}</span>
+                            <span className="text-[var(--mg-text-muted)]">
+                              {t("notTriggered") ?? "Not triggered"}
+                            </span>
                           )}
                         </p>
                       </div>
@@ -728,7 +935,9 @@ export default function AdminOrdersPage() {
                       <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)] mb-1">
                         {t("notes")}
                       </p>
-                      <p className="text-xs text-[var(--mg-text-secondary)]">{selectedOrder.notes}</p>
+                      <p className="text-xs text-[var(--mg-text-secondary)]">
+                        {selectedOrder.notes}
+                      </p>
                     </div>
                   )}
 
@@ -736,7 +945,11 @@ export default function AdminOrdersPage() {
                     <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                       {t("actions")}
                     </span>
-                    <span className={`mg-badge ${formatStatusBadge(selectedOrder.status)}`}>{selectedOrder.status}</span>
+                    <span
+                      className={`mg-badge ${formatStatusBadge(selectedOrder.status)}`}
+                    >
+                      {selectedOrder.status}
+                    </span>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
@@ -746,7 +959,12 @@ export default function AdminOrdersPage() {
                         transitionMutation.isPending ||
                         !(canSubmit && selectedOrder.status === "Draft")
                       }
-                      onClick={() => transitionMutation.mutate({ type: "submit", orderId: selectedOrder.orderId })}
+                      onClick={() =>
+                        transitionMutation.mutate({
+                          type: "submit",
+                          orderId: selectedOrder.orderId,
+                        })
+                      }
                     >
                       {t("submit")}
                     </button>
@@ -757,7 +975,12 @@ export default function AdminOrdersPage() {
                         transitionMutation.isPending ||
                         !(canApprove && selectedOrder.status === "Submitted")
                       }
-                      onClick={() => transitionMutation.mutate({ type: "approve", orderId: selectedOrder.orderId })}
+                      onClick={() =>
+                        transitionMutation.mutate({
+                          type: "approve",
+                          orderId: selectedOrder.orderId,
+                        })
+                      }
                     >
                       {t("approve")}
                     </button>
@@ -770,7 +993,11 @@ export default function AdminOrdersPage() {
                       }
                       onClick={() => {
                         const reason = window.prompt(t("promptReject")) ?? "";
-                        transitionMutation.mutate({ type: "reject", orderId: selectedOrder.orderId, reason });
+                        transitionMutation.mutate({
+                          type: "reject",
+                          orderId: selectedOrder.orderId,
+                          reason,
+                        });
                       }}
                     >
                       {t("reject")}
@@ -780,11 +1007,20 @@ export default function AdminOrdersPage() {
                       className="mg-button h-10 px-4 text-xs font-bold text-rose-300 hover:text-rose-200 hover:bg-rose-500/10 disabled:opacity-50"
                       disabled={
                         transitionMutation.isPending ||
-                        !(canCancel && ["Draft", "Submitted", "Approved"].includes(selectedOrder.status))
+                        !(
+                          canCancel &&
+                          ["Draft", "Submitted", "Approved"].includes(
+                            selectedOrder.status,
+                          )
+                        )
                       }
                       onClick={() => {
                         const reason = window.prompt(t("promptCancel")) ?? "";
-                        transitionMutation.mutate({ type: "cancel", orderId: selectedOrder.orderId, reason });
+                        transitionMutation.mutate({
+                          type: "cancel",
+                          orderId: selectedOrder.orderId,
+                          reason,
+                        });
                       }}
                     >
                       {t("cancel")}
@@ -795,14 +1031,24 @@ export default function AdminOrdersPage() {
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       className="mg-button mg-button-primary h-10 px-4 text-xs font-bold disabled:opacity-50"
-                      disabled={!["Draft", "Submitted", "Approved"].includes(selectedOrder.status)}
+                      disabled={
+                        !["Draft", "Submitted", "Approved"].includes(
+                          selectedOrder.status,
+                        )
+                      }
                       onClick={() => setIsAmendOpen(true)}
                     >
                       {t("amendOrder") ?? "Amend Order"}
                     </button>
                     <button
                       className="mg-button h-10 px-4 text-xs font-bold disabled:opacity-50"
-                      disabled={!["Approved", "PartiallyExecuted", "Completed"].includes(selectedOrder.status)}
+                      disabled={
+                        ![
+                          "Approved",
+                          "PartiallyExecuted",
+                          "Completed",
+                        ].includes(selectedOrder.status)
+                      }
                       onClick={() => setIsAddCommissionOpen(true)}
                     >
                       {t("addCommission") ?? "Add Commission"}
@@ -810,7 +1056,9 @@ export default function AdminOrdersPage() {
                   </div>
 
                   {transitionMutation.error && (
-                    <p className="text-xs text-rose-400 font-medium">{t("actionFailed")}</p>
+                    <p className="text-xs text-rose-400 font-medium">
+                      {t("actionFailed")}
+                    </p>
                   )}
                 </div>
               )}
@@ -822,15 +1070,23 @@ export default function AdminOrdersPage() {
                     <div className="h-16 w-full animate-pulse rounded-xl bg-white/5" />
                   )}
                   {amendmentsQuery.error && (
-                    <p className="text-xs text-rose-400">{t("failedAmendments") ?? "Failed to load amendments"}</p>
+                    <p className="text-xs text-rose-400">
+                      {t("failedAmendments") ?? "Failed to load amendments"}
+                    </p>
                   )}
-                  {amendmentsQuery.data && amendmentsQuery.data.length === 0 && (
-                    <p className="text-xs text-[var(--mg-text-muted)]">{t("noAmendments") ?? "No amendments found"}</p>
-                  )}
+                  {amendmentsQuery.data &&
+                    amendmentsQuery.data.length === 0 && (
+                      <p className="text-xs text-[var(--mg-text-muted)]">
+                        {t("noAmendments") ?? "No amendments found"}
+                      </p>
+                    )}
                   {amendmentsQuery.data && amendmentsQuery.data.length > 0 && (
                     <div className="space-y-2">
                       {amendmentsQuery.data.map((amendment: AmendmentDto) => (
-                        <div key={amendment.amendmentId} className="p-3 rounded-xl bg-white/5 border border-white/10">
+                        <div
+                          key={amendment.amendmentId}
+                          className="p-3 rounded-xl bg-white/5 border border-white/10"
+                        >
                           <div className="flex items-center justify-between">
                             <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                               {amendment.amendmentType}
@@ -842,32 +1098,52 @@ export default function AdminOrdersPage() {
                           <div className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
                             {amendment.oldQuantity != null && (
                               <>
-                                <span className="text-rose-400 line-through">{amendment.oldQuantity}</span>
-                                <span className="text-[var(--mg-success)]">{amendment.newQuantity}</span>
+                                <span className="text-rose-400 line-through">
+                                  {amendment.oldQuantity}
+                                </span>
+                                <span className="text-[var(--mg-success)]">
+                                  {amendment.newQuantity}
+                                </span>
                               </>
                             )}
                             {amendment.oldLimitPrice != null && (
                               <>
-                                <span className="text-rose-400 line-through">@{amendment.oldLimitPrice}</span>
-                                <span className="text-[var(--mg-success)]">@{amendment.newLimitPrice}</span>
+                                <span className="text-rose-400 line-through">
+                                  @{amendment.oldLimitPrice}
+                                </span>
+                                <span className="text-[var(--mg-success)]">
+                                  @{amendment.newLimitPrice}
+                                </span>
                               </>
                             )}
                             {amendment.oldStopPrice != null && (
                               <>
-                                <span className="text-rose-400 line-through">Stop {amendment.oldStopPrice}</span>
-                                <span className="text-[var(--mg-success)]">Stop {amendment.newStopPrice}</span>
+                                <span className="text-rose-400 line-through">
+                                  Stop {amendment.oldStopPrice}
+                                </span>
+                                <span className="text-[var(--mg-success)]">
+                                  Stop {amendment.newStopPrice}
+                                </span>
                               </>
                             )}
                             {amendment.oldTimeInForce != null && (
                               <>
-                                <span className="text-rose-400 line-through">{amendment.oldTimeInForce}</span>
-                                <span className="text-[var(--mg-success)]">{amendment.newTimeInForce}</span>
+                                <span className="text-rose-400 line-through">
+                                  {amendment.oldTimeInForce}
+                                </span>
+                                <span className="text-[var(--mg-success)]">
+                                  {amendment.newTimeInForce}
+                                </span>
                               </>
                             )}
                             {amendment.oldTrailingStopPercent != null && (
                               <>
-                                <span className="text-rose-400 line-through">Trail {amendment.oldTrailingStopPercent}%</span>
-                                <span className="text-[var(--mg-success)]">Trail {amendment.newTrailingStopPercent}%</span>
+                                <span className="text-rose-400 line-through">
+                                  Trail {amendment.oldTrailingStopPercent}%
+                                </span>
+                                <span className="text-[var(--mg-success)]">
+                                  Trail {amendment.newTrailingStopPercent}%
+                                </span>
                               </>
                             )}
                           </div>
@@ -877,7 +1153,8 @@ export default function AdminOrdersPage() {
                             </div>
                           )}
                           <div className="mt-1 text-[10px] text-[var(--mg-text-muted)]">
-                            {t("changedBy") ?? "Changed by"}: {amendment.changedBy}
+                            {t("changedBy") ?? "Changed by"}:{" "}
+                            {amendment.changedBy}
                           </div>
                         </div>
                       ))}
@@ -895,7 +1172,13 @@ export default function AdminOrdersPage() {
                     </span>
                     <button
                       className="mg-button mg-button-primary h-8 px-3 text-[11px] font-bold disabled:opacity-50"
-                      disabled={!["Approved", "PartiallyExecuted", "Completed"].includes(selectedOrder.status)}
+                      disabled={
+                        ![
+                          "Approved",
+                          "PartiallyExecuted",
+                          "Completed",
+                        ].includes(selectedOrder.status)
+                      }
                       onClick={() => setIsAddCommissionOpen(true)}
                     >
                       {t("addCommission") ?? "Add Commission"}
@@ -906,62 +1189,113 @@ export default function AdminOrdersPage() {
                     <div className="h-16 w-full animate-pulse rounded-xl bg-white/5" />
                   )}
                   {commissionsQuery.error && (
-                    <p className="text-xs text-rose-400">{t("failedCommissions") ?? "Failed to load commissions"}</p>
+                    <p className="text-xs text-rose-400">
+                      {t("failedCommissions") ?? "Failed to load commissions"}
+                    </p>
                   )}
-                  {commissionsQuery.data && commissionsQuery.data.length === 0 && (
-                    <p className="text-xs text-[var(--mg-text-muted)]">{t("noCommissions") ?? "No commissions recorded"}</p>
-                  )}
-                  {commissionsQuery.data && commissionsQuery.data.length > 0 && (
-                    <div className="space-y-2">
-                      {commissionsQuery.data.map((commission: OrderCommissionDto) => (
-                        <div key={commission.commissionId} className="p-3 rounded-xl bg-white/5 border border-white/10">
-                          <div className="flex items-center justify-between">
-                            <span className="mg-badge mg-badge-accent text-[10px]">
-                              {commission.commissionType}
-                            </span>
-                            <span className="text-xs font-bold text-white mg-data">
-                              {commission.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                              <span className="text-[var(--mg-text-muted)] ml-1">{commission.currency}</span>
-                            </span>
-                          </div>
-                          {commission.description && (
-                            <div className="mt-1 text-[10px] text-[var(--mg-text-muted)]">
-                              {commission.description}
+                  {commissionsQuery.data &&
+                    commissionsQuery.data.length === 0 && (
+                      <p className="text-xs text-[var(--mg-text-muted)]">
+                        {t("noCommissions") ?? "No commissions recorded"}
+                      </p>
+                    )}
+                  {commissionsQuery.data &&
+                    commissionsQuery.data.length > 0 && (
+                      <div className="space-y-2">
+                        {commissionsQuery.data.map(
+                          (commission: OrderCommissionDto) => (
+                            <div
+                              key={commission.commissionId}
+                              className="p-3 rounded-xl bg-white/5 border border-white/10"
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="mg-badge mg-badge-accent text-[10px]">
+                                  {commission.commissionType}
+                                </span>
+                                <span className="text-xs font-bold text-white mg-data">
+                                  {commission.amount.toLocaleString(undefined, {
+                                    minimumFractionDigits: 2,
+                                  })}
+                                  <span className="text-[var(--mg-text-muted)] ml-1">
+                                    {commission.currency}
+                                  </span>
+                                </span>
+                              </div>
+                              {commission.description && (
+                                <div className="mt-1 text-[10px] text-[var(--mg-text-muted)]">
+                                  {commission.description}
+                                </div>
+                              )}
+                              <div className="mt-1 text-[10px] text-[var(--mg-text-muted)]">
+                                {new Date(
+                                  commission.createdAt,
+                                ).toLocaleString()}
+                              </div>
                             </div>
-                          )}
-                          <div className="mt-1 text-[10px] text-[var(--mg-text-muted)]">
-                            {new Date(commission.createdAt).toLocaleString()}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                          ),
+                        )}
+                      </div>
+                    )}
                 </div>
               )}
 
               {!selectedOrder && (
-                <p className="text-xs text-[var(--mg-text-muted)]">{t("selectOrderHint")}</p>
+                <p className="text-xs text-[var(--mg-text-muted)]">
+                  {t("selectOrderHint")}
+                </p>
               )}
 
               {/* Executions - shown when in details tab */}
               {selectedOrder && detailTab === "details" && (
                 <div className="mb-5">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
-                      {t("executions")}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
+                        {t("executions")}
+                      </span>
+                      <span className="mg-badge text-[10px] bg-[var(--mg-accent-start)]/10 text-[var(--mg-accent-start)] border border-[var(--mg-accent-start)]/20">
+                        {t("remaining") ?? "Remaining"}:{" "}
+                        {(
+                          selectedOrder.quantity -
+                          selectedOrder.executedQuantity
+                        ).toLocaleString()}
+                      </span>
+                    </div>
                     {canRecordExecution &&
-                      ["Approved", "PartiallyExecuted"].includes(selectedOrder.status) && (
+                      ["Approved", "PartiallyExecuted"].includes(
+                        selectedOrder.status,
+                      ) && (
                         <button
                           className="mg-button mg-button-primary h-8 px-3 text-[11px] font-bold disabled:opacity-50"
                           disabled={recordExecutionMutation.isPending}
                           onClick={() => {
-                            const qtyRaw = window.prompt(t("promptQty")) ?? "";
-                            const priceRaw = window.prompt(t("promptPrice")) ?? "";
+                            const remainingQty =
+                              selectedOrder.quantity -
+                              selectedOrder.executedQuantity;
+                            const qtyRaw =
+                              window.prompt(
+                                `${t("promptQty")}\n${t("remaining") ?? "Remaining"}: ${remainingQty.toLocaleString()}`,
+                              ) ?? "";
+                            const priceRaw =
+                              window.prompt(t("promptPrice")) ?? "";
                             const executedQty = Number(qtyRaw);
                             const executedPrice = Number(priceRaw);
-                            if (!Number.isFinite(executedQty) || executedQty <= 0) return;
-                            if (!Number.isFinite(executedPrice) || executedPrice <= 0) return;
+                            if (
+                              !Number.isFinite(executedQty) ||
+                              executedQty <= 0
+                            )
+                              return;
+                            if (
+                              !Number.isFinite(executedPrice) ||
+                              executedPrice <= 0
+                            )
+                              return;
+                            if (executedQty > remainingQty) {
+                              window.alert(
+                                `${t("qtyExceedsRemaining") ?? "Execution qty exceeds remaining order qty"}. ${t("remaining") ?? "Remaining"}: ${remainingQty.toLocaleString()}, entered: ${executedQty.toLocaleString()}`,
+                              );
+                              return;
+                            }
                             const executionPayload = {
                               executedQty,
                               executedPrice,
@@ -982,18 +1316,27 @@ export default function AdminOrdersPage() {
                     <div className="h-16 w-full animate-pulse rounded-xl bg-white/5" />
                   )}
                   {executionsQuery.error && (
-                    <p className="text-xs text-rose-400">{t("failedExecutions")}</p>
+                    <p className="text-xs text-rose-400">
+                      {t("failedExecutions")}
+                    </p>
                   )}
-                  {executionsQuery.data && executionsQuery.data.length === 0 && (
-                    <p className="text-xs text-[var(--mg-text-muted)]">{t("noExecutions")}</p>
-                  )}
+                  {executionsQuery.data &&
+                    executionsQuery.data.length === 0 && (
+                      <p className="text-xs text-[var(--mg-text-muted)]">
+                        {t("noExecutions")}
+                      </p>
+                    )}
                   {executionsQuery.data && executionsQuery.data.length > 0 && (
                     <div className="space-y-2">
                       {executionsQuery.data.map((ex) => (
-                        <div key={ex.executionId} className="p-3 rounded-xl bg-white/5 border border-white/10">
+                        <div
+                          key={ex.executionId}
+                          className="p-3 rounded-xl bg-white/5 border border-white/10"
+                        >
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-bold text-white mg-data">
-                              {ex.executedQty.toLocaleString()} @ {ex.executedPrice.toLocaleString()}
+                              {ex.executedQty.toLocaleString()} @{" "}
+                              {ex.executedPrice.toLocaleString()}
                             </span>
                             <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                               {new Date(ex.executedAt).toLocaleString()}
@@ -1040,35 +1383,50 @@ export default function AdminOrdersPage() {
                     <div className="mb-3 p-3 rounded-xl bg-white/5 border border-white/10">
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
-                          {t("totalValueAsOf", { time: new Date(valuationMutation.data.asOf).toLocaleTimeString() })}
+                          {t("totalValueAsOf", {
+                            time: new Date(
+                              valuationMutation.data.asOf,
+                            ).toLocaleTimeString(),
+                          })}
                         </span>
                         <span className="text-sm font-bold text-white mg-data">
-                          {valuationMutation.data.totalValue.toLocaleString(undefined, {
-                            style: "currency",
-                            currency: valuationMutation.data.currency,
-                            maximumFractionDigits: 0,
-                          })}
+                          {valuationMutation.data.totalValue.toLocaleString(
+                            undefined,
+                            {
+                              style: "currency",
+                              currency: valuationMutation.data.currency,
+                              maximumFractionDigits: 0,
+                            },
+                          )}
                         </span>
                       </div>
                       {valuationMutation.data.usedStaleQuotes && (
                         <p className="mt-1 text-[10px] text-amber-400 font-semibold">
-                          {t("staleQuotes", { seconds: valuationMutation.data.maxQuoteAgeSeconds })}
+                          {t("staleQuotes", {
+                            seconds: valuationMutation.data.maxQuoteAgeSeconds,
+                          })}
                         </p>
                       )}
                     </div>
                   )}
                   {valuationMutation.error && (
-                    <p className="mb-2 text-xs text-rose-400">{t("failedValuation")}</p>
+                    <p className="mb-2 text-xs text-rose-400">
+                      {t("failedValuation")}
+                    </p>
                   )}
 
                   {positionsQuery.isLoading && (
                     <div className="h-20 w-full animate-pulse rounded-xl bg-white/5" />
                   )}
                   {positionsQuery.error && (
-                    <p className="text-xs text-rose-400">{t("failedPositions")}</p>
+                    <p className="text-xs text-rose-400">
+                      {t("failedPositions")}
+                    </p>
                   )}
                   {positionsQuery.data && positionsQuery.data.length === 0 && (
-                    <p className="text-xs text-[var(--mg-text-muted)]">{t("noPositions")}</p>
+                    <p className="text-xs text-[var(--mg-text-muted)]">
+                      {t("noPositions")}
+                    </p>
                   )}
                   {positionsQuery.data && positionsQuery.data.length > 0 && (
                     <div className="overflow-hidden rounded-xl border border-white/10">
@@ -1088,7 +1446,10 @@ export default function AdminOrdersPage() {
                         </thead>
                         <tbody className="divide-y divide-white/10 bg-transparent">
                           {positionsQuery.data.map((pos) => (
-                            <tr key={pos.symbol} className="hover:bg-white/[0.03] transition-colors">
+                            <tr
+                              key={pos.symbol}
+                              className="hover:bg-white/[0.03] transition-colors"
+                            >
                               <td className="px-4 py-3 text-xs font-bold text-white">
                                 <div className="flex items-center gap-1.5">
                                   {getAssetClassIcon(pos.assetClass)}
@@ -1099,7 +1460,9 @@ export default function AdminOrdersPage() {
                                 {pos.quantity.toLocaleString()}
                               </td>
                               <td className="px-4 py-3 text-right text-xs font-bold text-[var(--mg-text-secondary)] mg-data">
-                                {pos.avgCost.toLocaleString(undefined, { maximumFractionDigits: 6 })}
+                                {pos.avgCost.toLocaleString(undefined, {
+                                  maximumFractionDigits: 6,
+                                })}
                               </td>
                             </tr>
                           ))}
@@ -1134,8 +1497,15 @@ export default function AdminOrdersPage() {
                         </span>
                       </div>
                       <div className="mt-2 text-xs text-[var(--mg-text-secondary)]">
-                        <span className="font-semibold text-white/90">{h.changedBy}</span>
-                        {h.note ? <span className="text-[var(--mg-text-muted)]"> • {h.note}</span> : null}
+                        <span className="font-semibold text-white/90">
+                          {h.changedBy}
+                        </span>
+                        {h.note ? (
+                          <span className="text-[var(--mg-text-muted)]">
+                            {" "}
+                            • {h.note}
+                          </span>
+                        ) : null}
                       </div>
                     </div>
                   ))}
@@ -1159,9 +1529,15 @@ export default function AdminOrdersPage() {
         <AmendOrderModal
           order={selectedOrder}
           isLoading={amendMutation.isPending}
-          errorMessage={amendMutation.error ? t("failedAmend") ?? "Failed to amend order" : null}
+          errorMessage={
+            amendMutation.error
+              ? (t("failedAmend") ?? "Failed to amend order")
+              : null
+          }
           onClose={() => setIsAmendOpen(false)}
-          onSubmit={(data) => amendMutation.mutate({ orderId: selectedOrder.orderId, data })}
+          onSubmit={(data) =>
+            amendMutation.mutate({ orderId: selectedOrder.orderId, data })
+          }
         />
       )}
 
@@ -1169,9 +1545,18 @@ export default function AdminOrdersPage() {
         <AddCommissionModal
           orderId={selectedOrder.orderId}
           isLoading={addCommissionMutation.isPending}
-          errorMessage={addCommissionMutation.error ? t("failedAddCommission") ?? "Failed to add commission" : null}
+          errorMessage={
+            addCommissionMutation.error
+              ? (t("failedAddCommission") ?? "Failed to add commission")
+              : null
+          }
           onClose={() => setIsAddCommissionOpen(false)}
-          onSubmit={(data) => addCommissionMutation.mutate({ orderId: selectedOrder.orderId, data })}
+          onSubmit={(data) =>
+            addCommissionMutation.mutate({
+              orderId: selectedOrder.orderId,
+              data,
+            })
+          }
         />
       )}
     </section>
@@ -1205,11 +1590,15 @@ function CreateOrderModal(props: {
   const [side, setSide] = React.useState<"Buy" | "Sell">("Buy");
   const [symbol, setSymbol] = React.useState("");
   const [assetClass, setAssetClass] = React.useState<AssetClass>("Stock");
-  const [orderType, setOrderType] = React.useState<"Market" | "Limit" | "Stop" | "StopLimit" | "TrailingStop">("Market");
+  const [orderType, setOrderType] = React.useState<
+    "Market" | "Limit" | "Stop" | "StopLimit" | "TrailingStop"
+  >("Market");
   const [quantity, setQuantity] = React.useState<number>(0);
   const [limitPrice, setLimitPrice] = React.useState<number | "">("");
   const [stopPrice, setStopPrice] = React.useState<number | "">("");
-  const [trailingStopPercent, setTrailingStopPercent] = React.useState<number | "">("");
+  const [trailingStopPercent, setTrailingStopPercent] = React.useState<
+    number | ""
+  >("");
   const [timeInForce, setTimeInForce] = React.useState<string>("Day");
   const [settlementDate, setSettlementDate] = React.useState<string>("");
   const [notes, setNotes] = React.useState<string>("");
@@ -1220,10 +1609,15 @@ function CreateOrderModal(props: {
   const portfolioCount = portfoliosQuery.data?.length ?? 0;
   const hasExactlyOnePortfolio = portfolioCount === 1;
   // 1 Fund = exactly 1 Portfolio — only auto-select when the invariant is met.
-  const selectedPortfolioId = hasExactlyOnePortfolio ? portfoliosQuery.data?.[0]?.portfolioId ?? "" : "";
+  const selectedPortfolioId = hasExactlyOnePortfolio
+    ? (portfoliosQuery.data?.[0]?.portfolioId ?? "")
+    : "";
 
   const needsLimitPrice = orderType === "Limit" || orderType === "StopLimit";
-  const needsStopPrice = orderType === "Stop" || orderType === "StopLimit" || orderType === "TrailingStop";
+  const needsStopPrice =
+    orderType === "Stop" ||
+    orderType === "StopLimit" ||
+    orderType === "TrailingStop";
   const needsTrailingPercent = orderType === "TrailingStop";
 
   const canSubmit =
@@ -1240,7 +1634,8 @@ function CreateOrderModal(props: {
       : portfolioCount === 0
         ? (t("noPortfoliosFund") ?? "This fund does not have a portfolio.")
         : portfolioCount > 1
-          ? (t("multiplePortfoliosFund") ?? "This fund has multiple portfolios. Fix data integrity before creating orders.")
+          ? (t("multiplePortfoliosFund") ??
+            "This fund has multiple portfolios. Fix data integrity before creating orders.")
           : null;
 
   return (
@@ -1249,8 +1644,12 @@ function CreateOrderModal(props: {
       <div className="relative w-full max-w-xl mg-card border border-white/10 shadow-2xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
-            <h3 className="text-lg font-bold text-white tracking-tight">{t("modalTitle")}</h3>
-            <p className="text-xs text-[var(--mg-text-secondary)] mt-1">{t("modalSubtitle")}</p>
+            <h3 className="text-lg font-bold text-white tracking-tight">
+              {t("modalTitle")}
+            </h3>
+            <p className="text-xs text-[var(--mg-text-secondary)] mt-1">
+              {t("modalSubtitle")}
+            </p>
           </div>
           <button
             className="text-[var(--mg-text-muted)] hover:text-white transition-colors text-sm font-bold"
@@ -1270,7 +1669,9 @@ function CreateOrderModal(props: {
                 <Select
                   className="w-full"
                   showSearch
-                  placeholder={fundsQuery.isLoading ? t("loadingFunds") : t("selectFund")}
+                  placeholder={
+                    fundsQuery.isLoading ? t("loadingFunds") : t("selectFund")
+                  }
                   value={fundId ?? undefined}
                   onChange={setFundId}
                   optionFilterProp="label"
@@ -1296,8 +1697,12 @@ function CreateOrderModal(props: {
                   <div className="w-4 h-4 rounded-full border-2 border-white/20 border-t-white animate-spin" />
                 ) : selectedPortfolioId ? (
                   <>
-                    <span className="text-xs text-white font-bold shrink-0">{selectedPortfolioId.slice(0, 8)}</span>
-                    <span className="text-[10px] text-[var(--mg-text-muted)] truncate">auto-selected</span>
+                    <span className="text-xs text-white font-bold shrink-0">
+                      {selectedPortfolioId.slice(0, 8)}
+                    </span>
+                    <span className="text-[10px] text-[var(--mg-text-muted)] truncate">
+                      auto-selected
+                    </span>
                   </>
                 ) : (
                   <span className="text-xs text-[var(--mg-text-muted)] truncate">
@@ -1306,7 +1711,9 @@ function CreateOrderModal(props: {
                 )}
               </div>
               {portfolioConstraintMessage && (
-                <p className={`text-[10px] mt-1 ${portfolioCount > 1 ? "text-rose-400" : "text-amber-400"}`}>
+                <p
+                  className={`text-[10px] mt-1 ${portfolioCount > 1 ? "text-rose-400" : "text-amber-400"}`}
+                >
                   {portfolioConstraintMessage}
                 </p>
               )}
@@ -1325,7 +1732,7 @@ function CreateOrderModal(props: {
                 placeholder={t("symbolPlaceholder")}
               />
             </div>
-            
+
             <div className="space-y-1.5">
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
                 {t("assetClass") ?? "Asset Class"}
@@ -1367,13 +1774,26 @@ function CreateOrderModal(props: {
               <select
                 className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={orderType}
-                onChange={(e) => setOrderType(e.target.value as "Market" | "Limit" | "Stop" | "StopLimit" | "TrailingStop")}
+                onChange={(e) =>
+                  setOrderType(
+                    e.target.value as
+                      | "Market"
+                      | "Limit"
+                      | "Stop"
+                      | "StopLimit"
+                      | "TrailingStop",
+                  )
+                }
               >
                 <option value="Market">{t("orderTypeMarket")}</option>
                 <option value="Limit">{t("orderTypeLimit")}</option>
                 <option value="Stop">{t("orderTypeStop") ?? "Stop"}</option>
-                <option value="StopLimit">{t("orderTypeStopLimit") ?? "Stop Limit"}</option>
-                <option value="TrailingStop">{t("orderTypeTrailingStop") ?? "Trailing Stop"}</option>
+                <option value="StopLimit">
+                  {t("orderTypeStopLimit") ?? "Stop Limit"}
+                </option>
+                <option value="TrailingStop">
+                  {t("orderTypeTrailingStop") ?? "Trailing Stop"}
+                </option>
               </select>
             </div>
 
@@ -1387,7 +1807,9 @@ function CreateOrderModal(props: {
                 value={Number.isFinite(quantity) ? String(quantity) : ""}
                 onChange={(e) => setQuantity(Number(e.target.value))}
                 min={0}
-                step={assetClass === "Stock" || assetClass === "Bond" ? 1 : 0.0001}
+                step={
+                  assetClass === "Stock" || assetClass === "Bond" ? 1 : 0.0001
+                }
               />
             </div>
           </div>
@@ -1403,7 +1825,11 @@ function CreateOrderModal(props: {
                   type="number"
                   className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                   value={limitPrice === "" ? "" : String(limitPrice)}
-                  onChange={(e) => setLimitPrice(e.target.value === "" ? "" : Number(e.target.value))}
+                  onChange={(e) =>
+                    setLimitPrice(
+                      e.target.value === "" ? "" : Number(e.target.value),
+                    )
+                  }
                   min={0}
                   step={0.01}
                 />
@@ -1418,7 +1844,11 @@ function CreateOrderModal(props: {
                   type="number"
                   className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                   value={stopPrice === "" ? "" : String(stopPrice)}
-                  onChange={(e) => setStopPrice(e.target.value === "" ? "" : Number(e.target.value))}
+                  onChange={(e) =>
+                    setStopPrice(
+                      e.target.value === "" ? "" : Number(e.target.value),
+                    )
+                  }
                   min={0}
                   step={0.01}
                 />
@@ -1432,8 +1862,16 @@ function CreateOrderModal(props: {
                 <input
                   type="number"
                   className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
-                  value={trailingStopPercent === "" ? "" : String(trailingStopPercent)}
-                  onChange={(e) => setTrailingStopPercent(e.target.value === "" ? "" : Number(e.target.value))}
+                  value={
+                    trailingStopPercent === ""
+                      ? ""
+                      : String(trailingStopPercent)
+                  }
+                  onChange={(e) =>
+                    setTrailingStopPercent(
+                      e.target.value === "" ? "" : Number(e.target.value),
+                    )
+                  }
                   min={0}
                   max={100}
                   step={0.1}
@@ -1486,7 +1924,9 @@ function CreateOrderModal(props: {
           </div>
 
           {props.errorMessage && (
-            <p className="text-xs text-rose-400 font-medium">{props.errorMessage}</p>
+            <p className="text-xs text-rose-400 font-medium">
+              {props.errorMessage}
+            </p>
           )}
 
           <div className="flex items-center justify-end gap-3 pt-2">
@@ -1508,11 +1948,23 @@ function CreateOrderModal(props: {
                   assetClass,
                   orderType,
                   quantity,
-                  limitPrice: needsLimitPrice ? (limitPrice === "" ? null : limitPrice) : null,
+                  limitPrice: needsLimitPrice
+                    ? limitPrice === ""
+                      ? null
+                      : limitPrice
+                    : null,
                   notes: notes.trim() ? notes : null,
                   timeInForce,
-                  stopPrice: needsStopPrice ? (stopPrice === "" ? null : stopPrice) : null,
-                  trailingStopPercent: needsTrailingPercent ? (trailingStopPercent === "" ? null : trailingStopPercent) : null,
+                  stopPrice: needsStopPrice
+                    ? stopPrice === ""
+                      ? null
+                      : stopPrice
+                    : null,
+                  trailingStopPercent: needsTrailingPercent
+                    ? trailingStopPercent === ""
+                      ? null
+                      : trailingStopPercent
+                    : null,
                   settlementDate: settlementDate || null,
                 })
               }
@@ -1548,29 +2000,55 @@ function AmendOrderModal(props: {
   const tc = useTranslations("Common");
   const order = props.order;
 
-  const [newQuantity, setNewQuantity] = React.useState<number | "">(order.quantity);
-  const [newLimitPrice, setNewLimitPrice] = React.useState<number | "">(order.limitPrice ?? "");
-  const [newStopPrice, setNewStopPrice] = React.useState<number | "">(order.stopPrice ?? "");
-  const [newTimeInForce, setNewTimeInForce] = React.useState<string>(order.timeInForce ?? "Day");
-  const [newTrailingStopPercent, setNewTrailingStopPercent] = React.useState<number | "">(order.trailingStopPercent ?? "");
+  const [newQuantity, setNewQuantity] = React.useState<number | "">(
+    order.quantity,
+  );
+  const [newLimitPrice, setNewLimitPrice] = React.useState<number | "">(
+    order.limitPrice ?? "",
+  );
+  const [newStopPrice, setNewStopPrice] = React.useState<number | "">(
+    order.stopPrice ?? "",
+  );
+  const [newTimeInForce, setNewTimeInForce] = React.useState<string>(
+    order.timeInForce ?? "Day",
+  );
+  const [newTrailingStopPercent, setNewTrailingStopPercent] = React.useState<
+    number | ""
+  >(order.trailingStopPercent ?? "");
   const [reason, setReason] = React.useState("");
 
-  const isLimitType = order.orderType === "Limit" || order.orderType === "StopLimit";
-  const isStopType = order.orderType === "Stop" || order.orderType === "StopLimit" || order.orderType === "TrailingStop";
+  const isLimitType =
+    order.orderType === "Limit" || order.orderType === "StopLimit";
+  const isStopType =
+    order.orderType === "Stop" ||
+    order.orderType === "StopLimit" ||
+    order.orderType === "TrailingStop";
   const isTrailingType = order.orderType === "TrailingStop";
 
   const canSubmit =
-    (newQuantity !== "" && Number(newQuantity) > 0) &&
-    reason.trim().length > 0;
+    newQuantity !== "" && Number(newQuantity) > 0 && reason.trim().length > 0;
 
   const handleSubmit = () => {
     if (!canSubmit) return;
     props.onSubmit({
       newQuantity: typeof newQuantity !== "number" ? null : Number(newQuantity),
-      newLimitPrice: isLimitType ? (newLimitPrice === "" ? null : Number(newLimitPrice)) : null,
-      newStopPrice: isStopType ? (newStopPrice === "" ? null : Number(newStopPrice)) : null,
-      newTimeInForce: order.timeInForce !== newTimeInForce ? newTimeInForce : null,
-      newTrailingStopPercent: isTrailingType ? (newTrailingStopPercent === "" ? null : Number(newTrailingStopPercent)) : null,
+      newLimitPrice: isLimitType
+        ? newLimitPrice === ""
+          ? null
+          : Number(newLimitPrice)
+        : null,
+      newStopPrice: isStopType
+        ? newStopPrice === ""
+          ? null
+          : Number(newStopPrice)
+        : null,
+      newTimeInForce:
+        order.timeInForce !== newTimeInForce ? newTimeInForce : null,
+      newTrailingStopPercent: isTrailingType
+        ? newTrailingStopPercent === ""
+          ? null
+          : Number(newTrailingStopPercent)
+        : null,
       reason: reason.trim() || null,
     });
   };
@@ -1605,11 +2083,16 @@ function AmendOrderModal(props: {
               type="number"
               className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={newQuantity === "" ? "" : String(newQuantity)}
-              onChange={(e) => setNewQuantity(e.target.value === "" ? "" : Number(e.target.value))}
+              onChange={(e) =>
+                setNewQuantity(
+                  e.target.value === "" ? "" : Number(e.target.value),
+                )
+              }
               min={0}
             />
             <p className="text-[10px] text-[var(--mg-text-muted)]">
-              {t("currentValue") ?? "Current"}: {order.quantity.toLocaleString()}
+              {t("currentValue") ?? "Current"}:{" "}
+              {order.quantity.toLocaleString()}
             </p>
           </div>
 
@@ -1622,13 +2105,18 @@ function AmendOrderModal(props: {
                 type="number"
                 className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={newLimitPrice === "" ? "" : String(newLimitPrice)}
-                onChange={(e) => setNewLimitPrice(e.target.value === "" ? "" : Number(e.target.value))}
+                onChange={(e) =>
+                  setNewLimitPrice(
+                    e.target.value === "" ? "" : Number(e.target.value),
+                  )
+                }
                 min={0}
                 step={0.01}
               />
               {order.limitPrice != null && (
                 <p className="text-[10px] text-[var(--mg-text-muted)]">
-                  {t("currentValue") ?? "Current"}: {order.limitPrice.toLocaleString()}
+                  {t("currentValue") ?? "Current"}:{" "}
+                  {order.limitPrice.toLocaleString()}
                 </p>
               )}
             </div>
@@ -1643,13 +2131,18 @@ function AmendOrderModal(props: {
                 type="number"
                 className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={newStopPrice === "" ? "" : String(newStopPrice)}
-                onChange={(e) => setNewStopPrice(e.target.value === "" ? "" : Number(e.target.value))}
+                onChange={(e) =>
+                  setNewStopPrice(
+                    e.target.value === "" ? "" : Number(e.target.value),
+                  )
+                }
                 min={0}
                 step={0.01}
               />
               {order.stopPrice != null && (
                 <p className="text-[10px] text-[var(--mg-text-muted)]">
-                  {t("currentValue") ?? "Current"}: {order.stopPrice.toLocaleString()}
+                  {t("currentValue") ?? "Current"}:{" "}
+                  {order.stopPrice.toLocaleString()}
                 </p>
               )}
             </div>
@@ -1663,8 +2156,16 @@ function AmendOrderModal(props: {
               <input
                 type="number"
                 className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
-                value={newTrailingStopPercent === "" ? "" : String(newTrailingStopPercent)}
-                onChange={(e) => setNewTrailingStopPercent(e.target.value === "" ? "" : Number(e.target.value))}
+                value={
+                  newTrailingStopPercent === ""
+                    ? ""
+                    : String(newTrailingStopPercent)
+                }
+                onChange={(e) =>
+                  setNewTrailingStopPercent(
+                    e.target.value === "" ? "" : Number(e.target.value),
+                  )
+                }
                 min={0}
                 max={100}
                 step={0.1}
@@ -1701,12 +2202,16 @@ function AmendOrderModal(props: {
               className="min-h-16 w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all resize-none"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder={t("reasonPlaceholder") ?? "Enter reason for amendment"}
+              placeholder={
+                t("reasonPlaceholder") ?? "Enter reason for amendment"
+              }
             />
           </div>
 
           {props.errorMessage && (
-            <p className="text-xs text-rose-400 font-medium">{props.errorMessage}</p>
+            <p className="text-xs text-rose-400 font-medium">
+              {props.errorMessage}
+            </p>
           )}
 
           <div className="flex items-center justify-end gap-3 pt-2">
@@ -1722,7 +2227,9 @@ function AmendOrderModal(props: {
               disabled={!canSubmit || props.isLoading}
               onClick={handleSubmit}
             >
-              {props.isLoading ? (t("amending") ?? "Amending...") : (t("amendOrder") ?? "Amend Order")}
+              {props.isLoading
+                ? (t("amending") ?? "Amending...")
+                : (t("amendOrder") ?? "Amend Order")}
             </button>
           </div>
         </div>
@@ -1791,8 +2298,12 @@ function AddCommissionModal(props: {
                 value={commissionType}
                 onChange={(e) => setCommissionType(e.target.value)}
               >
-                <option value="Broker">{t("commissionBroker") ?? "Broker"}</option>
-                <option value="Exchange">{t("commissionExchange") ?? "Exchange"}</option>
+                <option value="Broker">
+                  {t("commissionBroker") ?? "Broker"}
+                </option>
+                <option value="Exchange">
+                  {t("commissionExchange") ?? "Exchange"}
+                </option>
                 <option value="Tax">{t("commissionTax") ?? "Tax"}</option>
                 <option value="Fee">{t("commissionFee") ?? "Fee"}</option>
               </select>
@@ -1834,12 +2345,16 @@ function AddCommissionModal(props: {
               className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder={t("descriptionPlaceholder") ?? "Optional description"}
+              placeholder={
+                t("descriptionPlaceholder") ?? "Optional description"
+              }
             />
           </div>
 
           {props.errorMessage && (
-            <p className="text-xs text-rose-400 font-medium">{props.errorMessage}</p>
+            <p className="text-xs text-rose-400 font-medium">
+              {props.errorMessage}
+            </p>
           )}
 
           <div className="flex items-center justify-end gap-3 pt-2">
@@ -1863,7 +2378,9 @@ function AddCommissionModal(props: {
                 })
               }
             >
-              {props.isLoading ? (t("adding") ?? "Adding...") : (t("addCommission") ?? "Add Commission")}
+              {props.isLoading
+                ? (t("adding") ?? "Adding...")
+                : (t("addCommission") ?? "Add Commission")}
             </button>
           </div>
         </div>

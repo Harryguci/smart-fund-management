@@ -20,7 +20,7 @@ function formatAgeSeconds(tsUtc: string) {
 }
 
 export function MarketPricePulse({ symbols, refetchIntervalMs = 2000 }: MarketPricePulseProps) {
-  const primary = (symbols[0] ?? "AAPL").toUpperCase();
+  const primary = (symbols[0] ?? "FPT").toUpperCase();
   const quoteQuery = useMarketQuote({ symbol: primary, refetchIntervalMs });
   const historyQuery = useMarketHistory({ symbol: primary, limit: 60 });
 

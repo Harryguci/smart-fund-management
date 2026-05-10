@@ -147,6 +147,44 @@ app.UseIpRateLimiting();
 app.UseAuthentication();
 app.UseAuthorization();
 
+// Inject X-User-Id / X-User-Roles / X-User-Name headers for downstream services
+// (Python services depend on these, as they don't independently validate ABP JWT tokens)
+app.Use(async (context, next) =>
+{
+    if (context.User?.Identity?.IsAuthenticated == true)
+    {
+        var sub = context.User.FindFirst("sub")?.Value
+               ?? context.User.FindFirst("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier")?.Value
+               ?? context.User.Identity.Name;
+
+        if (!string.IsNullOrWhiteSpace(sub))
+        {
+            context.Request.Headers["X-User-Id"] = sub;
+        }
+
+        var roles = context.User.FindAll("role")
+            .Concat(context.User.FindAll("http://schemas.microsoft.com/ws/2008/06/identity/claims/role"))
+            .Select(c => c.Value)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (roles.Count > 0)
+        {
+            context.Request.Headers["X-User-Roles"] = string.Join(",", roles);
+        }
+
+        var name = context.User.FindFirst("name")?.Value
+                ?? context.User.FindFirst("preferred_username")?.Value
+                ?? context.User.FindFirst("unique_name")?.Value;
+        if (!string.IsNullOrWhiteSpace(name))
+        {
+            context.Request.Headers["X-User-Name"] = name;
+        }
+    }
+
+    await next();
+});
+
 // Add request logging middleware for debugging
 app.Use(async (context, next) =>
 {

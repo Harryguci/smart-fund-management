@@ -210,9 +210,37 @@ public static class TradingEndpoints
                 });
             }
 
+            // Validate execution quantity does not exceed remaining order quantity.
+            var remaining = currentOrder.Quantity - currentOrder.ExecutedQuantity;
+            if (request.ExecutedQty > remaining)
+            {
+                return Results.Conflict(new
+                {
+                    error = $"Execution qty ({request.ExecutedQty}) exceeds remaining order qty ({remaining}). Total order qty: {currentOrder.Quantity}, already executed: {currentOrder.ExecutedQuantity}."
+                });
+            }
+
+            // For Sell orders, validate the portfolio has sufficient position quantity.
+            if (string.Equals(currentOrder.Side, "Sell", StringComparison.OrdinalIgnoreCase))
+            {
+                var positions = await repo.GetPositionsAsync(currentOrder.PortfolioId, ct);
+                var position = positions.FirstOrDefault(p =>
+                    string.Equals(p.Symbol, currentOrder.Symbol, StringComparison.OrdinalIgnoreCase));
+                var currentPosition = position?.Quantity ?? 0m;
+                if (currentPosition < request.ExecutedQty)
+                {
+                    return Results.Conflict(new
+                    {
+                        error = $"Insufficient position. Current position for {currentOrder.Symbol}: {currentPosition}, execution qty: {request.ExecutedQty}."
+                    });
+                }
+            }
+
             var actor = ResolveActor(httpContext);
             var execution = await repo.RecordExecutionAsync(orderId, request, actor, ct);
-            return execution is null ? Results.Conflict(new { error = "Execution cannot be recorded for this order." }) : Results.Ok(execution);
+            return execution is null
+                ? Results.Conflict(new { error = "Execution cannot be recorded for this order. This may be due to a concurrent modification or database error." })
+                : Results.Ok(execution);
         })
         .WithName("RecordTradingExecution");
 

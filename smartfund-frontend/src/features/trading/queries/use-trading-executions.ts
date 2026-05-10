@@ -2,7 +2,10 @@
 
 import { useSession } from "next-auth/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getTradingExecutions, recordTradingExecution } from "@/lib/api/admin/trading";
+import {
+  getTradingExecutions,
+  recordTradingExecution,
+} from "@/lib/api/admin/trading";
 import type { TradingExecution } from "@/lib/api/admin/types";
 
 export function useTradingExecutions(orderId: string | null) {
@@ -22,13 +25,31 @@ export function useRecordTradingExecutionMutation(orderId: string | null) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (payload: { executedQty: number; executedPrice: number; executedAt: string; venue?: string | null }) =>
-      recordTradingExecution(accessToken ?? "", orderId ?? "", payload),
+    mutationFn: (payload: {
+      executedQty: number;
+      executedPrice: number;
+      executedAt: string;
+      venue?: string | null;
+    }) => recordTradingExecution(accessToken ?? "", orderId ?? "", payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "trading", "orders"] });
-      queryClient.invalidateQueries({ queryKey: ["admin", "trading", "orders", orderId, "executions"] });
-      queryClient.invalidateQueries({ queryKey: ["admin", "trading", "orders", orderId, "history"] });
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "trading", "orders"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "trading", "orders", orderId, "executions"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "trading", "orders", orderId, "history"],
+      });
+    },
+    onError: () => {
+      // Refresh order data on error — the displayed remaining qty may be stale
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "trading", "orders"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "trading", "orders", orderId, "executions"],
+      });
     },
   });
 }
-

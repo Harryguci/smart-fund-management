@@ -110,9 +110,9 @@ export function FundRagPanel({
   }, [language]);
 
   // ── Auto-scroll to bottom ──────────────────────────
-  React.useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  // React.useEffect(() => {
+  //   messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  // }, [messages]);
 
   // ── Helpers ────────────────────────────────────────
   const updateConversations = React.useCallback(

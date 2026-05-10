@@ -55,6 +55,8 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
             await EnsureUserInRole(adminUser, financeSpecialistRole);
             await EnsureUserInRole(adminUser, backofficeRole);
             await EnsureUserInRole(adminUser, accountRole);
+            await EnsureUserInRole(adminUser, adminRole);
+            await EnsureUserInRole(adminUser, legacyAdminRole);
         }
 
         // Seed permissions for roles (split duties)

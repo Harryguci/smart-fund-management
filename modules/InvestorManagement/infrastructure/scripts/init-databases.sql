@@ -290,6 +290,30 @@ CREATE EXTENSION IF NOT EXISTS btree_gin;
 -- CREATE EXTENSION IF NOT EXISTS pg_partman;
 
 -- ============================================================================
+-- 12. Accounting Service Database
+-- ============================================================================
+\c postgres;
+
+CREATE DATABASE sfms_accounting
+    WITH
+    OWNER = sfms
+    ENCODING = 'UTF8'
+    LC_COLLATE = 'en_US.utf8'
+    LC_CTYPE = 'en_US.utf8'
+    TABLESPACE = pg_default
+    CONNECTION LIMIT = -1
+    TEMPLATE = template0;
+
+COMMENT ON DATABASE sfms_accounting IS 'Accounting Service - Fund accounting, ledger, and NAV calculations';
+
+\c sfms_accounting;
+
+CREATE SCHEMA IF NOT EXISTS accounting;
+COMMENT ON SCHEMA accounting IS 'General ledger, chart of accounts, and financial records';
+
+ALTER DATABASE sfms_accounting SET search_path TO accounting, public;
+
+-- ============================================================================
 -- Grant Permissions
 -- ============================================================================
 
@@ -306,6 +330,7 @@ GRANT ALL PRIVILEGES ON DATABASE sfms_notification TO sfms;
 GRANT ALL PRIVILEGES ON DATABASE sfms_rag TO sfms;
 GRANT ALL PRIVILEGES ON DATABASE sfms_trading TO sfms;
 GRANT ALL PRIVILEGES ON DATABASE sfms_audit TO sfms;
+GRANT ALL PRIVILEGES ON DATABASE sfms_accounting TO sfms;
 
 -- ============================================================================
 -- Create Read-Only User for Reporting (Optional)
@@ -326,6 +351,7 @@ GRANT CONNECT ON DATABASE sfms_notification TO sfms_readonly;
 GRANT CONNECT ON DATABASE sfms_rag TO sfms_readonly;
 GRANT CONNECT ON DATABASE sfms_trading TO sfms_readonly;
 GRANT CONNECT ON DATABASE sfms_audit TO sfms_readonly;
+GRANT CONNECT ON DATABASE sfms_accounting TO sfms_readonly;
 
 -- Grant schema usage and select on all tables
 \c sfms_identity;
@@ -383,6 +409,11 @@ GRANT USAGE ON SCHEMA audit TO sfms_readonly;
 GRANT SELECT ON ALL TABLES IN SCHEMA audit TO sfms_readonly;
 ALTER DEFAULT PRIVILEGES IN SCHEMA audit GRANT SELECT ON TABLES TO sfms_readonly;
 
+\c sfms_accounting;
+GRANT USAGE ON SCHEMA accounting TO sfms_readonly;
+GRANT SELECT ON ALL TABLES IN SCHEMA accounting TO sfms_readonly;
+ALTER DEFAULT PRIVILEGES IN SCHEMA accounting GRANT SELECT ON TABLES TO sfms_readonly;
+
 -- ============================================================================
 -- Display Summary
 -- ============================================================================
@@ -391,7 +422,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA audit GRANT SELECT ON TABLES TO sfms_readonly
 
 SELECT
     'Database initialization completed successfully!' AS status,
-    '10 databases created' AS databases,
+    '11 databases created' AS databases,
     'All schemas configured' AS schemas,
     'Permissions granted' AS permissions;
 

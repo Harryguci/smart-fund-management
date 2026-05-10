@@ -92,7 +92,12 @@ app.MapGet("/", () => Results.Ok(new
 app.MapAdminFundsEndpoints();
 app.MapInvestorBalancesEndpoints();
 
-// Apply EF Core migrations
+// Initialize core tables via raw SQL (fund_admin_summaries, fund_flows, wallet tables, etc.)
+// These tables are not covered by EF Core migrations and must be created before migration runs.
+var connectionFactory = app.Services.GetRequiredService<Func<NpgsqlConnection>>();
+await DapperFundReadRepository.InitializeSchemaAsync(connectionFactory);
+
+// Apply EF Core migrations (voting tables, etc.)
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<FundBalanceDbContext>();
