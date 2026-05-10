@@ -11,6 +11,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__AccountingService: Host=sfms-postgres;Port=5432;Database=sfms_fund_balance;User ID=sfms;Password=changeme_postgres;
+      MarketDataService__BaseUrl: http://sfms-market-data-service:8080
       RabbitMQ__Connections__Default__HostName: sfms-rabbitmq
       RabbitMQ__Connections__Default__Port: "5672"
       RabbitMQ__Connections__Default__UserName: sfms
