@@ -1,5 +1,9 @@
 import { apiRequest } from "@/lib/api/http";
 
+// ─────────────────────────────────────────────
+//  Price Forecast
+// ─────────────────────────────────────────────
+
 export type PriceForecastPoint = {
   timestamp: string;
   predicted_price: number;
@@ -20,22 +24,61 @@ export type PriceForecastResponse = {
 /**
  * Fetch price forecast trajectory and confidence intervals.
  * Routes through Gateway to PredictiveAnalyticsService.
+ * Supports model_type: "transformer-tft", "sarima", "statistical", or auto.
  */
 export async function getPriceForecast(
   symbol: string,
   accessToken: string,
-  params: { horizon_days?: number; include_confidence?: boolean } = {},
+  params: {
+    horizon_days?: number;
+    include_confidence?: boolean;
+    model_type?: string;
+    force_refresh?: boolean;
+  } = {},
 ): Promise<PriceForecastResponse> {
   const search = new URLSearchParams();
   if (params.horizon_days)
     search.set("horizon_days", String(params.horizon_days));
   if (params.include_confidence !== undefined)
     search.set("include_confidence", String(params.include_confidence));
+  if (params.model_type) search.set("model_type", params.model_type);
+  if (params.force_refresh) search.set("force_refresh", "true");
 
   const path = `/api/predictive/api/v1/price/forecast/${encodeURIComponent(symbol)}?${search.toString()}`;
-
   return apiRequest<PriceForecastResponse>(path, { accessToken });
 }
+
+/**
+ * Get list of available forecast model types.
+ */
+export async function getAvailableForecastModels(
+  accessToken: string,
+): Promise<string[]> {
+  const path = "/api/predictive/api/v1/price/forecast/models/available";
+  return apiRequest<string[]>(path, { accessToken });
+}
+
+/**
+ * Export forecast data as CSV (returns raw CSV text).
+ */
+export async function exportForecastCsv(
+  symbol: string,
+  accessToken: string,
+  params: { horizon_days?: number; model_type?: string } = {},
+): Promise<string> {
+  const search = new URLSearchParams();
+  if (params.horizon_days)
+    search.set("horizon_days", String(params.horizon_days));
+  if (params.model_type) search.set("model_type", params.model_type);
+  search.set("format", "csv");
+
+  const path = `/api/predictive/api/v1/price/forecast/${encodeURIComponent(symbol)}/export?${search.toString()}`;
+  return apiRequest<string>(path, { accessToken });
+}
+
+// ─────────────────────────────────────────────
+//  Analysis Reports
+// ─────────────────────────────────────────────
 
 export type AnalysisReportResponse = {
   symbol: string;
@@ -84,7 +127,6 @@ export type AnalysisSchedulerSettingsRequest = {
 
 /**
  * Fetch the latest AI-generated investment report for a ticker.
- * Reports are pre-generated on a schedule - no on-the-fly generation.
  */
 export async function getAIAnalysisReport(
   symbol: string,

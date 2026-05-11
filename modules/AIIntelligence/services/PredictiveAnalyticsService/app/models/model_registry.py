@@ -40,10 +40,10 @@ def get_best_model_for_symbol(
     """
     Determine the best forecast model type for a symbol based on available data.
 
-    Selection logic:
-    - n_eod_bars >= 504 (2 years) → transformer-tft (primary DL)
-    - n_eod_bars >= 252 (1 year)  → patchtst (secondary DL) or statistical
-    - n_eod_bars >= 20 (1 month)  → statistical-v1.1
+    Updated selection logic (v1.2 — added SARIMA):
+    - n_eod_bars ≥ 504 (2 years)  → transformer-tft (primary DL)
+    - n_eod_bars ≥ 60             → sarima (captures weekly/monthly seasonality)
+    - n_eod_bars ≥ 20             → statistical-v1.1 (geometric random walk)
     - n_eod_bars < 20             → fallback (no data)
 
     Args:
@@ -57,7 +57,7 @@ def get_best_model_for_symbol(
     sym_upper = symbol.upper()
 
     if n_eod_bars >= tft_cfg.min_train_samples:
-        # Excellent data: use TFT
+        # Excellent data: use TFT (deep learning)
         return ModelSelectionResult(
             model_type="transformer-tft",
             model_version="transformer-tft-v1.0",
@@ -65,39 +65,31 @@ def get_best_model_for_symbol(
             reason=f"{sym_upper}: {n_eod_bars} bars ≥ {tft_cfg.min_train_samples} → TFT",
         )
 
-    elif n_eod_bars >= ensemble_cfg.min_data_years_patchtst * 252:
-        # Good data: use PatchTST or statistical
-        if n_eod_bars >= 100:
-            return ModelSelectionResult(
-                model_type="patchtst",
-                model_version="patchtst-v1.0",
-                data_quality="good",
-                reason=f"{sym_upper}: {n_eod_bars} bars ≥ 1yr → PatchTST",
-            )
-        else:
-            return ModelSelectionResult(
-                model_type="statistical",
-                model_version="statistical-v1.1",
-                data_quality="good",
-                reason=f"{sym_upper}: {n_eod_bars} bars, <1yr → statistical",
-            )
+    elif n_eod_bars >= 60:
+        # Good data: use SARIMA (captures seasonality, no training required)
+        return ModelSelectionResult(
+            model_type="sarima",
+            model_version="sarima-v1.0",
+            data_quality="good",
+            reason=f"{sym_upper}: {n_eod_bars} bars ≥ 60 → SARIMA",
+        )
 
-    elif n_eod_bars >= 50:
-        # Limited data: use statistical model
+    elif n_eod_bars >= 20:
+        # Limited data: use statistical model (geometric random walk)
         return ModelSelectionResult(
             model_type="statistical",
             model_version="statistical-v1.1",
             data_quality="limited",
-            reason=f"{sym_upper}: {n_eod_bars} bars → statistical",
+            reason=f"{sym_upper}: {n_eod_bars} bars ≥ 20 → statistical",
         )
 
     else:
-        # No useful data: fallback
+        # No useful data: fallback (zero prices)
         return ModelSelectionResult(
             model_type="fallback",
             model_version="fallback-v1.0",
             data_quality="none",
-            reason=f"{sym_upper}: {n_eod_bars} bars → fallback (no data)",
+            reason=f"{sym_upper}: {n_eod_bars} bars < 20 → fallback (no data)",
         )
 
 

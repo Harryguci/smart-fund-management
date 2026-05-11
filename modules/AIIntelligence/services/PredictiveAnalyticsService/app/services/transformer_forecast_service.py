@@ -21,15 +21,20 @@ from app.schemas.price import PriceForecastPoint, PriceForecastResponse
 from app.services.feature_pipeline import build_symbol_dataframe
 from app.services.market_data_client import fetch_eod_bars
 from app.services.price_forecast_service import PriceForecastService
+from app.services.sarima_forecast_service import SarimaForecastService
 
 logger = logging.getLogger(__name__)
 
 
 class TransformerForecastService:
     """
-    Deep learning forecast service using trained TFT models.
+    Price forecast orchestrator with multi-model fallback chain.
 
-    Orchestrates model selection, inference, and fallback to statistical model.
+    Model priority:
+    1. TFT (deep learning, requires trained model + ≥504 bars)
+    2. SARIMA (seasonal ARIMA, requires ≥60 bars, no training needed)
+    3. Statistical (geometric random walk, always available)
+    4. Hard fallback (zero prices, no data)
     """
 
     def __init__(
@@ -41,6 +46,7 @@ class TransformerForecastService:
         self.feature_repo = feature_repo
         self.model_registry_repo = model_registry_repo
         self.statistical_service = statistical_service
+        self.sarima_service = SarimaForecastService(repository=feature_repo)
 
     async def get_price_forecast(
         self,
@@ -52,10 +58,7 @@ class TransformerForecastService:
         """
         Generate price forecast using the best available model.
 
-        Priority:
-        1. TFT-based forecast (if trained model is available)
-        2. Statistical fallback (geometric random walk)
-        3. Hard fallback (zero prices)
+        Fallback chain: TFT → SARIMA → Statistical → Hard fallback
         """
         sym_upper = symbol.upper()
 
@@ -83,11 +86,27 @@ class TransformerForecastService:
                 )
                 if result is not None:
                     return result
-                logger.warning("TFT inference failed for %s, falling back to statistical", sym_upper)
+                logger.warning("TFT inference failed for %s, trying SARIMA", sym_upper)
             except Exception as e:
                 logger.error("TFT inference error for %s: %s", sym_upper, e, exc_info=True)
 
-        # Step 4: Fallback to statistical model
+        # Step 4: Try SARIMA (works for ≥60 bars, no training required)
+        if selection.model_type in ("transformer-tft", "sarima"):
+            try:
+                result = await self.sarima_service.get_price_forecast(
+                    symbol=sym_upper,
+                    horizon_days=horizon_days,
+                    include_confidence=include_confidence,
+                    force_refresh=force_refresh,
+                )
+                # Check if result is a real forecast (not fallback with all zeros)
+                if result and result.current_price > 0:
+                    return result
+                logger.warning("SARIMA produced empty forecast for %s, falling back to statistical", sym_upper)
+            except Exception as e:
+                logger.error("SARIMA inference error for %s: %s", sym_upper, e, exc_info=True)
+
+        # Step 5: Fallback to statistical model (geometric random walk)
         logger.info("Using statistical forecast for %s (model_type=%s)",
                     sym_upper, selection.model_type)
         return await self.statistical_service.get_price_forecast(
