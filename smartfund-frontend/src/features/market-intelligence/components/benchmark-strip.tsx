@@ -2,7 +2,11 @@
 
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
-import { getBenchmarkConfig, getLatestQuotes, getQuoteHistory } from "@/lib/api/market-data";
+import {
+  getBenchmarkConfig,
+  getLatestQuotes,
+  getQuoteHistory,
+} from "@/lib/api/market-data";
 import { MiniQuoteSparkline } from "@/features/market-intelligence/components/mini-quote-sparkline";
 
 export function BenchmarkStrip() {
@@ -16,7 +20,9 @@ export function BenchmarkStrip() {
     staleTime: 60_000 * 30,
   });
 
-  const symbols = (benchmarksQuery.data ?? []).map((b) => b.symbol).filter(Boolean);
+  const symbols = (benchmarksQuery.data ?? [])
+    .map((b) => b.symbol)
+    .filter(Boolean);
 
   const quotesQuery = useQuery({
     queryKey: ["market-data", "quotes-batch", "benchmarks", symbols.join(",")],
@@ -36,9 +42,12 @@ export function BenchmarkStrip() {
 
   if (benchmarksQuery.isLoading) {
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="mg-card h-28 animate-pulse bg-[var(--mg-border-ghost)]/45" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div
+            key={i}
+            className="mg-card h-28 animate-pulse bg-[var(--mg-border-ghost)]/45"
+          />
         ))}
       </div>
     );
@@ -47,23 +56,29 @@ export function BenchmarkStrip() {
   if (benchmarksQuery.error || !benchmarksQuery.data?.length) {
     return (
       <p className="text-sm text-rose-400">
-        Could not load benchmark configuration. Check MarketDataService appsettings Benchmarks.
+        Could not load benchmark configuration. Check MarketDataService
+        appsettings Benchmarks.
       </p>
     );
   }
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
       {benchmarksQuery.data.map((bench, index) => {
         const quote = quotesQuery.data?.find((q) => q.symbol === bench.symbol);
         const hist = historyQueries[index]?.data?.points ?? [];
         const pct = quote?.changePercent;
         const pctLabel =
-          pct === undefined || pct === null ? "—" : `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`;
+          pct === undefined || pct === null
+            ? "—"
+            : `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`;
         const up = (pct ?? 0) >= 0;
 
         return (
-          <div key={bench.key} className="mg-card flex flex-col justify-between gap-2 min-h-[120px]">
+          <div
+            key={bench.key}
+            className="mg-card flex flex-col justify-between gap-2 min-h-[120px]"
+          >
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="text-[9px] font-bold text-[var(--mg-text-muted)] uppercase tracking-[0.12em]">
@@ -80,14 +95,18 @@ export function BenchmarkStrip() {
               </div>
               <span
                 className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                  up ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"
+                  up
+                    ? "bg-emerald-500/15 text-emerald-300"
+                    : "bg-rose-500/15 text-rose-300"
                 }`}
               >
                 {pctLabel}
               </span>
             </div>
             <div className="flex items-end justify-between gap-2">
-              <span className="text-[10px] text-[var(--mg-text-muted)] font-mono">{bench.symbol}</span>
+              <span className="text-[10px] text-[var(--mg-text-muted)] font-mono">
+                {bench.symbol}
+              </span>
               <MiniQuoteSparkline points={hist} />
             </div>
           </div>
