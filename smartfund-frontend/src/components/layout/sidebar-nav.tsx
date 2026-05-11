@@ -234,21 +234,44 @@ const ADMIN_NAV: NavGroup[] = [
   },
 ];
 
-const INVESTOR_NAV: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/certificates", label: "My Investments", icon: Briefcase },
-  { href: "/certificates/request", label: "New Investment", icon: CirclePlus },
-  { href: "/profile", label: "My Profile", icon: User },
-  { href: "/deposit", label: "Deposit", icon: Banknote },
-  { href: "/ekyc", label: "eKYC", icon: BadgeCheck },
-  { href: "/balances", label: "Balances", icon: Wallet },
-  { href: "/sentiment", label: "Sentiment", icon: BrainCircuit },
-  { href: "/news", label: "News", icon: Newspaper },
+const INVESTOR_NAV_GROUPS: NavGroup[] = [
   {
-    href: "/notifications",
-    label: "Notifications",
-    icon: Bell,
-    requiredPermission: "SmartFund.Notifications.View",
+    label: "Overview",
+    items: [
+      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/certificates", label: "My Portfolio", icon: Briefcase },
+    ],
+  },
+  {
+    label: "Transactions",
+    items: [
+      { href: "/deposit", label: "Deposit", icon: Banknote },
+      {
+        href: "/certificates/request",
+        label: "New Investment",
+        icon: CirclePlus,
+      },
+      { href: "/balances", label: "Balances & History", icon: Wallet },
+    ],
+  },
+  {
+    label: "Account",
+    items: [
+      { href: "/profile", label: "My Profile", icon: User },
+      {
+        href: "/notifications",
+        label: "Notifications",
+        icon: Bell,
+        requiredPermission: "SmartFund.Notifications.View",
+      },
+    ],
+  },
+  {
+    label: "Insights",
+    items: [
+      { href: "/sentiment", label: "Market Sentiment", icon: BrainCircuit },
+      { href: "/news", label: "News", icon: Newspaper },
+    ],
   },
 ];
 
@@ -298,15 +321,14 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
 
   // Expand groups that contain an active item.
   useEffect(() => {
-    if (role === "admin") {
-      const initialExpanded: Record<string, boolean> = {};
-      ADMIN_NAV.forEach((group) => {
-        if (group.label && group.items.some((item) => isActive(item.href))) {
-          initialExpanded[group.label] = true;
-        }
-      });
-      setExpandedGroups(initialExpanded);
-    }
+    const navGroups = role === "admin" ? ADMIN_NAV : INVESTOR_NAV_GROUPS;
+    const initialExpanded: Record<string, boolean> = {};
+    navGroups.forEach((group) => {
+      if (group.label && group.items.some((item) => isActive(item.href))) {
+        initialExpanded[group.label] = true;
+      }
+    });
+    setExpandedGroups(initialExpanded);
     // Only re-expand when route/role changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname, role]);
@@ -317,6 +339,8 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
       [label]: !prev[label],
     }));
   };
+
+  const activeNavGroups = role === "admin" ? ADMIN_NAV : INVESTOR_NAV_GROUPS;
 
   return (
     <>
@@ -360,122 +384,72 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
         <hr className="mg-divider mx-4 mt-0 mb-3 opacity-80" />
 
         <nav className="flex-1 px-2 pb-4 space-y-2 overflow-y-auto custom-scrollbar overflow-x-hidden">
-          {role === "admin" ? (
-            (ADMIN_NAV as NavGroup[]).map((group, idx) => {
-              const filteredItems = group.items.filter(
-                (item) =>
-                  !item.requiredPermission ||
-                  hasPermission(item.requiredPermission),
-              );
+          {activeNavGroups.map((group, idx) => {
+            const filteredItems = group.items.filter(
+              (item) =>
+                !item.requiredPermission ||
+                hasPermission(item.requiredPermission),
+            );
 
-              if (filteredItems.length === 0) return null;
+            if (filteredItems.length === 0) return null;
 
-              const isExpanded = !group.label || expandedGroups[group.label];
+            const isExpanded = !group.label || expandedGroups[group.label];
 
-              return (
-                <div key={idx} className="space-y-1">
-                  {group.label && (
-                    <button
-                      onClick={() => toggleGroup(group.label!)}
-                      className="w-full flex items-center justify-between px-4 py-2 text-[10px] font-semibold text-[var(--mg-text-muted)] uppercase tracking-[0.12em] hover:text-[var(--mg-text-secondary)] transition-colors group/header"
-                    >
-                      <span className="border-b border-transparent group-hover/header:border-[var(--mg-border-ghost)] pb-0.5 transition-all">
-                        {group.label}
-                      </span>
-                      {isExpanded ? (
-                        <ChevronDown size={12} className="opacity-50" />
-                      ) : (
-                        <ChevronRight size={12} className="opacity-50" />
-                      )}
-                    </button>
-                  )}
-                  <div
-                    className={`space-y-1 overflow-hidden transition-all duration-300 ease-in-out ${
-                      isExpanded
-                        ? "max-h-[500px] opacity-100"
-                        : "max-h-0 opacity-0 pointer-events-none"
-                    }`}
+            return (
+              <div key={idx} className="space-y-1">
+                {group.label && (
+                  <button
+                    onClick={() => toggleGroup(group.label!)}
+                    className="w-full flex items-center justify-between px-4 py-2 text-[10px] font-semibold text-[var(--mg-text-muted)] uppercase tracking-[0.12em] hover:text-[var(--mg-text-secondary)] transition-colors group/header"
                   >
-                    {filteredItems.map((item) => {
-                      const Icon = item.icon;
-                      const active = isActive(item.href);
-                      return (
-                        <Link
-                          key={item.href}
-                          href={item.href as Route}
-                          className={`mg-nav-item ${active ? "active text-[var(--mg-accent-start)]" : "text-[var(--mg-text-secondary)]"} ${group.label ? "ml-2" : ""}`}
-                          onClick={onClose}
-                        >
-                          <Icon
-                            size={18}
-                            strokeWidth={active ? 2.5 : 2}
-                            className={`transition-all duration-200 ${active ? "scale-[1.06] drop-shadow-[0_0_8px_var(--mg-accent-glow)]" : ""}`}
-                          />
-                          <span className="flex-1 truncate">{item.label}</span>
-                          {item.href.endsWith("/notifications") &&
-                            (unread.data?.unreadCount ?? 0) > 0 && (
-                              <span className="mg-nav-notification-dot" />
-                            )}
-                        </Link>
-                      );
-                    })}
-                  </div>
+                    <span className="border-b border-transparent group-hover/header:border-[var(--mg-border-ghost)] pb-0.5 transition-all">
+                      {group.label}
+                    </span>
+                    {isExpanded ? (
+                      <ChevronDown size={12} className="opacity-50" />
+                    ) : (
+                      <ChevronRight size={12} className="opacity-50" />
+                    )}
+                  </button>
+                )}
+                <div
+                  className={`space-y-1 overflow-hidden transition-all duration-300 ease-in-out ${
+                    isExpanded
+                      ? "max-h-[500px] opacity-100"
+                      : "max-h-0 opacity-0 pointer-events-none"
+                  }`}
+                >
+                  {filteredItems.map((item) => {
+                    const Icon = item.icon;
+                    const active = isActive(item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href as Route}
+                        className={`mg-nav-item ${active ? "active text-[var(--mg-accent-start)]" : "text-[var(--mg-text-secondary)]"} ${group.label ? "ml-2" : ""}`}
+                        onClick={onClose}
+                      >
+                        <Icon
+                          size={18}
+                          strokeWidth={active ? 2.5 : 2}
+                          className={`transition-all duration-200 ${active ? "scale-[1.06] drop-shadow-[0_0_8px_var(--mg-accent-glow)]" : ""}`}
+                        />
+                        <span className="flex-1 truncate">{item.label}</span>
+                        {(item.href === "/notifications" ||
+                          item.href.endsWith("/notifications")) &&
+                          (unread.data?.unreadCount ?? 0) > 0 && (
+                            <span className="mg-nav-notification-dot" />
+                          )}
+                      </Link>
+                    );
+                  })}
                 </div>
-              );
-            })
-          ) : (
-            <div className="space-y-1">
-              {(INVESTOR_NAV as NavItem[])
-                .filter(
-                  (item) =>
-                    !item.requiredPermission ||
-                    hasPermission(item.requiredPermission),
-                )
-                .map((item) => {
-                  const Icon = item.icon;
-                  const active = isActive(item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href as Route}
-                      className={`mg-nav-item ${active ? "active text-[var(--mg-accent-start)]" : "text-[var(--mg-text-secondary)]"}`}
-                      onClick={onClose}
-                    >
-                      <Icon
-                        size={18}
-                        strokeWidth={active ? 2.5 : 2}
-                        className={`transition-all duration-200 ${active ? "scale-110 drop-shadow-[0_0_8px_var(--mg-accent-glow)]" : ""}`}
-                      />
-                      <span className="flex-1">{item.label}</span>
-                      {item.href === "/notifications" &&
-                        (unread.data?.unreadCount ?? 0) > 0 && (
-                          <span className="mg-nav-notification-dot" />
-                        )}
-                    </Link>
-                  );
-                })}
-            </div>
-          )}
+              </div>
+            );
+          })}
         </nav>
 
         <div className="p-4 mt-auto border-t border-[var(--mg-border-ghost)] space-y-2">
-          <button
-            type="button"
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[10px] bg-[var(--mg-accent-start)] text-[var(--mg-text-inverse)] text-sm font-semibold hover:opacity-95 transition-opacity"
-          >
-            <CirclePlus size={16} />
-            New Transaction
-          </button>
-
-          <Link
-            href={"/admin/iam/roles" as Route}
-            className="flex items-center gap-3 px-4 py-2 text-sm text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)] hover:bg-[var(--mg-border-ghost)] rounded-xl transition-all"
-            onClick={onClose}
-          >
-            <Cog size={15} />
-            <span>Settings</span>
-          </Link>
-
           {showPortalSwitch && (
             <Link
               href={switchPortalHref}
