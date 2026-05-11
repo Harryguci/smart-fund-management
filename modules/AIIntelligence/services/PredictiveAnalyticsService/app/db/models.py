@@ -71,3 +71,30 @@ class AnalysisSchedulerSettings(Base):
     
     last_run_at = Column(DateTime, nullable=True)
     updated_at = Column(DateTime, nullable=False)
+
+
+class ForecastModelRecord(Base):
+    """Trained deep learning model metadata (TFT, PatchTST, ensemble)."""
+    
+    __tablename__ = "forecast_model_records"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    model_version = Column(String, nullable=False, index=True)
+    model_type = Column(String, nullable=False, index=True)  # "transformer-tft", "patchtst", "ensemble"
+    checkpoint_path = Column(String, nullable=False)
+    
+    # JSON array of symbol strings
+    symbols_trained = Column(JSON, nullable=False, default=[])
+    
+    # JSON dicts of training metrics
+    train_metrics = Column(JSON, nullable=True)
+    val_metrics = Column(JSON, nullable=True)
+    
+    # JSON dict of hyperparameters used
+    hyperparams = Column(JSON, nullable=True)
+    
+    # Status: training, completed, failed
+    status = Column(String, nullable=False, default="training")
+    error_message = Column(String, nullable=True)
+    
+    created_at = Column(DateTime, nullable=False)

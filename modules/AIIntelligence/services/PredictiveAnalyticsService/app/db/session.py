@@ -40,7 +40,7 @@ async def get_feature_store_db():
 
 async def init_db():
     """Initialize database tables."""
-    from app.db.models import TickerFeature, PriceForecastResult
+    from app.db.models import TickerFeature, PriceForecastResult, ForecastModelRecord
     async with feature_store_engine.begin() as conn:
         # Create tables if they don't exist
         await conn.run_sync(Base.metadata.create_all)

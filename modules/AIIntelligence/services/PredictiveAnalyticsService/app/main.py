@@ -14,6 +14,8 @@ from app.integrations.redis_client import redis_client
 from app.db.session import init_db
 from app.services.background_tasks import run_scheduled_forecasts
 from app.services.analysis_background import run_scheduled_analysis_reports
+from app.services.scheduler import ForecastTrainingScheduler
+from app.core.forecast_config import TRAINING as train_cfg
 
 logging.basicConfig(
     level=settings.LOG_LEVEL,

@@ -17,7 +17,7 @@ async def run_scheduled_forecasts():
             symbols = await fetch_active_symbols()
             if not symbols:
                 logger.warning("No active symbols fetched from MarketDataService, using fallback")
-                symbols = ["AAPL", "VNINDEX"] # Minimal fallback
+                symbols = ["FPT", "MWG"] # Minimal fallback
 
             logger.info("Running periodic forecast update for %d symbols", len(symbols))
             async with feature_store_session_maker() as session:
