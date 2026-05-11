@@ -81,7 +81,9 @@
     "calculationDate": "Calculation date",
     "status": "Status",
     "id": "ID",
-    "na": "N/A"
+    "na": "N/A",
+    "html": "HTML",
+    "exportHtml": "Export HTML Report"
   },
   "Layout": {
     "dashboard": "Dashboard",

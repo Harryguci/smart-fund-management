@@ -174,6 +174,41 @@ public interface IFundReadRepository
         NavHistoryQueryDto query,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Builds enriched report data for the HTML NAV dashboard report (investor-facing).
+    /// </summary>
+    Task<NavReportDataDto> GetNavReportDataAsync(
+        string fundId,
+        DateTime? fromDate,
+        DateTime? toDate,
+        CancellationToken cancellationToken);
+
+    // NAV Report Management
+    Task<NavReportDetailDto> CreateNavReportAsync(
+        CreateNavReportRequestDto request,
+        Guid createdBy,
+        CancellationToken cancellationToken);
+
+    Task<NavReportDetailDto?> PublishNavReportAsync(
+        Guid reportId,
+        Guid publishedBy,
+        CancellationToken cancellationToken);
+
+    Task<NavReportsListResponseDto> GetNavReportsListAsync(
+        string? fundId,
+        string? status,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken);
+
+    Task<NavReportDetailDto?> GetNavReportByIdAsync(
+        Guid reportId,
+        CancellationToken cancellationToken);
+
+    Task<NavReportDetailDto?> GetLatestPublishedNavReportAsync(
+        string fundId,
+        CancellationToken cancellationToken);
+
     // Fund Flow Analytics
     Task<FundFlowAnalyticsDto> GetFundFlowAnalyticsAsync(
         string fundId,

@@ -48,7 +48,9 @@
     "calculationDate": "Ngày tính toán",
     "status": "Trạng thái",
     "id": "ID",
-    "na": "N/A"
+    "na": "N/A",
+    "html": "HTML",
+    "exportHtml": "Xuất báo cáo HTML"
   },
   "Investor": {
     "pageTitle": "Quản lý nhà đầu tư",

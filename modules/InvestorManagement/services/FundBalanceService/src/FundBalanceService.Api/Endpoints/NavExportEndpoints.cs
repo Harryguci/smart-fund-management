@@ -57,6 +57,14 @@ public static class NavExportEndpoints
                 return Results.File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"SmartFund_NAV_{fundId}_{DateTime.UtcNow:yyyyMMdd}.xlsx");
             }
 
+            if (format == "html")
+            {
+                var reportData = await repo.GetNavReportDataAsync(fundId, fromDate, toDate, ct);
+                var html = NavExportHtmlRenderer.Render(reportData);
+                var htmlBytes = System.Text.Encoding.UTF8.GetBytes(html);
+                return Results.File(htmlBytes, "text/html; charset=utf-8", $"SmartFund_NAV_{fundId}_{DateTime.UtcNow:yyyyMMdd}.html");
+            }
+
             // default: pdf
             var pdfBytes = NavExportPdfRenderer.Render(fundId, fundName, fromDate, toDate, history);
             return Results.File(pdfBytes, "application/pdf", $"SmartFund_NAV_{fundId}_{DateTime.UtcNow:yyyyMMdd}.pdf");

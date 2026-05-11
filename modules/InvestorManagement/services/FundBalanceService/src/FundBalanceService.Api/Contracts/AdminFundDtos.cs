@@ -318,3 +318,151 @@ public sealed record DashboardChartDataPointDto
 }
 
 #endregion
+
+#region NAV Report Dashboard DTOs (HTML investor report)
+
+public sealed record NavReportDataDto
+{
+    [JsonPropertyName("fundId")]
+    public string FundId { get; init; } = default!;
+
+    [JsonPropertyName("fundName")]
+    public string FundName { get; init; } = default!;
+
+    [JsonPropertyName("fundSubtitle")]
+    public string FundSubtitle { get; init; } = string.Empty;
+
+    [JsonPropertyName("valuationDate")]
+    public string ValuationDate { get; init; } = string.Empty;
+
+    [JsonPropertyName("reportRef")]
+    public string ReportRef { get; init; } = string.Empty;
+
+    [JsonPropertyName("generatedAt")]
+    public string GeneratedAt { get; init; } = string.Empty;
+
+    [JsonPropertyName("regulation")]
+    public string Regulation { get; init; } = "Circular 98/2020/TT-BTC";
+
+    [JsonPropertyName("navPerCert")]
+    public decimal NavPerCert { get; init; }
+
+    [JsonPropertyName("priorNavPerCert")]
+    public decimal PriorNavPerCert { get; init; }
+
+    [JsonPropertyName("dayChangeAbsolute")]
+    public decimal DayChangeAbsolute { get; init; }
+
+    [JsonPropertyName("dayChangePercent")]
+    public decimal DayChangePercent { get; init; }
+
+    [JsonPropertyName("priorDate")]
+    public string PriorDate { get; init; } = string.Empty;
+
+    [JsonPropertyName("returnSinceInception")]
+    public decimal ReturnSinceInception { get; init; }
+
+    [JsonPropertyName("inceptionDate")]
+    public string InceptionDate { get; init; } = string.Empty;
+
+    [JsonPropertyName("totalAssets")]
+    public decimal TotalAssets { get; init; }
+
+    [JsonPropertyName("totalLiabilities")]
+    public decimal TotalLiabilities { get; init; }
+
+    [JsonPropertyName("fundNav")]
+    public decimal FundNav { get; init; }
+
+    [JsonPropertyName("certificatesOutstanding")]
+    public decimal CertificatesOutstanding { get; init; }
+
+    [JsonPropertyName("certificatesIssuedPeriod")]
+    public decimal CertificatesIssuedPeriod { get; init; }
+
+    [JsonPropertyName("certificatesRedeemedPeriod")]
+    public decimal CertificatesRedeemedPeriod { get; init; }
+
+    [JsonPropertyName("navTrend")]
+    public List<NavTrendPointDto> NavTrend { get; init; } = new();
+
+    [JsonPropertyName("assetsFormatted")]
+    public string AssetsFormatted { get; init; } = string.Empty;
+
+    [JsonPropertyName("liabilitiesFormatted")]
+    public string LiabilitiesFormatted { get; init; } = string.Empty;
+
+    [JsonPropertyName("navFormatted")]
+    public string NavFormatted { get; init; } = string.Empty;
+
+    [JsonPropertyName("certificatesFormatted")]
+    public string CertificatesFormatted { get; init; } = string.Empty;
+
+    [JsonPropertyName("certificatesIssuedFormatted")]
+    public string CertificatesIssuedFormatted { get; init; } = string.Empty;
+
+    [JsonPropertyName("certificatesRedeemedFormatted")]
+    public string CertificatesRedeemedFormatted { get; init; } = string.Empty;
+
+    [JsonPropertyName("navPerCertFormatted")]
+    public string NavPerCertFormatted { get; init; } = string.Empty;
+
+    [JsonPropertyName("dayChangeAbsoluteFormatted")]
+    public string DayChangeAbsoluteFormatted { get; init; } = string.Empty;
+
+    [JsonPropertyName("dayChangePercentFormatted")]
+    public string DayChangePercentFormatted { get; init; } = string.Empty;
+
+    [JsonPropertyName("returnSinceInceptionFormatted")]
+    public string ReturnSinceInceptionFormatted { get; init; } = string.Empty;
+
+    [JsonPropertyName("openingCertificates")]
+    public decimal OpeningCertificates { get; init; }
+
+    [JsonPropertyName("netChangeCertificates")]
+    public decimal NetChangeCertificates { get; init; }
+
+    [JsonPropertyName("netChangePercentFormatted")]
+    public string NetChangePercentFormatted { get; init; } = string.Empty;
+
+    [JsonPropertyName("auditor")]
+    public string Auditor { get; init; } = string.Empty;
+
+    [JsonPropertyName("custodian")]
+    public string Custodian { get; init; } = string.Empty;
+
+    [JsonPropertyName("pricingSource")]
+    public string PricingSource { get; init; } = "HOSE / HNX official closing";
+
+    [JsonPropertyName("isPositiveDay")]
+    public bool IsPositiveDay { get; init; }
+
+    [JsonPropertyName("assetAllocationChartPct")]
+    public List<decimal> AssetAllocationChartPct { get; init; } = new();
+
+    [JsonPropertyName("assetAllocationLabels")]
+    public List<string> AssetAllocationLabels { get; init; } = new();
+
+    [JsonPropertyName("certChartData")]
+    public List<decimal> CertChartData { get; init; } = new();
+
+    [JsonPropertyName("certChartLabels")]
+    public List<string> CertChartLabels { get; init; } = new();
+
+    [JsonPropertyName("navTrendValues")]
+    public List<decimal> NavTrendValues { get; init; } = new();
+
+    [JsonPropertyName("navTrendDates")]
+    public List<string> NavTrendDates { get; init; } = new();
+}
+
+public sealed record NavTrendPointDto
+{
+    [JsonPropertyName("date")]
+    public DateTime Date { get; init; }
+
+    [JsonPropertyName("navPerShare")]
+    public decimal NavPerShare { get; init; }
+}
+
+#endregion

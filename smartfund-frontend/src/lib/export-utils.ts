@@ -26,4 +26,4 @@ export function reportFilename(
   return `SmartFund_${reportType}_${fundId}_${d}.${format}`;
 }
 
-export type ExportFormat = "pdf" | "xlsx" | "csv";
+export type ExportFormat = "pdf" | "xlsx" | "csv" | "html";

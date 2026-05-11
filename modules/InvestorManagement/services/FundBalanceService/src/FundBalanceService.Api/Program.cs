@@ -92,6 +92,7 @@ app.MapGet("/", () => Results.Ok(new
 app.MapAdminFundsEndpoints();
 app.MapInvestorBalancesEndpoints();
 app.MapNavExportEndpoints();
+app.MapNavReportManagementEndpoints();
 app.MapInvestorStatementEndpoints();
 
 // Initialize core tables via raw SQL (fund_admin_summaries, fund_flows, wallet tables, etc.)

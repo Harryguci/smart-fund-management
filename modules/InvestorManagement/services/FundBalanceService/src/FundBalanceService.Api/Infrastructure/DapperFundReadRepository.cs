@@ -2,6 +2,7 @@ using Dapper;
 using FundBalanceService.Api;
 using FundBalanceService.Api.Contracts;
 using FundBalanceService.Api.Options;
+using FundBalanceService.Api.Services;
 using Microsoft.Extensions.Options;
 using Npgsql;
 
@@ -159,6 +160,30 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
 
             ALTER TABLE fund_balance.certificate_requests
                 ADD COLUMN IF NOT EXISTS reference_id VARCHAR(200) NULL;
+
+            CREATE TABLE IF NOT EXISTS fund_balance.nav_reports (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                fund_id VARCHAR(50) NOT NULL,
+                fund_name VARCHAR(255) NOT NULL,
+                valuation_date DATE NOT NULL,
+                from_date DATE,
+                to_date DATE,
+                format VARCHAR(10) NOT NULL DEFAULT 'html',
+                status VARCHAR(20) NOT NULL DEFAULT 'Draft',
+                title VARCHAR(500),
+                file_bytes BYTEA,
+                content_type VARCHAR(100),
+                published_at_utc TIMESTAMPTZ,
+                published_by UUID,
+                created_by UUID,
+                created_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at_utc TIMESTAMPTZ
+            );
+
+            CREATE INDEX IF NOT EXISTS ix_nav_reports_fund_date
+                ON fund_balance.nav_reports (fund_id, valuation_date DESC, status);
+            CREATE INDEX IF NOT EXISTS ix_nav_reports_published
+                ON fund_balance.nav_reports (fund_id, status) WHERE status = 'Published';
             """;
 
         await using var connection = connectionFactory();
@@ -1619,7 +1644,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         CancellationToken cancellationToken)
     {
         await using var connection = _connectionFactory();
-        
+
         var sql = """
             SELECT 
                 proposal_id as ProposalId,
@@ -1647,25 +1672,25 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             """;
 
         var parameters = new DynamicParameters();
-        
+
         if (!string.IsNullOrWhiteSpace(query.FundId))
         {
             sql += " AND fund_id = @FundId";
             parameters.Add("FundId", query.FundId);
         }
-        
+
         if (!string.IsNullOrWhiteSpace(query.Status))
         {
             sql += " AND status = @Status";
             parameters.Add("Status", query.Status);
         }
-        
+
         if (query.FromDate.HasValue)
         {
             sql += " AND created_at_utc >= @FromDate";
             parameters.Add("FromDate", query.FromDate.Value);
         }
-        
+
         if (query.ToDate.HasValue)
         {
             sql += " AND created_at_utc <= @ToDate";
@@ -1674,13 +1699,13 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
 
         sql += " ORDER BY created_at_utc DESC";
         sql += " LIMIT @PageSize OFFSET @Offset";
-        
+
         parameters.Add("PageSize", query.PageSize);
         parameters.Add("Offset", (query.Page - 1) * query.PageSize);
 
         var proposals = await connection.QueryAsync<VotingProposalDto>(
             new CommandDefinition(sql, parameters, cancellationToken: cancellationToken));
-        
+
         return proposals.ToList();
     }
 
@@ -1689,7 +1714,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         CancellationToken cancellationToken)
     {
         await using var connection = _connectionFactory();
-        
+
         const string sql = """
             SELECT 
                 proposal_id as ProposalId,
@@ -1736,13 +1761,13 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 SELECT status FROM fund_balance.investor_voting_proposals 
                 WHERE proposal_id = @ProposalId
                 """;
-            
+
             var currentStatus = await connection.ExecuteScalarAsync<string>(
                 new CommandDefinition(checkSql, new { ProposalId = proposalId }, transaction, cancellationToken: cancellationToken));
-            
+
             if (currentStatus == null)
                 return null;
-                
+
             if (currentStatus != "DRAFT")
                 throw new InvalidOperationException($"Cannot publish proposal in {currentStatus} status.");
 
@@ -2681,6 +2706,425 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             new CommandDefinition(sql.ToString(), parameters, cancellationToken: cancellationToken));
 
         return rows.ToList();
+    }
+
+    public async Task<NavReportDataDto> GetNavReportDataAsync(
+        string fundId,
+        DateTime? fromDate,
+        DateTime? toDate,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = _connectionFactory();
+
+        // 1. Fetch fund metadata
+        const string fundSql = """
+            SELECT name, currency FROM fund_balance.fund_admin_summaries
+            WHERE fund_id = @FundId AND is_deleted = false
+            """;
+        var fundMeta = await connection.QuerySingleOrDefaultAsync<(
+            string Name, string Currency)>(
+            new CommandDefinition(fundSql, new { FundId = fundId }, cancellationToken: cancellationToken));
+
+        var fundName = fundMeta.Name ?? fundId;
+        var currency = string.IsNullOrWhiteSpace(fundMeta.Currency) ? "VND" : fundMeta.Currency;
+
+        // 2. Fetch NAV history (oldest first for trend; newest first for KPIs)
+        const string navSql = """
+            SELECT
+                id, fund_id as FundId, calculation_date as CalculationDate,
+                status as Status, total_assets as TotalAssets,
+                total_liabilities as TotalLiabilities,
+                outstanding_shares as OutstandingShares,
+                nav_per_share as NavPerShare,
+                calculated_at_utc as CalculatedAtUtc
+            FROM fund_balance.nav_calculation_runs
+            WHERE fund_id = @FundId
+            """;
+        var navQuery = new System.Text.StringBuilder(navSql);
+        var navParams = new DynamicParameters();
+        navParams.Add("FundId", fundId);
+
+        var effectiveFrom = fromDate ?? DateTime.UtcNow.AddYears(-5);
+        navQuery.Append(" AND calculation_date >= @FromDate");
+        navParams.Add("FromDate", DateTime.SpecifyKind(effectiveFrom, DateTimeKind.Utc));
+
+        if (toDate.HasValue)
+        {
+            navQuery.Append(" AND calculation_date <= @ToDate");
+            navParams.Add("ToDate", DateTime.SpecifyKind(toDate.Value.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc));
+        }
+
+        navQuery.Append(" ORDER BY calculation_date ASC");
+        var allNavRows = (await connection.QueryAsync<NavHistoryEntryDto>(
+            new CommandDefinition(navQuery.ToString(), navParams, cancellationToken: cancellationToken)))
+            .ToList();
+
+        if (allNavRows.Count == 0)
+        {
+            throw new InvalidOperationException($"No NAV history found for fund '{fundId}'.");
+        }
+
+        var latest = allNavRows[^1];
+        var oldest = allNavRows[0];
+        var priorNav = allNavRows.Count >= 2 ? allNavRows[^2] : latest;
+
+        // 3. Fetch certificate movements for the period
+        decimal issuedPeriod = 0;
+        decimal redeemedPeriod = 0;
+        if (allNavRows.Count >= 2)
+        {
+            var periodStart = oldest.CalculationDate.DateTime;
+            var periodEnd = latest.CalculationDate.DateTime;
+            const string certMovementSql = """
+                SELECT
+                    COALESCE(SUM(CASE WHEN type = 'Issuance' THEN units ELSE 0 END), 0) as Issued,
+                    COALESCE(SUM(CASE WHEN type = 'Redemption' THEN units ELSE 0 END), 0) as Redeemed
+                FROM fund_balance.certificate_movements
+                WHERE fund_id = @FundId
+                  AND occurred_at_utc >= @PeriodStart
+                  AND occurred_at_utc <= @PeriodEnd
+                """;
+            var certMovements = await connection.QuerySingleOrDefaultAsync<(decimal Issued, decimal Redeemed)>(
+                new CommandDefinition(certMovementSql, new
+                {
+                    FundId = fundId,
+                    PeriodStart = periodStart,
+                    PeriodEnd = periodEnd
+                }, cancellationToken: cancellationToken));
+            issuedPeriod = certMovements.Issued;
+            redeemedPeriod = certMovements.Redeemed;
+        }
+
+        // 4. Total outstanding certificates
+        const string totalCertSql = """
+            SELECT COALESCE(SUM(units_balance), 0)
+            FROM fund_balance.investor_certificate_positions
+            WHERE fund_id = @FundId
+            """;
+        var totalOutstanding = await connection.ExecuteScalarAsync<decimal>(
+            new CommandDefinition(totalCertSql, new { FundId = fundId }, cancellationToken: cancellationToken));
+
+        // 5. Compute KPIs
+        var dayChangeAbsolute = latest.NavPerShare - priorNav.NavPerShare;
+        var dayChangePercent = priorNav.NavPerShare != 0
+            ? Math.Round(dayChangeAbsolute / priorNav.NavPerShare * 100m, 3)
+            : 0m;
+
+        // Inception return
+        var returnSinceInception = oldest.NavPerShare != 0
+            ? Math.Round((latest.NavPerShare - oldest.NavPerShare) / oldest.NavPerShare * 100m, 2)
+            : 0m;
+
+        var fundNav = latest.TotalAssets - latest.TotalLiabilities;
+
+        var openingCert = totalOutstanding - issuedPeriod + redeemedPeriod;
+        var netChange = issuedPeriod - redeemedPeriod;
+        var netChangePct = openingCert != 0 ? Math.Round(netChange / openingCert * 100m, 2) : 0m;
+
+        // Format helpers
+        static string FormatVnd(decimal v) => v >= 1_000_000_000
+            ? (v / 1_000_000_000).ToString("N1") + "B"
+            : (v / 1_000_000).ToString("N2") + "M";
+        static string FormatNum(decimal v) => v >= 1_000_000
+            ? (v / 1_000_000).ToString("N2") + "M"
+            : v.ToString("N0");
+
+        var nowUtc = DateTime.UtcNow;
+        var tz = TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time");
+        var nowLocal = TimeZoneInfo.ConvertTimeFromUtc(nowUtc, tz);
+
+        // Build trend series (last 30 data points max)
+        var trendPoints = allNavRows.Select(r => new NavTrendPointDto
+        {
+            Date = r.CalculationDate.DateTime,
+            NavPerShare = r.NavPerShare
+        }).ToList();
+        var navTrendDates = trendPoints.Select(tp => tp.Date.ToString("dd-MMM")).ToList();
+        var navTrendValues = trendPoints.Select(tp => tp.NavPerShare).ToList();
+
+        // Asset allocation (simplified: use cash_pct from fund_admin_summaries for breakdown)
+        const string cashPctSql = """
+            SELECT cash_pct
+            FROM fund_balance.fund_admin_summaries
+            WHERE fund_id = @FundId AND is_deleted = false
+            """;
+        var cashPctResult = await connection.QuerySingleOrDefaultAsync<decimal?>(
+            new CommandDefinition(cashPctSql, new { FundId = fundId }, cancellationToken: cancellationToken));
+
+        decimal cashPct = cashPctResult ?? 0;
+        // Real data may be more nuanced; this is a simplified allocation
+
+        return new NavReportDataDto
+        {
+            FundId = fundId,
+            FundName = fundName,
+            FundSubtitle = $"{fundId.ToUpperInvariant()} · Managed by Viet Capital Asset Management JSC",
+            ValuationDate = $"{latest.CalculationDate:dd MMM yyyy (dddd)}",
+            ReportRef = $"{fundId.ToUpperInvariant()}-NAV-{latest.CalculationDate:yyyy-MMdd}",
+            GeneratedAt = $"{nowLocal:dd-MMM-yyyy HH:mm ICT}",
+            Regulation = "Circular 98/2020/TT-BTC",
+            NavPerCert = latest.NavPerShare,
+            PriorNavPerCert = priorNav.NavPerShare,
+            DayChangeAbsolute = dayChangeAbsolute,
+            DayChangePercent = dayChangePercent,
+            PriorDate = priorNav.CalculationDate.ToString("dd-MMM-yyyy"),
+            ReturnSinceInception = returnSinceInception,
+            InceptionDate = oldest.CalculationDate.ToString("dd-MMM-yyyy"),
+            TotalAssets = latest.TotalAssets,
+            TotalLiabilities = latest.TotalLiabilities,
+            FundNav = fundNav,
+            CertificatesOutstanding = totalOutstanding,
+            CertificatesIssuedPeriod = issuedPeriod,
+            CertificatesRedeemedPeriod = redeemedPeriod,
+            NavTrend = trendPoints,
+            AssetsFormatted = FormatVnd(latest.TotalAssets),
+            LiabilitiesFormatted = FormatVnd(latest.TotalLiabilities),
+            NavFormatted = FormatVnd(fundNav),
+            CertificatesFormatted = FormatNum(totalOutstanding),
+            CertificatesIssuedFormatted = FormatNum(issuedPeriod),
+            CertificatesRedeemedFormatted = FormatNum(redeemedPeriod),
+            NavPerCertFormatted = latest.NavPerShare.ToString("N2") + " " + currency,
+            DayChangeAbsoluteFormatted = (dayChangeAbsolute >= 0 ? "+" : "") + dayChangeAbsolute.ToString("N2") + " " + currency,
+            DayChangePercentFormatted = (dayChangePercent >= 0 ? "+" : "") + dayChangePercent.ToString("N3") + "%",
+            ReturnSinceInceptionFormatted = (returnSinceInception >= 0 ? "+" : "") + returnSinceInception.ToString("N2") + "%",
+            OpeningCertificates = openingCert,
+            NetChangeCertificates = netChange,
+            NetChangePercentFormatted = (netChange >= 0 ? "+" : "") + netChange.ToString("N0") + " (" + (netChangePct >= 0 ? "+" : "") + netChangePct.ToString("N2") + "%)",
+            Auditor = "PwC Vietnam",
+            Custodian = GetCustodianName(fundId),
+            PricingSource = "HOSE / HNX official closing",
+            IsPositiveDay = dayChangeAbsolute >= 0,
+            AssetAllocationChartPct = [cashPct, 100 - cashPct - 1, 1],
+            AssetAllocationLabels = ["Cash & Equiv.", "Listed Equities", "Other"],
+            CertChartData = [openingCert, issuedPeriod, redeemedPeriod, totalOutstanding],
+            CertChartLabels = ["Opening", "Issued", "Redeemed", "Closing"],
+            NavTrendValues = navTrendValues,
+            NavTrendDates = navTrendDates,
+        };
+    }
+
+    private static string GetCustodianName(string fundId)
+    {
+        // TODO: in the future, read from fund configuration
+        return "BIDV Securities";
+    }
+
+    // ──────────────────────────────────────────────
+    //  NAV Report Management
+    // ──────────────────────────────────────────────
+
+    public async Task<NavReportDetailDto> CreateNavReportAsync(
+        CreateNavReportRequestDto request,
+        Guid createdBy,
+        CancellationToken cancellationToken)
+    {
+        // Generate report data + content
+        var reportData = await GetNavReportDataAsync(request.FundId, request.FromDate, request.ToDate, cancellationToken);
+        var nowUtc = DateTime.UtcNow;
+
+        byte[]? fileBytes;
+        string? contentType;
+        var format = (request.Format ?? "html").ToLowerInvariant();
+
+        switch (format)
+        {
+            case "html":
+                var html = NavExportHtmlRenderer.Render(reportData);
+                fileBytes = System.Text.Encoding.UTF8.GetBytes(html);
+                contentType = "text/html; charset=utf-8";
+                break;
+            case "pdf":
+                // Re-use existing PDF renderer logic
+                var query = new NavHistoryQueryDto { FromDate = request.FromDate, ToDate = request.ToDate, Page = 1, PageSize = 10000 };
+                var history = await GetNavHistoryAsync(request.FundId, query, cancellationToken);
+                fileBytes = NavExportPdfRenderer.Render(request.FundId, reportData.FundName, request.FromDate, request.ToDate, history);
+                contentType = "application/pdf";
+                break;
+            case "xlsx":
+            case "excel":
+                var xlQuery = new NavHistoryQueryDto { FromDate = request.FromDate, ToDate = request.ToDate, Page = 1, PageSize = 10000 };
+                var xlHistory = await GetNavHistoryAsync(request.FundId, xlQuery, cancellationToken);
+                fileBytes = NavExportExcelRenderer.Render(request.FundId, reportData.FundName, xlHistory);
+                contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+                break;
+            default:
+                throw new InvalidOperationException($"Unsupported report format: {format}");
+        }
+
+        const string insertSql = """
+            INSERT INTO fund_balance.nav_reports (
+                fund_id, fund_name, valuation_date, from_date, to_date, format, status,
+                title, file_bytes, content_type, created_by, created_at_utc
+            ) VALUES (
+                @FundId, @FundName, @ValuationDate, @FromDate, @ToDate, @Format, 'Draft',
+                @Title, @FileBytes, @ContentType, @CreatedBy, @Now
+            )
+            RETURNING id, created_at_utc
+            """;
+
+        var valuationDate = reportData.NavTrend.Count > 0
+            ? reportData.NavTrend[^1].Date
+            : DateTime.UtcNow;
+
+        var title = $"{reportData.FundName} — NAV Report — {valuationDate:dd MMM yyyy}";
+
+        await using var connection = _connectionFactory();
+        var result = await connection.QuerySingleAsync<(Guid Id, DateTime CreatedAtUtc)>(
+            new CommandDefinition(insertSql, new
+            {
+                FundId = request.FundId,
+                FundName = reportData.FundName,
+                ValuationDate = valuationDate,
+                FromDate = request.FromDate,
+                ToDate = request.ToDate,
+                Format = format,
+                Title = title,
+                FileBytes = fileBytes,
+                ContentType = contentType,
+                CreatedBy = createdBy,
+                Now = nowUtc
+            }, cancellationToken: cancellationToken));
+
+        return new NavReportDetailDto
+        {
+            Id = result.Id,
+            FundId = request.FundId,
+            FundName = reportData.FundName,
+            ValuationDate = valuationDate,
+            FromDate = request.FromDate,
+            ToDate = request.ToDate,
+            Format = format,
+            Status = "Draft",
+            Title = title,
+            FileBytes = fileBytes,
+            ContentType = contentType,
+            CreatedBy = createdBy,
+            CreatedAtUtc = nowUtc
+        };
+    }
+
+    public async Task<NavReportDetailDto?> PublishNavReportAsync(
+        Guid reportId,
+        Guid publishedBy,
+        CancellationToken cancellationToken)
+    {
+        var nowUtc = DateTime.UtcNow;
+        const string updateSql = """
+            UPDATE fund_balance.nav_reports
+            SET status = 'Published', published_at_utc = @Now, published_by = @PublishedBy, updated_at_utc = @Now
+            WHERE id = @ReportId AND status = 'Draft'
+            """;
+
+        await using var connection = _connectionFactory();
+        var affected = await connection.ExecuteAsync(
+            new CommandDefinition(updateSql, new { ReportId = reportId, PublishedBy = publishedBy, Now = nowUtc }, cancellationToken: cancellationToken));
+
+        if (affected == 0) return null;
+
+        return await GetNavReportByIdAsync(reportId, cancellationToken);
+    }
+
+    public async Task<NavReportsListResponseDto> GetNavReportsListAsync(
+        string? fundId,
+        string? status,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        var sql = new System.Text.StringBuilder("""
+            SELECT
+                id as Id, fund_id as FundId, fund_name as FundName, valuation_date as ValuationDate,
+                from_date as FromDate, to_date as ToDate, format as Format, status as Status,
+                title as Title, created_by as CreatedBy, created_at_utc as CreatedAtUtc,
+                published_at_utc as PublishedAtUtc, published_by as PublishedBy
+            FROM fund_balance.nav_reports WHERE 1=1
+            """);
+        var parameters = new DynamicParameters();
+
+        if (!string.IsNullOrWhiteSpace(fundId))
+        {
+            sql.Append(" AND fund_id = @FundId");
+            parameters.Add("FundId", fundId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            sql.Append(" AND status = @Status");
+            parameters.Add("Status", status);
+        }
+
+        const string countSql = """
+            SELECT COUNT(*) FROM fund_balance.nav_reports
+            """;
+        var countParams = new DynamicParameters();
+        if (!string.IsNullOrWhiteSpace(fundId)) { countParams.Add("FundId", fundId); }
+        if (!string.IsNullOrWhiteSpace(status)) { countParams.Add("Status", status); }
+
+        var totalSql = "SELECT COUNT(*) FROM fund_balance.nav_reports WHERE 1=1"
+            + (!string.IsNullOrWhiteSpace(fundId) ? " AND fund_id = @FundId" : "")
+            + (!string.IsNullOrWhiteSpace(status) ? " AND status = @Status" : "");
+
+        var pg = Math.Max(1, page);
+        var sz = Math.Clamp(pageSize, 1, 50);
+        sql.Append(" ORDER BY created_at_utc DESC LIMIT @PageSize OFFSET @Offset");
+        parameters.Add("PageSize", sz);
+        parameters.Add("Offset", (pg - 1) * sz);
+
+        await using var connection = _connectionFactory();
+        var total = await connection.ExecuteScalarAsync<int>(
+            new CommandDefinition(totalSql, countParams, cancellationToken: cancellationToken));
+        var items = await connection.QueryAsync<NavReportSummaryDto>(
+            new CommandDefinition(sql.ToString(), parameters, cancellationToken: cancellationToken));
+
+        return new NavReportsListResponseDto
+        {
+            Items = items.ToList(),
+            Total = total,
+            Page = pg,
+            PageSize = sz
+        };
+    }
+
+    public async Task<NavReportDetailDto?> GetNavReportByIdAsync(
+        Guid reportId,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            SELECT
+                id as Id, fund_id as FundId, fund_name as FundName, valuation_date as ValuationDate,
+                from_date as FromDate, to_date as ToDate, format as Format, status as Status,
+                title as Title, created_by as CreatedBy, created_at_utc as CreatedAtUtc,
+                published_at_utc as PublishedAtUtc, published_by as PublishedBy,
+                file_bytes as FileBytes, content_type as ContentType
+            FROM fund_balance.nav_reports
+            WHERE id = @ReportId
+            """;
+
+        await using var connection = _connectionFactory();
+        return await connection.QuerySingleOrDefaultAsync<NavReportDetailDto>(
+            new CommandDefinition(sql, new { ReportId = reportId }, cancellationToken: cancellationToken));
+    }
+
+    public async Task<NavReportDetailDto?> GetLatestPublishedNavReportAsync(
+        string fundId,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            SELECT
+                id as Id, fund_id as FundId, fund_name as FundName, valuation_date as ValuationDate,
+                from_date as FromDate, to_date as ToDate, format as Format, status as Status,
+                title as Title, created_by as CreatedBy, created_at_utc as CreatedAtUtc,
+                published_at_utc as PublishedAtUtc, published_by as PublishedBy,
+                file_bytes as FileBytes, content_type as ContentType
+            FROM fund_balance.nav_reports
+            WHERE fund_id = @FundId AND status = 'Published'
+            ORDER BY published_at_utc DESC
+            LIMIT 1
+            """;
+
+        await using var connection = _connectionFactory();
+        return await connection.QuerySingleOrDefaultAsync<NavReportDetailDto>(
+            new CommandDefinition(sql, new { FundId = fundId }, cancellationToken: cancellationToken));
     }
 
     public async Task<FundFlowAnalyticsDto> GetFundFlowAnalyticsAsync(

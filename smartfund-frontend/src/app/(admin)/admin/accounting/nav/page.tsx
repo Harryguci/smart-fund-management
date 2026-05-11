@@ -17,6 +17,7 @@ import {
   Eye,
   FileSpreadsheet,
   FileText,
+  Globe,
   Filter,
   History,
   Inbox,
@@ -430,6 +431,16 @@ export default function AccountingNavPage() {
               >
                 <Download className="h-3.5 w-3.5" />
                 {t("csv")}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleExport("html")}
+                disabled={exporting || !exportFundCode.trim()}
+                title={t("exportHtml")}
+                className="mg-btn-secondary inline-flex flex-1 items-center justify-center gap-1 px-3 py-2 text-xs disabled:opacity-50"
+              >
+                <Globe className="h-3.5 w-3.5" />
+                {t("html")}
               </button>
             </div>
           </div>
