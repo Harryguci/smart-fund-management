@@ -97,6 +97,11 @@ class DocxReportGenerator:
                     row = meta_table.add_row()
                     row.cells[0].text = "Phiên bản mô hình"
                     row.cells[1].text = metadata["model_version"]
+
+                if metadata.get("llm_provider"):
+                    row = meta_table.add_row()
+                    row.cells[0].text = "LLM provider"
+                    row.cells[1].text = str(metadata["llm_provider"])
                 
                 doc.add_paragraph("")
 

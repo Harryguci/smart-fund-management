@@ -7,6 +7,7 @@ type Props = {
 };
 
 export function TickerSentimentCard({ data }: Props) {
+  const provider = data.provider_used?.toLowerCase() ?? "unknown";
   const sentimentStyles: Record<string, { badge: string; text: string; glow: string }> = {
     bullish: {
       badge: "mg-badge-success",
@@ -26,6 +27,12 @@ export function TickerSentimentCard({ data }: Props) {
   };
 
   const style = sentimentStyles[data.sentiment] ?? sentimentStyles.neutral;
+  const modelLabel =
+    provider.includes("fingpt")
+      ? "FinGPT"
+      : provider.includes("finbert")
+        ? "FinBERT"
+        : data.provider_used;
 
   return (
     <div className="space-y-4">
@@ -70,7 +77,15 @@ export function TickerSentimentCard({ data }: Props) {
         </div>
         <div className="flex items-center gap-1.5">
           <span className="text-[11px] font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider">Provider:</span>
-          <span className="text-[11px] font-bold text-[var(--mg-accent-start)] opacity-90">{data.provider_used}</span>
+          <span className={`text-[11px] font-bold opacity-90 ${
+            provider.includes("fingpt")
+              ? "text-emerald-300"
+              : provider.includes("finbert")
+                ? "text-sky-300"
+                : "text-[var(--mg-accent-start)]"
+          }`}>
+            {modelLabel}
+          </span>
         </div>
       </div>
     </div>

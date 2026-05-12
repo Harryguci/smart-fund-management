@@ -36,7 +36,7 @@ export default function SentimentPage() {
       <div className="flex flex-col gap-1">
         <h2 className="text-2xl font-bold text-white tracking-tight">Market Sentiment</h2>
         <p className="text-sm text-[var(--mg-text-secondary)]">
-          FinBERT-based AI analysis of news and social data for specific tickers.
+          Finance-specific AI analysis of news and social data for specific tickers.
         </p>
       </div>
 

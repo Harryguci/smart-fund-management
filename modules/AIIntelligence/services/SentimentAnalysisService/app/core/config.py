@@ -64,8 +64,12 @@ class Settings(BaseSettings):
     CAFEF_CRAWLER_TIMEOUT_SECONDS: int = 30
 
     # ML Model
+    MODEL_PROVIDER: str = "finbert"
     MODEL_NAME: str = "ProsusAI/finbert"
+    FINGPT_MODEL_NAME: str = ""
     MODEL_DEVICE: str = "cpu"  # or "cuda" if GPU available
+    FINGPT_MAX_NEW_TOKENS: int = 96
+    FINGPT_TEMPERATURE: float = 0.2
     BATCH_SIZE: int = 16
 
     # Celery (optional for Phase 1)

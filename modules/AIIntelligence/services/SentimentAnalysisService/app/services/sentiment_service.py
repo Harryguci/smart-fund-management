@@ -2,10 +2,9 @@
 
 import logging
 from datetime import datetime, timedelta
-from typing import Iterable, List, Optional
+from typing import Any, Iterable, List, Optional
 
 from app.core.config import settings
-from app.ml.finbert_model import FinBERTModel
 from app.schemas.news import NewsArticle
 from app.schemas.sentiment import (
     SentimentScore,
@@ -27,7 +26,7 @@ logger = logging.getLogger(__name__)
 class SentimentService:
     """Core service for sentiment analysis operations."""
 
-    def __init__(self, finbert_model: FinBERTModel, news_provider: Optional[NewsProvider] = None):
+    def __init__(self, finbert_model: Any, news_provider: Optional[NewsProvider] = None):
         """
         Initialize sentiment service.
 

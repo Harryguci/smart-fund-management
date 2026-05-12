@@ -7,6 +7,8 @@ This version uses provider patterns:
 - LLM provider: `self_hosted` (OpenAI-compatible endpoint) or `gemini` (direct API)
 - Embedding provider: hosted VoyageAI (`voyage-large-2-instruct`, 1024 dimensions)
 
+The `self_hosted` LLM path can point to a FinGPT checkpoint served behind an OpenAI-compatible endpoint such as vLLM or TGI.
+
 ## Architecture
 
 ```

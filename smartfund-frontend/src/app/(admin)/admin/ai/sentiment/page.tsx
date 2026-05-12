@@ -43,7 +43,7 @@ export default function AdminAiSentimentPage() {
         </h2>
         <p className="text-sm text-[var(--mg-text-secondary)]">
           {t("subtitle") ||
-            "FinBERT-based AI analysis of news and social data for market tickers. Monitor sentiment trends across key assets."}
+            "Finance-specific AI analysis of news and social data for market tickers. The service can run FinBERT or FinGPT depending on backend configuration."}
         </p>
       </div>
 

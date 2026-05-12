@@ -31,16 +31,16 @@ async def lifespan(app: FastAPI):
     except Exception as db_error:
         logger.error("Failed to initialize database: %s", db_error, exc_info=True)
 
-    # Pre-load FinBERT model at startup
+    # Pre-load the configured sentiment model at startup
     try:
         from app.ml.finbert_model import get_model
 
-        logger.info("Pre-loading FinBERT model...")
+        logger.info("Pre-loading sentiment model...")
         model = get_model()
-        logger.info("FinBERT model loaded successfully")
+        logger.info("Sentiment model loaded successfully: %s", type(model).__name__)
         app.state.model_loaded = True
     except Exception as e:
-        logger.error(f"Failed to load FinBERT model: {e}")
+        logger.error(f"Failed to load sentiment model: {e}")
         app.state.model_loaded = False
 
     yield

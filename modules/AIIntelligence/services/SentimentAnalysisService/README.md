@@ -4,7 +4,7 @@
 
 ## Overview
 
-The SentimentAnalysisService is a high-performance microservice designed to quantify market sentiment from financial news and data. Leveraging **FinBERT**, a state-of-the-art NLP model fine-tuned for financial linguistics, the service provides both real-time synchronous analysis and asynchronous background processing capabilities. It integrates seamlessly with the SmartFund ETL pipeline to enrich market data with high-dimensional sentiment features.
+The SentimentAnalysisService is a high-performance microservice designed to quantify market sentiment from financial news and data. It defaults to **FinBERT**, and can also switch to **FinGPT** checkpoints for finance-specific sentiment analysis when configured. The service provides both real-time synchronous analysis and asynchronous background processing capabilities. It integrates seamlessly with the SmartFund ETL pipeline to enrich market data with high-dimensional sentiment features.
 
 ## Features
 
@@ -20,7 +20,7 @@ The SentimentAnalysisService is a high-performance microservice designed to quan
 ## Technology Stack
 
 - **Core**: Python 3.11+, FastAPI
-- **ML Engine**: FinBERT (Transformers + PyTorch)
+- **ML Engine**: FinBERT by default, optional FinGPT (Transformers + PyTorch)
 - **Database**: PostgreSQL (SQLAlchemy + Asyncpg)
 - **Messaging**: RabbitMQ (Aio-pika)
 - **Caching**: Redis
@@ -118,7 +118,7 @@ The service is configured via environment variables. Key settings include:
 
 ## Background Processing
 
-The service uses RabbitMQ for high-throughput sentiment enrichment. When the ETL pipeline crawls new articles, it publishes messages to the `sentiment.enrichment.requests` queue. The `enrichment_worker` consumes these, performs inference using FinBERT, and persists the results to the feature store for downstream forecasting services.
+The service uses RabbitMQ for high-throughput sentiment enrichment. When the ETL pipeline crawls new articles, it publishes messages to the `sentiment.enrichment.requests` queue. The `enrichment_worker` consumes these, performs inference using the configured sentiment model, and persists the results to the feature store for downstream forecasting services.
 
 ## Multi-Tenancy
 

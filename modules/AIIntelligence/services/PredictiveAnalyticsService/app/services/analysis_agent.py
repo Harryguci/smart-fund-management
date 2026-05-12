@@ -2,6 +2,8 @@ import logging
 from datetime import datetime
 from typing import Optional, Dict, Any, List
 
+import httpx
+
 from app.core.config import settings
 from app.db.repositories.feature_store import FeatureStoreRepository
 from app.db.session import feature_store_session_maker
@@ -55,6 +57,7 @@ class AnalysisAgentService:
                 "sentiment_score": sentiment_summary.get("sentiment_score") if sentiment_summary else None,
                 "rsi": latest_feature.rsi_14 if latest_feature else None,
                 "model_version": forecast.model_version if forecast else "baseline",
+                "llm_provider": settings.LLM_PROVIDER,
                 "chart_paths": chart_paths,
             }
 
@@ -181,7 +184,15 @@ Report:
 
     async def _call_llm(self, prompt: str) -> str:
         """Call the configured LLM provider."""
-        if settings.LLM_PROVIDER == "gemini" and settings.GEMINI_API_KEY:
+        provider = settings.LLM_PROVIDER.strip().lower()
+
+        if provider == "fingpt":
+            result = await self._call_fingpt(prompt)
+            if result:
+                return result
+            logger.warning("FinGPT call failed, falling back to Gemini/mock report")
+
+        if provider == "gemini" and settings.GEMINI_API_KEY:
             try:
                 from langchain_google_genai import ChatGoogleGenerativeAI
 
@@ -197,6 +208,48 @@ Report:
                 logger.error("Gemini call failed: %s", e)
                 return self._generate_mock_report()
         return self._generate_mock_report()
+
+    async def _call_fingpt(self, prompt: str) -> str:
+        """Call a FinGPT checkpoint exposed through an OpenAI-compatible endpoint."""
+        base_url = (settings.FINGPT_LLM_BASE_URL or "").rstrip("/")
+        if not base_url:
+            return ""
+
+        url = f"{base_url}/chat/completions"
+        headers = {"Content-Type": "application/json"}
+        if settings.FINGPT_LLM_API_KEY:
+            headers["Authorization"] = f"Bearer {settings.FINGPT_LLM_API_KEY}"
+
+        payload = {
+            "model": settings.FINGPT_LLM_MODEL,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "You are FinGPT, a finance-specialized analysis model. "
+                        "Produce concise, evidence-based investment commentary."
+                    ),
+                },
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": settings.LLM_TEMPERATURE,
+            "max_tokens": settings.LLM_MAX_TOKENS,
+        }
+
+        try:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                response = await client.post(url, headers=headers, json=payload)
+                response.raise_for_status()
+                body = response.json()
+                choices = body.get("choices") or []
+                if choices:
+                    message = choices[0].get("message", {})
+                    content = message.get("content")
+                    if content:
+                        return str(content)
+        except Exception as e:
+            logger.error("FinGPT call failed: %s", e)
+        return ""
 
     def _generate_mock_report(self) -> str:
         """Generate a fallback sample report if no LLM is configured."""

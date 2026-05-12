@@ -95,8 +95,10 @@ Key environment variables:
 |----------|-------------|---------|
 | `FEATURE_STORE_DATABASE_URL` | PostgreSQL Feature Store connection | `None` |
 | `REDIS_URL` | Redis connection for real-time data | `None` |
-| `LLM_PROVIDER` | `gemini` or `openai` | `gemini` |
+| `LLM_PROVIDER` | `gemini`, `openai`, or `fingpt` | `gemini` |
 | `GEMINI_API_KEY` | Google AI API Key | `None` |
+| `FINGPT_LLM_BASE_URL` | OpenAI-compatible FinGPT endpoint | `None` |
+| `FINGPT_LLM_MODEL` | FinGPT model id | `FinGPT-forecast` |
 | `SENTIMENT_ANALYSIS_SERVICE_URL` | URL of the sentiment microservice | `http://localhost:8000/api/v1` |
 
 ## Background Tasks

@@ -51,10 +51,13 @@ class Settings(BaseSettings):
     CONFIDENCE_LEVEL: float = 0.95
 
     # LLM Settings
-    LLM_PROVIDER: str = "gemini" # gemini or openai
+    LLM_PROVIDER: str = "gemini"  # gemini, openai, or fingpt
     GEMINI_API_KEY: Optional[str] = None
     OPENAI_API_KEY: Optional[str] = None
-    LLM_MODEL: str = "gemini-3.1-flash-lite" # or gpt-4o, gemini-1.5-pro, gemini-2.0-flash
+    LLM_MODEL: str = "gemini-3.1-flash-lite"  # or gpt-4o, gemini-1.5-pro, gemini-2.0-flash
+    FINGPT_LLM_BASE_URL: Optional[str] = None
+    FINGPT_LLM_API_KEY: Optional[str] = None
+    FINGPT_LLM_MODEL: str = "FinGPT-forecast"
     LLM_TEMPERATURE: float = 0.2
     LLM_MAX_TOKENS: int = 1000
 

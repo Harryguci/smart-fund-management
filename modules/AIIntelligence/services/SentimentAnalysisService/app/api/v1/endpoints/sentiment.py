@@ -43,7 +43,7 @@ def get_sentiment_service() -> SentimentService:
     response_model=SentimentScore,
     status_code=status.HTTP_200_OK,
     summary="Analyze text sentiment",
-    description="Analyze the sentiment of financial news text using the FinBERT model.",
+    description="Analyze the sentiment of financial news text using the configured sentiment model.",
 )
 async def analyze_text(
     request: AnalyzeTextRequest,
@@ -148,7 +148,7 @@ async def get_ticker_sentiment(
     Get aggregated sentiment for a given ticker symbol.
 
     This endpoint uses the configured news provider(s) to pull recent news
-    and then applies the FinBERT model to compute an average sentiment.
+    and then applies the configured sentiment model to compute an average sentiment.
     """
     try:
         provider_instance = None

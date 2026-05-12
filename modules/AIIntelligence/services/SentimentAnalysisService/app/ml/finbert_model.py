@@ -1,9 +1,14 @@
 """FinBERT model wrapper for sentiment analysis."""
 
+from __future__ import annotations
+
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 import torch
 from typing import Dict
 import logging
+
+from app.core.config import settings
+from app.ml.fingpt_model import FinGPTModel
 
 logger = logging.getLogger(__name__)
 
@@ -91,21 +96,35 @@ class FinBERTModel:
 
 
 # Global model instance (loaded once at startup)
-_model: FinBERTModel = None
+_model = None
 
 
-def get_model() -> FinBERTModel:
+def get_model():
     """
-    Get or create FinBERT model instance (singleton pattern).
+    Get or create the configured sentiment model instance (singleton pattern).
 
     Returns:
-        FinBERTModel instance
+        Sentiment model instance
     """
     global _model
     if _model is None:
-        from app.core.config import settings
-
-        _model = FinBERTModel(
-            model_name=settings.MODEL_NAME, device=settings.MODEL_DEVICE
-        )
+        provider = settings.MODEL_PROVIDER.strip().lower()
+        if provider == "fingpt":
+            try:
+                model_name = settings.FINGPT_MODEL_NAME or settings.MODEL_NAME
+                _model = FinGPTModel(
+                    model_name=model_name,
+                    device=settings.MODEL_DEVICE,
+                    max_new_tokens=settings.FINGPT_MAX_NEW_TOKENS,
+                    temperature=settings.FINGPT_TEMPERATURE,
+                )
+            except Exception:
+                logger.exception("FinGPT model load failed; falling back to FinBERT")
+                _model = FinBERTModel(
+                    model_name=settings.MODEL_NAME, device=settings.MODEL_DEVICE
+                )
+        else:
+            _model = FinBERTModel(
+                model_name=settings.MODEL_NAME, device=settings.MODEL_DEVICE
+            )
     return _model
