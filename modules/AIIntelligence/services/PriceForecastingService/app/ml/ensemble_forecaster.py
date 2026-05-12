@@ -337,31 +337,116 @@ class EnsembleForecaster:
     
     def _prophet_forecast(self, historical_data: np.ndarray, horizon: int) -> Dict:
         """
-        Simple Prophet-like forecast using trend + seasonality decomposition.
+        Forecast using Facebook Prophet for trend + seasonality decomposition.
         
-        This is a simplified implementation. For production, use Facebook Prophet.
+        Falls back to a simplified linear-regression model if Prophet is unavailable.
         """
-        # Extract closing prices
-        if len(historical_data.shape) > 1:
-            prices = historical_data[:, 3]  # Close column
-        else:
+        try:
+            from prophet import Prophet
+            import pandas as pd
+            
+            # Extract closing prices with dates
+            if len(historical_data.shape) > 1:
+                closes = historical_data[:, 3]  # Close column
+            else:
+                closes = historical_data
+            
+            # Build a simple date index (assumes daily data ending today)
+            end_date = pd.Timestamp.now().normalize()
+            dates = pd.date_range(end=end_date, periods=len(closes), freq='B')
+            
+            df = pd.DataFrame({
+                'ds': dates,
+                'y': closes
+            }).dropna()
+            
+            if len(df) < 10:
+                return self._simple_trend_forecast(closes, horizon)
+            
+            # Fit Prophet model
+            model = Prophet(
+                daily_seasonality=False,
+                weekly_seasonality=True,
+                yearly_seasonality=False,
+                changepoint_prior_scale=0.05,
+                interval_width=0.95
+            )
+            model.fit(df)
+            
+            # Create future dataframe
+            future = model.make_future_dataframe(periods=horizon, freq='B')
+            forecast = model.predict(future)
+            
+            # Extract the forecast horizon
+            forecast_tail = forecast.tail(horizon)
+            
+            predictions = []
+            for _, row in forecast_tail.iterrows():
+                predictions.append({
+                    'predicted_price': round(float(row['yhat']), 2),
+                    'confidence_lower': round(float(row['yhat_lower']), 2),
+                    'confidence_upper': round(float(row['yhat_upper']), 2)
+                })
+            
+            logger.info("Prophet forecast generated successfully for %d days", horizon)
+            
+            return {
+                'predictions': predictions,
+                'confidence_score': 0.75,  # Prophet's built-in uncertainty
+                'model_version': 'prophet-v2.0.0'
+            }
+            
+        except ImportError:
+            logger.warning("Prophet not installed, using simplified trend forecast. "
+                          "Install with: pip install prophet")
+            return self._simple_trend_forecast(historical_data, horizon)
+        except Exception as e:
+            logger.warning(f"Prophet forecast failed: {e}, falling back to trend forecast")
+            return self._simple_trend_forecast(historical_data, horizon)
+    
+    def _simple_trend_forecast(self, historical_data, horizon: int) -> Dict:
+        """
+        Simplified trend + seasonality fallback when Prophet is unavailable.
+        """
+        if isinstance(historical_data, np.ndarray) and len(historical_data.shape) > 1:
+            prices = historical_data[:, 3]
+        elif isinstance(historical_data, np.ndarray):
             prices = historical_data
+        else:
+            prices = np.array(historical_data)
         
-        # Calculate trend (simple linear regression)
+        # Linear trend
         x = np.arange(len(prices))
-        slope = np.polyfit(x, prices, 1)[0]
+        coeffs = np.polyfit(x, prices, 1)
+        slope = coeffs[0]
+        intercept = coeffs[1]
         
-        # Generate forecast
+        # Standard deviation for confidence bands
+        residuals = prices - (slope * x + intercept)
+        std_residual = np.std(residuals, ddof=1) if len(residuals) > 2 else 0.5
+        std_residual = max(std_residual, 0.01)
+        
         last_price = prices[-1]
         predictions = []
+        
         for i in range(horizon):
-            # Trend + noise
-            predicted = last_price + slope * (i + 1) + np.random.normal(0, 0.5)
-            predictions.append(max(0, predicted))  # Ensure non-negative
+            t = len(prices) + i
+            predicted = slope * t + intercept
+            predicted = max(0.01, predicted)
+            
+            # Confidence bands grow with sqrt(time)
+            ci_width = 1.96 * std_residual * np.sqrt(i + 1)
+            
+            predictions.append({
+                'predicted_price': round(float(predicted), 2),
+                'confidence_lower': round(float(max(0.01, predicted - ci_width)), 2),
+                'confidence_upper': round(float(predicted + ci_width), 2)
+            })
         
         return {
-            'predictions': [{'predicted_price': float(p)} for p in predictions],
-            'confidence_score': 0.6
+            'predictions': predictions,
+            'confidence_score': 0.6,
+            'model_version': 'trend-fallback-v2.0.0'
         }
     
     def _calculate_rsi(self, prices: np.ndarray, period: int = 14) -> float:

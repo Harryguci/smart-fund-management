@@ -62,7 +62,13 @@ class PriceForecastService:
                         confidence_level=latest.confidence_level
                     )
 
-        # 2. Fetch current price from live sources (Redis → MarketDataService API)
+        # 2. Try ML ensemble forecast from PriceForecastingService
+        if settings.USE_ML_ENSEMBLE_FORECAST and settings.PRICE_FORECASTING_SERVICE_URL:
+            ml_result = await self._try_ml_ensemble_forecast(symbol, horizon_days, include_confidence)
+            if ml_result:
+                return ml_result
+
+        # 3. Fetch current price from live sources (Redis → MarketDataService API)
         current_price = await self._get_live_price(symbol)
         if current_price is None or current_price <= 0:
             logger.error("Cannot determine current price for %s; cannot generate forecast", symbol)
@@ -175,6 +181,99 @@ class PriceForecastService:
         # --- No price could be determined ---
         logger.error("Could not determine live price for %s from any source", sym_upper)
         return None
+
+    async def _try_ml_ensemble_forecast(
+        self,
+        symbol: str,
+        horizon_days: int,
+        include_confidence: bool
+    ) -> Optional[PriceForecastResponse]:
+        """
+        Attempt to get an ML ensemble forecast from PriceForecastingService.
+        
+        Falls back to None (statistical model) if the service is unavailable.
+        """
+        try:
+            from app.integrations.price_forecasting_client import price_forecasting_client
+            
+            logger.info("Attempting ML ensemble forecast for %s via PriceForecastingService", symbol)
+            
+            ml_result = await price_forecasting_client.get_ml_forecast(
+                symbol=symbol,
+                horizon=horizon_days,
+                include_confidence=include_confidence,
+                include_sentiment=True,
+                use_ensemble=True
+            )
+            
+            if not ml_result:
+                logger.info("ML ensemble service unavailable for %s, falling back to statistical", symbol)
+                return None
+            
+            # Convert ML prediction format to our schema format
+            predictions = ml_result.get("predictions", [])
+            points = []
+            
+            for pred in predictions:
+                forecast_date = pred.get("date", "")
+                # Convert ISO date to timestamp format expected by PriceForecastPoint
+                ts = pred.get("date", "")
+                if not ts:
+                    ts = (date.today() + timedelta(days=len(points) + 1)).isoformat() + "T00:00:00Z"
+                
+                points.append({
+                    "timestamp": ts,
+                    "predicted_price": pred.get("predicted_price", 0),
+                    "confidence_lower": pred.get("confidence_lower"),
+                    "confidence_upper": pred.get("confidence_upper")
+                })
+            
+            current_price = ml_result.get("current_price", 0)
+            confidence_score = ml_result.get("confidence_score", 0.7)
+            model_version = ml_result.get("model_version", "ml-ensemble-v1.0")
+            models_used = ml_result.get("models_used", [])
+            
+            # Build enhanced model version string
+            if models_used:
+                model_version = f"ml-ensemble-{'-'.join(models_used[:3])}"
+            
+            generated_at = _naive_utc_now()
+            
+            # Persist ML forecast to DB
+            try:
+                await self.repository.save_forecast(
+                    symbol=symbol,
+                    generated_at=generated_at,
+                    horizon_days=horizon_days,
+                    model_version=model_version,
+                    current_price=float(current_price),
+                    forecast_data=points,
+                    confidence_level=confidence_score
+                )
+            except Exception as e:
+                logger.warning("Failed to persist ML forecast for %s: %s", symbol, e)
+            
+            logger.info(
+                "ML ensemble forecast generated for %s: model=%s, confidence=%.2f, models=%s",
+                symbol, model_version, confidence_score, models_used
+            )
+            
+            return PriceForecastResponse(
+                symbol=symbol,
+                generated_at=generated_at,
+                horizon_days=horizon_days,
+                current_price=float(current_price),
+                points=[PriceForecastPoint(**p) for p in points],
+                model_version=model_version,
+                confidence_level=confidence_score
+            )
+            
+        except ImportError:
+            logger.debug("PriceForecastingClient not available, falling back to statistical forecast")
+            return None
+        except Exception as e:
+            logger.warning("ML ensemble forecast attempt failed for %s: %s", symbol, e)
+            return None
 
     @staticmethod
     def _compute_return_and_volatility(

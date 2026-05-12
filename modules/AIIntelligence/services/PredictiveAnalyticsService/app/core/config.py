@@ -29,6 +29,12 @@ class Settings(BaseSettings):
     SENTIMENT_ANALYSIS_SERVICE_URL: str = "http://sfms-sentiment-api:8000/api/v1"
     MARKET_DATA_EOD_BENCHMARK_SYMBOL: str = "SPY"
     MARKET_DATA_EOD_BENCHMARK_EXCHANGE: Optional[str] = "NYSE"
+    
+    # PriceForecastingService URL for ML ensemble forecasts
+    PRICE_FORECASTING_SERVICE_URL: Optional[str] = "http://localhost:8005"
+    
+    # Toggle to use ML ensemble forecast instead of statistical model
+    USE_ML_ENSEMBLE_FORECAST: bool = True
 
     # RabbitMQ (optional, for publishing prediction.forecast_updated)
     RABBITMQ_URL: Optional[str] = "amqp://sfms:changeme_rabbit@localhost:5672/sfms"

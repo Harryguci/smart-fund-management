@@ -27,7 +27,8 @@ class DocxReportGenerator:
         self,
         content: str,
         report_id: int,
-        metadata: Optional[dict] = None
+        metadata: Optional[dict] = None,
+        chart_paths: Optional[list[str]] = None
     ) -> Optional[str]:
         """
         Convert Markdown content to .docx and return the file path.
@@ -36,6 +37,7 @@ class DocxReportGenerator:
             content: The Markdown report content
             report_id: Database ID of the report (used in filename)
             metadata: Optional dict with sentiment_score, rsi, etc.
+            chart_paths: Optional list of file paths to chart images to embed
             
         Returns:
             Absolute path to the generated .docx file, or None on failure.
