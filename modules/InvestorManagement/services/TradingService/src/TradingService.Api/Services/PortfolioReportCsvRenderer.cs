@@ -9,10 +9,16 @@ public static class PortfolioReportCsvRenderer
     {
         var sb = new StringBuilder();
         sb.Append('\uFEFF'); // BOM for Excel UTF-8
-        sb.AppendLine("Symbol,Asset Class,Quantity,Avg Cost,Last Price,Market Value,Weight %,Unrealized P&L,Stale");
+
+        // --- Holdings Section ---
+        sb.AppendLine("=== HOLDINGS ===");
+        sb.AppendLine("Symbol,Asset Class,Quantity,Avg Cost,Last Price,Market Value,Weight %,Unrealized P&L,Return %,Stale");
 
         foreach (var h in data.Holdings)
         {
+            var ret = h.UnrealizedPnL.HasValue && h.CostBasis != 0
+                ? ((h.UnrealizedPnL.Value / h.CostBasis) * 100m).ToString("F2", CultureInfo.InvariantCulture)
+                : "";
             var avgCost = h.AvgCost.ToString("F6", CultureInfo.InvariantCulture);
             var unrealized = h.UnrealizedPnL?.ToString("F2", CultureInfo.InvariantCulture) ?? "";
             sb.AppendLine(string.Join(",",
@@ -24,9 +30,67 @@ public static class PortfolioReportCsvRenderer
                 h.MarketValue.ToString("F2", CultureInfo.InvariantCulture),
                 h.Weight.ToString("F2", CultureInfo.InvariantCulture),
                 unrealized,
+                ret,
                 h.IsStale ? "Yes" : "No"));
         }
 
+        // --- Allocation Section ---
+        if (data.Allocations.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("=== ASSET ALLOCATION ===");
+            sb.AppendLine("Asset Class,Market Value,Weight %");
+            foreach (var a in data.Allocations)
+            {
+                sb.AppendLine(string.Join(",",
+                    a.AssetClass,
+                    a.MarketValue.ToString("F2", CultureInfo.InvariantCulture),
+                    a.Weight.ToString("F2", CultureInfo.InvariantCulture)));
+            }
+        }
+
+        // --- Transactions Section ---
+        if (data.Transactions.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("=== TRANSACTIONS ===");
+            sb.AppendLine("Date,Symbol,Side,Shares,Price,Net Value,Rationale");
+            foreach (var t in data.Transactions)
+            {
+                sb.AppendLine(string.Join(",",
+                    t.Date.ToString("yyyy-MM-dd"),
+                    t.Symbol,
+                    t.Side,
+                    t.Shares.ToString(CultureInfo.InvariantCulture),
+                    t.Price.ToString("F6", CultureInfo.InvariantCulture),
+                    t.NetValue.ToString("F2", CultureInfo.InvariantCulture),
+                    EscapeCsv(t.Rationale)));
+            }
+        }
+
+        // --- Summary footer ---
+        sb.AppendLine();
+        sb.AppendLine("=== SUMMARY ===");
+        sb.AppendLine($"Portfolio,{EscapeCsv(data.PortfolioName)}");
+        sb.AppendLine($"Fund,{data.FundId ?? "N/A"}");
+        sb.AppendLine($"Period,{EscapeCsv(data.PeriodLabel)}");
+        sb.AppendLine($"As Of,{data.AsOf:yyyy-MM-dd HH:mm:ss} UTC");
+        sb.AppendLine($"Total Value,{data.TotalValue.ToString("F2", CultureInfo.InvariantCulture)}");
+        sb.AppendLine($"Total Cost,{data.TotalCost.ToString("F2", CultureInfo.InvariantCulture)}");
+        sb.AppendLine($"Unrealized P&L,{(data.TotalValue - data.TotalCost).ToString("F2", CultureInfo.InvariantCulture)}");
+        sb.AppendLine($"Buy Count,{data.BuyCount}");
+        sb.AppendLine($"Sell Count,{data.SellCount}");
+        sb.AppendLine($"Buy Total,{data.BuyTotalValue.ToString("F2", CultureInfo.InvariantCulture)}");
+        sb.AppendLine($"Sell Total,{data.SellTotalValue.ToString("F2", CultureInfo.InvariantCulture)}");
+
         return Encoding.UTF8.GetBytes(sb.ToString());
+    }
+
+    private static string EscapeCsv(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return string.Empty;
+        return s.Contains(',') || s.Contains('"') || s.Contains('\n')
+            ? $"\"{s.Replace("\"", "\"\"")}\""
+            : s;
     }
 }

@@ -219,9 +219,13 @@ export async function exportPortfolioReport(
   portfolioId: string,
   format: ExportFormat,
   accessToken: string,
+  fromDate?: string,
+  toDate?: string,
 ): Promise<Blob> {
   const params = new URLSearchParams();
   params.set("format", format);
+  if (fromDate) params.set("fromDate", fromDate);
+  if (toDate) params.set("toDate", toDate);
 
   const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
   const url = `${baseUrl}/api/admin/trading/portfolios/${encodeURIComponent(portfolioId)}/report/export?${params.toString()}`;

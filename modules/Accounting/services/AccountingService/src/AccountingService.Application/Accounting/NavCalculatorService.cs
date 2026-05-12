@@ -73,20 +73,62 @@ namespace AccountingService.Application.Accounting
                 }
 
                 var totalLiabilities = await LoadLiabilitySumAsync(calcConn, resolvedFundId, tradingDate);
-                var shareClass = await LoadShareClassRowAsync(calcConn, resolvedFundId, tradingDate);
 
-                long outstandingShares;
-                decimal navPerShare;
+                // Determine outstanding shares — prefer live certificate positions over static seed data.
+                // Priority: 1) certificate_positions sum  2) FundShareClasses.outstanding_shares  3) estimate from summary
+                long outstandingShares = 0;
+                decimal navPerShare = 0m;
 
-                if (shareClass == null)
+                var certTotalUnits = fundCode != null
+                    ? await LoadCertificateTotalUnitsAsync(calcConn, fundCode)
+                    : (long?)null;
+
+                ShareClassRow? shareClass = null;
+                if (!string.IsNullOrEmpty(fundCode))
+                    shareClass = await LoadShareClassRowByCodeAsync(calcConn, fundCode, tradingDate);
+                shareClass ??= await LoadShareClassRowByIdAsync(calcConn, resolvedFundId, tradingDate);
+
+                if (certTotalUnits.HasValue && certTotalUnits.Value > 0)
                 {
-                    if (summaryNav.HasValue)
+                    outstandingShares = certTotalUnits.Value;
+                    _logger.LogInformation(
+                        "Using live certificate position total ({Shares} units) for fund '{FundCode}' on {Date}.",
+                        outstandingShares, fundCode ?? "(unknown)", tradingDate.ToString("yyyy-MM-dd"));
+                }
+                else if (shareClass != null && shareClass.OutstandingShares > 0)
+                {
+                    outstandingShares = shareClass.OutstandingShares;
+                    _logger.LogInformation(
+                        "No certificate positions; using FundShareClasses.OutstandingShares={Shares} for '{FundCode}'.",
+                        outstandingShares, fundCode ?? "(unknown)");
+                }
+                else if (shareClass != null && shareClass.OutstandingShares == 0)
+                {
+                    // Zero shares issued — use InitialNav as fallback price
+                    outstandingShares = 0;
+                    navPerShare = shareClass.InitialNav;
+                    _logger.LogInformation(
+                        "Fund '{FundCode}' has zero outstanding shares on {Date}. " +
+                        "Using InitialNav={InitialNav} as navPerShare.",
+                        fundCode ?? "(unknown)", tradingDate.ToString("yyyy-MM-dd"), shareClass.InitialNav);
+                }
+                else // no certificate positions, no FundShareClass
+                {
+                    if (summaryNav.HasValue && summaryNav.Value > 0)
                     {
                         if (totalAssets == 0m)
                             totalAssets = summaryAum ?? summaryNav.Value;
 
-                        outstandingShares = 1;
-                        navPerShare = (totalAssets - totalLiabilities) / outstandingShares;
+                        if (summaryAum.HasValue && summaryAum.Value > 0 && summaryNav.Value > 0)
+                            outstandingShares = Math.Max(1, (long)(summaryAum.Value / summaryNav.Value));
+                        else
+                            outstandingShares = 1;
+
+                        _logger.LogWarning(
+                            "No certificate positions or FundShareClass for '{FundCode}' on {Date}. " +
+                            "Estimated shares={Shares} from summary (aum={Aum}, nav={Nav}).",
+                            fundCode ?? "(unknown)", tradingDate.ToString("yyyy-MM-dd"),
+                            outstandingShares, summaryAum, summaryNav);
                     }
                     else
                     {
@@ -94,14 +136,10 @@ namespace AccountingService.Application.Accounting
                             "No active share class found for the fund on the given date, and no NAV in fund summary.");
                     }
                 }
-                else
-                {
-                    outstandingShares = shareClass.OutstandingShares;
-                    if (outstandingShares == 0)
-                        navPerShare = shareClass.InitialNav;
-                    else
-                        navPerShare = (totalAssets - totalLiabilities) / outstandingShares;
-                }
+
+                // Compute navPerShare unless already set (zero-shares InitialNav case)
+                if (outstandingShares > 0)
+                    navPerShare = (totalAssets - totalLiabilities) / outstandingShares;
 
                 // Avoid GuidGenerator: LazyServiceProvider may be null in some hosts.
                 var navCalculation = new NavCalculation(
@@ -218,7 +256,10 @@ WHERE ""FundId"" = @fid
             }
         }
 
-        private static async Task<ShareClassRow?> LoadShareClassRowAsync(
+        /// <summary>
+        /// Look up active FundShareClass by FundId (for funds resolved from accounting.Funds table).
+        /// </summary>
+        private static async Task<ShareClassRow?> LoadShareClassRowByIdAsync(
             NpgsqlConnection conn,
             Guid fundId,
             DateTime tradingDate)
@@ -249,6 +290,75 @@ LIMIT 1",
                 };
             }
             catch (PostgresException ex) when (ex.SqlState is "42P01" or "3F000")
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Look up active FundShareClass by fund code.
+        /// Joins accounting.Funds → accounting.FundShareClasses so that funds resolved
+        /// from fund_admin_summaries (with StableGuidFromFundKey-derived IDs) can still
+        /// find their share class via the Code column.
+        /// </summary>
+        private static async Task<ShareClassRow?> LoadShareClassRowByCodeAsync(
+            NpgsqlConnection conn,
+            string fundCode,
+            DateTime tradingDate)
+        {
+            var end = DateTime.SpecifyKind(tradingDate.Date, DateTimeKind.Utc).AddDays(1);
+            try
+            {
+                await using var cmd = new NpgsqlCommand(
+                    @"
+SELECT sc.""OutstandingShares"", sc.""InitialNav""
+FROM accounting.""FundShareClasses"" sc
+INNER JOIN accounting.""Funds"" f ON f.""Id"" = sc.""FundId""
+WHERE f.""Code"" = @code
+  AND sc.""IsActive"" = TRUE
+  AND sc.""EffectiveDate"" < @end
+ORDER BY sc.""EffectiveDate"" DESC
+LIMIT 1",
+                    conn);
+                cmd.Parameters.AddWithValue("code", fundCode);
+                cmd.Parameters.AddWithValue("end", end);
+                await using var reader = await cmd.ExecuteReaderAsync();
+                if (!await reader.ReadAsync())
+                    return null;
+
+                return new ShareClassRow
+                {
+                    OutstandingShares = reader.GetInt64(0),
+                    InitialNav = reader.GetDecimal(1)
+                };
+            }
+            catch (PostgresException ex) when (ex.SqlState is "42P01" or "3F000")
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Query live certificate position totals from fund_balance.investor_certificate_positions.
+        /// This is the authoritative source for total fund units outstanding (actual issued certificates).
+        /// </summary>
+        private static async Task<long?> LoadCertificateTotalUnitsAsync(
+            NpgsqlConnection conn,
+            string fundCode)
+        {
+            try
+            {
+                await using var cmd = new NpgsqlCommand(
+                    @"
+SELECT COALESCE(SUM(units_balance), 0)::bigint
+FROM fund_balance.investor_certificate_positions
+WHERE fund_id = @fundCode",
+                    conn);
+                cmd.Parameters.AddWithValue("fundCode", fundCode);
+                var result = await cmd.ExecuteScalarAsync();
+                return result == null || result is DBNull ? (long?)null : Convert.ToInt64(result);
+            }
+            catch (PostgresException ex) when (ex.SqlState is "42P01" or "3F000" or "42703")
             {
                 return null;
             }

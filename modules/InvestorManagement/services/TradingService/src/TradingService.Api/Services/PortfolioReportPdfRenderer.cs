@@ -42,7 +42,7 @@ public static class PortfolioReportPdfRenderer
                 row.RelativeItem().Column(c =>
                 {
                     c.Item().Text("SmartFund").FontSize(20).Bold().FontColor(Colors.Blue.Darken3);
-                    c.Item().Text("Portfolio Performance Report").FontSize(14).SemiBold().FontColor(Colors.Grey.Darken2);
+                    c.Item().Text("Fund Investment Performance & Portfolio Report").FontSize(14).SemiBold().FontColor(Colors.Grey.Darken2);
                 });
             });
 
@@ -56,12 +56,14 @@ public static class PortfolioReportPdfRenderer
                     columns.RelativeColumn(3);
                 });
 
-                table.Cell().Text("Portfolio:").SemiBold();
-                table.Cell().Text(data.PortfolioName);
-                table.Cell().Text("Fund:").SemiBold();
-                table.Cell().Text(data.FundId ?? "N/A");
+                table.Cell().Text("Fund / Portfolio:").SemiBold();
+                table.Cell().Text($"{data.FundName ?? data.PortfolioName} ({data.FundId})");
+                table.Cell().Text("Period:").SemiBold();
+                table.Cell().Text(data.PeriodLabel);
                 table.Cell().Text("As Of:").SemiBold();
                 table.Cell().Text(data.AsOf.ToString("yyyy-MM-dd HH:mm:ss") + " UTC");
+                table.Cell().Text("Currency:").SemiBold();
+                table.Cell().Text(data.Currency);
                 table.Cell().Text("Positions:").SemiBold();
                 table.Cell().Text(data.PositionCount.ToString());
             });
@@ -72,37 +74,71 @@ public static class PortfolioReportPdfRenderer
     {
         container.PaddingVertical(10).Column(column =>
         {
-            // KPI Cards
+            // KPI Cards row 1
             var totalPnL = data.TotalValue - data.TotalCost;
+            var returnPct = data.TotalCost > 0 ? (totalPnL / data.TotalCost) * 100m : 0m;
             var pnLColor = totalPnL >= 0 ? Colors.Green.Darken2 : Colors.Red.Darken2;
 
             column.Item().Row(row =>
             {
-                row.RelativeItem().Background(Colors.Blue.Lighten5).Padding(10).Column(kpi =>
+                row.RelativeItem().Background(Colors.Blue.Lighten5).Padding(8).Column(kpi =>
                 {
-                    kpi.Item().Text("Total Market Value").FontSize(8).FontColor(Colors.Grey.Darken1);
-                    kpi.Item().Text(data.TotalValue.ToString("N2", CultureInfo.InvariantCulture)).FontSize(14).Bold();
+                    kpi.Item().Text("Total Market Value").FontSize(7).FontColor(Colors.Grey.Darken1);
+                    kpi.Item().Text(FormatCurrency(data.TotalValue, data.Currency)).FontSize(12).Bold();
                 });
-                row.RelativeItem().Background(Colors.Green.Lighten5).Padding(10).Column(kpi =>
+                row.RelativeItem().Background(totalPnL >= 0 ? Colors.Green.Lighten5 : Colors.Red.Lighten5).Padding(8).Column(kpi =>
                 {
-                    kpi.Item().Text("Unrealized P&L").FontSize(8).FontColor(Colors.Grey.Darken1);
-                    kpi.Item().Text(totalPnL.ToString("N2", CultureInfo.InvariantCulture)).FontSize(14).Bold().FontColor(pnLColor);
+                    kpi.Item().Text("Unrealized P&L").FontSize(7).FontColor(Colors.Grey.Darken1);
+                    kpi.Item().Text($"{(totalPnL >= 0 ? "+" : "")}{FormatCurrency(totalPnL, data.Currency)} ({(returnPct >= 0 ? "+" : "")}{returnPct:F2}%)").FontSize(12).Bold().FontColor(pnLColor);
                 });
             });
 
-            column.Item().PaddingTop(8).Row(row =>
+            column.Item().PaddingTop(4).Row(row =>
             {
-                row.RelativeItem().Background(Colors.Grey.Lighten4).Padding(10).Column(kpi =>
+                row.RelativeItem().Background(Colors.Grey.Lighten4).Padding(8).Column(kpi =>
                 {
-                    kpi.Item().Text("Total Cost Basis").FontSize(8).FontColor(Colors.Grey.Darken1);
-                    kpi.Item().Text(data.TotalCost.ToString("N2", CultureInfo.InvariantCulture)).FontSize(12).Bold();
+                    kpi.Item().Text("Total Cost Basis").FontSize(7).FontColor(Colors.Grey.Darken1);
+                    kpi.Item().Text(FormatCurrency(data.TotalCost, data.Currency)).FontSize(11).Bold();
                 });
-                row.RelativeItem().Background(data.StaleQuoteCount > 0 ? Colors.Orange.Lighten4 : Colors.Grey.Lighten4).Padding(10).Column(kpi =>
+                row.RelativeItem().Background(data.StaleQuoteCount > 0 ? Colors.Orange.Lighten4 : Colors.Grey.Lighten4).Padding(8).Column(kpi =>
                 {
-                    kpi.Item().Text("Stale Quotes").FontSize(8).FontColor(Colors.Grey.Darken1);
-                    kpi.Item().Text(data.StaleQuoteCount.ToString()).FontSize(12).Bold();
+                    kpi.Item().Text("Fund Return / Benchmark").FontSize(7).FontColor(Colors.Grey.Darken1);
+                    kpi.Item().Text($"{(data.FundReturnPct >= 0 ? "+" : "")}{data.FundReturnPct:F2}% vs {(data.BenchmarkReturnPct >= 0 ? "+" : "")}{data.BenchmarkReturnPct:F2}% ({data.BenchmarkName})").FontSize(11).Bold();
                 });
             });
+
+            // Asset Allocation section
+            if (data.Allocations.Count > 0)
+            {
+                column.Item().PaddingTop(16).Text("Asset Allocation").FontSize(12).Bold().FontColor(Colors.Blue.Darken4);
+                column.Item().PaddingTop(6).Table(table =>
+                {
+                    table.ColumnsDefinition(columns =>
+                    {
+                        columns.RelativeColumn(3);
+                        columns.RelativeColumn(2);
+                        columns.RelativeColumn(1.5f);
+                    });
+                    var headerBg = Colors.Blue.Darken2;
+                    table.Header(header =>
+                    {
+                        header.Cell().Background(headerBg).Padding(3).Text("Asset Class").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(3).AlignRight().Text("Market Value").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(3).AlignRight().Text("Weight").FontColor(Colors.White).Bold().FontSize(7);
+                    });
+                    bool alt = false;
+                    foreach (var a in data.Allocations)
+                    {
+                        var bg = alt ? Colors.Grey.Lighten4 : Colors.White; alt = !alt;
+                        table.Cell().Background(bg).Padding(3).Text(a.AssetClass).FontSize(8);
+                        table.Cell().Background(bg).Padding(3).AlignRight().Text(FormatCurrency(a.MarketValue, data.Currency)).FontSize(8);
+                        table.Cell().Background(bg).Padding(3).AlignRight().Text($"{a.Weight:F2}%").FontSize(8);
+                    }
+                    table.Cell().Background(Colors.Blue.Darken2).Padding(3).Text("TOTAL").FontColor(Colors.White).Bold().FontSize(7);
+                    table.Cell().Background(Colors.Blue.Darken2).Padding(3).AlignRight().Text(FormatCurrency(data.TotalValue, data.Currency)).FontColor(Colors.White).Bold().FontSize(7);
+                    table.Cell().Background(Colors.Blue.Darken2).Padding(3).AlignRight().Text("100%").FontColor(Colors.White).Bold().FontSize(7);
+                });
+            }
 
             // Holdings table
             column.Item().PaddingTop(16).Text("Holdings").FontSize(12).Bold().FontColor(Colors.Blue.Darken4);
@@ -111,14 +147,14 @@ public static class PortfolioReportPdfRenderer
             {
                 table.ColumnsDefinition(columns =>
                 {
-                    columns.RelativeColumn(1.8f); // Symbol
-                    columns.RelativeColumn(1.2f);  // Class
-                    columns.RelativeColumn(1.2f);  // Qty
-                    columns.RelativeColumn(1.5f);  // Avg Cost
-                    columns.RelativeColumn(1.5f);  // Last Price
-                    columns.RelativeColumn(2);     // Mkt Value
-                    columns.RelativeColumn(1.2f);  // Weight %
-                    columns.RelativeColumn(1.5f);  // Unrealized
+                    columns.RelativeColumn(1.6f); // Symbol
+                    columns.RelativeColumn(1f);   // Class
+                    columns.RelativeColumn(1.2f); // Qty
+                    columns.RelativeColumn(1.4f); // Avg Cost
+                    columns.RelativeColumn(1.4f); // Last Price
+                    columns.RelativeColumn(1.8f); // Mkt Value
+                    columns.RelativeColumn(1.2f); // Weight %
+                    columns.RelativeColumn(1.4f); // Unrealized
                 });
 
                 var headerBg = Colors.Blue.Darken2;
@@ -128,9 +164,9 @@ public static class PortfolioReportPdfRenderer
                     header.Cell().Background(headerBg).Padding(3).Text("Class").FontColor(Colors.White).Bold().FontSize(7);
                     header.Cell().Background(headerBg).Padding(3).AlignRight().Text("Qty").FontColor(Colors.White).Bold().FontSize(7);
                     header.Cell().Background(headerBg).Padding(3).AlignRight().Text("Avg Cost").FontColor(Colors.White).Bold().FontSize(7);
-                    header.Cell().Background(headerBg).Padding(3).AlignRight().Text("Last Price").FontColor(Colors.White).Bold().FontSize(7);
+                    header.Cell().Background(headerBg).Padding(3).AlignRight().Text("Price").FontColor(Colors.White).Bold().FontSize(7);
                     header.Cell().Background(headerBg).Padding(3).AlignRight().Text("Mkt Value").FontColor(Colors.White).Bold().FontSize(7);
-                    header.Cell().Background(headerBg).Padding(3).AlignRight().Text("Weight %").FontColor(Colors.White).Bold().FontSize(7);
+                    header.Cell().Background(headerBg).Padding(3).AlignRight().Text("Weight").FontColor(Colors.White).Bold().FontSize(7);
                     header.Cell().Background(headerBg).Padding(3).AlignRight().Text("Unreal P&L").FontColor(Colors.White).Bold().FontSize(7);
                 });
 
@@ -147,9 +183,9 @@ public static class PortfolioReportPdfRenderer
                         table.Cell().Background(rowBg).Padding(2).Text(h.AssetClass).FontSize(7);
 
                     table.Cell().Background(rowBg).Padding(2).AlignRight().Text(h.Quantity.ToString("N0", CultureInfo.InvariantCulture)).FontSize(7);
-                    table.Cell().Background(rowBg).Padding(2).AlignRight().Text(h.AvgCost.ToString("N6", CultureInfo.InvariantCulture)).FontSize(7);
-                    table.Cell().Background(rowBg).Padding(2).AlignRight().Text(h.LastPrice.ToString("N6", CultureInfo.InvariantCulture)).FontSize(7);
-                    table.Cell().Background(rowBg).Padding(2).AlignRight().Text(h.MarketValue.ToString("N2", CultureInfo.InvariantCulture)).FontSize(7);
+                    table.Cell().Background(rowBg).Padding(2).AlignRight().Text(h.AvgCost.ToString("N2", CultureInfo.InvariantCulture)).FontSize(7);
+                    table.Cell().Background(rowBg).Padding(2).AlignRight().Text(h.LastPrice > 0 ? h.LastPrice.ToString("N2", CultureInfo.InvariantCulture) : "—").FontSize(7);
+                    table.Cell().Background(rowBg).Padding(2).AlignRight().Text(FormatCurrency(h.MarketValue, data.Currency)).FontSize(7);
                     table.Cell().Background(rowBg).Padding(2).AlignRight().Text(h.Weight.ToString("F2", CultureInfo.InvariantCulture) + "%").FontSize(7);
 
                     var pnlColor = h.UnrealizedPnL >= 0 ? Colors.Green.Darken2 : Colors.Red.Darken2;
@@ -158,9 +194,84 @@ public static class PortfolioReportPdfRenderer
                 }
             });
 
+            // Transactions section
+            if (data.Transactions.Count > 0)
+            {
+                column.Item().PaddingTop(16).Text("Transaction Summary").FontSize(12).Bold().FontColor(Colors.Blue.Darken4);
+
+                column.Item().PaddingTop(4).Row(row =>
+                {
+                    row.RelativeItem().Background(Colors.Green.Lighten5).Padding(8).Column(c =>
+                    {
+                        c.Item().Text("Buys").FontSize(7).FontColor(Colors.Grey.Darken1);
+                        c.Item().Text($"{data.BuyCount} trades — {FormatCurrency(data.BuyTotalValue, data.Currency)}").FontSize(10).Bold();
+                    });
+                    row.RelativeItem().Background(Colors.Red.Lighten5).Padding(8).Column(c =>
+                    {
+                        c.Item().Text("Sells").FontSize(7).FontColor(Colors.Grey.Darken1);
+                        c.Item().Text($"{data.SellCount} trades — {FormatCurrency(data.SellTotalValue, data.Currency)}").FontSize(10).Bold();
+                    });
+                });
+
+                column.Item().PaddingTop(6).Table(table =>
+                {
+                    table.ColumnsDefinition(columns =>
+                    {
+                        columns.RelativeColumn(1.4f); // Date
+                        columns.RelativeColumn(1.4f); // Symbol
+                        columns.RelativeColumn(0.8f); // Side
+                        columns.RelativeColumn(1.2f); // Shares
+                        columns.RelativeColumn(1.2f); // Price
+                        columns.RelativeColumn(1.6f); // Net Value
+                        columns.RelativeColumn(2.4f); // Rationale
+                    });
+
+                    var headerBg = Colors.Blue.Darken2;
+                    table.Header(header =>
+                    {
+                        header.Cell().Background(headerBg).Padding(2).Text("Date").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(2).Text("Symbol").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(2).Text("Side").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(2).AlignRight().Text("Shares").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(2).AlignRight().Text("Price").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(2).AlignRight().Text("Net Value").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(2).Text("Notes").FontColor(Colors.White).Bold().FontSize(7);
+                    });
+
+                    bool alt2 = false;
+                    foreach (var t in data.Transactions.Take(15))
+                    {
+                        var bg = alt2 ? Colors.Grey.Lighten4 : Colors.White; alt2 = !alt2;
+                        var isBuy = t.Side.Equals("Buy", StringComparison.OrdinalIgnoreCase);
+                        table.Cell().Background(bg).Padding(2).Text(t.Date.ToString("dd-MMM-yy")).FontSize(7);
+                        table.Cell().Background(bg).Padding(2).Text(t.Symbol).FontSize(7);
+                        table.Cell().Background(bg).Padding(2).Text(t.Side).FontSize(7).FontColor(isBuy ? Colors.Green.Darken2 : Colors.Red.Darken2);
+                        table.Cell().Background(bg).Padding(2).AlignRight().Text(t.Shares.ToString("N0")).FontSize(7);
+                        table.Cell().Background(bg).Padding(2).AlignRight().Text(t.Price.ToString("N2")).FontSize(7);
+                        table.Cell().Background(bg).Padding(2).AlignRight().Text(FormatCurrency(t.NetValue, data.Currency)).FontSize(7);
+                        table.Cell().Background(bg).Padding(2).Text(Truncate(t.Rationale, 30)).FontSize(7);
+                    }
+                });
+            }
+
             column.Item().PaddingTop(12).BorderTop(1).BorderColor(Colors.Grey.Lighten2)
                 .Text("This report is generated by SmartFund Management System. * Stale quotes may affect valuation accuracy.")
                 .FontSize(7).Italic().FontColor(Colors.Grey.Medium);
         });
+    }
+
+    private static string FormatCurrency(decimal value, string currency)
+    {
+        if (Math.Abs(value) >= 1_000_000_000m)
+            return $"{value / 1_000_000_000m:F2}B {currency}";
+        if (Math.Abs(value) >= 1_000_000m)
+            return $"{value / 1_000_000m:F2}M {currency}";
+        return $"{value:N2} {currency}";
+    }
+
+    private static string Truncate(string s, int maxLen)
+    {
+        if (string.IsNullOrEmpty(s)) return string.Empty;
+        return s.Length <= maxLen ? s : s[..(maxLen - 2)] + "..";
     }
 }

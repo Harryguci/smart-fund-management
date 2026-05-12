@@ -1,4 +1,4 @@
-version: '3.8'
+version: "3.8"
 
 services:
   price-forecasting-service:
@@ -20,31 +20,6 @@ services:
       - sfms-network
     volumes:
       - ./models:/app/models
-
-  # PostgreSQL for price forecasting data
-  postgres:
-    image: postgres:16-alpine
-    environment:
-      - POSTGRES_USER=user
-      - POSTGRES_PASSWORD=password
-      - POSTGRES_DB=price_forecasting
-    ports:
-      - "5433:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    networks:
-      - sfms-network
-
-  # Redis for caching
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6380:6379"
-    networks:
-      - sfms-network
-
-volumes:
-  postgres_data:
 
 networks:
   sfms-network:

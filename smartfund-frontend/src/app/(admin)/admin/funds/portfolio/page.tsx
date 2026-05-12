@@ -8,6 +8,7 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
+  Globe,
   Shuffle,
   Building,
   Calculator,
@@ -421,6 +422,15 @@ export default function AdminFundPortfolioPage() {
                   >
                     <Download className="w-3.5 h-3.5" />
                     CSV
+                  </button>
+                  <button
+                    className="mg-button h-10 px-3 text-xs font-bold inline-flex items-center gap-2 disabled:opacity-50"
+                    onClick={() => void handleExport("html")}
+                    disabled={!portfolioId}
+                    title="HTML Report"
+                  >
+                    <Globe className="w-3.5 h-3.5" />
+                    HTML
                   </button>
                 </>
               )}
