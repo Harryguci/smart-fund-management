@@ -4,15 +4,16 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.session import get_feature_store_db
+from app.core.security import UserContext, require_finance_admin
 from app.db.repositories.feature_store import FeatureStoreRepository
 from app.db.repositories.forecast_model_registry import ForecastModelRegistry
-from app.schemas.price import PriceForecastRequest, PriceForecastResponse
-from app.services.price_forecast_service import PriceForecastService
-from app.services.transformer_forecast_service import TransformerForecastService
-from app.services.sarima_forecast_service import SarimaForecastService
-from app.core.security import UserContext, require_finance_admin
+from app.db.session import get_feature_store_db
 from app.models.tft_model import ModelRegistry
+from app.schemas.price import PriceForecastRequest, PriceForecastResponse
+from app.services.boosting_forecast_service import BoostingForecastService
+from app.services.price_forecast_service import PriceForecastService
+from app.services.sarima_forecast_service import SarimaForecastService
+from app.services.transformer_forecast_service import TransformerForecastService
 
 logger = logging.getLogger(__name__)
 
@@ -20,37 +21,46 @@ router = APIRouter()
 
 
 async def get_forecast_orchestrator(
-    db: AsyncSession = Depends(get_feature_store_db)
+    db: AsyncSession = Depends(get_feature_store_db),
 ) -> TransformerForecastService:
-    """Dependency: orchestrator with DL + statistical backends."""
+    """Dependency: orchestrator with deep learning + tabular models."""
     feature_repo = FeatureStoreRepository(db)
     model_registry_repo = ForecastModelRegistry(db)
     statistical_service = PriceForecastService(feature_repo)
+    boosting_service = BoostingForecastService(feature_repo)
     return TransformerForecastService(
         feature_repo=feature_repo,
         model_registry_repo=model_registry_repo,
         statistical_service=statistical_service,
+        boosting_service=boosting_service,
     )
 
 
 async def get_statistical_service(
-    db: AsyncSession = Depends(get_feature_store_db)
+    db: AsyncSession = Depends(get_feature_store_db),
 ) -> PriceForecastService:
-    """Dependency: direct statistical service (legacy)."""
+    """Dependency: direct statistical forecast service."""
     return PriceForecastService(FeatureStoreRepository(db))
 
 
 async def get_sarima_dependency(
-    db: AsyncSession = Depends(get_feature_store_db)
+    db: AsyncSession = Depends(get_feature_store_db),
 ) -> SarimaForecastService:
     """Dependency: direct SARIMA forecast service."""
     return SarimaForecastService(FeatureStoreRepository(db))
 
 
+async def get_boosting_dependency(
+    db: AsyncSession = Depends(get_feature_store_db),
+) -> BoostingForecastService:
+    """Dependency: direct boosting forecast service."""
+    return BoostingForecastService(FeatureStoreRepository(db))
+
+
 @router.get(
     "/forecast/{symbol}",
     response_model=PriceForecastResponse,
-    summary="Get price trajectory forecast (auto-selects best model)",
+    summary="Get price forecast (auto-select best model)",
 )
 async def get_price_forecast(
     symbol: str,
@@ -59,27 +69,26 @@ async def get_price_forecast(
     force_refresh: bool = Query(False),
     model_type: Optional[str] = Query(
         None,
-        description="Force specific model: 'transformer-tft', 'sarima', 'statistical', or None for auto-select",
+        description="Force a specific model: transformer-tft, boosting, sarima, statistical, or None for auto",
     ),
     orchestrator: TransformerForecastService = Depends(get_forecast_orchestrator),
+    boosting_service: BoostingForecastService = Depends(get_boosting_dependency),
     statistical_service: PriceForecastService = Depends(get_statistical_service),
     sarima_service: SarimaForecastService = Depends(get_sarima_dependency),
     current_user: UserContext = Depends(require_finance_admin),
 ):
-    """
-    UC 2.2.1: Generation of Short/Medium-Term Price Trajectories
-    UC 2.2.2: Calculation of Forecast Confidence Intervals
-
-    Auto-selects best model:
-    - **transformer-tft** (DL) if trained model available and data sufficient
-    - **sarima-v1.0** if ≥60 bars of historical data (captures seasonality)
-    - **statistical-v1.1** (geometric random walk) as fallback
-
-    Use `model_type` parameter to force a specific model.
-    """
+    """Generate a forecast over short or medium horizon."""
     try:
         if model_type == "statistical":
             return await statistical_service.get_price_forecast(
+                symbol=symbol,
+                horizon_days=horizon_days,
+                include_confidence=include_confidence,
+                force_refresh=force_refresh,
+            )
+
+        if model_type == "boosting":
+            return await boosting_service.get_price_forecast(
                 symbol=symbol,
                 horizon_days=horizon_days,
                 include_confidence=include_confidence,
@@ -94,7 +103,6 @@ async def get_price_forecast(
                 force_refresh=force_refresh,
             )
 
-        # Auto-select: TFT → SARIMA → Statistical
         return await orchestrator.get_price_forecast(
             symbol=symbol,
             horizon_days=horizon_days,
@@ -103,30 +111,30 @@ async def get_price_forecast(
         )
 
     except Exception as e:
-        logger.error("Forecast generation failed for %s: %s", symbol, e, exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Failed to generate forecast: {str(e)}")
+        logger.error("Unable to create forecast for %s: %s", symbol, e, exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Unable to create forecast: {str(e)}")
 
 
 @router.post(
     "/forecast",
     response_model=PriceForecastResponse,
-    summary="Generate price trajectory forecast (POST)",
+    summary="Get price forecast (POST)",
 )
 async def post_price_forecast(
     request: PriceForecastRequest,
     orchestrator: TransformerForecastService = Depends(get_forecast_orchestrator),
+    boosting_service: BoostingForecastService = Depends(get_boosting_dependency),
     statistical_service: PriceForecastService = Depends(get_statistical_service),
     sarima_service: SarimaForecastService = Depends(get_sarima_dependency),
     current_user: UserContext = Depends(require_finance_admin),
 ):
-    """
-    Generate price forecast via POST request.
-    """
+    """Create a price forecast via POST."""
     return await get_price_forecast(
         symbol=request.symbol,
         horizon_days=request.horizon_days,
         include_confidence=request.include_confidence,
         orchestrator=orchestrator,
+        boosting_service=boosting_service,
         statistical_service=statistical_service,
         sarima_service=sarima_service,
         current_user=current_user,
@@ -139,14 +147,8 @@ async def post_price_forecast(
     summary="List available forecast model types",
 )
 async def get_available_forecast_models():
-    """
-    List all forecast model types currently available for inference.
-
-    - **sarima-v1.0**: Seasonal ARIMA (always available, no training required)
-    - **statistical-v1.1**: Geometric random walk (always available)
-    - **transformer-tft**: Temporal Fusion Transformer (requires trained model)
-    """
-    available = ["sarima-v1.0", "statistical-v1.1"]
+    """List available forecast model types."""
+    available = ["boosting", "sarima-v1.0", "statistical-v1.1"]
     if ModelRegistry.get_latest_version() is not None:
         available.insert(0, "transformer-tft")
     return available
@@ -154,7 +156,7 @@ async def get_available_forecast_models():
 
 @router.get(
     "/forecast/{symbol}/export",
-    summary="Export price forecast as CSV",
+    summary="Export forecast as CSV",
 )
 async def export_forecast_csv(
     symbol: str,
@@ -162,20 +164,21 @@ async def export_forecast_csv(
     model_type: Optional[str] = Query(None),
     format: str = Query("csv"),
     orchestrator: TransformerForecastService = Depends(get_forecast_orchestrator),
+    boosting_service: BoostingForecastService = Depends(get_boosting_dependency),
     statistical_service: PriceForecastService = Depends(get_statistical_service),
     sarima_service: SarimaForecastService = Depends(get_sarima_dependency),
 ):
-    """
-    Export price forecast as CSV (Content-Type: text/csv).
-
-    Column headers: timestamp, predicted_price, confidence_lower, confidence_upper, model_version, current_price
-    """
+    """Export the forecast as CSV."""
     from fastapi.responses import Response
 
-    # Generate forecast based on model_type
     try:
         if model_type == "statistical":
             forecast = await statistical_service.get_price_forecast(
+                symbol=symbol,
+                horizon_days=horizon_days,
+            )
+        elif model_type == "boosting":
+            forecast = await boosting_service.get_price_forecast(
                 symbol=symbol,
                 horizon_days=horizon_days,
             )
@@ -190,11 +193,10 @@ async def export_forecast_csv(
                 horizon_days=horizon_days,
             )
     except Exception as e:
-        logger.error("Forecast CSV export failed for %s: %s", symbol, e)
-        raise HTTPException(status_code=500, detail=f"Failed to generate forecast: {str(e)}")
+        logger.error("Unable to export forecast CSV for %s: %s", symbol, e)
+        raise HTTPException(status_code=500, detail=f"Unable to create forecast: {str(e)}")
 
-    # Build CSV
-    lines = ["timestamp,predicted_price,confidence_lower,confidence_upper,model_version,current_price"]
+    lines = ["thoi_gian,gia_du_bao,can_duoi_do_tin_cay,can_tren_do_tin_cay,phien_ban_mo_hinh,gia_hien_tai"]
     for p in forecast.points:
         lines.append(
             f"{p.timestamp},{p.predicted_price},"
@@ -203,11 +205,10 @@ async def export_forecast_csv(
         )
 
     csv_content = "\n".join(lines)
-
     return Response(
         content=csv_content,
         media_type="text/csv",
         headers={
-            "Content-Disposition": f"attachment; filename={symbol}_forecast_{horizon_days}d.csv"
+            "Content-Disposition": f"attachment; filename={symbol}_du_bao_gia_{horizon_days}ngay.csv"
         },
     )

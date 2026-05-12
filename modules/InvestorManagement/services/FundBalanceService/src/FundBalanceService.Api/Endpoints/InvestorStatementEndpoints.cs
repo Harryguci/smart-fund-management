@@ -32,7 +32,7 @@ public class InvestorTransactionEntry
 {
     public string FundId { get; set; } = string.Empty;
     public string FundName { get; set; } = string.Empty;
-    public string Type { get; set; } = string.Empty; // Issuance / Redemption
+    public string Type { get; set; } = string.Empty; // Đăng ký mua / Mua lại
     public decimal Units { get; set; }
     public decimal Amount { get; set; }
     public string Currency { get; set; } = "VND";
@@ -57,7 +57,7 @@ public static class InvestorStatementEndpoints
             var investorId = httpContext.User.FindFirstValue("sub")
                           ?? httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (string.IsNullOrWhiteSpace(investorId))
-                return Results.Problem("Investor identity not found in token.", statusCode: 400);
+                return Results.Problem("Không tìm thấy danh tính nhà đầu tư trong token.", statusCode: 400);
 
             var email = httpContext.User.FindFirstValue("email")
                      ?? httpContext.User.FindFirstValue(ClaimTypes.Email)
@@ -70,11 +70,11 @@ public static class InvestorStatementEndpoints
             var format = (q["format"].FirstOrDefault() ?? "pdf").ToLowerInvariant();
 
             if (!Guid.TryParse(investorId, out var investorGuid))
-                return Results.Problem("Invalid investor identity.", statusCode: 400);
+                return Results.Problem("Mã nhà đầu tư không hợp lệ.", statusCode: 400);
 
-            // Fetch fund positions for this investor
+            // Lấy vị thế quỹ cho nhà đầu tư này
             var positions = await repo.GetInvestorCertificatePositionsAllFundsAsync(investorGuid, ct);
-            // Fetch fund summaries for NAV data
+            // Lấy tóm tắt quỹ cho dữ liệu NAV
             var fundSummaries = await repo.GetFundSummariesAsync(ct);
             var fundDict = fundSummaries.ToDictionary(f => f.FundId, f => f, StringComparer.OrdinalIgnoreCase);
 
@@ -111,7 +111,7 @@ public static class InvestorStatementEndpoints
             statement.TotalPortfolioValue = totalValue;
             statement.TotalUnits = totalUnits;
 
-            // Map movements to transaction entries (fetch per fund)
+            // Ánh xạ biến động sang các dòng giao dịch (lấy theo từng quỹ)
             foreach (var pos in positions)
             {
                 var movements = await repo.GetInvestorCertificateMovementsAsync(
@@ -125,24 +125,24 @@ public static class InvestorStatementEndpoints
                         FundName = fundSummary?.Name ?? m.FundId ?? "",
                         Type = m.Type switch
                         {
-                            CertificateMovementType.Issuance => "Subscription",
-                            CertificateMovementType.Redemption => "Redemption",
+                            CertificateMovementType.Issuance => "Đăng ký mua",
+                            CertificateMovementType.Redemption => "Mua lại",
                             _ => m.Type.ToString()
                         },
                         Units = m.Units,
                         Amount = m.Amount,
                         Currency = m.Currency ?? "VND",
                         OccurredAt = m.OccurredAtUtc,
-                        Status = "Completed",
+                        Status = "Hoàn thành",
                         ReferenceId = m.ReferenceId
                     });
                 }
             }
 
-            // Default: PDF
+            // Mặc định: PDF
             var pdfBytes = InvestorStatementPdfRenderer.Render(statement);
             return Results.File(pdfBytes, "application/pdf",
-                $"SmartFund_Statement_{investorId[..Math.Min(8, investorId.Length)]}_{DateTime.UtcNow:yyyyMMdd}.pdf");
+                $"SmartFund_SaoKe_{investorId[..Math.Min(8, investorId.Length)]}_{DateTime.UtcNow:yyyyMMdd}.pdf");
         })
         .WithName("ExportInvestorStatement");
 

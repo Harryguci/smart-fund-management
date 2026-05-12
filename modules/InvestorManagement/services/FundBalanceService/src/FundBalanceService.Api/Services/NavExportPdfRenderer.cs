@@ -32,11 +32,11 @@ public static class NavExportPdfRenderer
                 // --- Footer ---
                 page.Footer().AlignCenter().Text(text =>
                 {
-                    text.Span("SmartFund Management System — ");
+                    text.Span("SmartFund Hệ thống quản lý quỹ - ");
                     text.CurrentPageNumber();
                     text.Span(" / ");
                     text.TotalPages();
-                    text.Span($" — Generated {DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC");
+                    text.Span($" - Tạo lúc {DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC");
                 });
             });
         });
@@ -59,7 +59,7 @@ public static class NavExportPdfRenderer
                 row.RelativeItem().Column(c =>
                 {
                     c.Item().Text("SmartFund").FontSize(20).Bold().FontColor(Colors.Blue.Darken3);
-                    c.Item().Text("NAV Calculation Report").FontSize(14).SemiBold().FontColor(Colors.Grey.Darken2);
+                    c.Item().Text("Báo cáo tính NAV").FontSize(14).SemiBold().FontColor(Colors.Grey.Darken2);
                 });
             });
 
@@ -73,16 +73,16 @@ public static class NavExportPdfRenderer
                     columns.RelativeColumn(3);
                 });
 
-                table.Cell().Text("Fund:").SemiBold();
+                table.Cell().Text("Quỹ:").SemiBold();
                 table.Cell().Text($"{fundName} ({fundId})");
 
                 if (fromDate.HasValue || toDate.HasValue)
                 {
-                    table.Cell().Text("Period:").SemiBold();
-                    table.Cell().Text($"{(fromDate.HasValue ? fromDate.Value.ToString("yyyy-MM-dd") : "Earliest")} to {(toDate.HasValue ? toDate.Value.ToString("yyyy-MM-dd") : "Latest")}");
+                    table.Cell().Text("Khoảng thời gian:").SemiBold();
+                    table.Cell().Text($"{(fromDate.HasValue ? fromDate.Value.ToString("yyyy-MM-dd") : "Sớm nhất")} đến {(toDate.HasValue ? toDate.Value.ToString("yyyy-MM-dd") : "Mới nhất")}");
                 }
 
-                table.Cell().Text("Records:").SemiBold();
+                table.Cell().Text("Số bản ghi:").SemiBold();
                 table.Cell().Text(history.Count.ToString());
             });
         });
@@ -92,7 +92,7 @@ public static class NavExportPdfRenderer
     {
         container.PaddingVertical(10).Column(column =>
         {
-            // Summary box
+            // Khung tóm tắt
             if (history.Count > 0)
             {
                 var latest = history[0];
@@ -100,7 +100,7 @@ public static class NavExportPdfRenderer
 
                 column.Item().Background(Colors.Grey.Lighten4).Padding(12).Column(summary =>
                 {
-                    summary.Item().Text("Summary").FontSize(12).Bold().FontColor(Colors.Blue.Darken4);
+                    summary.Item().Text("Tóm tắt").FontSize(12).Bold().FontColor(Colors.Blue.Darken4);
                     summary.Item().PaddingTop(6).Table(summaryTable =>
                     {
                         summaryTable.ColumnsDefinition(c =>
@@ -111,58 +111,58 @@ public static class NavExportPdfRenderer
                             c.RelativeColumn(2);
                         });
 
-                        // Row 1
-                        summaryTable.Cell().Text("Latest NAV Date:").SemiBold().FontSize(9);
+                        // Hàng 1
+                        summaryTable.Cell().Text("Ngày NAV gần nhất:").SemiBold().FontSize(9);
                         summaryTable.Cell().Text(latest.CalculationDate.ToString("yyyy-MM-dd")).FontSize(9);
-                        summaryTable.Cell().Text("Latest NAV/Share:").SemiBold().FontSize(9);
+                        summaryTable.Cell().Text("NAV/cổ phần gần nhất:").SemiBold().FontSize(9);
                         summaryTable.Cell().Text(latest.NavPerShare.ToString("N6", CultureInfo.InvariantCulture)).FontSize(9);
 
-                        // Row 2
-                        summaryTable.Cell().Text("Period High:").SemiBold().FontSize(9);
+                        // Hàng 2
+                        summaryTable.Cell().Text("Cao nhất trong kỳ:").SemiBold().FontSize(9);
                         summaryTable.Cell().Text(history.Max(h => h.NavPerShare).ToString("N6", CultureInfo.InvariantCulture)).FontSize(9);
-                        summaryTable.Cell().Text("Period Low:").SemiBold().FontSize(9);
+                        summaryTable.Cell().Text("Thấp nhất trong kỳ:").SemiBold().FontSize(9);
                         summaryTable.Cell().Text(history.Min(h => h.NavPerShare).ToString("N6", CultureInfo.InvariantCulture)).FontSize(9);
 
-                        // Row 3
-                        summaryTable.Cell().Text("Latest Total Assets:").SemiBold().FontSize(9);
+                        // Hàng 3
+                        summaryTable.Cell().Text("Tổng tài sản gần nhất:").SemiBold().FontSize(9);
                         summaryTable.Cell().Text(latest.TotalAssets.ToString("N2", CultureInfo.InvariantCulture)).FontSize(9);
-                        summaryTable.Cell().Text("Latest Outstanding Shares:").SemiBold().FontSize(9);
+                        summaryTable.Cell().Text("Số cổ phần lưu hành gần nhất:").SemiBold().FontSize(9);
                         summaryTable.Cell().Text(latest.OutstandingShares.ToString("N0", CultureInfo.InvariantCulture)).FontSize(9);
                     });
                 });
             }
 
-            // History table
-            column.Item().PaddingTop(14).Text("NAV Calculation History").FontSize(12).Bold().FontColor(Colors.Blue.Darken4);
+            // Bảng lịch sử
+            column.Item().PaddingTop(14).Text("Lịch sử tính NAV").FontSize(12).Bold().FontColor(Colors.Blue.Darken4);
 
             column.Item().PaddingTop(6).Table(table =>
             {
-                // Define columns
+                // Định nghĩa cột
                 table.ColumnsDefinition(columns =>
                 {
-                    columns.RelativeColumn(2);  // Date
-                    columns.RelativeColumn(1.5f); // Status
-                    columns.RelativeColumn(3);  // Total Assets
-                    columns.RelativeColumn(2.5f); // Total Liabilities
-                    columns.RelativeColumn(2);  // Shares
-                    columns.RelativeColumn(2);  // NAV/Share
+                    columns.RelativeColumn(2);  // Ngày
+                    columns.RelativeColumn(1.5f); // Trạng thái
+                    columns.RelativeColumn(3);  // Tổng tài sản
+                    columns.RelativeColumn(2.5f); // Tổng nợ phải trả
+                    columns.RelativeColumn(2);  // Cổ phần
+                    columns.RelativeColumn(2);  // NAV/cổ phần
                 });
 
-                // Header row
+                // Hàng tiêu đề
                 var headerBg = Colors.Blue.Darken2;
                 var headerFg = Colors.White;
 
                 table.Header(header =>
                 {
-                    header.Cell().Background(headerBg).Padding(4).Text("Date").FontColor(headerFg).Bold().FontSize(8);
-                    header.Cell().Background(headerBg).Padding(4).Text("Status").FontColor(headerFg).Bold().FontSize(8);
-                    header.Cell().Background(headerBg).Padding(4).AlignRight().Text("Total Assets").FontColor(headerFg).Bold().FontSize(8);
-                    header.Cell().Background(headerBg).Padding(4).AlignRight().Text("Total Liabilities").FontColor(headerFg).Bold().FontSize(8);
-                    header.Cell().Background(headerBg).Padding(4).AlignRight().Text("Shares").FontColor(headerFg).Bold().FontSize(8);
-                    header.Cell().Background(headerBg).Padding(4).AlignRight().Text("NAV/Share").FontColor(headerFg).Bold().FontSize(8);
+                    header.Cell().Background(headerBg).Padding(4).Text("Ngày").FontColor(headerFg).Bold().FontSize(8);
+                    header.Cell().Background(headerBg).Padding(4).Text("Trạng thái").FontColor(headerFg).Bold().FontSize(8);
+                    header.Cell().Background(headerBg).Padding(4).AlignRight().Text("Tổng tài sản").FontColor(headerFg).Bold().FontSize(8);
+                    header.Cell().Background(headerBg).Padding(4).AlignRight().Text("Tổng nợ phải trả").FontColor(headerFg).Bold().FontSize(8);
+                    header.Cell().Background(headerBg).Padding(4).AlignRight().Text("Cổ phần").FontColor(headerFg).Bold().FontSize(8);
+                    header.Cell().Background(headerBg).Padding(4).AlignRight().Text("NAV/cổ phần").FontColor(headerFg).Bold().FontSize(8);
                 });
 
-                // Data rows (oldest first)
+                // Dòng dữ liệu (cũ nhất trước)
                 bool alternate = false;
                 for (int i = history.Count - 1; i >= 0; i--)
                 {
@@ -188,9 +188,9 @@ public static class NavExportPdfRenderer
                 }
             });
 
-            // Disclaimer
+            // Lưu ý miễn trừ
             column.Item().PaddingTop(16).BorderTop(1).BorderColor(Colors.Grey.Lighten2)
-                .Text("This report is generated by SmartFund Management System and is for internal use only.")
+                .Text("Báo cáo này được tạo bởi Hệ thống quản lý quỹ SmartFund và chỉ dùng cho mục đích nội bộ.")
                 .FontSize(7).Italic().FontColor(Colors.Grey.Medium);
         });
     }

@@ -15,18 +15,18 @@ public static class NavExportHtmlRenderer
     {
         var sb = new StringBuilder();
         sb.AppendLine("<!DOCTYPE html>");
-        sb.AppendLine("<html lang=\"en\">");
+        sb.AppendLine("<html lang=\"vi\">");
         sb.AppendLine("<head>");
         sb.AppendLine("<meta charset=\"utf-8\">");
         sb.AppendLine("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">");
-        sb.AppendLine($"<title>NAV Report – {Escape(data.FundName)} – {Escape(data.ValuationDate)}</title>");
+        sb.AppendLine($"<title>Báo cáo NAV - {Escape(data.FundName)} - {Escape(data.ValuationDate)}</title>");
         sb.AppendLine("<script src=\"https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js\"></script>");
         sb.AppendLine("<style>");
         AppendStyles(sb);
         sb.AppendLine("</style>");
         sb.AppendLine("</head>");
         sb.AppendLine("<body>");
-        sb.AppendLine($"<h2 class=\"sr-only\">Net Asset Value (NAV) Report for {Escape(data.FundName)}, valuation date {Escape(data.ValuationDate)}.</h2>");
+        sb.AppendLine($"<h2 class=\"sr-only\">Báo cáo giá trị tài sản ròng (NAV) cho {Escape(data.FundName)}, ngày định giá {Escape(data.ValuationDate)}.</h2>");
 
         AppendHeader(sb, data);
         AppendNavHero(sb, data);
@@ -212,13 +212,13 @@ body{
         sb.AppendLine($"      <div class=\"fund-name\">{Escape(data.FundName.ToUpperInvariant())}</div>");
         sb.AppendLine($"      <div class=\"fund-sub\">{Escape(data.FundSubtitle)}</div>");
         sb.AppendLine("    </div>");
-        sb.AppendLine("    <div class=\"badge\">DAILY NAV</div>");
+        sb.AppendLine("    <div class=\"badge\">NAV HÀNG NGÀY</div>");
         sb.AppendLine("  </div>");
         sb.AppendLine("  <div class=\"date-row\">");
-        sb.AppendLine($"    <span>Valuation date: <strong>{Escape(data.ValuationDate)}</strong></span>");
-        sb.AppendLine($"    <span>Report ref: <strong>{Escape(data.ReportRef)}</strong></span>");
-        sb.AppendLine($"    <span>Generated: <strong>{Escape(data.GeneratedAt)}</strong></span>");
-        sb.AppendLine($"    <span>Reg: <strong>{Escape(data.Regulation)}</strong></span>");
+        sb.AppendLine($"    <span>Ngày định giá: <strong>{Escape(data.ValuationDate)}</strong></span>");
+        sb.AppendLine($"    <span>Mã báo cáo: <strong>{Escape(data.ReportRef)}</strong></span>");
+        sb.AppendLine($"    <span>Thời điểm tạo: <strong>{Escape(data.GeneratedAt)}</strong></span>");
+        sb.AppendLine($"    <span>Căn cứ: <strong>{Escape(data.Regulation)}</strong></span>");
         sb.AppendLine("  </div>");
         sb.AppendLine("</div>");
     }
@@ -229,13 +229,13 @@ body{
         var changeSymbol = data.IsPositiveDay ? "▲" : "▼";
         sb.AppendLine("<div class=\"nav-box\">");
         sb.AppendLine("  <div>");
-        sb.AppendLine("    <div class=\"nav-label\">NAV per Certificate</div>");
+        sb.AppendLine("    <div class=\"nav-label\">NAV trên mỗi chứng chỉ</div>");
         sb.AppendLine($"    <div class=\"nav-val\">{Escape(data.NavPerCertFormatted)}</div>");
         sb.AppendLine("  </div>");
         sb.AppendLine("  <div style=\"text-align:right\">");
-        sb.AppendLine($"    <div class=\"nav-label\" style=\"margin-bottom:6px\">vs prior day ({Escape(data.PriorDate)}: {Escape(data.PriorNavPerCert.ToString("N2"))})</div>");
+        sb.AppendLine($"    <div class=\"nav-label\" style=\"margin-bottom:6px\">So với ngày trước ({Escape(data.PriorDate)}: {Escape(data.PriorNavPerCert.ToString("N2"))})</div>");
         sb.AppendLine($"    <span class=\"nav-change {changeClass}\" style=\"color:#1A7A4A;background:#1A7A4A22\">{Escape(changeSymbol + " " + data.DayChangeAbsoluteFormatted + " &nbsp;(" + data.DayChangePercentFormatted + ")")}</span>");
-        sb.AppendLine($"    <div style=\"font-size:11px;color:#8BA8C4;margin-top:6px\">Total return since inception ({Escape(data.InceptionDate)}): <strong style=\"color:#C9A84C\">{data.ReturnSinceInceptionFormatted}</strong></div>");
+        sb.AppendLine($"    <div style=\"font-size:11px;color:#8BA8C4;margin-top:6px\">Tỷ suất sinh lời từ khi thành lập ({Escape(data.InceptionDate)}): <strong style=\"color:#C9A84C\">{data.ReturnSinceInceptionFormatted}</strong></div>");
         sb.AppendLine("  </div>");
         sb.AppendLine("</div>");
     }
@@ -243,10 +243,10 @@ body{
     private static void AppendMetrics(StringBuilder sb, NavReportDataDto data)
     {
         sb.AppendLine("<div class=\"metrics\">");
-        AppendMetricCard(sb, "Total Assets", data.AssetsFormatted, "Vietnamese Dong", "#2563EB");
-        AppendMetricCard(sb, "Total Liabilities", data.LiabilitiesFormatted, "Fees + redemptions payable", "#A32D2D");
-        AppendMetricCard(sb, "Net Assets (Fund NAV)", data.NavFormatted, "Total assets – liabilities", "#C9A84C");
-        AppendMetricCard(sb, "Certificates Outstanding", data.CertificatesFormatted, $"+{Escape(data.CertificatesIssuedFormatted)} issued, −{Escape(data.CertificatesRedeemedFormatted)} redeemed", "#0F6E56");
+        AppendMetricCard(sb, "Tổng tài sản", data.AssetsFormatted, "Đồng Việt Nam", "#2563EB");
+        AppendMetricCard(sb, "Tổng nợ phải trả", data.LiabilitiesFormatted, "Phí + khoản mua lại phải trả", "#A32D2D");
+        AppendMetricCard(sb, "Tài sản ròng (NAV quỹ)", data.NavFormatted, "Tổng tài sản - nợ phải trả", "#C9A84C");
+        AppendMetricCard(sb, "Chứng chỉ đang lưu hành", data.CertificatesFormatted, $"+{Escape(data.CertificatesIssuedFormatted)} phát hành, -{Escape(data.CertificatesRedeemedFormatted)} mua lại", "#0F6E56");
         sb.AppendLine("</div>");
     }
 
@@ -264,10 +264,10 @@ body{
     {
         // Tabs
         sb.AppendLine("<div class=\"tabs\">");
-        sb.AppendLine("  <button class=\"tab active\" onclick=\"switchTab('assets')\">Assets</button>");
-        sb.AppendLine("  <button class=\"tab\" onclick=\"switchTab('liabilities')\">Liabilities</button>");
-        sb.AppendLine("  <button class=\"tab\" onclick=\"switchTab('certificates')\">Certificates</button>");
-        sb.AppendLine("  <button class=\"tab\" onclick=\"switchTab('performance')\">Performance</button>");
+        sb.AppendLine("  <button class=\"tab active\" onclick=\"switchTab('assets')\">Tài sản</button>");
+        sb.AppendLine("  <button class=\"tab\" onclick=\"switchTab('liabilities')\">Nợ phải trả</button>");
+        sb.AppendLine("  <button class=\"tab\" onclick=\"switchTab('certificates')\">Chứng chỉ</button>");
+        sb.AppendLine("  <button class=\"tab\" onclick=\"switchTab('performance')\">Hiệu suất</button>");
         sb.AppendLine("</div>");
 
         // Tab panels
@@ -291,10 +291,10 @@ body{
     private static void AppendAssetsTab(StringBuilder sb, NavReportDataDto data)
     {
         sb.AppendLine("<div class=\"chart-wrap\">");
-        sb.AppendLine("  <canvas id=\"assetChart\" role=\"img\" aria-label=\"Doughnut chart showing asset allocation\"></canvas>");
+        sb.AppendLine("  <canvas id=\"assetChart\" role=\"img\" aria-label=\"Biểu đồ vòng tròn thể hiện phân bổ tài sản\"></canvas>");
         sb.AppendLine("</div>");
         sb.AppendLine("<table class=\"tbl\">");
-        sb.AppendLine("<thead><tr><th>Asset</th><th class=\"r\">Amount (VND)</th><th class=\"r\">% of Assets</th></tr></thead>");
+        sb.AppendLine("<thead><tr><th>Tài sản</th><th class=\"r\">Số tiền (VND)</th><th class=\"r\">% tài sản</th></tr></thead>");
         sb.AppendLine("<tbody>");
 
         // Cash & Equivalents
@@ -305,19 +305,19 @@ body{
         var equityAmount = data.TotalAssets * equityPct / 100m;
         var otherAmount = data.TotalAssets - cashAmount - equityAmount;
 
-        sb.AppendLine($"<tr><td colspan=\"3\" style=\"padding:4px 10px;font-size:10px;font-weight:500;color:var(--color-text-secondary);background:var(--color-background-secondary)\">A · Cash & Cash Equivalents</td></tr>");
-        sb.AppendLine($"<tr><td style=\"padding-left:24px\">Cash at bank &ndash; Settlement Accounts</td><td class=\"r\">{FormatNumber(cashAmount)}</td><td class=\"r\">{cashPct:N2}%</td></tr>");
-        sb.AppendLine($"<tr class=\"total\"><td>Sub-total: Cash & Equivalents</td><td class=\"r\">{FormatNumber(cashAmount)}</td><td class=\"r\">{cashPct:N2}%</td></tr>");
+        sb.AppendLine($"<tr><td colspan=\"3\" style=\"padding:4px 10px;font-size:10px;font-weight:500;color:var(--color-text-secondary);background:var(--color-background-secondary)\">A · Tiền và tương đương tiền</td></tr>");
+        sb.AppendLine($"<tr><td style=\"padding-left:24px\">Tiền gửi tại ngân hàng - tài khoản thanh toán</td><td class=\"r\">{FormatNumber(cashAmount)}</td><td class=\"r\">{cashPct:N2}%</td></tr>");
+        sb.AppendLine($"<tr class=\"total\"><td>Tổng phụ: Tiền và tương đương tiền</td><td class=\"r\">{FormatNumber(cashAmount)}</td><td class=\"r\">{cashPct:N2}%</td></tr>");
 
-        sb.AppendLine($"<tr><td colspan=\"3\" style=\"padding:4px 10px;font-size:10px;font-weight:500;color:var(--color-text-secondary);background:var(--color-background-secondary)\">B · Listed Equity Securities (Mark-to-Market)</td></tr>");
-        sb.AppendLine($"<tr><td style=\"padding-left:24px\">Listed equities portfolio</td><td class=\"r\">{FormatNumber(equityAmount)}</td><td class=\"r\">{equityPct:N2}%</td></tr>");
-        sb.AppendLine($"<tr class=\"total\"><td>Sub-total: Listed Equities</td><td class=\"r\">{FormatNumber(equityAmount)}</td><td class=\"r\">{equityPct:N2}%</td></tr>");
+        sb.AppendLine($"<tr><td colspan=\"3\" style=\"padding:4px 10px;font-size:10px;font-weight:500;color:var(--color-text-secondary);background:var(--color-background-secondary)\">B · Chứng khoán vốn niêm yết (định giá theo thị trường)</td></tr>");
+        sb.AppendLine($"<tr><td style=\"padding-left:24px\">Danh mục cổ phiếu niêm yết</td><td class=\"r\">{FormatNumber(equityAmount)}</td><td class=\"r\">{equityPct:N2}%</td></tr>");
+        sb.AppendLine($"<tr class=\"total\"><td>Tổng phụ: Cổ phiếu niêm yết</td><td class=\"r\">{FormatNumber(equityAmount)}</td><td class=\"r\">{equityPct:N2}%</td></tr>");
 
-        sb.AppendLine($"<tr><td colspan=\"3\" style=\"padding:4px 10px;font-size:10px;font-weight:500;color:var(--color-text-secondary);background:var(--color-background-secondary)\">C · Other Assets & Receivables</td></tr>");
-        sb.AppendLine($"<tr><td style=\"padding-left:24px\">Dividends + subscriptions receivable</td><td class=\"r\">{FormatNumber(otherAmount)}</td><td class=\"r\">{otherPct:N2}%</td></tr>");
-        sb.AppendLine($"<tr class=\"total\"><td>Sub-total: Other Assets</td><td class=\"r\">{FormatNumber(otherAmount)}</td><td class=\"r\">{otherPct:N2}%</td></tr>");
+        sb.AppendLine($"<tr><td colspan=\"3\" style=\"padding:4px 10px;font-size:10px;font-weight:500;color:var(--color-text-secondary);background:var(--color-background-secondary)\">C · Tài sản khác và khoản phải thu</td></tr>");
+        sb.AppendLine($"<tr><td style=\"padding-left:24px\">Cổ tức + khoản đăng ký mua phải thu</td><td class=\"r\">{FormatNumber(otherAmount)}</td><td class=\"r\">{otherPct:N2}%</td></tr>");
+        sb.AppendLine($"<tr class=\"total\"><td>Tổng phụ: Tài sản khác</td><td class=\"r\">{FormatNumber(otherAmount)}</td><td class=\"r\">{otherPct:N2}%</td></tr>");
 
-        sb.AppendLine($"<tr class=\"grand\"><td>★ TOTAL ASSETS</td><td class=\"r\">{FormatNumber(data.TotalAssets)}</td><td class=\"r\">100.00%</td></tr>");
+        sb.AppendLine($"<tr class=\"grand\"><td>★ TỔNG TÀI SẢN</td><td class=\"r\">{FormatNumber(data.TotalAssets)}</td><td class=\"r\">100.00%</td></tr>");
 
         sb.AppendLine("</tbody></table>");
     }
@@ -325,61 +325,61 @@ body{
     private static void AppendLiabilitiesTab(StringBuilder sb, NavReportDataDto data)
     {
         sb.AppendLine("<table class=\"tbl\">");
-        sb.AppendLine("<thead><tr><th>Liability</th><th class=\"r\">Amount (VND)</th><th class=\"r\">Basis</th></tr></thead>");
+        sb.AppendLine("<thead><tr><th>Nợ phải trả</th><th class=\"r\">Số tiền (VND)</th><th class=\"r\">Căn cứ</th></tr></thead>");
         sb.AppendLine("<tbody>");
         // Simplified — real data would come from AccountingService
-        sb.AppendLine("<tr><td>Management fee payable</td><td class=\"r\">—</td><td class=\"r\" style=\"font-size:11px;color:var(--color-text-secondary)\">Accrued daily</td></tr>");
-        sb.AppendLine("<tr><td>Custodian fee payable</td><td class=\"r\">—</td><td class=\"r\" style=\"font-size:11px;color:var(--color-text-secondary)\">Accrued daily</td></tr>");
-        sb.AppendLine($"<tr class=\"grand\"><td>★ TOTAL LIABILITIES</td><td class=\"r\">{FormatNumber(data.TotalLiabilities)}</td><td class=\"r\">—</td></tr>");
+        sb.AppendLine("<tr><td>Phí quản lý phải trả</td><td class=\"r\">—</td><td class=\"r\" style=\"font-size:11px;color:var(--color-text-secondary)\">Ghi nhận hằng ngày</td></tr>");
+        sb.AppendLine("<tr><td>Phí lưu ký phải trả</td><td class=\"r\">—</td><td class=\"r\" style=\"font-size:11px;color:var(--color-text-secondary)\">Ghi nhận hằng ngày</td></tr>");
+        sb.AppendLine($"<tr class=\"grand\"><td>★ TỔNG NỢ PHẢI TRẢ</td><td class=\"r\">{FormatNumber(data.TotalLiabilities)}</td><td class=\"r\">—</td></tr>");
         sb.AppendLine("</tbody></table>");
 
         sb.AppendLine("<div style=\"margin-top:1rem;padding:1rem;background:var(--color-background-secondary);border-radius:var(--border-radius-md);font-size:12px;color:var(--color-text-secondary)\">");
-        sb.AppendLine("<strong style=\"color:var(--color-text-primary)\">Note:</strong> All fees are accrued on a daily basis per the Fund's prospectus and Circular 98/2020/TT-BTC. Performance fee is provisional and will crystallize at the annual accounting date.");
+        sb.AppendLine("<strong style=\"color:var(--color-text-primary)\">Lưu ý:</strong> Tất cả các khoản phí được ghi nhận hằng ngày theo bản cáo bạch của Quỹ và Thông tư 98/2020/TT-BTC. Phí hiệu suất chỉ là tạm tính và sẽ chốt vào ngày quyết toán năm.");
         sb.AppendLine("</div>");
     }
 
     private static void AppendCertificatesTab(StringBuilder sb, NavReportDataDto data)
     {
         sb.AppendLine("<div class=\"chart-wrap\">");
-        sb.AppendLine("  <canvas id=\"certChart\" role=\"img\" aria-label=\"Bar chart showing certificate movement\"></canvas>");
+        sb.AppendLine("  <canvas id=\"certChart\" role=\"img\" aria-label=\"Biểu đồ cột thể hiện biến động chứng chỉ\"></canvas>");
         sb.AppendLine("</div>");
 
         sb.AppendLine("<div style=\"display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:1rem\">");
-        sb.AppendLine($"<div style=\"background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:.85rem 1rem\"><div style=\"font-size:10px;color:var(--color-text-secondary);margin-bottom:4px\">Opening certificates</div><div style=\"font-size:17px;font-weight:500\">{Escape(data.OpeningCertificates.ToString("N0"))}</div></div>");
-        sb.AppendLine($"<div style=\"background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:.85rem 1rem\"><div style=\"font-size:10px;color:var(--color-text-secondary);margin-bottom:4px\">Issued (subscriptions)</div><div style=\"font-size:17px;font-weight:500;color:#1A7A4A\">+{Escape(data.CertificatesIssuedFormatted)}</div></div>");
-        sb.AppendLine($"<div style=\"background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:.85rem 1rem\"><div style=\"font-size:10px;color:var(--color-text-secondary);margin-bottom:4px\">Redeemed</div><div style=\"font-size:17px;font-weight:500;color:#A32D2D\">−{Escape(data.CertificatesRedeemedFormatted)}</div></div>");
+        sb.AppendLine($"<div style=\"background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:.85rem 1rem\"><div style=\"font-size:10px;color:var(--color-text-secondary);margin-bottom:4px\">Chứng chỉ đầu kỳ</div><div style=\"font-size:17px;font-weight:500\">{Escape(data.OpeningCertificates.ToString("N0"))}</div></div>");
+        sb.AppendLine($"<div style=\"background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:.85rem 1rem\"><div style=\"font-size:10px;color:var(--color-text-secondary);margin-bottom:4px\">Phát hành (đăng ký mua)</div><div style=\"font-size:17px;font-weight:500;color:#1A7A4A\">+{Escape(data.CertificatesIssuedFormatted)}</div></div>");
+        sb.AppendLine($"<div style=\"background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:.85rem 1rem\"><div style=\"font-size:10px;color:var(--color-text-secondary);margin-bottom:4px\">Mua lại</div><div style=\"font-size:17px;font-weight:500;color:#A32D2D\">-{Escape(data.CertificatesRedeemedFormatted)}</div></div>");
         sb.AppendLine("</div>");
 
         sb.AppendLine("<table class=\"tbl\">");
         sb.AppendLine("<tbody>");
-        sb.AppendLine($"<tr class=\"grand\"><td>TOTAL CERTIFICATES OUTSTANDING</td><td class=\"r\">{Escape(data.CertificatesFormatted)}</td></tr>");
-        sb.AppendLine($"<tr><td>Net change this period</td><td class=\"r\" style=\"color:#1A7A4A\">{Escape(data.NetChangePercentFormatted)}</td></tr>");
-        sb.AppendLine("<tr><td>Par value per certificate</td><td class=\"r\">10,000 VND</td></tr>");
-        sb.AppendLine($"<tr><td>Subscription price (today)</td><td class=\"r\">{Escape(data.NavPerCertFormatted)}</td></tr>");
-        sb.AppendLine($"<tr><td>Redemption price (today)</td><td class=\"r\">{Escape(data.NavPerCertFormatted)}</td></tr>");
-        sb.AppendLine("<tr><td>Settlement cycle — subscriptions</td><td class=\"r\">T+2</td></tr>");
-        sb.AppendLine("<tr><td>Settlement cycle — redemptions</td><td class=\"r\">T+3</td></tr>");
+        sb.AppendLine($"<tr class=\"grand\"><td>TỔNG CHỨNG CHỈ ĐANG LƯU HÀNH</td><td class=\"r\">{Escape(data.CertificatesFormatted)}</td></tr>");
+        sb.AppendLine($"<tr><td>Biến động ròng trong kỳ</td><td class=\"r\" style=\"color:#1A7A4A\">{Escape(data.NetChangePercentFormatted)}</td></tr>");
+        sb.AppendLine("<tr><td>Mệnh giá mỗi chứng chỉ</td><td class=\"r\">10.000 VND</td></tr>");
+        sb.AppendLine($"<tr><td>Giá đăng ký mua (hôm nay)</td><td class=\"r\">{Escape(data.NavPerCertFormatted)}</td></tr>");
+        sb.AppendLine($"<tr><td>Giá mua lại (hôm nay)</td><td class=\"r\">{Escape(data.NavPerCertFormatted)}</td></tr>");
+        sb.AppendLine("<tr><td>Chu kỳ thanh toán - đăng ký mua</td><td class=\"r\">T+2</td></tr>");
+        sb.AppendLine("<tr><td>Chu kỳ thanh toán - mua lại</td><td class=\"r\">T+3</td></tr>");
         sb.AppendLine("</tbody></table>");
     }
 
     private static void AppendPerformanceTab(StringBuilder sb, NavReportDataDto data)
     {
         sb.AppendLine("<div class=\"chart-wrap\">");
-        sb.AppendLine("  <canvas id=\"perfChart\" role=\"img\" aria-label=\"Line chart showing NAV per certificate trend\"></canvas>");
+        sb.AppendLine("  <canvas id=\"perfChart\" role=\"img\" aria-label=\"Biểu đồ đường thể hiện xu hướng NAV trên mỗi chứng chỉ\"></canvas>");
         sb.AppendLine("</div>");
 
         var changeClass = data.IsPositiveDay ? "perf-pos" : "perf-neg";
-        sb.AppendLine("<div style=\"padding:9px 0;border-bottom:0.5px solid var(--color-border-tertiary);font-size:13px;display:flex;justify-content:space-between\"><span>NAV per certificate — today</span><span class=\"perf-badge " + changeClass + "\">" + Escape(data.NavPerCertFormatted) + "</span></div>");
-        sb.AppendLine($"<div style=\"padding:9px 0;border-bottom:0.5px solid var(--color-border-tertiary);font-size:13px;display:flex;justify-content:space-between\"><span>NAV per certificate — prior day</span><span class=\"perf-badge perf-neu\">{Escape(data.PriorNavPerCert.ToString("N2"))}</span></div>");
-        sb.AppendLine($"<div style=\"padding:9px 0;border-bottom:0.5px solid var(--color-border-tertiary);font-size:13px;display:flex;justify-content:space-between\"><span>Daily change (absolute)</span><span class=\"perf-badge {changeClass}\">{Escape(data.DayChangeAbsoluteFormatted)}</span></div>");
-        sb.AppendLine($"<div style=\"padding:9px 0;border-bottom:0.5px solid var(--color-border-tertiary);font-size:13px;display:flex;justify-content:space-between\"><span>Daily change (%)</span><span class=\"perf-badge {changeClass}\">{Escape(data.DayChangePercentFormatted)}</span></div>");
-        sb.AppendLine($"<div style=\"padding:9px 0;font-size:13px;display:flex;justify-content:space-between\"><span>Total return since inception ({Escape(data.InceptionDate)})</span><span class=\"perf-badge {changeClass}\">{Escape(data.ReturnSinceInceptionFormatted)}</span></div>");
+        sb.AppendLine("<div style=\"padding:9px 0;border-bottom:0.5px solid var(--color-border-tertiary);font-size:13px;display:flex;justify-content:space-between\"><span>NAV trên mỗi chứng chỉ - hôm nay</span><span class=\"perf-badge " + changeClass + "\">" + Escape(data.NavPerCertFormatted) + "</span></div>");
+        sb.AppendLine($"<div style=\"padding:9px 0;border-bottom:0.5px solid var(--color-border-tertiary);font-size:13px;display:flex;justify-content:space-between\"><span>NAV trên mỗi chứng chỉ - ngày trước</span><span class=\"perf-badge perf-neu\">{Escape(data.PriorNavPerCert.ToString("N2"))}</span></div>");
+        sb.AppendLine($"<div style=\"padding:9px 0;border-bottom:0.5px solid var(--color-border-tertiary);font-size:13px;display:flex;justify-content:space-between\"><span>Biến động hằng ngày (tuyệt đối)</span><span class=\"perf-badge {changeClass}\">{Escape(data.DayChangeAbsoluteFormatted)}</span></div>");
+        sb.AppendLine($"<div style=\"padding:9px 0;border-bottom:0.5px solid var(--color-border-tertiary);font-size:13px;display:flex;justify-content:space-between\"><span>Biến động hằng ngày (%)</span><span class=\"perf-badge {changeClass}\">{Escape(data.DayChangePercentFormatted)}</span></div>");
+        sb.AppendLine($"<div style=\"padding:9px 0;font-size:13px;display:flex;justify-content:space-between\"><span>Tổng lợi nhuận từ khi thành lập ({Escape(data.InceptionDate)})</span><span class=\"perf-badge {changeClass}\">{Escape(data.ReturnSinceInceptionFormatted)}</span></div>");
     }
 
     private static void AppendFooter(StringBuilder sb, NavReportDataDto data)
     {
         sb.AppendLine("<div class=\"footer\">");
-        sb.AppendLine($"CONFIDENTIAL — For authorized recipients only &nbsp;·&nbsp; Circular 98/2020/TT-BTC (SSC Vietnam) &nbsp;·&nbsp; Auditor: {Escape(data.Auditor)} &nbsp;·&nbsp; Custodian: {Escape(data.Custodian)} &nbsp;·&nbsp; Pricing source: {Escape(data.PricingSource)}");
+        sb.AppendLine($"BẢO MẬT - Chỉ dành cho người nhận được ủy quyền &nbsp;·&nbsp; Thông tư 98/2020/TT-BTC (UBCKNN Việt Nam) &nbsp;·&nbsp; Kiểm toán: {Escape(data.Auditor)} &nbsp;·&nbsp; Lưu ký: {Escape(data.Custodian)} &nbsp;·&nbsp; Nguồn định giá: {Escape(data.PricingSource)}");
         sb.AppendLine("</div>");
     }
 
@@ -428,7 +428,7 @@ new Chart(document.getElementById('perfChart'),{{
   type:'line',
   data:{{
     labels:{navDates},
-    datasets:[{{label:'NAV per cert',data:{navValues},borderColor:'#C9A84C',backgroundColor:'#C9A84C18',borderWidth:2,pointRadius:4,pointBackgroundColor:'#C9A84C',fill:true,tension:.35}}]
+    datasets:[{{label:'NAV/chứng chỉ',data:{navValues},borderColor:'#C9A84C',backgroundColor:'#C9A84C18',borderWidth:2,pointRadius:4,pointBackgroundColor:'#C9A84C',fill:true,tension:.35}}]
   }},
   options:{{responsive:true,maintainAspectRatio:false,plugins:{{legend:{{display:false}}}},scales:{{y:{{ticks:{{callback:function(v){{return v.toLocaleString()}}}}}},x:{{grid:{{display:false}}}}}}}}
 }});");

@@ -40,7 +40,7 @@ public static class NavExportEndpoints
             var history = await repo.GetNavHistoryAsync(fundId, query, ct);
             if (history.Count == 0)
             {
-                return Results.NotFound(new { error = "No NAV history found for the specified fund and date range." });
+                return Results.NotFound(new { error = "Không tìm thấy lịch sử NAV cho quỹ và khoảng thời gian đã chọn." });
             }
 
             var fundName = history[0].FundId;
@@ -48,13 +48,13 @@ public static class NavExportEndpoints
             if (format == "csv")
             {
                 var csv = NavExportCsvRenderer.Render(history);
-                return Results.File(csv, "text/csv", $"SmartFund_NAV_{fundId}_{DateTime.UtcNow:yyyyMMdd}.csv");
+                return Results.File(csv, "text/csv", $"SmartFund_BaoCaoNAV_{fundId}_{DateTime.UtcNow:yyyyMMdd}.csv");
             }
 
             if (format == "xlsx" || format == "excel")
             {
                 var excelBytes = NavExportExcelRenderer.Render(fundId, fundName, history);
-                return Results.File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"SmartFund_NAV_{fundId}_{DateTime.UtcNow:yyyyMMdd}.xlsx");
+                return Results.File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"SmartFund_BaoCaoNAV_{fundId}_{DateTime.UtcNow:yyyyMMdd}.xlsx");
             }
 
             if (format == "html")
@@ -62,12 +62,12 @@ public static class NavExportEndpoints
                 var reportData = await repo.GetNavReportDataAsync(fundId, fromDate, toDate, ct);
                 var html = NavExportHtmlRenderer.Render(reportData);
                 var htmlBytes = System.Text.Encoding.UTF8.GetBytes(html);
-                return Results.File(htmlBytes, "text/html; charset=utf-8", $"SmartFund_NAV_{fundId}_{DateTime.UtcNow:yyyyMMdd}.html");
+                return Results.File(htmlBytes, "text/html; charset=utf-8", $"SmartFund_BaoCaoNAV_{fundId}_{DateTime.UtcNow:yyyyMMdd}.html");
             }
 
-            // default: pdf
+            // mặc định: pdf
             var pdfBytes = NavExportPdfRenderer.Render(fundId, fundName, fromDate, toDate, history);
-            return Results.File(pdfBytes, "application/pdf", $"SmartFund_NAV_{fundId}_{DateTime.UtcNow:yyyyMMdd}.pdf");
+            return Results.File(pdfBytes, "application/pdf", $"SmartFund_BaoCaoNAV_{fundId}_{DateTime.UtcNow:yyyyMMdd}.pdf");
         })
         .WithName("ExportNavReport");
 

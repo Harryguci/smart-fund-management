@@ -12,6 +12,7 @@ import numpy as np
 
 from app.db.repositories.feature_store import FeatureStoreRepository
 from app.models.sarima_model import generate_sarima_forecast, invalidate_sarima_cache
+from app.services.forecast_visualization import build_forecast_chart_data, render_forecast_chart
 from app.schemas.price import PriceForecastPoint, PriceForecastResponse
 from app.services.market_data_client import fetch_eod_bars
 
@@ -108,6 +109,7 @@ class SarimaForecastService:
         order = forecast.get("order", (1, 1, 1))
         seasonal_order = forecast.get("seasonal_order", (0, 0, 0, 0))
         model_version = forecast["model_version"]
+        historical_prices = closes
 
         points = [
             PriceForecastPoint(
@@ -126,6 +128,13 @@ class SarimaForecastService:
             sym_upper, order, seasonal_order, horizon_days, len(closes),
         )
 
+        chart_path = render_forecast_chart(
+            symbol=sym_upper,
+            current_price=current_price,
+            forecast_points=points_data,
+            historical_prices=historical_prices,
+        )
+
         return PriceForecastResponse(
             symbol=sym_upper,
             generated_at=generated_at,
@@ -134,6 +143,14 @@ class SarimaForecastService:
             points=points,
             model_version=model_version,
             confidence_level=0.95,
+            chart_data=build_forecast_chart_data(
+                symbol=sym_upper,
+                current_price=current_price,
+                forecast_points=points_data,
+                historical_prices=historical_prices,
+            ),
+            chart_path=chart_path,
+            chart_paths=[chart_path] if chart_path else [],
         )
 
     def _generate_fallback(self, symbol: str, horizon_days: int) -> PriceForecastResponse:

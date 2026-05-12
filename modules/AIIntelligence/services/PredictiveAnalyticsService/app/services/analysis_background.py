@@ -1,10 +1,10 @@
 """
-Background task for scheduled AI analysis report generation.
+Tác vụ nền cho việc tạo báo cáo phân tích AI theo lịch.
 
-This module provides:
-- A periodic background task that generates reports for all active symbols
-- Configurable cron-based scheduling
-- Respects scheduler settings from the database
+Mô-đun này cung cấp:
+- Tác vụ nền định kỳ tạo báo cáo cho tất cả mã đang hoạt động
+- Lập lịch theo cron có thể cấu hình
+- Tôn trọng cấu hình bộ lập lịch từ cơ sở dữ liệu
 """
 
 import asyncio
@@ -23,8 +23,8 @@ logger = logging.getLogger(__name__)
 
 
 async def run_scheduled_analysis_reports():
-    """Background task to pre-generate AI analysis reports for all active symbols."""
-    logger.info("Starting scheduled AI analysis report background task")
+    """Tác vụ nền để tạo sẵn báo cáo phân tích AI cho tất cả mã đang hoạt động."""
+    logger.info("Đang khởi động tác vụ nền tạo báo cáo phân tích AI theo lịch")
     
     while True:
         try:
@@ -33,28 +33,28 @@ async def run_scheduled_analysis_reports():
                 scheduler_settings = await repo.get_scheduler_settings()
                 
                 if not scheduler_settings.enabled:
-                    logger.debug("Scheduled analysis reports disabled, sleeping 60s before check")
+                    logger.debug("Báo cáo phân tích theo lịch đã tắt, ngủ 60 giây trước khi kiểm tra lại")
                     await asyncio.sleep(60)
                     continue
                 
-                # Determine which symbols to process
+                # Xác định các mã cần xử lý
                 symbol_filter = scheduler_settings.symbol_filter or ["*"]
                 
                 if symbol_filter == ["*"] or symbol_filter == "*":
                     symbols = await fetch_active_symbols()
                     if not symbols:
-                        logger.warning("No active symbols fetched, using fallback")
+                        logger.warning("Không lấy được mã đang hoạt động, dùng danh sách dự phòng")
                         symbols = ["AAPL", "VNINDEX"]
                 else:
                     symbols = [s.strip().upper() for s in symbol_filter if s.strip()]
                 
                 if not symbols:
-                    logger.warning("No symbols to process for scheduled analysis")
+                    logger.warning("Không có mã nào để xử lý cho tác vụ phân tích theo lịch")
                     await asyncio.sleep(60)
                     continue
                 
                 logger.info(
-                    "Running scheduled analysis report generation for %d symbols: %s",
+                    "Đang chạy tạo báo cáo phân tích theo lịch cho %d mã: %s",
                     len(symbols),
                     symbols[:5]
                 )
@@ -64,7 +64,7 @@ async def run_scheduled_analysis_reports():
                 
                 for symbol in symbols:
                     try:
-                        logger.debug("Generating scheduled analysis report for %s", symbol)
+                        logger.debug("Đang tạo báo cáo phân tích theo lịch cho %s", symbol)
                         report = await service.generate_report_for_symbol(
                             symbol,
                             force_regenerate=False
@@ -79,31 +79,31 @@ async def run_scheduled_analysis_reports():
                         else:
                             results["skipped"] += 1
                     except Exception as e:
-                        logger.error("Failed scheduled analysis for %s: %s", symbol, e)
+                        logger.error("Không thể tạo báo cáo theo lịch cho %s: %s", symbol, e)
                         results["failed"] += 1
                 
-                # Update last run timestamp
+                # Cập nhật thời điểm chạy gần nhất
                 await repo.update_scheduler_last_run()
                 
                 logger.info(
-                    "Scheduled analysis report generation complete: "
+                    "Hoàn tất tạo báo cáo phân tích theo lịch: "
                     "completed=%d, failed=%d, skipped=%d. "
-                    "Next check in 1 hour.",
+                    "Lần kiểm tra tiếp theo sau 1 giờ.",
                     results["completed"],
                     results["failed"],
                     results["skipped"]
                 )
             
-            # Check every hour; the cron evaluation inside the loop
-            # could be optimized in the future to sleep until next cron time
+            # Kiểm tra mỗi giờ; phần đánh giá cron trong vòng lặp
+            # có thể tối ưu sau để ngủ đến thời điểm cron tiếp theo
             await asyncio.sleep(3600)
             
         except asyncio.CancelledError:
-            logger.info("Scheduled analysis report task cancelled")
+            logger.info("Tác vụ tạo báo cáo phân tích theo lịch đã bị hủy")
             break
         except Exception as e:
-            logger.error("Error in scheduled analysis report task: %s", e)
-            await asyncio.sleep(300)  # Wait 5 mins before retry on error
+            logger.error("Lỗi trong tác vụ tạo báo cáo phân tích theo lịch: %s", e)
+            await asyncio.sleep(300)  # Chờ 5 phút trước khi thử lại nếu lỗi
 
 
 async def generate_reports_for_symbols(
@@ -111,21 +111,21 @@ async def generate_reports_for_symbols(
     force_regenerate: bool = False
 ) -> dict:
     """
-    Generate (or regenerate) analysis reports for a list of symbols.
+    Tạo (hoặc tạo lại) báo cáo phân tích cho một danh sách mã.
     
     Args:
-        symbols: List of symbol tickers, or ["*"] for all active symbols
-        force_regenerate: If True, regenerate even if report exists
+        symbols: Danh sách mã chứng khoán, hoặc ["*"] cho tất cả mã đang hoạt động
+        force_regenerate: Nếu True, tạo lại ngay cả khi báo cáo đã tồn tại
         
     Returns:
-        Dict with summary of results
+        Dict với bản tóm tắt kết quả
     """
     results = {"completed": 0, "failed": 0, "skipped": 0, "total": len(symbols)}
     
     async with feature_store_session_maker() as session:
         repo = FeatureStoreRepository(session)
         
-        # Resolve ["*"] to all active symbols
+        # Chuyển ["*"] thành toàn bộ mã đang hoạt động
         if symbols == ["*"] or symbols == "*":
             symbols = await fetch_active_symbols()
             if not symbols:
@@ -149,7 +149,7 @@ async def generate_reports_for_symbols(
                 else:
                     results["skipped"] += 1
             except Exception as e:
-                logger.error("Failed to generate report for %s: %s", symbol, e)
+                logger.error("Không thể tạo báo cáo cho %s: %s", symbol, e)
                 results["failed"] += 1
         
         results["total"] = len(symbols)

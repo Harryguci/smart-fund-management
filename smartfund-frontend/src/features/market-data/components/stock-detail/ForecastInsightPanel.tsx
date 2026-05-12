@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
-import { useSession } from "next-auth/react";
 import { usePriceForecast } from "../../queries/use-price-forecast";
 import { type PriceForecastResponse } from "@/lib/api/predictive-analytics";
 import {
@@ -13,6 +12,7 @@ import {
   LoadingOutlined,
 } from "@ant-design/icons";
 import { Badge, Button, Tooltip, message } from "antd";
+import { PriceForecastChart } from "../../../ai-intelligence/components/price-forecast-chart";
 
 interface ForecastInsightPanelProps {
   symbol: string;
@@ -31,6 +31,11 @@ const MODEL_BADGES: Record<
     label: "SARIMA (Statistical)",
     icon: <ThunderboltOutlined />,
     color: "#0891b2", // cyan
+  },
+  boosting: {
+    label: "Boosting (XGBoost / LightGBM)",
+    icon: <RobotOutlined />,
+    color: "#10b981", // emerald
   },
   statistical: {
     label: "Random Walk (Baseline)",
@@ -134,8 +139,6 @@ async function handleExportCsv(
 
 export function ForecastInsightPanel({ symbol }: ForecastInsightPanelProps) {
   const t = useTranslations("AdminMarket");
-  const { data: session } = useSession();
-  const accessToken = session?.accessToken as string | undefined;
 
   const [selectedModel, setSelectedModel] = React.useState<string | undefined>(
     undefined,
@@ -234,6 +237,7 @@ export function ForecastInsightPanel({ symbol }: ForecastInsightPanelProps) {
               className="text-[10px] font-bold bg-[var(--mg-bg-elevated)] border border-[var(--mg-border)] rounded-md px-2 py-1 text-[var(--mg-text-secondary)] cursor-pointer outline-none"
             >
               <option value="">Auto (best)</option>
+              <option value="boosting">Boosting</option>
               <option value="sarima">SARIMA</option>
               <option value="statistical">Statistical</option>
               <option value="transformer-tft">TFT (DL)</option>
@@ -263,6 +267,41 @@ export function ForecastInsightPanel({ symbol }: ForecastInsightPanelProps) {
         <p className="text-xs text-[var(--mg-text-secondary)] leading-relaxed">
           {summary}
         </p>
+      </div>
+
+      {/* Chart view */}
+      <div className="bg-[var(--mg-bg-subtle)] rounded-lg p-3 border border-[var(--mg-border)] space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold text-[var(--mg-text-primary)]">
+              Forecast Graph
+            </p>
+            <p className="text-[10px] text-[var(--mg-text-muted)]">
+              Backend chart data is rendered here when available.
+            </p>
+          </div>
+          {forecast.chart_paths?.length ? (
+            <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/20">
+              {forecast.chart_paths.length} chart file
+              {forecast.chart_paths.length > 1 ? "s" : ""}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="min-h-[260px]">
+          {forecast.chart_path &&
+          /^(https?:)?\/\//i.test(forecast.chart_path) ? (
+            // The backend may return a direct chart URL; render it as-is when available.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={forecast.chart_path}
+              alt={`${symbol} forecast chart`}
+              className="w-full h-auto rounded-lg border border-[var(--mg-border)] bg-black/20"
+            />
+          ) : (
+            <PriceForecastChart data={forecast} height={280} />
+          )}
+        </div>
       </div>
 
       {/* Model info footer */}

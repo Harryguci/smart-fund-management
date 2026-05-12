@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useSession } from "next-auth/react";
+import { useState, useEffect, useMemo } from "react";
 import {
   usePriceForecast,
   useFairValueAnalysis,
@@ -31,9 +30,6 @@ type Props = {
 };
 
 export function ForestDashboard({ symbol = "AAPL" }: Props) {
-  const { data: session } = useSession();
-  const accessToken = session?.accessToken as string | undefined;
-
   const [selectedSymbol, setSelectedSymbol] = useState(symbol);
   const [forecastHorizon, setForecastHorizon] = useState(30);
   const [activeTab, setActiveTab] = useState<
@@ -68,29 +64,32 @@ export function ForestDashboard({ symbol = "AAPL" }: Props) {
   const stressTestMutation = useStressTest();
 
   // Mock portfolio for stress testing
-  const mockPortfolio = {
-    portfolioHoldings: [
-      { symbol: selectedSymbol, quantity: 100, avgCost: currentPrice || 100 },
-      { symbol: "IVV", quantity: 50, avgCost: 400 },
-      { symbol: "BTC", quantity: 0.5, avgCost: 50000 },
-    ],
-    scenarios: [
-      { name: "Market Crash", marketShock: -0.3 },
-      {
-        name: "Tech Correction",
-        marketShock: -0.2,
-        sectorShocks: { tech: -0.4 },
-      },
-      { name: "Bull Run", marketShock: 0.25 },
-    ],
-  };
+  const mockPortfolio = useMemo(
+    () => ({
+      portfolioHoldings: [
+        { symbol: selectedSymbol, quantity: 100, avgCost: currentPrice || 100 },
+        { symbol: "IVV", quantity: 50, avgCost: 400 },
+        { symbol: "BTC", quantity: 0.5, avgCost: 50000 },
+      ],
+      scenarios: [
+        { name: "Market Crash", marketShock: -0.3 },
+        {
+          name: "Tech Correction",
+          marketShock: -0.2,
+          sectorShocks: { tech: -0.4 },
+        },
+        { name: "Bull Run", marketShock: 0.25 },
+      ],
+    }),
+    [currentPrice, selectedSymbol],
+  );
 
   useEffect(() => {
     if (selectedSymbol && currentPrice) {
       // Trigger stress test when symbol changes
       stressTestMutation.mutate(mockPortfolio);
     }
-  }, [selectedSymbol, currentPrice]);
+  }, [mockPortfolio, selectedSymbol, currentPrice, stressTestMutation]);
 
   const handleSymbolChange = (newSymbol: string) => {
     setSelectedSymbol(newSymbol.toUpperCase());
@@ -246,7 +245,24 @@ export function ForestDashboard({ symbol = "AAPL" }: Props) {
                   Price Prediction Chart
                 </h3>
                 {forecastQuery.data ? (
-                  <PriceForecastChart data={forecastQuery.data} height={400} />
+                  <div className="space-y-3">
+                    {forecastQuery.data.chart_path &&
+                    /^(https?:)?\/\//i.test(forecastQuery.data.chart_path) ? (
+                      <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={forecastQuery.data.chart_path}
+                          alt={`${selectedSymbol} forecast chart`}
+                          className="w-full rounded-lg border border-white/10 bg-black/20"
+                        />
+                        <div className="text-[10px] text-[var(--mg-text-muted)]">
+                          Backend chart image available. Rendered forecast chart
+                          remains below for responsive viewing.
+                        </div>
+                      </>
+                    ) : null}
+                    <PriceForecastChart data={forecastQuery.data} height={400} />
+                  </div>
                 ) : (
                   <div className="h-96 bg-white/[0.05] rounded flex items-center justify-center">
                     <p className="text-[var(--mg-text-muted)]">

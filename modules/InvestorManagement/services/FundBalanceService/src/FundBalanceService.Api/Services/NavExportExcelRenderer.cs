@@ -10,37 +10,37 @@ public static class NavExportExcelRenderer
     {
         using var workbook = new XLWorkbook();
 
-        // -- Summary sheet --
-        var wsSummary = workbook.Worksheets.Add("Summary");
-        wsSummary.Cell(1, 1).Value = "SmartFund NAV Report";
+        // -- Trang tổng quan --
+        var wsSummary = workbook.Worksheets.Add("Tổng quan");
+        wsSummary.Cell(1, 1).Value = "Báo cáo NAV SmartFund";
         wsSummary.Cell(1, 1).Style.Font.Bold = true;
         wsSummary.Cell(1, 1).Style.Font.FontSize = 16;
 
-        wsSummary.Cell(2, 1).Value = $"Fund: {fundName} ({fundId})";
-        wsSummary.Cell(3, 1).Value = $"Generated: {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} UTC";
-        wsSummary.Cell(4, 1).Value = $"Records: {history.Count}";
+        wsSummary.Cell(2, 1).Value = $"Quỹ: {fundName} ({fundId})";
+        wsSummary.Cell(3, 1).Value = $"Được tạo lúc: {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} UTC";
+        wsSummary.Cell(4, 1).Value = $"Số bản ghi: {history.Count}";
         wsSummary.Cell(5, 1).Value = history.Count > 0
-            ? $"Period: {history[^1].CalculationDate:yyyy-MM-dd} to {history[0].CalculationDate:yyyy-MM-dd}"
-            : "Period: N/A";
+            ? $"Khoảng thời gian: {history[^1].CalculationDate:yyyy-MM-dd} đến {history[0].CalculationDate:yyyy-MM-dd}"
+            : "Khoảng thời gian: Không áp dụng";
 
-        // Latest NAV summary
+        // Tóm tắt NAV gần nhất
         if (history.Count > 0)
         {
             var latest = history[0];
-            wsSummary.Cell(7, 1).Value = "Latest NAV";
+            wsSummary.Cell(7, 1).Value = "NAV gần nhất";
             wsSummary.Cell(7, 1).Style.Font.Bold = true;
-            wsSummary.Cell(8, 1).Value = "Date";
+            wsSummary.Cell(8, 1).Value = "Ngày";
             wsSummary.Cell(8, 2).Value = latest.CalculationDate.ToString("yyyy-MM-dd");
-            wsSummary.Cell(9, 1).Value = "NAV per Share";
+            wsSummary.Cell(9, 1).Value = "NAV trên mỗi cổ phần";
             wsSummary.Cell(9, 2).Value = latest.NavPerShare;
             wsSummary.Cell(9, 2).Style.NumberFormat.Format = "#,##0.000000";
-            wsSummary.Cell(10, 1).Value = "Total Assets";
+            wsSummary.Cell(10, 1).Value = "Tổng tài sản";
             wsSummary.Cell(10, 2).Value = latest.TotalAssets;
             wsSummary.Cell(10, 2).Style.NumberFormat.Format = "#,##0.00";
-            wsSummary.Cell(11, 1).Value = "Total Liabilities";
+            wsSummary.Cell(11, 1).Value = "Tổng nợ phải trả";
             wsSummary.Cell(11, 2).Value = latest.TotalLiabilities;
             wsSummary.Cell(11, 2).Style.NumberFormat.Format = "#,##0.00";
-            wsSummary.Cell(12, 1).Value = "Outstanding Shares";
+            wsSummary.Cell(12, 1).Value = "Cổ phần lưu hành";
             wsSummary.Cell(12, 2).Value = latest.OutstandingShares;
             wsSummary.Cell(12, 2).Style.NumberFormat.Format = "#,##0";
         }
@@ -48,11 +48,11 @@ public static class NavExportExcelRenderer
         wsSummary.Column(1).Width = 25;
         wsSummary.Column(2).Width = 20;
 
-        // -- History sheet --
-        var ws = workbook.Worksheets.Add("NAV History");
+        // -- Trang lịch sử --
+        var ws = workbook.Worksheets.Add("Lịch sử NAV");
 
-        // Headers
-        var headers = new[] { "Date", "Status", "Total Assets", "Total Liabilities", "Outstanding Shares", "NAV per Share" };
+        // Tiêu đề cột
+        var headers = new[] { "Ngày", "Trạng thái", "Tổng tài sản", "Tổng nợ phải trả", "Cổ phần lưu hành", "NAV trên mỗi cổ phần" };
         for (int i = 0; i < headers.Length; i++)
         {
             var cell = ws.Cell(1, i + 1);
@@ -63,10 +63,10 @@ public static class NavExportExcelRenderer
             cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
         }
 
-        // Data rows (history is in reverse chronological order; put oldest first)
+        // Dòng dữ liệu (lịch sử đang ở thứ tự mới nhất trước; đổi sang cũ nhất trước)
         for (int j = 0; j < history.Count; j++)
         {
-            var entry = history[history.Count - 1 - j]; // oldest first
+            var entry = history[history.Count - 1 - j]; // cũ nhất trước
             var row = j + 2;
 
             ws.Cell(row, 1).Value = entry.CalculationDate.ToString("yyyy-MM-dd");
@@ -81,7 +81,7 @@ public static class NavExportExcelRenderer
             ws.Cell(row, 6).Style.NumberFormat.Format = "#,##0.000000";
         }
 
-        // Auto-fit columns
+        // Tự động căn độ rộng cột
         ws.Columns().AdjustToContents();
 
         using var stream = new MemoryStream();

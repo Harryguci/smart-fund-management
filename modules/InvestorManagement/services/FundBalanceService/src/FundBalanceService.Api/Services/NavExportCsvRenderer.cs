@@ -9,9 +9,9 @@ public static class NavExportCsvRenderer
     public static byte[] Render(IReadOnlyList<NavHistoryEntryDto> history)
     {
         var sb = new StringBuilder();
-        // BOM for Excel UTF-8 compatibility
+        // BOM để Excel tương thích UTF-8
         sb.Append('\uFEFF');
-        sb.AppendLine("Date,Status,Total Assets,Total Liabilities,Outstanding Shares,NAV per Share");
+        sb.AppendLine("Ngày,Trạng thái,Tổng tài sản,Tổng nợ phải trả,Cổ phần lưu hành,NAV trên mỗi cổ phần");
 
         foreach (var entry in history)
         {

@@ -21,7 +21,7 @@ public static class InvestorStatementPdfRenderer
                 page.Content().Element(c => ComposeContent(c, data));
                 page.Footer().AlignCenter().Text(text =>
                 {
-                    text.Span("SmartFund Management System — Investor Statement — ");
+                    text.Span("SmartFund Hệ thống quản lý quỹ - Sao kê nhà đầu tư - ");
                     text.CurrentPageNumber();
                     text.Span(" / ");
                     text.TotalPages();
@@ -41,7 +41,7 @@ public static class InvestorStatementPdfRenderer
                 row.RelativeItem().Column(c =>
                 {
                     c.Item().Text("SmartFund").FontSize(20).Bold().FontColor(Colors.Blue.Darken3);
-                    c.Item().Text("Investor Balance & Transaction Statement").FontSize(14).SemiBold().FontColor(Colors.Grey.Darken2);
+                    c.Item().Text("Sao kê số dư và giao dịch nhà đầu tư").FontSize(14).SemiBold().FontColor(Colors.Grey.Darken2);
                 });
             });
 
@@ -55,14 +55,14 @@ public static class InvestorStatementPdfRenderer
                     columns.RelativeColumn(3);
                 });
 
-                table.Cell().Text("Investor:").SemiBold();
+                table.Cell().Text("Nhà đầu tư:").SemiBold();
                 table.Cell().Text(data.InvestorName);
                 table.Cell().Text("Email:").SemiBold();
                 table.Cell().Text(data.InvestorEmail);
-                table.Cell().Text("Investor ID:").SemiBold();
+                table.Cell().Text("Mã nhà đầu tư:").SemiBold();
                 table.Cell().Text(data.InvestorId);
-                table.Cell().Text("Generated:").SemiBold();
-                table.Cell().Text(data.GeneratedAt.ToString("yyyy-MM-dd HH:mm:ss") + " UTC");
+                table.Cell().Text("Được tạo lúc:").SemiBold();
+                table.Cell().Text(data.GeneratedAt.ToString("dd/MM/yyyy HH:mm:ss") + " UTC");
             });
         });
     }
@@ -71,48 +71,48 @@ public static class InvestorStatementPdfRenderer
     {
         container.PaddingVertical(10).Column(column =>
         {
-            // Summary KPI
+            // KPI tóm tắt
             column.Item().Row(row =>
             {
                 row.RelativeItem().Background(Colors.Blue.Lighten5).Padding(10).Column(kpi =>
                 {
-                    kpi.Item().Text("Portfolio Value").FontSize(8).FontColor(Colors.Grey.Darken1);
+                    kpi.Item().Text("Giá trị danh mục").FontSize(8).FontColor(Colors.Grey.Darken1);
                     kpi.Item().Text(data.TotalPortfolioValue.ToString("N2", CultureInfo.InvariantCulture)).FontSize(14).Bold();
                 });
                 row.RelativeItem().Background(Colors.Green.Lighten5).Padding(10).Column(kpi =>
                 {
-                    kpi.Item().Text("Total Units").FontSize(8).FontColor(Colors.Grey.Darken1);
+                    kpi.Item().Text("Tổng số đơn vị").FontSize(8).FontColor(Colors.Grey.Darken1);
                     kpi.Item().Text(data.TotalUnits.ToString("N4", CultureInfo.InvariantCulture)).FontSize(14).Bold();
                 });
                 row.RelativeItem().Background(Colors.Grey.Lighten4).Padding(10).Column(kpi =>
                 {
-                    kpi.Item().Text("Fund Positions").FontSize(8).FontColor(Colors.Grey.Darken1);
+                    kpi.Item().Text("Số vị thế quỹ").FontSize(8).FontColor(Colors.Grey.Darken1);
                     kpi.Item().Text(data.Positions.Count.ToString()).FontSize(14).Bold();
                 });
             });
 
-            // Positions Section
+            // Phần vị thế
             if (data.Positions.Count > 0)
             {
-                column.Item().PaddingTop(16).Text("Current Positions").FontSize(12).Bold().FontColor(Colors.Blue.Darken4);
+                column.Item().PaddingTop(16).Text("Vị thế hiện tại").FontSize(12).Bold().FontColor(Colors.Blue.Darken4);
 
                 column.Item().PaddingTop(6).Table(table =>
                 {
                     table.ColumnsDefinition(columns =>
                     {
-                        columns.RelativeColumn(2.5f); // Fund
-                        columns.RelativeColumn(1.2f);  // Units
-                        columns.RelativeColumn(1.5f);  // NAV/Unit
-                        columns.RelativeColumn(2);     // Market Value
+                        columns.RelativeColumn(2.5f); // Quỹ
+                        columns.RelativeColumn(1.2f);  // Đơn vị
+                        columns.RelativeColumn(1.5f);  // NAV/đơn vị
+                        columns.RelativeColumn(2);     // Giá trị thị trường
                     });
 
                     var headerBg = Colors.Blue.Darken2;
                     table.Header(header =>
                     {
-                        header.Cell().Background(headerBg).Padding(3).Text("Fund").FontColor(Colors.White).Bold().FontSize(7);
-                        header.Cell().Background(headerBg).Padding(3).AlignRight().Text("Units").FontColor(Colors.White).Bold().FontSize(7);
-                        header.Cell().Background(headerBg).Padding(3).AlignRight().Text("NAV/Unit").FontColor(Colors.White).Bold().FontSize(7);
-                        header.Cell().Background(headerBg).Padding(3).AlignRight().Text("Market Value").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(3).Text("Quỹ").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(3).AlignRight().Text("Đơn vị").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(3).AlignRight().Text("NAV/đơn vị").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(3).AlignRight().Text("Giá trị thị trường").FontColor(Colors.White).Bold().FontSize(7);
                     });
 
                     bool alternate = false;
@@ -129,32 +129,32 @@ public static class InvestorStatementPdfRenderer
                 });
             }
 
-            // Transactions Section
+            // Phần giao dịch
             if (data.Transactions.Count > 0)
             {
-                column.Item().PaddingTop(16).Text("Transaction History").FontSize(12).Bold().FontColor(Colors.Blue.Darken4);
+                column.Item().PaddingTop(16).Text("Lịch sử giao dịch").FontSize(12).Bold().FontColor(Colors.Blue.Darken4);
 
                 column.Item().PaddingTop(6).Table(table =>
                 {
                     table.ColumnsDefinition(columns =>
                     {
-                        columns.RelativeColumn(1.2f);  // Date
-                        columns.RelativeColumn(1.5f);  // Fund
-                        columns.RelativeColumn(1.5f);  // Type
-                        columns.RelativeColumn(1.2f);  // Units
-                        columns.RelativeColumn(2);     // Amount
-                        columns.RelativeColumn(1);     // Status
+                        columns.RelativeColumn(1.2f);  // Ngày
+                        columns.RelativeColumn(1.5f);  // Quỹ
+                        columns.RelativeColumn(1.5f);  // Loại
+                        columns.RelativeColumn(1.2f);  // Đơn vị
+                        columns.RelativeColumn(2);     // Số tiền
+                        columns.RelativeColumn(1);     // Trạng thái
                     });
 
                     var headerBg = Colors.Blue.Darken2;
                     table.Header(header =>
                     {
-                        header.Cell().Background(headerBg).Padding(3).Text("Date").FontColor(Colors.White).Bold().FontSize(7);
-                        header.Cell().Background(headerBg).Padding(3).Text("Fund").FontColor(Colors.White).Bold().FontSize(7);
-                        header.Cell().Background(headerBg).Padding(3).Text("Type").FontColor(Colors.White).Bold().FontSize(7);
-                        header.Cell().Background(headerBg).Padding(3).AlignRight().Text("Units").FontColor(Colors.White).Bold().FontSize(7);
-                        header.Cell().Background(headerBg).Padding(3).AlignRight().Text("Amount").FontColor(Colors.White).Bold().FontSize(7);
-                        header.Cell().Background(headerBg).Padding(3).Text("Status").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(3).Text("Ngày").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(3).Text("Quỹ").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(3).Text("Loại").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(3).AlignRight().Text("Đơn vị").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(3).AlignRight().Text("Số tiền").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(3).Text("Trạng thái").FontColor(Colors.White).Bold().FontSize(7);
                     });
 
                     bool alternate = false;
@@ -163,7 +163,7 @@ public static class InvestorStatementPdfRenderer
                         var rowBg = alternate ? Colors.Grey.Lighten4 : Colors.White;
                         alternate = !alternate;
 
-                        var typeColor = tx.Type == "Subscription" ? Colors.Green.Darken2 : Colors.Red.Darken2;
+                        var typeColor = tx.Type == "Đăng ký mua" ? Colors.Green.Darken2 : Colors.Red.Darken2;
 
                         table.Cell().Background(rowBg).Padding(2).Text(tx.OccurredAt.ToString("yyyy-MM-dd")).FontSize(7);
                         table.Cell().Background(rowBg).Padding(2).Text(tx.FundName).FontSize(7);
@@ -176,7 +176,7 @@ public static class InvestorStatementPdfRenderer
             }
 
             column.Item().PaddingTop(12).BorderTop(1).BorderColor(Colors.Grey.Lighten2)
-                .Text("This statement is generated by SmartFund Management System and reflects the investor's holdings and transactions at the time of generation.")
+                .Text("Sao kê này được tạo bởi Hệ thống quản lý quỹ SmartFund và phản ánh số dư cùng giao dịch của nhà đầu tư tại thời điểm tạo.")
                 .FontSize(7).Italic().FontColor(Colors.Grey.Medium);
         });
     }

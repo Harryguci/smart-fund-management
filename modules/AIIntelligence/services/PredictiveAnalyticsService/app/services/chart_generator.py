@@ -1,11 +1,11 @@
 """
-Chart Generator for AI Analysis Reports.
+Trình tạo biểu đồ cho báo cáo phân tích AI.
 
-Generates matplotlib charts for embedding in DOCX/PDF reports:
-- Price forecast trajectory with confidence intervals
-- Technical indicators (RSI, MACD)
-- Model comparison chart (when multiple model predictions are available)
-- Historical vs predicted price overlay
+Tạo biểu đồ matplotlib để nhúng vào báo cáo DOCX/PDF:
+- Quỹ đạo dự báo giá với khoảng tin cậy
+- Chỉ báo kỹ thuật (RSI, MACD)
+- Biểu đồ so sánh mô hình khi có nhiều dự báo
+- Lớp phủ giá lịch sử so với giá dự báo
 """
 
 import os
@@ -18,7 +18,7 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
-# Set non-interactive backend early
+# Đặt backend không tương tác sớm
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
@@ -28,16 +28,16 @@ from matplotlib.ticker import FuncFormatter
 
 class ChartGenerator:
     """
-    Generates matplotlib charts for analysis reports.
+    Tạo biểu đồ matplotlib cho báo cáo phân tích.
     
-    Charts are saved as PNG images for embedding in DOCX/PDF files.
+    Biểu đồ được lưu dưới dạng PNG để nhúng vào file DOCX/PDF.
     """
 
     def __init__(self, output_dir: str = "./reports"):
         self.output_dir = output_dir
         os.makedirs(output_dir, exist_ok=True)
 
-        # Configure matplotlib for consistent styling
+        # Cấu hình matplotlib để có kiểu hiển thị nhất quán
         plt.rcParams.update({
             'figure.dpi': 150,
             'savefig.dpi': 150,
@@ -57,22 +57,22 @@ class ChartGenerator:
         output_filename: Optional[str] = None
     ) -> Optional[str]:
         """
-        Generate a price forecast trajectory chart with confidence intervals.
+            Tạo biểu đồ quỹ đạo dự báo giá với khoảng tin cậy.
 
         Args:
-            symbol: Ticker symbol
-            forecast_points: List of {'timestamp': str, 'predicted_price': float, ...} dicts
-            current_price: Current market price
-            historical_prices: Optional list of recent closing prices for context
-            output_filename: Optional custom output filename
+            symbol: Mã chứng khoán
+            forecast_points: Danh sách dict {'timestamp': str, 'predicted_price': float, ...}
+            current_price: Giá thị trường hiện tại
+            historical_prices: Danh sách giá đóng cửa gần đây tùy chọn để tham chiếu
+            output_filename: Tên file đầu ra tùy chọn
 
         Returns:
-            Absolute path to the generated chart image, or None on failure
+            Đường dẫn tuyệt đối tới ảnh biểu đồ đã tạo, hoặc None nếu thất bại
         """
         try:
             fig, ax = plt.subplots(figsize=(10, 5))
 
-            # Parse forecast timelines
+            # Phân tích mốc thời gian dự báo
             forecast_dates = []
             forecast_prices = []
             forecast_lower = []
@@ -82,7 +82,7 @@ class ChartGenerator:
 
             for i, point in enumerate(forecast_points):
                 if isinstance(point, dict):
-                    # Try to parse date from timestamp
+                    # Cố gắng phân tích ngày từ timestamp
                     ts = point.get('timestamp', point.get('date', ''))
                     try:
                         if ts:
@@ -102,17 +102,17 @@ class ChartGenerator:
                     forecast_lower.append(None)
                     forecast_upper.append(None)
 
-            # Plot historical prices if available
+            # Vẽ giá lịch sử nếu có
             if historical_prices and len(historical_prices) > 0:
                 hist_dates = [base_date - timedelta(days=len(historical_prices) - i) for i in range(len(historical_prices))]
-                ax.plot(hist_dates, historical_prices, color='#1f77b4', linewidth=1.5, label='Historical', alpha=0.7)
-                # Vertical line at forecast start
+                ax.plot(hist_dates, historical_prices, color='#1f77b4', linewidth=1.5, label='Lịch sử', alpha=0.7)
+                # Đường dọc đánh dấu thời điểm bắt đầu dự báo
                 ax.axvline(x=base_date, color='gray', linestyle='--', linewidth=0.8, alpha=0.5)
 
-            # Plot forecast trajectory
-            ax.plot(forecast_dates, forecast_prices, color='#ff7f0e', linewidth=2, marker='o', markersize=4, label='Forecast')
+            # Vẽ quỹ đạo dự báo
+            ax.plot(forecast_dates, forecast_prices, color='#ff7f0e', linewidth=2, marker='o', markersize=4, label='Dự báo')
 
-            # Confidence interval shading
+            # Tô vùng khoảng tin cậy
             valid_lower = [l for l in forecast_lower if l is not None]
             valid_upper = [u for u in forecast_upper if u is not None]
 
@@ -123,31 +123,31 @@ class ChartGenerator:
                     forecast_upper,
                     alpha=0.2,
                     color='#ff7f0e',
-                    label='95% Confidence Interval'
+                    label='Khoảng tin cậy 95%'
                 )
 
-            # Current price reference line
+            # Đường tham chiếu giá hiện tại
             if current_price > 0:
-                ax.axhline(y=current_price, color='green', linestyle=':', linewidth=1, alpha=0.6, label=f'Current: {current_price:.2f}')
+                ax.axhline(y=current_price, color='green', linestyle=':', linewidth=1, alpha=0.6, label=f'Hiện tại: {current_price:.2f}')
 
-            # Formatting
-            ax.set_title(f'{symbol} Price Forecast', fontweight='bold', pad=15)
-            ax.set_xlabel('Date')
-            ax.set_ylabel('Price')
+            # Định dạng
+            ax.set_title(f'{symbol} - Dự báo giá', fontweight='bold', pad=15)
+            ax.set_xlabel('Ngày')
+            ax.set_ylabel('Giá')
             ax.legend(loc='best', fontsize=9)
             ax.grid(True, alpha=0.3)
 
-            # Format x-axis dates
+            # Định dạng ngày trên trục X
             ax.xaxis.set_major_formatter(mdates.DateFormatter('%b %d'))
             ax.xaxis.set_major_locator(mdates.AutoDateLocator())
             fig.autofmt_xdate(rotation=30, ha='right')
 
-            # Format y-axis as currency
+            # Định dạng trục Y theo tiền tệ
             ax.yaxis.set_major_formatter(FuncFormatter(lambda x, _: f'{x:,.0f}'))
 
             plt.tight_layout()
 
-            # Save chart
+            # Lưu biểu đồ
             if not output_filename:
                 timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
                 output_filename = f"{symbol}_forecast_chart_{timestamp}.png"
@@ -157,11 +157,11 @@ class ChartGenerator:
             fig.savefig(filepath, bbox_inches='tight', facecolor='white')
             plt.close(fig)
 
-            logger.info("Forecast chart saved to %s", filepath)
+            logger.info("Đã lưu biểu đồ dự báo vào %s", filepath)
             return filepath
 
         except Exception as e:
-            logger.error("Failed to generate forecast chart for %s: %s", symbol, e, exc_info=True)
+            logger.error("Không thể tạo biểu đồ dự báo cho %s: %s", symbol, e, exc_info=True)
             if 'fig' in locals():
                 plt.close(fig)
             return None
@@ -175,17 +175,17 @@ class ChartGenerator:
         output_filename: Optional[str] = None
     ) -> Optional[str]:
         """
-        Generate a chart comparing predictions from different ML models.
+        Tạo biểu đồ so sánh dự báo từ các mô hình ML khác nhau.
 
         Args:
-            symbol: Ticker symbol
-            model_predictions: Dict mapping model_name -> list of predicted prices
-            current_price: Current market price
-            horizon_days: Forecast horizon in days
-            output_filename: Optional custom output filename
+            symbol: Mã chứng khoán
+            model_predictions: Dict ánh xạ model_name -> danh sách giá dự báo
+            current_price: Giá thị trường hiện tại
+            horizon_days: Số ngày dự báo
+            output_filename: Tên file đầu ra tùy chọn
 
         Returns:
-            Absolute path to the generated chart image, or None on failure
+            Đường dẫn tuyệt đối tới ảnh biểu đồ đã tạo, hoặc None nếu thất bại
         """
         try:
             fig, ax = plt.subplots(figsize=(10, 6))
@@ -208,20 +208,20 @@ class ChartGenerator:
                 color = colors.get(model_name.lower(), '#7f7f7f')
                 pred_aligned = predictions[:horizon_days]
 
-                # Pad if shorter
+                # Bổ sung nếu danh sách ngắn hơn
                 while len(pred_aligned) < horizon_days:
                     pred_aligned.append(pred_aligned[-1] if pred_aligned else current_price)
 
                 ax.plot(dates, pred_aligned, marker='o', markersize=3, linewidth=1.5,
                        color=color, label=model_name.upper(), alpha=0.85)
 
-            # Current price reference
+            # Đường tham chiếu giá hiện tại
             ax.axhline(y=current_price, color='black', linestyle='--', linewidth=1,
-                      alpha=0.5, label=f'Current: {current_price:.2f}')
+                      alpha=0.5, label=f'Hiện tại: {current_price:.2f}')
 
-            ax.set_title(f'{symbol} — Model Comparison Forecast ({horizon_days} days)', fontweight='bold', pad=15)
-            ax.set_xlabel('Date')
-            ax.set_ylabel('Predicted Price')
+            ax.set_title(f'{symbol} - So sánh mô hình dự báo ({horizon_days} ngày)', fontweight='bold', pad=15)
+            ax.set_xlabel('Ngày')
+            ax.set_ylabel('Giá dự báo')
             ax.legend(loc='best', fontsize=8)
             ax.grid(True, alpha=0.3)
 
@@ -240,11 +240,11 @@ class ChartGenerator:
             fig.savefig(filepath, bbox_inches='tight', facecolor='white')
             plt.close(fig)
 
-            logger.info("Model comparison chart saved to %s", filepath)
+            logger.info("Đã lưu biểu đồ so sánh mô hình vào %s", filepath)
             return filepath
 
         except Exception as e:
-            logger.error("Failed to generate model comparison chart: %s", e, exc_info=True)
+            logger.error("Không thể tạo biểu đồ so sánh mô hình: %s", e, exc_info=True)
             if 'fig' in locals():
                 plt.close(fig)
             return None
@@ -258,17 +258,17 @@ class ChartGenerator:
         output_filename: Optional[str] = None
     ) -> Optional[str]:
         """
-        Generate a technical indicators panel (price + RSI + MACD subplots).
+        Tạo bảng chỉ báo kỹ thuật (các biểu đồ con giá + RSI + MACD).
 
         Args:
-            symbol: Ticker symbol
-            historical_prices: Historical closing prices
-            rsi_values: Optional RSI time series
-            macd_values: Optional MACD time series
-            output_filename: Optional custom output filename
+            symbol: Mã chứng khoán
+            historical_prices: Giá đóng cửa lịch sử
+            rsi_values: Chuỗi RSI tùy chọn
+            macd_values: Chuỗi MACD tùy chọn
+            output_filename: Tên file đầu ra tùy chọn
 
         Returns:
-            Absolute path to the generated chart image, or None on failure
+            Đường dẫn tuyệt đối tới ảnh biểu đồ đã tạo, hoặc None nếu thất bại
         """
         try:
             has_rsi = rsi_values is not None and len(rsi_values) > 0
@@ -283,17 +283,17 @@ class ChartGenerator:
             base_date = datetime.now()
             dates = [base_date - timedelta(days=len(historical_prices) - i) for i in range(len(historical_prices))]
 
-            # Price subplot
+            # Biểu đồ con giá
             ax_price = axes[0]
             ax_price.plot(dates, historical_prices, color='#1f77b4', linewidth=1.2)
-            ax_price.set_title(f'{symbol} — Technical Indicators', fontweight='bold')
-            ax_price.set_ylabel('Price')
+            ax_price.set_title(f'{symbol} - Chỉ báo kỹ thuật', fontweight='bold')
+            ax_price.set_ylabel('Giá')
             ax_price.grid(True, alpha=0.3)
             ax_price.yaxis.set_major_formatter(FuncFormatter(lambda x, _: f'{x:,.0f}'))
 
             current_ax_idx = 1
 
-            # RSI subplot
+            # Biểu đồ con RSI
             if has_rsi:
                 ax_rsi = axes[current_ax_idx]
                 rsi_dates = dates[-len(rsi_values):]
@@ -310,7 +310,7 @@ class ChartGenerator:
                 ax_rsi.grid(True, alpha=0.3)
                 current_ax_idx += 1
 
-            # MACD subplot
+            # Biểu đồ con MACD
             if has_macd:
                 ax_macd = axes[current_ax_idx]
                 macd_dates = dates[-len(macd_values):]
@@ -320,8 +320,8 @@ class ChartGenerator:
                 ax_macd.set_ylabel('MACD')
                 ax_macd.grid(True, alpha=0.3)
 
-            # Format x-axis
-            axes[-1].set_xlabel('Date')
+            # Định dạng trục X
+            axes[-1].set_xlabel('Ngày')
             for ax in axes:
                 ax.xaxis.set_major_formatter(mdates.DateFormatter('%b %d'))
             fig.autofmt_xdate(rotation=30)
@@ -337,11 +337,11 @@ class ChartGenerator:
             fig.savefig(filepath, bbox_inches='tight', facecolor='white')
             plt.close(fig)
 
-            logger.info("Technical indicators chart saved to %s", filepath)
+            logger.info("Đã lưu biểu đồ chỉ báo kỹ thuật vào %s", filepath)
             return filepath
 
         except Exception as e:
-            logger.error("Failed to generate technical chart for %s: %s", symbol, e, exc_info=True)
+            logger.error("Không thể tạo biểu đồ kỹ thuật cho %s: %s", symbol, e, exc_info=True)
             if 'fig' in locals():
                 plt.close(fig)
             return None
@@ -353,23 +353,23 @@ class ChartGenerator:
         output_filename: Optional[str] = None
     ) -> Optional[str]:
         """
-        Generate a histogram of daily returns for risk visualization.
+        Tạo biểu đồ histogram của lợi nhuận hằng ngày để trực quan hóa rủi ro.
 
         Args:
-            symbol: Ticker symbol
-            daily_returns: List of daily return values
-            output_filename: Optional custom output filename
+            symbol: Mã chứng khoán
+            daily_returns: Danh sách giá trị lợi nhuận hằng ngày
+            output_filename: Tên file đầu ra tùy chọn
 
         Returns:
-            Absolute path to the generated chart image, or None on failure
+            Đường dẫn tuyệt đối tới ảnh biểu đồ đã tạo, hoặc None nếu thất bại
         """
         try:
             fig, ax = plt.subplots(figsize=(8, 4))
 
-            returns = np.array(daily_returns) * 100  # Convert to percentage
+            returns = np.array(daily_returns) * 100  # Chuyển sang phần trăm
             ax.hist(returns, bins=40, color='#1f77b4', alpha=0.7, edgecolor='white', density=True)
 
-            # Overlay normal distribution
+            # Chồng phân phối chuẩn
             if len(returns) > 1:
                 mu, std = np.mean(returns), np.std(returns, ddof=1)
                 x = np.linspace(mu - 4 * std, mu + 4 * std, 100)
@@ -377,9 +377,9 @@ class ChartGenerator:
                 ax.plot(x, pdf, 'r-', linewidth=2, label=f'Normal(μ={mu:.2f}%, σ={std:.2f}%)')
                 ax.legend(fontsize=9)
 
-            ax.set_title(f'{symbol} — Distribution of Daily Returns', fontweight='bold')
-            ax.set_xlabel('Daily Return (%)')
-            ax.set_ylabel('Density')
+            ax.set_title(f'{symbol} - Phân phối lợi nhuận hằng ngày', fontweight='bold')
+            ax.set_xlabel('Lợi nhuận hằng ngày (%)')
+            ax.set_ylabel('Mật độ')
             ax.grid(True, alpha=0.3)
 
             plt.tight_layout()
@@ -396,7 +396,7 @@ class ChartGenerator:
             return filepath
 
         except Exception as e:
-            logger.error("Failed to generate returns histogram: %s", e, exc_info=True)
+            logger.error("Không thể tạo histogram lợi nhuận: %s", e, exc_info=True)
             if 'fig' in locals():
                 plt.close(fig)
             return None

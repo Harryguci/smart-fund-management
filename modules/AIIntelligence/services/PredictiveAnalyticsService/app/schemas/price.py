@@ -24,6 +24,9 @@ class PriceForecastResponse(BaseModel):
     points: List[PriceForecastPoint]
     model_version: str
     confidence_level: float = 0.95
+    chart_path: Optional[str] = None
+    chart_data: Optional[Dict[str, Any]] = None
+    chart_paths: List[str] = Field(default_factory=list)
 
 
 class AnalysisReportResponse(BaseModel):

@@ -14,9 +14,43 @@ import {
   AreaChart,
 } from "recharts";
 import type { PriceForecastResponse } from "@/lib/api/price-forecasting";
+import type {
+  PriceForecastResponse as PredictiveForecastResponse,
+  ForecastChartPoint,
+} from "@/lib/api/predictive-analytics";
+
+type ForecastPointLike = {
+  date?: string;
+  timestamp?: string;
+  displayDate?: string;
+  actualPrice?: number | null;
+  predictedPrice?: number | null;
+  confidenceLower?: number | null;
+  confidenceUpper?: number | null;
+  isForecast?: boolean;
+  actual_price?: number | null;
+  predicted_price?: number | null;
+  confidence_lower?: number | null;
+  confidence_upper?: number | null;
+};
+
+type ForecastResponseLike =
+  | PriceForecastResponse
+  | PredictiveForecastResponse
+  | {
+      current_price?: number;
+      currentPrice?: number;
+      generated_at?: string;
+      generatedAt?: string;
+      points?: ForecastPointLike[];
+      predictions?: ForecastPointLike[];
+      chart_data?: ForecastChartPoint[];
+      chart_path?: string | null;
+      chart_paths?: string[];
+    };
 
 type Props = {
-  data: PriceForecastResponse;
+  data: ForecastResponseLike;
   height?: number;
   showConfidenceInterval?: boolean;
 };
@@ -37,102 +71,165 @@ type TooltipProps = {
   label?: string;
 };
 
+type ForecastTooltipProps = TooltipProps & {
+  showConfidenceInterval: boolean;
+};
+
+function toNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function getField<T>(data: ForecastResponseLike, key: string): T | undefined {
+  return (data as Record<string, unknown>)[key] as T | undefined;
+}
+
+function formatDateLabel(value: string): string {
+  return new Date(value).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function formatMoney(value: number | null | undefined): string {
+  return (value ?? 0).toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function normalizeForecastData(data: ForecastResponseLike): ChartDataPoint[] {
+  const currentPrice =
+    getField<number>(data, "currentPrice") ??
+    getField<number>(data, "current_price") ??
+    0;
+
+  const generatedAt =
+    getField<string>(data, "generatedAt") ??
+    getField<string>(data, "generated_at") ??
+    new Date().toISOString();
+
+  const chartPoints =
+    getField<ForecastPointLike[]>(data, "chart_data") ??
+    getField<ForecastPointLike[]>(data, "points") ??
+    getField<ForecastPointLike[]>(data, "predictions") ??
+    [];
+
+  if (chartPoints.length > 0) {
+    return chartPoints.map((point, index) => {
+      const timestamp =
+        point.timestamp ?? point.date ?? new Date(generatedAt).toISOString();
+      const predicted =
+        toNumber(point.predicted_price ?? point.predictedPrice) ?? currentPrice;
+      const actual = toNumber(point.actual_price ?? point.actualPrice);
+      const ciLower = toNumber(point.confidence_lower ?? point.confidenceLower);
+      const ciUpper = toNumber(point.confidence_upper ?? point.confidenceUpper);
+
+      return {
+        date: timestamp,
+        displayDate: formatDateLabel(timestamp),
+        actualPrice: actual,
+        predictedPrice: predicted,
+        confidenceLower: ciLower,
+        confidenceUpper: ciUpper,
+        isForecast: point.isForecast ?? (actual == null || index > 0),
+      };
+    });
+  }
+
+  const generatedDate = new Date(generatedAt);
+  const historicalPoints: ChartDataPoint[] = [];
+  const predictionPoints: ChartDataPoint[] = [];
+  const fallbackPredictions =
+    getField<ForecastPointLike[]>(data, "predictions") ??
+    getField<ForecastPointLike[]>(data, "points") ??
+    [];
+
+  for (let i = 7; i > 0; i--) {
+    const date = new Date(generatedDate);
+    date.setDate(date.getDate() - i);
+    const variation = (Math.random() - 0.5) * 0.02;
+    const price = currentPrice * (1 + variation);
+
+    historicalPoints.push({
+      date: date.toISOString(),
+      displayDate: formatDateLabel(date.toISOString()),
+      actualPrice: price,
+      predictedPrice: null,
+      confidenceLower: null,
+      confidenceUpper: null,
+      isForecast: false,
+    });
+  }
+
+  fallbackPredictions.forEach((pred) => {
+    const timestamp = pred.date ?? pred.timestamp ?? generatedDate.toISOString();
+    const predicted =
+      toNumber(pred.predictedPrice ?? pred.predicted_price) ?? currentPrice;
+
+    predictionPoints.push({
+      date: timestamp,
+      displayDate: formatDateLabel(timestamp),
+      actualPrice: null,
+      predictedPrice: predicted,
+      confidenceLower: toNumber(pred.confidenceLower ?? pred.confidence_lower),
+      confidenceUpper: toNumber(pred.confidenceUpper ?? pred.confidence_upper),
+      isForecast: true,
+    });
+  });
+
+  return [...historicalPoints, ...predictionPoints];
+}
+
+function getForecastPoints(data: ForecastResponseLike): ChartDataPoint[] {
+  const normalized = normalizeForecastData(data);
+  const forecastOnly = normalized.filter((point) => point.isForecast);
+  return forecastOnly.length > 0 ? forecastOnly : normalized;
+}
+
+function ForecastTooltip({
+  active,
+  payload,
+  label,
+  showConfidenceInterval,
+}: ForecastTooltipProps) {
+  if (active && payload && payload.length) {
+    const point = payload[0]?.payload as ChartDataPoint;
+    return (
+      <div className="bg-[#0A0E14] border border-white/10 p-3 rounded-lg shadow-xl">
+        <p className="text-[10px] text-[var(--mg-text-muted)] mb-1">{label}</p>
+        {point.isForecast ? (
+          <>
+            <p className="text-sm font-semibold text-[var(--mg-accent)]">
+              Predicted: ${formatMoney(point.predictedPrice)}
+            </p>
+            {showConfidenceInterval && (
+              <>
+                <p className="text-xs text-emerald-400 mt-1">
+                  Upper: ${formatMoney(point.confidenceUpper)}
+                </p>
+                <p className="text-xs text-rose-400">
+                  Lower: ${formatMoney(point.confidenceLower)}
+                </p>
+              </>
+            )}
+          </>
+        ) : (
+          <p className="text-sm font-semibold text-white">
+            Actual: ${formatMoney(point.actualPrice)}
+          </p>
+        )}
+      </div>
+    );
+  }
+  return null;
+}
+
 export function PriceForecastChart({
   data,
   height = 300,
   showConfidenceInterval = true,
 }: Props) {
-  const chartData = useMemo<ChartDataPoint[]>(() => {
-    const currentPrice = data.currentPrice;
-    const generatedAt = data.generatedAt;
-
-    // Create historical data points (using current price as reference)
-    const historicalPoints: ChartDataPoint[] = [];
-    const predictionPoints: ChartDataPoint[] = [];
-
-    // Add a few historical points before the forecast
-    for (let i = 7; i > 0; i--) {
-      const date = new Date(generatedAt);
-      date.setDate(date.getDate() - i);
-      // Simulate historical variation around current price
-      const variation = (Math.random() - 0.5) * 0.02; // ±1% variation
-      const price = currentPrice * (1 + variation);
-
-      historicalPoints.push({
-        date: date.toISOString(),
-        displayDate: date.toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-        }),
-        actualPrice: price,
-        predictedPrice: null,
-        confidenceLower: null,
-        confidenceUpper: null,
-        isForecast: false,
-      });
-    }
-
-    // Add prediction points
-    data.predictions.forEach((pred) => {
-      const predDate = new Date(pred.date);
-      predictionPoints.push({
-        date: pred.date,
-        displayDate: predDate.toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-        }),
-        actualPrice: null,
-        predictedPrice: pred.predictedPrice,
-        confidenceLower: pred.confidenceLower,
-        confidenceUpper: pred.confidenceUpper,
-        isForecast: true,
-      });
-    });
-
-    return [...historicalPoints, ...predictionPoints];
-  }, [data]);
-
-  const formatPrice = (value: number) => {
-    return value.toLocaleString(undefined, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-  };
-
-  const CustomTooltip = ({ active, payload, label }: TooltipProps) => {
-    if (active && payload && payload.length) {
-      const point = payload[0]?.payload as ChartDataPoint;
-      return (
-        <div className="bg-[#0A0E14] border border-white/10 p-3 rounded-lg shadow-xl">
-          <p className="text-[10px] text-[var(--mg-text-muted)] mb-1">
-            {label}
-          </p>
-          {point.isForecast ? (
-            <>
-              <p className="text-sm font-semibold text-[var(--mg-accent)]">
-                Predicted: ${formatPrice(point.predictedPrice!)}
-              </p>
-              {showConfidenceInterval && (
-                <>
-                  <p className="text-xs text-emerald-400 mt-1">
-                    Upper: ${formatPrice(point.confidenceUpper!)}
-                  </p>
-                  <p className="text-xs text-rose-400">
-                    Lower: ${formatPrice(point.confidenceLower!)}
-                  </p>
-                </>
-              )}
-            </>
-          ) : (
-            <p className="text-sm font-semibold text-white">
-              Actual: ${formatPrice(point.actualPrice!)}
-            </p>
-          )}
-        </div>
-      );
-    }
-    return null;
-  };
+  const chartData = useMemo(() => normalizeForecastData(data), [data]);
 
   return (
     <div className="w-full" style={{ height }}>
@@ -170,13 +267,24 @@ export function PriceForecastChart({
             tickLine={{ stroke: "rgba(255,255,255,0.1)" }}
           />
           <YAxis
-            tickFormatter={formatPrice}
+            tickFormatter={(value) =>
+              Number(value).toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })
+            }
             tick={{ fill: "var(--mg-text-muted)", fontSize: 11 }}
             axisLine={{ stroke: "rgba(255,255,255,0.1)" }}
             tickLine={{ stroke: "rgba(255,255,255,0.1)" }}
             domain={["dataMin - 5%", "dataMax + 5%"]}
           />
-          <Tooltip content={<CustomTooltip />} />
+          <Tooltip
+            content={
+              <ForecastTooltip
+                showConfidenceInterval={showConfidenceInterval}
+              />
+            }
+          />
           <ReferenceLine
             x={chartData.findIndex((d) => d.isForecast)}
             stroke="rgba(255,255,255,0.3)"
@@ -234,15 +342,17 @@ export function PriceForecastChart({
 export function MiniForecastSparkline({
   data,
 }: {
-  data: PriceForecastResponse;
+  data: ForecastResponseLike;
 }) {
+  const forecastPoints = useMemo(() => getForecastPoints(data), [data]);
+
   const trend = useMemo(() => {
-    if (!data.predictions || data.predictions.length < 2) return "neutral";
-    const first = data.predictions[0].predictedPrice;
-    const last = data.predictions[data.predictions.length - 1].predictedPrice;
-    const change = ((last - first) / first) * 100;
+    if (forecastPoints.length < 2) return "neutral";
+    const first = forecastPoints[0].predictedPrice ?? 0;
+    const last = forecastPoints[forecastPoints.length - 1].predictedPrice ?? 0;
+    const change = first > 0 ? ((last - first) / first) * 100 : 0;
     return change > 1 ? "up" : change < -1 ? "down" : "neutral";
-  }, [data]);
+  }, [forecastPoints]);
 
   const color =
     trend === "up" ? "#10B981" : trend === "down" ? "#F43F5E" : "#6B7280";
@@ -250,7 +360,7 @@ export function MiniForecastSparkline({
   return (
     <div className="w-20 h-8">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data.predictions}>
+        <LineChart data={forecastPoints}>
           <Line
             type="monotone"
             dataKey="predictedPrice"

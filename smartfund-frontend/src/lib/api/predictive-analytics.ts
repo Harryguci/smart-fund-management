@@ -9,6 +9,15 @@ export type PriceForecastPoint = {
   predicted_price: number;
   confidence_lower?: number;
   confidence_upper?: number;
+  actual_price?: number;
+};
+
+export type ForecastChartPoint = {
+  timestamp: string;
+  predicted_price: number;
+  confidence_lower?: number | null;
+  confidence_upper?: number | null;
+  actual_price?: number | null;
 };
 
 export type PriceForecastResponse = {
@@ -19,12 +28,15 @@ export type PriceForecastResponse = {
   points: PriceForecastPoint[];
   model_version: string;
   confidence_level: number;
+  chart_data?: ForecastChartPoint[];
+  chart_path?: string | null;
+  chart_paths?: string[];
 };
 
 /**
  * Fetch price forecast trajectory and confidence intervals.
  * Routes through Gateway to PredictiveAnalyticsService.
- * Supports model_type: "transformer-tft", "sarima", "statistical", or auto.
+ * Supports model_type: "transformer-tft", "boosting", "sarima", "statistical", or auto.
  */
 export async function getPriceForecast(
   symbol: string,

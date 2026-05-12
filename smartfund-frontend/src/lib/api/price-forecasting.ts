@@ -14,6 +14,15 @@ export type PriceForecastPoint = {
   predictedPrice: number;
   confidenceLower: number;
   confidenceUpper: number;
+  actualPrice?: number;
+};
+
+export type ForecastChartPoint = {
+  timestamp: string;
+  predicted_price: number;
+  confidence_lower?: number | null;
+  confidence_upper?: number | null;
+  actual_price?: number | null;
 };
 
 export type PriceForecastResponse = {
@@ -25,6 +34,9 @@ export type PriceForecastResponse = {
   confidenceScore: number;
   modelsUsed: string[];
   modelWeights: Record<string, number>;
+  chart_data?: ForecastChartPoint[];
+  chart_path?: string | null;
+  chart_paths?: string[];
 };
 
 export type FairValueRequest = {

@@ -8,6 +8,7 @@ from typing import List, Dict, Any, Optional
 from app.db.repositories.feature_store import FeatureStoreRepository
 from app.integrations.redis_client import redis_client
 from app.services.market_data_client import fetch_eod_bars
+from app.services.forecast_visualization import build_forecast_chart_data, render_forecast_chart
 from app.schemas.price import PriceForecastPoint, PriceForecastResponse
 from app.core.config import settings
 
@@ -41,6 +42,8 @@ class PriceForecastService:
         Generate or fetch price forecast for a symbol.
         UC 2.2.1 & 2.2.2
         """
+        historical_prices: list[float] = []
+
         # 1. Try to fetch from DB first
         if not force_refresh:
             latest = await self.repository.get_latest_forecast(symbol)
@@ -52,23 +55,23 @@ class PriceForecastService:
                     stored_utc = stored.replace(tzinfo=timezone.utc)
                 if (datetime.now(timezone.utc) - stored_utc).total_seconds() < 3600:
                     logger.info("Using cached forecast for %s from %s", symbol, latest.generated_at)
-                    return PriceForecastResponse(
+                    response = PriceForecastResponse(
                         symbol=latest.symbol,
                         generated_at=latest.generated_at,
                         horizon_days=latest.horizon_days,
                         current_price=latest.current_price,
                         points=[PriceForecastPoint(**p) for p in latest.forecast_data],
                         model_version=latest.model_version,
-                        confidence_level=latest.confidence_level
+                        confidence_level=latest.confidence_level,
+                        chart_data=build_forecast_chart_data(
+                            symbol=latest.symbol,
+                            current_price=latest.current_price,
+                            forecast_points=latest.forecast_data,
+                        ),
                     )
+                    return self._attach_visuals(response, latest.symbol, historical_prices)
 
-        # 2. Try ML ensemble forecast from PriceForecastingService
-        if settings.USE_ML_ENSEMBLE_FORECAST and settings.PRICE_FORECASTING_SERVICE_URL:
-            ml_result = await self._try_ml_ensemble_forecast(symbol, horizon_days, include_confidence)
-            if ml_result:
-                return ml_result
-
-        # 3. Fetch current price from live sources (Redis → MarketDataService API)
+        # 2. Fetch current price from live sources (Redis → MarketDataService API)
         current_price = await self._get_live_price(symbol)
         if current_price is None or current_price <= 0:
             logger.error("Cannot determine current price for %s; cannot generate forecast", symbol)
@@ -76,11 +79,23 @@ class PriceForecastService:
 
         # 3. Fetch historical EOD price bars for mean-return & volatility estimation
         eod_bars = await fetch_eod_bars(symbol, bearer_token="", from_date=(date.today() - timedelta(days=365)), limit=252)
+        historical_prices = self._extract_close_prices(eod_bars)
 
         # 4. Fetch technical features (RSI, sentiment) for supplementary context
         features = await self.repository.get_latest_features(symbol, limit=60)
 
-        # 5. Compute forecast parameters
+        # 5. Try ML ensemble forecast from PriceForecastingService
+        if settings.USE_ML_ENSEMBLE_FORECAST and settings.PRICE_FORECASTING_SERVICE_URL:
+            ml_result = await self._try_ml_ensemble_forecast(
+                symbol,
+                horizon_days,
+                include_confidence,
+                historical_prices=historical_prices,
+            )
+            if ml_result:
+                return ml_result
+
+        # 6. Compute forecast parameters
         #    - mean_daily_return: from actual close prices on consecutive trading days
         #    - daily_volatility: from actual daily returns (price-based, not RSI)
         mean_daily_return, daily_volatility = self._compute_return_and_volatility(eod_bars)
@@ -89,7 +104,7 @@ class PriceForecastService:
         if mean_daily_return is None or daily_volatility is None:
             mean_daily_return, daily_volatility = self._estimate_from_features(features)
 
-        # 6. Generate forecast trajectory
+        # 7. Generate forecast trajectory
         forecast_points = self._generate_trajectory(
             current_price=current_price,
             mean_daily_return=mean_daily_return,
@@ -99,8 +114,23 @@ class PriceForecastService:
         )
 
         generated_at = _naive_utc_now()
+        response = PriceForecastResponse(
+            symbol=symbol,
+            generated_at=generated_at,
+            horizon_days=horizon_days,
+            current_price=current_price,
+            points=[PriceForecastPoint(**p) for p in forecast_points],
+            model_version="statistical-v1.1",
+            confidence_level=settings.CONFIDENCE_LEVEL,
+            chart_data=build_forecast_chart_data(
+                symbol=symbol,
+                current_price=current_price,
+                forecast_points=forecast_points,
+                historical_prices=historical_prices,
+            ),
+        )
 
-        # 7. Persist to DB
+        # 8. Persist to DB
         await self.repository.save_forecast(
             symbol=symbol,
             generated_at=generated_at,
@@ -111,15 +141,7 @@ class PriceForecastService:
             confidence_level=settings.CONFIDENCE_LEVEL
         )
 
-        return PriceForecastResponse(
-            symbol=symbol,
-            generated_at=generated_at,
-            horizon_days=horizon_days,
-            current_price=current_price,
-            points=[PriceForecastPoint(**p) for p in forecast_points],
-            model_version="statistical-v1.1",
-            confidence_level=settings.CONFIDENCE_LEVEL
-        )
+        return self._attach_visuals(response, symbol, historical_prices)
 
     async def _get_live_price(self, symbol: str) -> Optional[float]:
         """
@@ -186,7 +208,9 @@ class PriceForecastService:
         self,
         symbol: str,
         horizon_days: int,
-        include_confidence: bool
+        include_confidence: bool,
+        *,
+        historical_prices: Optional[list[float]] = None,
     ) -> Optional[PriceForecastResponse]:
         """
         Attempt to get an ML ensemble forecast from PriceForecastingService.
@@ -258,15 +282,22 @@ class PriceForecastService:
                 symbol, model_version, confidence_score, models_used
             )
             
-            return PriceForecastResponse(
+            response = PriceForecastResponse(
                 symbol=symbol,
                 generated_at=generated_at,
                 horizon_days=horizon_days,
                 current_price=float(current_price),
                 points=[PriceForecastPoint(**p) for p in points],
                 model_version=model_version,
-                confidence_level=confidence_score
+                confidence_level=confidence_score,
+                chart_data=build_forecast_chart_data(
+                    symbol=symbol,
+                    current_price=float(current_price),
+                    forecast_points=points,
+                    historical_prices=historical_prices,
+                ),
             )
+            return self._attach_visuals(response, symbol, historical_prices)
             
         except ImportError:
             logger.debug("PriceForecastingClient not available, falling back to statistical forecast")
@@ -438,11 +469,66 @@ class PriceForecastService:
             })
         generated_at = _naive_utc_now()
         logger.warning("Returning fallback 0-price forecast for %s (no data source available)", symbol)
-        return PriceForecastResponse(
+        response = PriceForecastResponse(
             symbol=symbol,
             generated_at=generated_at,
             horizon_days=horizon_days,
             current_price=0.0,
             points=[PriceForecastPoint(**p) for p in points],
-            model_version="fallback-v1.0"
+            model_version="fallback-v1.0",
+            chart_data=build_forecast_chart_data(
+                symbol=symbol,
+                current_price=0.0,
+                forecast_points=points,
+            ),
+        )
+        return self._attach_visuals(response, symbol)
+
+    @staticmethod
+    def _extract_close_prices(eod_bars: list[dict[str, Any]]) -> list[float]:
+        """Extract close prices from EOD bars for charting."""
+        closes: list[float] = []
+        for bar in eod_bars or []:
+            c = bar.get("close")
+            if isinstance(c, (int, float)) and c > 0:
+                closes.append(float(c))
+            elif isinstance(c, str):
+                try:
+                    v = float(c)
+                    if v > 0:
+                        closes.append(v)
+                except ValueError:
+                    continue
+        return closes
+
+    def _attach_visuals(
+        self,
+        response: PriceForecastResponse,
+        symbol: str,
+        historical_prices: Optional[list[float]] = None,
+    ) -> PriceForecastResponse:
+        """Attach chart outputs to a forecast response."""
+        forecast_points = [
+            p.model_dump() if hasattr(p, "model_dump") else dict(p)
+            for p in response.points
+        ]
+        chart_data = build_forecast_chart_data(
+            symbol=symbol,
+            current_price=response.current_price,
+            forecast_points=forecast_points,
+            historical_prices=historical_prices,
+        )
+        chart_path = render_forecast_chart(
+            symbol=symbol,
+            current_price=response.current_price,
+            forecast_points=forecast_points,
+            historical_prices=historical_prices,
+        )
+        chart_paths = [chart_path] if chart_path else []
+        return response.model_copy(
+            update={
+                "chart_path": chart_path,
+                "chart_data": chart_data,
+                "chart_paths": chart_paths,
+            }
         )
