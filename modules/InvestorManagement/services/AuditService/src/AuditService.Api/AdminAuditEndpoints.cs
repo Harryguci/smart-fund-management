@@ -8,7 +8,7 @@ public static class AdminAuditEndpoints
 {
     public static IEndpointRouteBuilder MapAdminAuditEndpoints(this IEndpointRouteBuilder routes)
     {
-        var group = routes.MapGroup("/api/admin/audit")
+        var group = routes.MapGroup("/api/audit")
             .WithTags("AdminAudit")
             .RequireAuthorization();
 
@@ -22,6 +22,16 @@ public static class AdminAuditEndpoints
             return Results.Ok(entries);
         })
         .WithName("GetAdminAuditStream");
+
+        group.MapPost("/log", async (
+            IAuditLogRepository repository,
+            CreateAuditEntryRequestDto request,
+            CancellationToken ct) =>
+        {
+            await repository.CreateAsync(request, ct);
+            return Results.Ok(new { message = "Audit entry recorded." });
+        })
+        .WithName("CreateAdminAuditEntry");
 
         return routes;
     }

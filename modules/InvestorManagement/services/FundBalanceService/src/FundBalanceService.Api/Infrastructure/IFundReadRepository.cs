@@ -21,6 +21,17 @@ public interface IFundReadRepository
         InvestorWalletTransactionsQuery query,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<InvestorWalletTransactionDto>> GetInvestorWalletTransactionsExportAsync(
+        Guid investorId,
+        InvestorWalletTransactionsQuery query,
+        CancellationToken cancellationToken);
+
+    Task<InvestorWalletAdjustmentResponseDto> AdjustInvestorWalletAsync(
+        Guid investorId,
+        InvestorWalletAdjustmentRequestDto request,
+        Guid adjustedBy,
+        CancellationToken cancellationToken);
+
     Task<InvestorCertificatePositionDto> GetInvestorCertificatePositionAsync(
         Guid investorId,
         string fundId,

@@ -88,9 +88,23 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 currency VARCHAR(10) NOT NULL,
                 provider VARCHAR(50) NOT NULL,
                 method VARCHAR(50) NOT NULL,
+                note TEXT NULL,
+                reference_id VARCHAR(200) NULL,
+                idempotency_key VARCHAR(100) NULL,
                 occurred_at_utc TIMESTAMPTZ NOT NULL,
                 credited_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW()
             );
+
+            ALTER TABLE fund_balance.investor_wallet_credits
+                ADD COLUMN IF NOT EXISTS note TEXT NULL;
+            ALTER TABLE fund_balance.investor_wallet_credits
+                ADD COLUMN IF NOT EXISTS reference_id VARCHAR(200) NULL;
+            ALTER TABLE fund_balance.investor_wallet_credits
+                ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(100) NULL;
+
+            CREATE UNIQUE INDEX IF NOT EXISTS ux_investor_wallet_credits_idempotency
+                ON fund_balance.investor_wallet_credits (idempotency_key)
+                WHERE idempotency_key IS NOT NULL;
 
             CREATE TABLE IF NOT EXISTS fund_balance.investor_wallet_balances (
                 investor_id UUID NOT NULL,
@@ -525,6 +539,8 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 currency as Currency,
                 provider as Provider,
                 method as Method,
+                note as Note,
+                reference_id as ReferenceId,
                 occurred_at_utc as OccurredAtUtc,
                 credited_at_utc as CreditedAtUtc
             from fund_balance.investor_wallet_credits
@@ -563,6 +579,218 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             PageSize = pageSize,
             Total = total,
             Items = rows
+        };
+    }
+
+    public async Task<IReadOnlyList<InvestorWalletTransactionDto>> GetInvestorWalletTransactionsExportAsync(
+        Guid investorId,
+        InvestorWalletTransactionsQuery query,
+        CancellationToken cancellationToken)
+    {
+        const string rowsSql = """
+            select
+                transaction_id as TransactionId,
+                investor_id as InvestorId,
+                amount as Amount,
+                currency as Currency,
+                provider as Provider,
+                method as Method,
+                note as Note,
+                reference_id as ReferenceId,
+                occurred_at_utc as OccurredAtUtc,
+                credited_at_utc as CreditedAtUtc
+            from fund_balance.investor_wallet_credits
+            where investor_id = @investorId
+              and (@fromDate::timestamptz is null or occurred_at_utc >= @fromDate::timestamptz)
+              and (@toDate::timestamptz is null or occurred_at_utc < (@toDate::timestamptz + interval '1 day'))
+              and (@currency::text is null or currency = @currency::text)
+            order by credited_at_utc desc, transaction_id desc
+            """;
+
+        var fromDate = query.FromDate?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var toDate = query.ToDate?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var currency = string.IsNullOrWhiteSpace(query.Currency) ? null : query.Currency.Trim().ToUpperInvariant();
+
+        await using var connection = _connectionFactory();
+        var rows = (await connection.QueryAsync<InvestorWalletTransactionDto>(
+            new CommandDefinition(
+                rowsSql,
+                new { investorId, fromDate, toDate, currency },
+                cancellationToken: cancellationToken)))
+            .ToList();
+
+        return rows;
+    }
+
+    public async Task<InvestorWalletAdjustmentResponseDto> AdjustInvestorWalletAsync(
+        Guid investorId,
+        InvestorWalletAdjustmentRequestDto request,
+        Guid adjustedBy,
+        CancellationToken cancellationToken)
+    {
+        var currency = string.IsNullOrWhiteSpace(request.Currency)
+            ? "VND"
+            : request.Currency.Trim().ToUpperInvariant();
+        var amount = Math.Abs(request.Amount);
+        if (amount <= 0)
+        {
+            throw new InvalidOperationException("Adjustment amount must be greater than zero.");
+        }
+
+        var signedAmount = request.Direction == WalletAdjustmentDirection.Debit
+            ? -amount
+            : amount;
+        var idempotencyKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
+            ? Guid.NewGuid().ToString("N")
+            : request.IdempotencyKey.Trim();
+        var note = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
+        var provider = "AdminAdjustment";
+        var method = request.Direction == WalletAdjustmentDirection.Debit ? "Debit" : "Credit";
+        var referenceId = string.IsNullOrWhiteSpace(request.ReferenceId) ? null : request.ReferenceId.Trim();
+
+        const string selectByIdempotencySql = """
+            select
+                transaction_id as TransactionId,
+                investor_id as InvestorId,
+                amount as Amount,
+                currency as Currency,
+                provider as Provider,
+                method as Method,
+                note as Note,
+                reference_id as ReferenceId,
+                occurred_at_utc as OccurredAtUtc,
+                credited_at_utc as CreditedAtUtc
+            from fund_balance.investor_wallet_credits
+            where provider = 'AdminAdjustment'
+              and method = @method
+              and reference_id is not distinct from @referenceId
+              and note is not distinct from @note
+              and amount = @signedAmount
+              and currency = @currency
+              and investor_id = @investorId
+              and idempotency_key = @idempotencyKey
+            """;
+
+        const string insertCreditSql = """
+            insert into fund_balance.investor_wallet_credits (
+                transaction_id, investor_id, amount, currency, provider, method, note, reference_id, occurred_at_utc, credited_at_utc, idempotency_key
+            ) values (
+                @transactionId, @investorId, @amount, @currency, @provider, @method, @note, @referenceId, now(), now(), @idempotencyKey
+            );
+            """;
+
+        const string upsertBalanceSql = """
+            insert into fund_balance.investor_wallet_balances (investor_id, currency, balance, updated_at_utc)
+            values (@investorId, @currency, @amount, now())
+            on conflict (investor_id, currency)
+            do update set
+                balance = fund_balance.investor_wallet_balances.balance + excluded.balance,
+                updated_at_utc = now();
+            """;
+
+        const string insertFlowSql = """
+            insert into fund_balance.fund_flows (
+                fund_id, fund_name, type, amount, currency, investor_name, channel, created_at
+            ) values (
+                'WALLET',
+                'Wallet Ledger',
+                'adjustment',
+                @amount,
+                @currency,
+                @investorId::text,
+                'AdminAdjustment',
+                now()
+            );
+            """;
+
+        await using var connection = _connectionFactory();
+        await connection.OpenAsync(cancellationToken);
+        await using var tx = await connection.BeginTransactionAsync(cancellationToken);
+
+        var existing = await connection.QuerySingleOrDefaultAsync<InvestorWalletTransactionDto>(
+            new CommandDefinition(
+                selectByIdempotencySql,
+                new { investorId, amount = signedAmount, currency, provider, method, note, referenceId, idempotencyKey },
+                tx,
+                cancellationToken: cancellationToken));
+        if (existing is not null)
+        {
+            await tx.CommitAsync(cancellationToken);
+            var summary = await GetInvestorWalletSummaryAsync(investorId, cancellationToken);
+            return new InvestorWalletAdjustmentResponseDto
+            {
+                Summary = summary,
+                Transaction = existing
+            };
+        }
+
+        var transactionId = Guid.NewGuid();
+        await connection.ExecuteAsync(new CommandDefinition(
+            insertCreditSql,
+            new
+            {
+                transactionId,
+                investorId,
+                amount = signedAmount,
+                currency,
+                provider,
+                method,
+                note,
+                referenceId,
+                idempotencyKey
+            },
+            tx,
+            cancellationToken: cancellationToken));
+
+        await connection.ExecuteAsync(new CommandDefinition(
+            upsertBalanceSql,
+            new
+            {
+                investorId,
+                currency,
+                amount = signedAmount
+            },
+            tx,
+            cancellationToken: cancellationToken));
+
+        await connection.ExecuteAsync(new CommandDefinition(
+            insertFlowSql,
+            new
+            {
+                amount = Math.Abs(signedAmount),
+                currency,
+                investorId
+            },
+            tx,
+            cancellationToken: cancellationToken));
+
+        var created = await connection.QuerySingleAsync<InvestorWalletTransactionDto>(
+            new CommandDefinition(
+                """
+                select
+                    transaction_id as TransactionId,
+                    investor_id as InvestorId,
+                    amount as Amount,
+                    currency as Currency,
+                    provider as Provider,
+                    method as Method,
+                    note as Note,
+                    occurred_at_utc as OccurredAtUtc,
+                    credited_at_utc as CreditedAtUtc
+                from fund_balance.investor_wallet_credits
+                where transaction_id = @transactionId
+                """,
+                new { transactionId },
+                tx,
+                cancellationToken: cancellationToken));
+
+        await tx.CommitAsync(cancellationToken);
+
+        var updatedSummary = await GetInvestorWalletSummaryAsync(investorId, cancellationToken);
+        return new InvestorWalletAdjustmentResponseDto
+        {
+            Summary = updatedSummary,
+            Transaction = created
         };
     }
 
@@ -3053,9 +3281,6 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             parameters.Add("Status", status);
         }
 
-        const string countSql = """
-            SELECT COUNT(*) FROM fund_balance.nav_reports
-            """;
         var countParams = new DynamicParameters();
         if (!string.IsNullOrWhiteSpace(fundId)) { countParams.Add("FundId", fundId); }
         if (!string.IsNullOrWhiteSpace(status)) { countParams.Add("Status", status); }
@@ -3201,24 +3426,62 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         int months,
         CancellationToken cancellationToken)
     {
-        // Aggregate total_assets (AUM) from fund_nav_history across all active funds, grouped by calculation_date
-        const string sql = """
-            SELECT 
-                calculation_date::date as Date,
-                SUM(total_assets) as TotalAum
-            FROM fund_balance.fund_nav_history
-            WHERE calculation_date >= @StartDate
-            GROUP BY calculation_date::date
-            ORDER BY calculation_date::date ASC
-            """;
-
         var startDate = DateTime.UtcNow.AddMonths(-months).Date;
 
         await using var connection = _connectionFactory();
-        var rows = await connection.QueryAsync<DashboardChartDataPointDto>(
-            new CommandDefinition(sql, new { StartDate = startDate }, cancellationToken: cancellationToken));
+        try
+        {
+            // Aggregate the latest NAV run for each fund per day so repeated recalculations
+            // on the same date do not inflate the chart.
+            const string sql = """
+                WITH latest_daily_runs AS (
+                    SELECT DISTINCT ON (fund_id, calculation_date::date)
+                        calculation_date::date AS date,
+                        fund_id,
+                        total_assets,
+                        calculated_at_utc
+                    FROM fund_balance.nav_calculation_runs
+                    WHERE calculation_date >= @StartDate
+                    ORDER BY fund_id, calculation_date::date, calculated_at_utc DESC
+                )
+                SELECT
+                    date AS Date,
+                    SUM(total_assets) AS TotalAum
+                FROM latest_daily_runs
+                GROUP BY date
+                ORDER BY date ASC
+                """;
 
-        return rows.ToList();
+            var rows = await connection.QueryAsync<DashboardChartDataPointDto>(
+                new CommandDefinition(sql, new { StartDate = startDate }, cancellationToken: cancellationToken));
+
+            var chart = rows.ToList();
+            if (chart.Count > 0)
+                return chart;
+        }
+        catch (PostgresException ex) when (ex.SqlState is "42P01" or "3F000")
+        {
+            // Fall through to a summary-based snapshot when NAV history is not available yet.
+        }
+
+        const string fallbackSql = """
+            SELECT
+                COALESCE(nav_date, CURRENT_DATE)::date AS Date,
+                SUM(aum) AS TotalAum
+            FROM fund_balance.fund_admin_summaries
+            WHERE is_deleted = false
+            GROUP BY COALESCE(nav_date, CURRENT_DATE)::date
+            ORDER BY Date ASC
+            """;
+
+        var fallbackRows = await connection.QueryAsync<DashboardChartDataPointDto>(
+            new CommandDefinition(fallbackSql, cancellationToken: cancellationToken));
+
+        var fallbackChart = fallbackRows.ToList();
+        if (fallbackChart.Count > 0)
+            return fallbackChart;
+
+        return Array.Empty<DashboardChartDataPointDto>();
     }
 }
 

@@ -24,6 +24,8 @@ public sealed class InvestorWalletTransactionDto
     public string Currency { get; set; } = "VND";
     public string Provider { get; set; } = string.Empty;
     public string Method { get; set; } = string.Empty;
+    public string? Note { get; set; }
+    public string? ReferenceId { get; set; }
     public DateTime OccurredAtUtc { get; set; }
     public DateTime CreditedAtUtc { get; set; }
 }
@@ -35,6 +37,28 @@ public sealed class InvestorWalletTransactionsQuery
     public string? Currency { get; set; }
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 20;
+}
+
+public enum WalletAdjustmentDirection
+{
+    Credit = 1,
+    Debit = 2
+}
+
+public sealed class InvestorWalletAdjustmentRequestDto
+{
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "VND";
+    public WalletAdjustmentDirection Direction { get; set; } = WalletAdjustmentDirection.Credit;
+    public string Reason { get; set; } = string.Empty;
+    public string? ReferenceId { get; set; }
+    public string? IdempotencyKey { get; set; }
+}
+
+public sealed class InvestorWalletAdjustmentResponseDto
+{
+    public InvestorWalletSummaryDto Summary { get; set; } = new();
+    public InvestorWalletTransactionDto Transaction { get; set; } = new();
 }
 
 public sealed class InvestorWalletTransactionsResponseDto

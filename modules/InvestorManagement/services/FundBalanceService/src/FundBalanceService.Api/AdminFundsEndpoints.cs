@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
 using System.Security.Principal;
+using System.Text;
 using FundBalanceService.Api.Contracts;
 using FundBalanceService.Api.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
@@ -597,6 +598,94 @@ public static class AdminFundsEndpoints
         .WithName("GetAdminCertificateLedgerReconciliation");
 
         // ──────────────────────────────────────────────
+        //  Wallet Management Endpoints
+        // ──────────────────────────────────────────────
+
+        group.MapGet("/wallets/summary", async (
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            if (!Guid.TryParse(httpContext.Request.Query["investorId"], out var investorId))
+            {
+                return Results.BadRequest(new { error = "investorId is required and must be a valid GUID." });
+            }
+
+            var summary = await repo.GetInvestorWalletSummaryAsync(investorId, ct);
+            return Results.Ok(summary);
+        })
+        .WithName("GetAdminInvestorWalletSummary");
+
+        group.MapGet("/wallets/transactions", async (
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            if (!Guid.TryParse(httpContext.Request.Query["investorId"], out var investorId))
+            {
+                return Results.BadRequest(new { error = "investorId is required and must be a valid GUID." });
+            }
+
+            var query = BindWalletTransactionsQuery(httpContext.Request.Query);
+            var transactions = await repo.GetInvestorWalletTransactionsAsync(investorId, query, ct);
+            return Results.Ok(transactions);
+        })
+        .WithName("GetAdminInvestorWalletTransactions");
+
+        group.MapGet("/wallets/transactions/export", async (
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            if (!Guid.TryParse(httpContext.Request.Query["investorId"], out var investorId))
+            {
+                return Results.BadRequest(new { error = "investorId is required and must be a valid GUID." });
+            }
+
+            var query = BindWalletTransactionsQuery(httpContext.Request.Query);
+            var transactions = await repo.GetInvestorWalletTransactionsExportAsync(investorId, query, ct);
+            var csv = BuildWalletTransactionsCsv(transactions);
+            var filename = $"wallet-history-{investorId}-{DateTime.UtcNow:yyyyMMddHHmmss}.csv";
+            return Results.File(Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", filename);
+        })
+        .WithName("ExportAdminInvestorWalletTransactions");
+
+        group.MapPost("/wallets/adjustments", async (
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            InvestorWalletAdjustmentRequestDto request,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+
+            var investorIdValue = httpContext.Request.Query["investorId"].ToString();
+            if (!Guid.TryParse(investorIdValue, out var investorId))
+            {
+                return Results.BadRequest(new { error = "investorId is required and must be a valid GUID." });
+            }
+
+            var adjustedBy = ResolveUserId(httpContext.User);
+            if (adjustedBy is null)
+            {
+                return Results.Unauthorized();
+            }
+
+            try
+            {
+                var result = await repo.AdjustInvestorWalletAsync(investorId, request, adjustedBy.Value, ct);
+                return Results.Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return Results.Problem(ex.Message);
+            }
+        })
+        .WithName("AdjustAdminInvestorWallet");
+
+        // ──────────────────────────────────────────────
         //  NAV & Fund Flow Analytics Endpoints
         // ──────────────────────────────────────────────
 
@@ -733,5 +822,66 @@ public static class AdminFundsEndpoints
 
         return CertificateAdminRoles.Any(role => user.IsInRole(role))
             || EnumerateRoleClaims(user).Any(role => CertificateAdminRoles.Contains(role));
+    }
+
+    private static InvestorWalletTransactionsQuery BindWalletTransactionsQuery(IQueryCollection query)
+    {
+        DateOnly? ParseDate(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return null;
+            return DateOnly.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var d)
+                ? d
+                : null;
+        }
+
+        int ParseInt(string? value, int defaultValue)
+        {
+            return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i)
+                ? i
+                : defaultValue;
+        }
+
+        return new InvestorWalletTransactionsQuery
+        {
+            FromDate = ParseDate(query["fromDate"]),
+            ToDate = ParseDate(query["toDate"]),
+            Currency = query["currency"],
+            Page = ParseInt(query["page"], 1),
+            PageSize = ParseInt(query["pageSize"], 20)
+        };
+    }
+
+    private static string BuildWalletTransactionsCsv(IReadOnlyList<InvestorWalletTransactionDto> transactions)
+    {
+        static string Escape(string? value)
+        {
+            var text = value ?? string.Empty;
+            if (text.Contains('"') || text.Contains(',') || text.Contains('\n') || text.Contains('\r'))
+            {
+                return "\"" + text.Replace("\"", "\"\"") + "\"";
+            }
+
+            return text;
+        }
+
+        var sb = new StringBuilder();
+        sb.AppendLine("TransactionId,InvestorId,Amount,Currency,Provider,Method,Note,ReferenceId,OccurredAtUtc,CreditedAtUtc");
+
+        foreach (var item in transactions)
+        {
+            sb.AppendLine(string.Join(",",
+                Escape(item.TransactionId.ToString()),
+                Escape(item.InvestorId.ToString()),
+                Escape(item.Amount.ToString(CultureInfo.InvariantCulture)),
+                Escape(item.Currency),
+                Escape(item.Provider),
+                Escape(item.Method),
+                Escape(item.Note),
+                Escape(item.ReferenceId),
+                Escape(item.OccurredAtUtc.ToString("O", CultureInfo.InvariantCulture)),
+                Escape(item.CreditedAtUtc.ToString("O", CultureInfo.InvariantCulture))));
+        }
+
+        return sb.ToString();
     }
 }

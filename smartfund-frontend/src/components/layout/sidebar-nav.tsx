@@ -69,6 +69,12 @@ const ADMIN_NAV: NavGroup[] = [
         requiredPermission: "SmartFund.Investors.View",
       },
       {
+        href: "/admin/wallets",
+        label: "Wallet Search",
+        icon: Wallet,
+        requiredPermission: "SmartFund.Accounting.Flows",
+      },
+      {
         href: "/admin/investors/ekyc",
         label: "eKYC Processing",
         icon: Fingerprint,

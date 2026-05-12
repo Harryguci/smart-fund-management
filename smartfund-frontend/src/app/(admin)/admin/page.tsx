@@ -16,24 +16,27 @@ import { getComplianceBreaches } from "@/lib/api/admin/compliance";
 import { DashboardChart } from "@/features/admin-ops/components/admin-dashboard-chart";
 import type { FundSummary, ComplianceBreach } from "@/lib/api/admin/types";
 
-function formatRelativeTime(dateString: string) {
+function formatRelativeTime(
+  t: (key: string, values?: Record<string, string | number>) => string,
+  dateString: string,
+) {
   const date = new Date(dateString);
   const now = new Date();
   const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
 
-  if (diffInSeconds < 60) return "just now";
+  if (diffInSeconds < 60) return t("relativeTimeJustNow");
 
   const diffInMinutes = Math.floor(diffInSeconds / 60);
-  if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
+  if (diffInMinutes < 60) return t("relativeTimeMinutesAgo", { count: diffInMinutes });
 
   const diffInHours = Math.floor(diffInMinutes / 60);
-  if (diffInHours < 24) return `${diffInHours}h ago`;
+  if (diffInHours < 24) return t("relativeTimeHoursAgo", { count: diffInHours });
 
   const diffInDays = Math.floor(diffInHours / 24);
-  if (diffInDays < 30) return `${diffInDays}d ago`;
+  if (diffInDays < 30) return t("relativeTimeDaysAgo", { count: diffInDays });
 
   const diffInMonths = Math.floor(diffInDays / 30);
-  return `${diffInMonths}mo ago`;
+  return t("relativeTimeMonthsAgo", { count: diffInMonths });
 }
 
 
@@ -49,14 +52,23 @@ export default async function AdminDashboardPage() {
   const accessToken = session.accessToken as string;
 
   // Fetch real data
-  const [funds, chartData, allAlerts, allActivities, breaches] =
+  const [funds, chartResult, allAlerts, allActivities, breaches] =
     await Promise.all([
       getFundsSummary(accessToken).catch(() => [] as FundSummary[]),
-      getAdminDashboardChart(6, accessToken).catch(() => []),
+      getAdminDashboardChart(6, accessToken).then(
+        (data) => ({ data, error: null as string | null }),
+        (error: unknown) => ({
+          data: [] as Awaited<ReturnType<typeof getAdminDashboardChart>>,
+          error: error instanceof Error ? error.message : t("chartErrorFallback"),
+        }),
+      ),
       getAlertEvents(accessToken, { limit: 5 }).catch(() => []),
       getAuditStream(accessToken).catch(() => []),
       getComplianceBreaches(accessToken).catch(() => [] as ComplianceBreach[]),
     ]);
+
+  const chartData = chartResult.data;
+  const chartError = chartResult.error;
 
   const totalAum = funds.reduce((sum, f) => sum + (f.aum || 0), 0);
   const activeFunds = funds.filter((f) => f.status === "active").length;
@@ -218,9 +230,11 @@ export default async function AdminDashboardPage() {
             </div>
             <div className="inline-flex items-center border border-[var(--mg-border-ghost)] rounded-xl p-1 text-xs">
               <span className="px-2 py-1 rounded-md bg-[var(--mg-surface-hover)] text-[var(--mg-text-primary)]">
-                6M
+                {t("range6M")}
               </span>
-              <span className="px-2 py-1 text-[var(--mg-text-muted)]">1Y</span>
+              <span className="px-2 py-1 text-[var(--mg-text-muted)]">
+                {t("range1Y")}
+              </span>
               <span className="px-2 py-1 text-[var(--mg-text-muted)]">
                 {t("rangeMax")}
               </span>
@@ -228,7 +242,7 @@ export default async function AdminDashboardPage() {
           </div>
 
           <div className="mt-5 rounded-2xl bg-[var(--mg-bg-subtle)] border border-[var(--mg-border-ghost)] p-4 overflow-hidden">
-            <DashboardChart data={chartData} />
+            <DashboardChart data={chartData} errorMessage={chartError} />
           </div>
         </div>
 
@@ -256,7 +270,7 @@ export default async function AdminDashboardPage() {
                         {item.symbol} {item.condition}
                       </p>
                       <span className="text-[10px] text-white/50 whitespace-nowrap">
-                        {formatRelativeTime(item.triggeredAt)}
+                        {formatRelativeTime(t, item.triggeredAt)}
                       </span>
                     </div>
                     <p className="mt-2 text-xs text-white/80 leading-relaxed">
@@ -267,7 +281,7 @@ export default async function AdminDashboardPage() {
                       type="button"
                       className="mt-3 text-[10px] uppercase tracking-[0.12em] font-semibold text-white/90 underline underline-offset-2"
                     >
-                      VIEW DETAILS
+                      {t("viewDetails")}
                     </button>
                   </article>
                 ))
@@ -298,7 +312,7 @@ export default async function AdminDashboardPage() {
                       {item.details}
                     </p>
                     <p className="mt-1 text-[10px] uppercase tracking-[0.08em] text-[var(--mg-text-muted)]">
-                      {formatRelativeTime(item.timestamp)}
+                      {formatRelativeTime(t, item.timestamp)}
                     </p>
                   </article>
                 ))

@@ -1,10 +1,36 @@
 "use client";
 
-import { useEffect } from "react";
-import { useAdminInvestorDetail, useAdminInvestorStatusMutation, useAdminInvestorBankAccounts } from "@/features/admin/queries/use-admin-investors";
+import { useEffect, useMemo, useState } from "react";
+import { useSession } from "next-auth/react";
+import {
+  useAdminInvestorDetail,
+  useAdminInvestorStatusMutation,
+  useAdminInvestorBankAccounts,
+} from "@/features/admin/queries/use-admin-investors";
+import {
+  useAdminInvestorWalletAdjustmentMutation,
+  useAdminInvestorWalletSummary,
+  useAdminInvestorWalletTransactions,
+} from "@/features/admin/queries/use-admin-wallets";
 import { PageHeader } from "@/components/layout/page-header";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, CheckCircle, XCircle, AlertTriangle, User, MapPin, Landmark, Calendar, Mail, Phone, Hash, ShieldCheck, Clock, Pencil } from "lucide-react";
+import {
+  ArrowLeft,
+  CheckCircle,
+  XCircle,
+  AlertTriangle,
+  User,
+  MapPin,
+  Landmark,
+  Calendar,
+  Mail,
+  Phone,
+  Hash,
+  ShieldCheck,
+  Clock,
+  Pencil,
+  Wallet,
+} from "lucide-react";
 import Link from "next/link";
 import type { Route } from "next";
 import { BankAccountDto } from "@/lib/api/investor-types";
@@ -12,12 +38,16 @@ import { Modal } from "antd";
 import { useTranslations } from "next-intl";
 import { normalizeInvestorStatusKey } from "@/lib/i18n/investor-status";
 import { useOptionalAdminTopBarTitle } from "@/components/layout/admin-top-bar-title-context";
+import { exportAdminInvestorWalletTransactions } from "@/lib/api/admin/wallets";
+import { downloadBlob } from "@/lib/export-utils";
+import { createAdminAuditEntry } from "@/lib/api/admin/audit";
 
 export default function AdminInvestorDetailPage() {
   const params = useParams();
   const id = params.id as string;
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { data: session } = useSession();
   const fromNotification = searchParams.get("fromNotification") === "1";
   const actionContext = searchParams.get("actionContext");
 
@@ -26,8 +56,33 @@ export default function AdminInvestorDetailPage() {
     t(`detail.${key}` as Parameters<typeof t>[0], values);
   const adminTopBar = useOptionalAdminTopBarTitle();
   const { data: investor, isLoading, error } = useAdminInvestorDetail(id);
-   const { data: bankAccounts, isLoading: bankLoading } = useAdminInvestorBankAccounts(id);
+  const { data: bankAccounts, isLoading: bankLoading } = useAdminInvestorBankAccounts(id);
+  const walletPageSize = 10;
+  const [walletPage, setWalletPage] = useState(1);
+  const [walletCurrency, setWalletCurrency] = useState<string>("");
+  const [walletFromDate, setWalletFromDate] = useState<string>("");
+  const [walletToDate, setWalletToDate] = useState<string>("");
+  const [walletAdjustmentOpen, setWalletAdjustmentOpen] = useState(false);
+  const [walletAdjustmentAmount, setWalletAdjustmentAmount] = useState("");
+  const [walletAdjustmentCurrency, setWalletAdjustmentCurrency] = useState("VND");
+  const [walletAdjustmentDirection, setWalletAdjustmentDirection] = useState<"Credit" | "Debit">("Credit");
+  const [walletAdjustmentReason, setWalletAdjustmentReason] = useState("");
+  const [walletAdjustmentReferenceId, setWalletAdjustmentReferenceId] = useState("");
+  const [walletAdjustmentSubmitting, setWalletAdjustmentSubmitting] = useState(false);
+  const walletFilters = useMemo(
+    () => ({
+      fromDate: walletFromDate || undefined,
+      toDate: walletToDate || undefined,
+      currency: walletCurrency || undefined,
+      page: walletPage,
+      pageSize: walletPageSize,
+    }),
+    [walletCurrency, walletFromDate, walletPage, walletToDate]
+  );
+  const walletSummaryQuery = useAdminInvestorWalletSummary(id);
+  const walletTransactionsQuery = useAdminInvestorWalletTransactions(id, walletFilters);
   const statusMutation = useAdminInvestorStatusMutation();
+  const walletAdjustmentMutation = useAdminInvestorWalletAdjustmentMutation(id);
   const [modal, contextHolder] = Modal.useModal();
 
   useEffect(() => {
@@ -39,6 +94,14 @@ export default function AdminInvestorDetailPage() {
     adminTopBar.setTitleOverride(investor.fullName);
     return () => adminTopBar.setTitleOverride(null);
   }, [investor, adminTopBar]);
+
+  useEffect(() => {
+    setWalletPage(1);
+  }, [id]);
+
+  useEffect(() => {
+    setWalletPage(1);
+  }, [walletCurrency, walletFromDate, walletToDate]);
 
   const handleStatusChange = (status: "activate" | "suspend" | "deactivate") => {
     if (!investor) return;
@@ -68,6 +131,72 @@ export default function AdminInvestorDetailPage() {
         statusMutation.mutate({ id: investor.id, action: status });
       },
     });
+  };
+
+  const handleExportWalletCsv = async () => {
+    if (!session?.accessToken || !investor) return;
+    const blob = await exportAdminInvestorWalletTransactions(session.accessToken, investor.id, {
+      fromDate: walletFromDate || undefined,
+      toDate: walletToDate || undefined,
+      currency: walletCurrency || undefined,
+    });
+    await downloadBlob(blob, `wallet-history-${investor.id}.csv`);
+  };
+
+  const handleWalletAdjustmentSubmit = async () => {
+    if (!investor) return;
+    const amount = Number(walletAdjustmentAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      modal.error({ title: "Invalid amount", content: "Enter a positive amount." });
+      return;
+    }
+    if (!walletAdjustmentReason.trim()) {
+      modal.error({ title: "Reason required", content: "Enter a reason for the adjustment." });
+      return;
+    }
+    setWalletAdjustmentSubmitting(true);
+    try {
+      const result = await walletAdjustmentMutation.mutateAsync({
+        amount,
+        currency: walletAdjustmentCurrency.trim() || "VND",
+        direction: walletAdjustmentDirection,
+        reason: walletAdjustmentReason.trim(),
+        referenceId: walletAdjustmentReferenceId.trim() || undefined,
+        idempotencyKey: `${investor.id}:${walletAdjustmentDirection}:${walletAdjustmentCurrency}:${amount}:${walletAdjustmentReferenceId.trim() || "manual"}`,
+      });
+
+      if (session?.accessToken) {
+        await createAdminAuditEntry(session.accessToken, {
+          userId: session.user?.id ?? session.user?.email ?? "unknown",
+          userName: session.user?.name ?? session.user?.email ?? undefined,
+          action: "WalletAdjustment",
+          entityType: "transaction",
+          entityId: result.transaction.transactionId,
+          entityDisplay: investor.fullName,
+          details: JSON.stringify({
+            investorId: investor.id,
+            direction: walletAdjustmentDirection,
+            amount,
+            currency: result.transaction.currency,
+            reason: walletAdjustmentReason.trim(),
+            referenceId: walletAdjustmentReferenceId.trim() || null,
+            provider: result.transaction.provider,
+            method: result.transaction.method,
+          }),
+          result: "Success",
+        });
+      }
+
+      setWalletAdjustmentOpen(false);
+      setWalletAdjustmentAmount("");
+      setWalletAdjustmentReason("");
+      setWalletAdjustmentReferenceId("");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Wallet adjustment failed.";
+      modal.error({ title: "Adjustment failed", content: message });
+    } finally {
+      setWalletAdjustmentSubmitting(false);
+    }
   };
 
   if (isLoading) {
@@ -278,6 +407,322 @@ export default function AdminInvestorDetailPage() {
           )}
         </div>
       </div>
+
+      <div className="mg-card overflow-hidden !p-0 border-white/5">
+        <div className="flex flex-col gap-4 border-b border-white/5 bg-white/[0.02] px-8 py-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--mg-accent-start)]/20 bg-[var(--mg-accent-start)]/10 text-[var(--mg-accent-start)]">
+              <Wallet className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="text-lg font-bold tracking-tight text-[var(--mg-text-primary)]">{td("walletSection")}</h3>
+              <p className="mt-1 text-xs text-[var(--mg-text-muted)]">{td("walletTransactions")}</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setWalletAdjustmentOpen(true)}
+              className="mg-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm"
+            >
+              <Wallet className="h-4 w-4" />
+              Adjust wallet
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleExportWalletCsv()}
+              className="mg-btn-secondary inline-flex items-center gap-2 px-4 py-2 text-sm"
+            >
+              Export CSV
+            </button>
+          </div>
+        </div>
+
+        <div className="grid gap-3 border-b border-white/5 bg-white/[0.01] px-8 py-5 lg:grid-cols-[1fr_auto_auto]">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="space-y-1">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">Currency</span>
+              <input
+                type="text"
+                value={walletCurrency}
+                onChange={(e) => setWalletCurrency(e.target.value.toUpperCase())}
+                placeholder="VND"
+                className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-4 text-sm text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">From date</span>
+              <input
+                type="date"
+                value={walletFromDate}
+                onChange={(e) => setWalletFromDate(e.target.value)}
+                className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">To date</span>
+              <input
+                type="date"
+                value={walletToDate}
+                onChange={(e) => setWalletToDate(e.target.value)}
+                className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none"
+              />
+            </label>
+          </div>
+          <div className="rounded-xl border border-white/5 bg-black/20 px-4 py-3">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">{td("walletTotalBalance")}</p>
+            <p className="mt-2 text-xl font-bold text-white">
+              {new Intl.NumberFormat("vi-VN", {
+                style: "currency",
+                currency: walletSummaryQuery.data?.balances[0]?.currency ?? "VND",
+                maximumFractionDigits: 0,
+              }).format(walletSummaryQuery.data?.totalBalance ?? 0)}
+            </p>
+          </div>
+          <div className="rounded-xl border border-white/5 bg-black/20 px-4 py-3">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">{td("walletTotalCredited")}</p>
+            <p className="mt-2 text-xl font-bold text-white">
+              {new Intl.NumberFormat("vi-VN", {
+                style: "currency",
+                currency: walletSummaryQuery.data?.balances[0]?.currency ?? "VND",
+                maximumFractionDigits: 0,
+              }).format(walletSummaryQuery.data?.totalCredited ?? 0)}
+            </p>
+          </div>
+        </div>
+
+        {walletSummaryQuery.isLoading || walletTransactionsQuery.isLoading ? (
+          <div className="p-10 space-y-6">
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="h-24 rounded-2xl bg-white/5 animate-pulse" />
+              <div className="h-24 rounded-2xl bg-white/5 animate-pulse" />
+              <div className="h-24 rounded-2xl bg-white/5 animate-pulse" />
+            </div>
+            <div className="h-56 rounded-2xl bg-white/5 animate-pulse" />
+          </div>
+        ) : walletSummaryQuery.error || walletTransactionsQuery.error ? (
+          <div className="p-10">
+            <div className="rounded-2xl border border-rose-500/20 bg-rose-500/5 p-5 text-rose-200">
+              <div className="flex items-center gap-3">
+                <XCircle className="h-5 w-5" />
+                <span>{td("loadError")}</span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="p-8 space-y-8">
+            <div className="grid gap-4 xl:grid-cols-[1.1fr_1.4fr]">
+              <div className="rounded-2xl border border-white/5 bg-black/20 p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">{td("walletBalances")}</p>
+                    <p className="mt-1 text-sm text-[var(--mg-text-secondary)]">
+                      {walletSummaryQuery.data?.balances.length
+                        ? `${walletSummaryQuery.data.balances.length} balance rows`
+                        : td("walletEmpty")}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-5 space-y-3">
+                  {walletSummaryQuery.data?.balances.length ? (
+                    walletSummaryQuery.data.balances.map((balance) => (
+                      <div
+                        key={balance.currency}
+                        className="flex items-center justify-between rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3"
+                      >
+                        <div>
+                          <p className="text-sm font-semibold text-white">{balance.currency}</p>
+                          <p className="text-[11px] text-[var(--mg-text-muted)]">{new Date(balance.updatedAtUtc).toLocaleString()}</p>
+                        </div>
+                        <p className="text-base font-bold text-white">
+                          {new Intl.NumberFormat("vi-VN", {
+                            style: "currency",
+                            currency: balance.currency,
+                            maximumFractionDigits: 0,
+                          }).format(balance.balance)}
+                        </p>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-white/10 bg-white/[0.01] p-6 text-center text-sm text-[var(--mg-text-muted)]">
+                      {td("walletEmpty")}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/5 bg-black/20 p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">{td("walletTransactions")}</p>
+                    <p className="mt-1 text-sm text-[var(--mg-text-secondary)]">
+                      {walletTransactionsQuery.data?.total
+                        ? `${walletTransactionsQuery.data.total} entries`
+                        : td("walletTransactionsEmpty")}
+                    </p>
+                  </div>
+                  {walletTransactionsQuery.data && walletTransactionsQuery.data.total > walletPageSize && (
+                    <div className="text-xs text-[var(--mg-text-muted)]">
+                      {td("walletTransactionsPage", {
+                        page: walletTransactionsQuery.data.page,
+                        totalPages: Math.max(1, Math.ceil(walletTransactionsQuery.data.total / walletTransactionsQuery.data.pageSize)),
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-5 overflow-x-auto">
+                  <table className="w-full min-w-[900px] text-sm">
+                    <thead>
+                      <tr className="border-b border-white/10 text-left text-[var(--mg-text-muted)]">
+                        <th className="py-2 pr-4">Transaction</th>
+                        <th className="py-2 pr-4">{td("walletAmount")}</th>
+                        <th className="py-2 pr-4">{td("walletCurrency")}</th>
+                        <th className="py-2 pr-4">Source</th>
+                        <th className="py-2 pr-4">Note</th>
+                        <th className="py-2 pr-4">{td("walletCreditedAt")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {walletTransactionsQuery.data?.items.length ? (
+                        walletTransactionsQuery.data.items.map((item) => (
+                          <tr key={item.transactionId} className="border-b border-white/5">
+                            <td className="py-3 pr-4 font-mono text-xs text-white">{item.transactionId}</td>
+                            <td className={`py-3 pr-4 font-semibold ${item.amount < 0 ? "text-rose-300" : "text-emerald-300"}`}>
+                              {new Intl.NumberFormat("vi-VN", {
+                                style: "currency",
+                                currency: item.currency,
+                              }).format(item.amount)}
+                            </td>
+                            <td className="py-3 pr-4 text-[var(--mg-text-secondary)]">{item.currency}</td>
+                            <td className="py-3 pr-4 text-[var(--mg-text-secondary)]">
+                              <div>{item.provider}</div>
+                              <div className="text-[11px] text-[var(--mg-text-muted)]">{item.method}</div>
+                            </td>
+                            <td className="py-3 pr-4 text-[var(--mg-text-secondary)]">
+                              {item.note ? <span className="max-w-[260px] truncate">{item.note}</span> : "—"}
+                            </td>
+                            <td className="py-3 pr-4 text-[var(--mg-text-secondary)]">{new Date(item.creditedAtUtc).toLocaleString()}</td>
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                          <td colSpan={6} className="py-8 text-center text-[var(--mg-text-muted)]">
+                            {td("walletTransactionsEmpty")}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                {walletTransactionsQuery.data && walletTransactionsQuery.data.total > walletPageSize && (
+                  <div className="mt-4 flex items-center justify-between">
+                    <p className="text-xs text-[var(--mg-text-muted)]">
+                      {td("walletTransactionsPage", {
+                        page: walletTransactionsQuery.data.page,
+                        totalPages: Math.max(1, Math.ceil(walletTransactionsQuery.data.total / walletTransactionsQuery.data.pageSize)),
+                      })}
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        className="mg-btn-secondary py-1 px-3 text-xs"
+                        onClick={() => setWalletPage((page) => Math.max(1, page - 1))}
+                        disabled={walletPage <= 1}
+                      >
+                        Previous
+                      </button>
+                      <button
+                        type="button"
+                        className="mg-btn-secondary py-1 px-3 text-xs"
+                        onClick={() =>
+                          setWalletPage((page) =>
+                            Math.min(
+                              Math.max(1, Math.ceil((walletTransactionsQuery.data?.total ?? 0) / walletPageSize)),
+                              page + 1,
+                            ),
+                          )
+                        }
+                        disabled={walletPage >= Math.max(1, Math.ceil((walletTransactionsQuery.data?.total ?? 0) / walletPageSize))}
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <Modal
+        open={walletAdjustmentOpen}
+        onCancel={() => setWalletAdjustmentOpen(false)}
+        onOk={() => void handleWalletAdjustmentSubmit()}
+        okText="Apply adjustment"
+        confirmLoading={walletAdjustmentSubmitting || walletAdjustmentMutation.isPending}
+        title="Adjust wallet"
+        centered
+      >
+        <div className="space-y-4 pt-2">
+          <label className="space-y-1 block">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">Direction</span>
+            <select
+              value={walletAdjustmentDirection}
+              onChange={(e) => setWalletAdjustmentDirection(e.target.value as "Credit" | "Debit")}
+              className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none"
+            >
+              <option value="Credit">Credit</option>
+              <option value="Debit">Debit</option>
+            </select>
+          </label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1 block">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">Amount</span>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={walletAdjustmentAmount}
+                onChange={(e) => setWalletAdjustmentAmount(e.target.value)}
+                className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none"
+              />
+            </label>
+            <label className="space-y-1 block">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">Currency</span>
+              <input
+                type="text"
+                value={walletAdjustmentCurrency}
+                onChange={(e) => setWalletAdjustmentCurrency(e.target.value.toUpperCase())}
+                className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none"
+              />
+            </label>
+          </div>
+          <label className="space-y-1 block">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">Reason</span>
+            <textarea
+              value={walletAdjustmentReason}
+              onChange={(e) => setWalletAdjustmentReason(e.target.value)}
+              rows={3}
+              className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none"
+              placeholder="Describe why the balance is being adjusted"
+            />
+          </label>
+          <label className="space-y-1 block">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">Reference ID</span>
+            <input
+              type="text"
+              value={walletAdjustmentReferenceId}
+              onChange={(e) => setWalletAdjustmentReferenceId(e.target.value)}
+              className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none"
+              placeholder="Optional reference"
+            />
+          </label>
+        </div>
+      </Modal>
 
       <div className="mg-card overflow-hidden !p-0 border-white/5">
         <div className="px-8 py-6 border-b border-white/5 flex items-center justify-between bg-white/[0.02]">

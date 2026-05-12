@@ -24,9 +24,23 @@ internal sealed class PaymentCreditRepository
                 currency VARCHAR(10) NOT NULL,
                 provider VARCHAR(50) NOT NULL,
                 method VARCHAR(50) NOT NULL,
+                note TEXT NULL,
+                reference_id VARCHAR(200) NULL,
+                idempotency_key VARCHAR(100) NULL,
                 occurred_at_utc TIMESTAMPTZ NOT NULL,
                 credited_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW()
             );
+
+            ALTER TABLE fund_balance.investor_wallet_credits
+                ADD COLUMN IF NOT EXISTS note TEXT NULL;
+            ALTER TABLE fund_balance.investor_wallet_credits
+                ADD COLUMN IF NOT EXISTS reference_id VARCHAR(200) NULL;
+            ALTER TABLE fund_balance.investor_wallet_credits
+                ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(100) NULL;
+
+            CREATE UNIQUE INDEX IF NOT EXISTS ux_investor_wallet_credits_idempotency
+                ON fund_balance.investor_wallet_credits (idempotency_key)
+                WHERE idempotency_key IS NOT NULL;
 
             CREATE TABLE IF NOT EXISTS fund_balance.investor_wallet_balances (
                 investor_id UUID NOT NULL,

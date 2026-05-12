@@ -8,6 +8,7 @@ import {
 import { getBankAccounts } from "@/lib/api/investor";
 
 export function useAdminInvestors(params: {
+  filter?: string;
   skipCount?: number;
   maxResultCount?: number;
   sorting?: string;

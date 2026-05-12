@@ -1,5 +1,5 @@
 import { apiRequest } from "@/lib/api/http";
-import type { AuditEntry, AuditStreamFilters } from "@/lib/api/admin/types";
+import type { AuditEntry, AuditStreamFilters, CreateAuditEntryRequest } from "@/lib/api/admin/types";
 
 export async function getAuditStream(
   accessToken: string,
@@ -12,9 +12,20 @@ export async function getAuditStream(
   if (filters.action) search.set("action", filters.action);
   if (filters.entityType) search.set("entityType", filters.entityType);
   if (filters.entityId) search.set("entityId", filters.entityId);
-  const query = search.toString();
 
-  const path = `/api/admin/audit/stream${query ? `?${query}` : ""}`;
-  return apiRequest<AuditEntry[]>(path, { accessToken });
+  const query = search.toString();
+  return apiRequest<AuditEntry[]>(`/api/audit/stream${query ? `?${query}` : ""}`, {
+    accessToken,
+  });
 }
 
+export async function createAdminAuditEntry(
+  accessToken: string,
+  request: CreateAuditEntryRequest,
+): Promise<void> {
+  await apiRequest<void>("/api/audit/log", {
+    method: "POST",
+    body: JSON.stringify(request),
+    accessToken,
+  });
+}

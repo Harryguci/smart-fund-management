@@ -33,6 +33,7 @@ export type AdminUpdateInvestorDto = {
 
 export async function getInvestors(
   params: {
+    filter?: string;
     skipCount?: number;
     maxResultCount?: number;
     sorting?: string;
@@ -40,6 +41,7 @@ export async function getInvestors(
   accessToken: string,
 ): Promise<PagedResultDto<InvestorDto>> {
   const query = new URLSearchParams();
+  if (params.filter) query.append("Filter", params.filter);
   if (params.skipCount !== undefined) query.append("SkipCount", params.skipCount.toString());
   if (params.maxResultCount !== undefined) query.append("MaxResultCount", params.maxResultCount.toString());
   if (params.sorting) query.append("Sorting", params.sorting);

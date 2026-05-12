@@ -147,6 +147,18 @@ export type AuditStreamFilters = {
   entityId?: string;
 };
 
+export type CreateAuditEntryRequest = {
+  userId: string;
+  userName?: string;
+  action: string;
+  entityType: AuditEntityType;
+  entityId: string;
+  entityDisplay?: string;
+  details?: string;
+  result?: string;
+  timestamp?: string;
+};
+
 export type FundRagDocument = {
   documentId: string;
   title: string;

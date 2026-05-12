@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 
@@ -62,6 +63,13 @@ builder.Services.AddSingleton<PaymentService.Api.Infrastructure.RabbitMqPublishe
 
 var app = builder.Build();
 
+// Apply EF Core migrations before any raw SQL touches the table.
+using (var scope = app.Services.CreateScope())
+{
+    var dbContext = scope.ServiceProvider.GetRequiredService<PaymentService.Api.Data.PaymentDbContext>();
+    await dbContext.Database.MigrateAsync();
+}
+
 // Backward-compatible schema patch for newly introduced review columns.
 // This prevents runtime 500s on insert/update when local DB was created before these fields.
 await using (var connection = new NpgsqlConnection(connectionString))
@@ -69,16 +77,16 @@ await using (var connection = new NpgsqlConnection(connectionString))
     await connection.OpenAsync();
     await using var command = connection.CreateCommand();
     command.CommandText = """
-        ALTER TABLE "PaymentTransactions"
+        ALTER TABLE IF EXISTS "PaymentTransactions"
         ADD COLUMN IF NOT EXISTS "ReviewedBy" uuid NULL;
 
-        ALTER TABLE "PaymentTransactions"
+        ALTER TABLE IF EXISTS "PaymentTransactions"
         ADD COLUMN IF NOT EXISTS "ReviewedAt" timestamp with time zone NULL;
 
-        ALTER TABLE "PaymentTransactions"
+        ALTER TABLE IF EXISTS "PaymentTransactions"
         ADD COLUMN IF NOT EXISTS "ReviewNote" character varying(1000) NULL;
 
-        ALTER TABLE "PaymentTransactions"
+        ALTER TABLE IF EXISTS "PaymentTransactions"
         ADD COLUMN IF NOT EXISTS "EvidenceReference" character varying(255) NULL;
         """;
     await command.ExecuteNonQueryAsync();

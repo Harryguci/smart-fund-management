@@ -89,5 +89,55 @@ internal sealed class DapperAuditLogRepository : IAuditLogRepository
 
         return rows.ToList();
     }
+
+    public async Task CreateAsync(
+        CreateAuditEntryRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            insert into audit_logs (
+                id,
+                timestamp,
+                user_id,
+                user_name,
+                action,
+                entity_type,
+                entity_id,
+                entity_display,
+                details,
+                result
+            ) values (
+                @id,
+                @timestamp,
+                @userId,
+                @userName,
+                @action,
+                @entityType,
+                @entityId,
+                @entityDisplay,
+                @details,
+                @result
+            )
+            """;
+
+        await using var connection = _connectionFactory();
+        await connection.ExecuteAsync(
+            new CommandDefinition(
+                sql,
+                new
+                {
+                    id = Guid.NewGuid(),
+                    timestamp = request.Timestamp ?? DateTimeOffset.UtcNow,
+                    userId = request.UserId,
+                    userName = request.UserName,
+                    action = request.Action,
+                    entityType = request.EntityType.ToString().ToLowerInvariant(),
+                    entityId = request.EntityId,
+                    entityDisplay = request.EntityDisplay,
+                    details = request.Details,
+                    result = request.Result
+                },
+                cancellationToken: cancellationToken));
+    }
 }
 

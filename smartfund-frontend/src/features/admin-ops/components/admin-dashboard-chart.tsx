@@ -11,14 +11,19 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import { Layout } from "lucide-react";
+import { AlertTriangle, Layout } from "lucide-react";
 
 interface DashboardChartProps {
   data: { date: string; totalAum: number }[];
+  errorMessage?: string | null;
   initialRange?: string;
 }
 
-export function DashboardChart({ data, initialRange = "6M" }: DashboardChartProps) {
+export function DashboardChart({
+  data,
+  errorMessage,
+  initialRange = "6M",
+}: DashboardChartProps) {
   const t = useTranslations("AdminDashboard");
   const [range, setRange] = React.useState(initialRange);
 
@@ -29,6 +34,52 @@ export function DashboardChart({ data, initialRange = "6M" }: DashboardChartProp
   };
 
   const isEmpty = !data || data.length === 0;
+
+  if (errorMessage) {
+    return (
+      <div className="relative w-full h-[300px] flex flex-col">
+        <div className="absolute inset-0 flex flex-col items-center justify-center z-10 bg-[var(--mg-bg-subtle)]/50 backdrop-blur-[2px] rounded-2xl border border-dashed border-rose-300/50 m-4">
+          <div className="bg-rose-500/10 p-3 rounded-full mb-3">
+            <AlertTriangle size={24} className="text-rose-500" />
+          </div>
+          <h4 className="text-sm font-semibold text-[var(--mg-text-primary)]">
+            {t("chartErrorTitle")}
+          </h4>
+          <p className="text-xs text-[var(--mg-text-secondary)] mt-1 max-w-[260px] text-center leading-relaxed">
+            {t("chartErrorDescription")}
+          </p>
+          <p className="mt-2 text-[11px] text-[var(--mg-text-muted)] max-w-[280px] text-center leading-relaxed">
+            {errorMessage}
+          </p>
+        </div>
+
+        <div className="flex-1 opacity-10 grayscale pointer-events-none p-4">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart
+              data={Array.from({ length: 6 }, (_, i) => {
+                const d = new Date();
+                d.setMonth(d.getMonth() - (5 - i));
+                return {
+                  date: d.toLocaleString("en-US", { month: "short", year: "2-digit" }),
+                  totalAum: 0,
+                };
+              })}
+            >
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--mg-border-ghost)" />
+              <XAxis dataKey="date" hide />
+              <YAxis hide />
+              <Area
+                type="monotone"
+                dataKey="totalAum"
+                stroke="var(--mg-text-muted)"
+                fill="var(--mg-border-ghost)"
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+    );
+  }
 
   if (isEmpty) {
     // Generate some "empty" axis labels for the last 6 months to make it look "real" but empty

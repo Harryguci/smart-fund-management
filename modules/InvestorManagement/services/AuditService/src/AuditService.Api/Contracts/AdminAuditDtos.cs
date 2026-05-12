@@ -54,3 +54,16 @@ public sealed record AuditStreamFiltersDto
     public string? EntityId { get; init; }
 }
 
+public sealed record CreateAuditEntryRequestDto
+{
+    public string UserId { get; init; } = string.Empty;
+    public string? UserName { get; init; }
+    public string Action { get; init; } = string.Empty;
+    public AuditEntityTypeDto EntityType { get; init; }
+    public string EntityId { get; init; } = string.Empty;
+    public string? EntityDisplay { get; init; }
+    public string? Details { get; init; }
+    public string? Result { get; init; }
+    public DateTimeOffset? Timestamp { get; init; }
+}
+

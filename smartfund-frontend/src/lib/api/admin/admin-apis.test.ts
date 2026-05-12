@@ -117,7 +117,7 @@ describe("admin audit APIs", () => {
     await getAuditStream(ACCESS_TOKEN, filters);
 
     expect(apiRequest).toHaveBeenCalledWith(
-      "/api/admin/audit/stream?fromDate=2026-03-01&toDate=2026-03-05&userId=user-1&action=approve&entityType=compliance&entityId=breach-1",
+      "/api/audit/stream?fromDate=2026-03-01&toDate=2026-03-05&userId=user-1&action=approve&entityType=compliance&entityId=breach-1",
       { accessToken: ACCESS_TOKEN },
     );
   });

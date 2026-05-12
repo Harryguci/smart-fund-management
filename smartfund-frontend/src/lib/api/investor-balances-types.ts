@@ -27,6 +27,8 @@ export type InvestorWalletTransaction = {
   currency: string;
   provider: string;
   method: string;
+  note?: string | null;
+  referenceId?: string | null;
   occurredAtUtc: string;
   creditedAtUtc: string;
 };
@@ -36,6 +38,22 @@ export type InvestorWalletTransactionsResponse = {
   pageSize: number;
   total: number;
   items: InvestorWalletTransaction[];
+};
+
+export type WalletAdjustmentDirection = "Credit" | "Debit";
+
+export type InvestorWalletAdjustmentRequest = {
+  amount: number;
+  currency?: string;
+  direction?: WalletAdjustmentDirection;
+  reason: string;
+  referenceId?: string;
+  idempotencyKey?: string;
+};
+
+export type InvestorWalletAdjustmentResponse = {
+  summary: InvestorWalletSummary;
+  transaction: InvestorWalletTransaction;
 };
 
 export type CertificateMovementType = "Issuance" | "Redemption";

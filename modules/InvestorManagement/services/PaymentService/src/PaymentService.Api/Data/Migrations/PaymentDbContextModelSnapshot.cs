@@ -44,6 +44,10 @@ namespace PaymentService.Api.Data.Migrations
                         .HasColumnType("character varying(3)")
                         .HasDefaultValue("VND");
 
+                    b.Property<string>("EvidenceReference")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
                     b.Property<string>("ExternalTransactionId")
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
@@ -63,6 +67,16 @@ namespace PaymentService.Api.Data.Migrations
 
                     b.Property<int>("Provider")
                         .HasColumnType("integer");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid");
 
                     b.Property<int>("RetryCount")
                         .HasColumnType("integer");
