@@ -13,6 +13,7 @@ import { getFundsSummary, getAdminDashboardChart } from "@/lib/api/admin/funds";
 import { getAuditStream } from "@/lib/api/admin/audit";
 import { getAlertEvents } from "@/lib/api/market-data";
 import { getComplianceBreaches } from "@/lib/api/admin/compliance";
+import { DashboardChart } from "@/features/admin-ops/components/admin-dashboard-chart";
 import type { FundSummary, ComplianceBreach } from "@/lib/api/admin/types";
 
 function formatRelativeTime(dateString: string) {
@@ -35,40 +36,6 @@ function formatRelativeTime(dateString: string) {
   return `${diffInMonths}mo ago`;
 }
 
-function buildSvgPath(
-  data: { date: string; totalAum: number }[],
-  width: number,
-  height: number,
-  paddingY: number,
-) {
-  if (!data || data.length === 0) return "";
-  if (data.length === 1) return `M0 ${height / 2} L${width} ${height / 2}`;
-
-  const minAum = Math.min(...data.map((d) => d.totalAum));
-  const maxAum = Math.max(...data.map((d) => d.totalAum));
-
-  const range = maxAum - minAum || 1;
-  const usableHeight = height - paddingY * 2;
-
-  const points = data.map((d, i) => {
-    const x = (i / (data.length - 1)) * width;
-    const y =
-      height - paddingY - ((d.totalAum - minAum) / range) * usableHeight;
-    return { x, y };
-  });
-
-  let path = `M${points[0].x} ${points[0].y}`;
-  for (let i = 1; i < points.length; i++) {
-    const prev = points[i - 1];
-    const curr = points[i];
-    const cp1x = prev.x + (curr.x - prev.x) / 2;
-    const cp1y = prev.y;
-    const cp2x = curr.x - (curr.x - prev.x) / 2;
-    const cp2y = curr.y;
-    path += ` C${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${curr.x} ${curr.y}`;
-  }
-  return path;
-}
 
 function formatCurrency(value: number) {
   if (value >= 1e9) return `$${(value / 1e9).toFixed(2)}B`;
@@ -115,6 +82,8 @@ export default async function AdminDashboardPage() {
     const lastAum = chartData[chartData.length - 1].totalAum;
     const pctChange = ((lastAum - firstAum) / firstAum) * 100;
     aumChangeStr = `${pctChange >= 0 ? "+" : ""}${pctChange.toFixed(1)}% vs ${chartData[0].date}`;
+  } else if (chartData.length === 0) {
+    aumChangeStr = "0.0% vs LY";
   }
 
   const alerts = allAlerts.slice(0, 3);
@@ -195,8 +164,6 @@ export default async function AdminDashboardPage() {
     },
   ];
 
-  const hasChartData = chartData.length > 0;
-  const svgPath = hasChartData ? buildSvgPath(chartData, 820, 300, 40) : "";
 
   return (
     <section className="space-y-7 lg:space-y-8">
@@ -260,63 +227,8 @@ export default async function AdminDashboardPage() {
             </div>
           </div>
 
-          <div className="mt-5 rounded-2xl bg-[var(--mg-bg-subtle)] border border-[var(--mg-border-ghost)] p-4">
-            {!hasChartData ? (
-              <div className="flex flex-col items-center justify-center h-[300px] text-center px-6">
-                <TrendingUp
-                  size={36}
-                  className="text-[var(--mg-text-muted)] mb-3 opacity-40"
-                />
-                <p className="text-sm font-semibold text-[var(--mg-text-muted)]">
-                  {t("chartEmptyTitle")}
-                </p>
-                <p className="text-xs text-[var(--mg-text-muted)] mt-1 opacity-70 max-w-xs">
-                  {t("chartEmptyDescription")}
-                </p>
-              </div>
-            ) : (
-              <>
-                <svg
-                  viewBox="0 0 820 300"
-                  className="w-full h-[300px]"
-                  role="img"
-                  aria-label={t("chartAria")}
-                >
-                  <defs>
-                    <linearGradient
-                      id="lineStrokeAdmin"
-                      x1="0"
-                      y1="0"
-                      x2="1"
-                      y2="0"
-                    >
-                      <stop offset="0%" stopColor="var(--mg-accent-end)" />
-                      <stop offset="100%" stopColor="var(--mg-accent-start)" />
-                    </linearGradient>
-                  </defs>
-                  <g stroke="var(--mg-border-ghost)" strokeWidth="1">
-                    <line x1="0" y1="240" x2="820" y2="240" />
-                    <line x1="0" y1="180" x2="820" y2="180" />
-                    <line x1="0" y1="120" x2="820" y2="120" />
-                    <line x1="0" y1="60" x2="820" y2="60" />
-                  </g>
-                  <path
-                    d={svgPath}
-                    fill="none"
-                    stroke="url(#lineStrokeAdmin)"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <div className="mt-2 flex justify-between text-[11px] uppercase tracking-[0.12em] text-[var(--mg-text-muted)] px-1">
-                  <span>{chartData[0].date}</span>
-                  <span>
-                    {chartData[Math.floor(chartData.length / 2)]?.date}
-                  </span>
-                  <span>{chartData[chartData.length - 1].date}</span>
-                </div>
-              </>
-            )}
+          <div className="mt-5 rounded-2xl bg-[var(--mg-bg-subtle)] border border-[var(--mg-border-ghost)] p-4 overflow-hidden">
+            <DashboardChart data={chartData} />
           </div>
         </div>
 
