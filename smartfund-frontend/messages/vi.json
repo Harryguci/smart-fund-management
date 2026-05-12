@@ -204,6 +204,8 @@
     "range5Y": "5Y",
     "rangeMax": "MAX",
     "chartAria": "Performance line chart",
+    "chartEmptyTitle": "Chưa có dữ liệu hiệu suất",
+    "chartEmptyDescription": "Tính toán NAV chạy hàng ngày sau giờ đóng cửa thị trường. Dữ liệu lịch sử sẽ xuất hiện ở đây khi pipeline NAV đã tính toán xong định giá quỹ.",
     "monthJan23": "Jan 23",
     "monthJun23": "Jun 23",
     "monthDec23": "Dec 23",

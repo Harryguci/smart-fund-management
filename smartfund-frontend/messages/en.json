@@ -205,6 +205,8 @@
     "range5Y": "5Y",
     "rangeMax": "MAX",
     "chartAria": "Performance line chart",
+    "chartEmptyTitle": "No performance data yet",
+    "chartEmptyDescription": "NAV calculations run daily after market close. Historical data will appear here once the NAV pipeline has computed fund valuations.",
     "monthJan23": "Jan 23",
     "monthJun23": "Jun 23",
     "monthDec23": "Dec 23",

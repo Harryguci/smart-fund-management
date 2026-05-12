@@ -195,10 +195,8 @@ export default async function AdminDashboardPage() {
     },
   ];
 
-  const svgPath =
-    chartData.length > 0
-      ? buildSvgPath(chartData, 820, 300, 40)
-      : "M0 250 C90 220, 160 270, 240 238 S370 120, 450 130 S560 165, 640 118 S760 18, 820 34";
+  const hasChartData = chartData.length > 0;
+  const svgPath = hasChartData ? buildSvgPath(chartData, 820, 300, 40) : "";
 
   return (
     <section className="space-y-7 lg:space-y-8">
@@ -263,50 +261,61 @@ export default async function AdminDashboardPage() {
           </div>
 
           <div className="mt-5 rounded-2xl bg-[var(--mg-bg-subtle)] border border-[var(--mg-border-ghost)] p-4">
-            <svg
-              viewBox="0 0 820 300"
-              className="w-full h-[300px]"
-              role="img"
-              aria-label={t("chartAria")}
-            >
-              <defs>
-                <linearGradient
-                  id="lineStrokeAdmin"
-                  x1="0"
-                  y1="0"
-                  x2="1"
-                  y2="0"
-                >
-                  <stop offset="0%" stopColor="var(--mg-accent-end)" />
-                  <stop offset="100%" stopColor="var(--mg-accent-start)" />
-                </linearGradient>
-              </defs>
-              <g stroke="var(--mg-border-ghost)" strokeWidth="1">
-                <line x1="0" y1="240" x2="820" y2="240" />
-                <line x1="0" y1="180" x2="820" y2="180" />
-                <line x1="0" y1="120" x2="820" y2="120" />
-                <line x1="0" y1="60" x2="820" y2="60" />
-              </g>
-              <path
-                d={svgPath}
-                fill="none"
-                stroke="url(#lineStrokeAdmin)"
-                strokeWidth="3"
-                strokeLinecap="round"
-              />
-            </svg>
-            {chartData.length > 0 ? (
-              <div className="mt-2 flex justify-between text-[11px] uppercase tracking-[0.12em] text-[var(--mg-text-muted)] px-1">
-                <span>{chartData[0].date}</span>
-                <span>{chartData[Math.floor(chartData.length / 2)]?.date}</span>
-                <span>{chartData[chartData.length - 1].date}</span>
+            {!hasChartData ? (
+              <div className="flex flex-col items-center justify-center h-[300px] text-center px-6">
+                <TrendingUp
+                  size={36}
+                  className="text-[var(--mg-text-muted)] mb-3 opacity-40"
+                />
+                <p className="text-sm font-semibold text-[var(--mg-text-muted)]">
+                  {t("chartEmptyTitle")}
+                </p>
+                <p className="text-xs text-[var(--mg-text-muted)] mt-1 opacity-70 max-w-xs">
+                  {t("chartEmptyDescription")}
+                </p>
               </div>
             ) : (
-              <div className="mt-2 flex justify-between text-[11px] uppercase tracking-[0.12em] text-[var(--mg-text-muted)] px-1">
-                <span>{t("monthJan23")}</span>
-                <span>{t("monthJun23")}</span>
-                <span>{t("monthDec23")}</span>
-              </div>
+              <>
+                <svg
+                  viewBox="0 0 820 300"
+                  className="w-full h-[300px]"
+                  role="img"
+                  aria-label={t("chartAria")}
+                >
+                  <defs>
+                    <linearGradient
+                      id="lineStrokeAdmin"
+                      x1="0"
+                      y1="0"
+                      x2="1"
+                      y2="0"
+                    >
+                      <stop offset="0%" stopColor="var(--mg-accent-end)" />
+                      <stop offset="100%" stopColor="var(--mg-accent-start)" />
+                    </linearGradient>
+                  </defs>
+                  <g stroke="var(--mg-border-ghost)" strokeWidth="1">
+                    <line x1="0" y1="240" x2="820" y2="240" />
+                    <line x1="0" y1="180" x2="820" y2="180" />
+                    <line x1="0" y1="120" x2="820" y2="120" />
+                    <line x1="0" y1="60" x2="820" y2="60" />
+                  </g>
+                  <path
+                    d={svgPath}
+                    fill="none"
+                    stroke="url(#lineStrokeAdmin)"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <div className="mt-2 flex justify-between text-[11px] uppercase tracking-[0.12em] text-[var(--mg-text-muted)] px-1">
+                  <span>{chartData[0].date}</span>
+                  <span>
+                    {chartData[Math.floor(chartData.length / 2)]?.date}
+                  </span>
+                  <span>{chartData[chartData.length - 1].date}</span>
+                </div>
+              </>
             )}
           </div>
         </div>
