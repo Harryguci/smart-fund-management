@@ -1,0 +1,157 @@
+TRƯỜNG ĐẠI HỌC GIAO THÔNG VẬN TẢI
+KHOA CÔNG NGHỆ THÔNG TIN
+---------------o0o---------------
+ 
+ 
+ 
+ĐỒ ÁN TỐT NGHIỆP
+ĐỀ TÀI 
+XÂY DỰNG WEBSITE TỰ ĐỘNG ĐIỀU CHỈNH GIÁ VÀ     DUYỆT ĐƠN THUÊ PHÒNG
+                    
+Giảng viên hướng dẫn
+: TS. Trần Văn Dũng
+Sinh viên thực hiện
+: Nguyễn 
+Đức Hưng
+Lớp
+: CNTT
+3
+ – K6
+2
+Mã sinh viên
+: 
+211242321
+              
+Hà Nội, 202
+5
+TRƯỜNG ĐẠI HỌC GIAO THÔNG VẬN TẢI
+KHOA CÔNG NGHỆ THÔNG TIN
+---------------o0o---------------
+ 
+ 
+ 
+ĐỒ ÁN TỐT NGHIỆP
+ĐỀ TÀI 
+      
+XÂY DỰNG WEBSITE TỰ ĐỘNG ĐIỀU CHỈNH GIÁ VÀ DUYỆT ĐƠN THUÊ PHÒNG
+                    
+Giảng viên hướng dẫn
+: TS. Trần Văn Dũng
+Sinh viên thực hiện
+: Nguyễn 
+Đức Hưng
+Lớp
+: CNTT
+3
+ – K6
+2
+Mã sinh viên
+: 2
+11242321
+              
+Hà Nội, 202
+5
+L
+ỜI CẢM ƠN
+* * *
+Lời đầu tiên, em xin gửi lời cảm ơn đến các thầy giáo, cô giáo của trường đại học Giao Thông Vận Tải Hà Nội, đặc biệt là các thầy, cô giáo trong khoa Công Nghệ Thông Tin đã tận tình chỉ dạy, truyền đạt cho em những kiến thức trong suốt quá trình học tập tại trường.
+Em cũng xin gửi lời cảm ơn sâu sắc đến thầy Trần Văn Dũng - là người trực tiếp hướng dẫn, tạo điều kiện và giúp đỡ em trong suốt quá trình thực hiện đồ án tốt nghiệp.
+Mặc dù trong quá trình thực hiện đề tài em đã rất cố gắng nhưng do trình độ còn hạn chế về kiến thức, công nghệ cũng như nghiệp vụ nên trong quá trình thực hiện đề tài còn có sự thiếu sót. Em rất mong nhận được sự chỉ bảo, đóng góp ý kiến của các thầy cô để em có điều kiện bổ sung, hoàn thiện hơn đề tài sau này.
+Em xin chân thành cảm ơn!
+Hà Nội, ngày 
+2
+6
+ tháng 05 năm 202
+5
+Sinh viên thực hiện
+Nguyễn 
+Đức Hưng
+MỤC LỤC
+ TOC \o "1-3" \h \z \u 
+LỜI CẢM ƠN
+ PAGEREF _Toc199836536 \h 
+1
+DANH MỤC HÌNH ẢNH
+ PAGEREF _Toc199836537 \h 
+3
+DANH MỤC BẢNG BIỂU
+ PAGEREF _Toc199836538 \h 
+4
+LỜI MỞ ĐẦU
+ PAGEREF _Toc199836539 \h 
+6
+CHƯƠNG 1: KHẢO SÁT VÀ PHÂN TÍCH ĐỀ TÀI
+ PAGEREF _Toc199836540 \h 
+7
+1.1
+Mục tiêu và
+ 
+phạm
+ vi 
+của
+ 
+đồ
+ á
+n
+ PAGEREF _Toc199836541 \h 
+7
+1.2
+Khảo sát một trang website quản lý 
+đặt phòng
+ tương tự
+ PAGEREF _Toc199836542 \h 
+7
+1.3
+Sơ đồ Usecase
+ PAGEREF _Toc199836543 \h 
+9
+Usecase với tác nhân khách hàng
+ PAGEREF _Toc199836544 \h 
+9
+Usecase với tác nhân nhân viên
+ PAGEREF _Toc199836545 \h 
+10
+Usecase với tác nhân quản trị viên
+ PAGEREF _Toc199836546 \h 
+12
+Usecase Đăng ký
+ PAGEREF _Toc199836547 \h 
+12
+Usecase Đăng nhập
+ PAGEREF _Toc199836548 \h 
+13
+Usecase Đặt phòng
+ PAGEREF _Toc199836549 \h 
+14
+Usecase Thanh toán
+ PAGEREF _Toc199836550 \h 
+16
+Usecase Cập nhật giá phòng tự động
+ PAGEREF _Toc199836551 \h 
+17
+Usecase Tự động duyệt đặt phòng qua email
+ PAGEREF _Toc199836552 \h 
+18
+Usecase Báo cáo doanh thu ngày
+ PAGEREF _Toc199836553 \h 
+19
+Usecase Cập nhật thông tin khách hàng
+ PAGEREF _Toc199836554 \h 
+20
+1.4
+Công nghệ sử dụng
+ PAGEREF _Toc199836555 \h 
+22
+1.5
+Cài đặt môi trường
+ PAGEREF _Toc199836556 \h 
+23
+CHƯƠNG 2: THIẾT KẾ HỆ THỐNG
+ PAGEREF _Toc199836557 \h 
+25
+2.1
+Sơ đồ phân rã chức năng
+ PAGEREF _Toc199836558 \h 
+25
+2.2
+Đặc tả chi tiết các chức năng của hệ th

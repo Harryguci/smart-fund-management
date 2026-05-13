@@ -1,37 +1,32 @@
 # Smart Fund Management System (SFMS) - Project Index
 
-**Last Updated:** April 17, 2026
+**Last Updated:** May 13, 2026
 **Status:** Active Development
 
 ---
 
 ## 1. Project Overview
 
-SFMS is a hybrid modular monolith/microservices solution for fund management. It leverages **ABP Framework (.NET 10)** for the backend and **Next.js 16** for the frontend.
+SFMS is a comprehensive microservices solution for fund management. It leverages **ABP Framework (.NET 10)** for the backend services, **Python (FastAPI)** for AI intelligence, and **Next.js 16** for the frontend.
 
 ### Key Goals
+
 - **Investor Management**: eKYC, Profiling, Balances.
 - **Portfolio Management**: NAV Calculation, Trading, Accounting.
-- **Compliance & AI**: Automated risk limits, RAG-based financial analysis, Predictive Analytics.
+- **Compliance & AI**: Automated risk limits, RAG-based financial analysis, Predictive Analytics, and Price Forecasting.
 
 ---
 
 ## 2. Architecture Map
 
-The codebase is split into four main areas:
+The codebase is split into specific microservices and functional modules:
 
-### A. Core Platform (Modular Monolith)
-**Location:** `src/`
-**Stack:** ABP Framework, .NET 10
-The foundational layer containing shared modules, the main HttpApi Host, and core domain logic that hasn't been split into microservices yet.
-- **Host**: `SmartFundManagementSystemApplication.HttpApi.Host`
-- **Migrator**: `SmartFundManagementSystemApplication.DbMigrator`
+### A. Unified API Gateway
 
-### B. Unified API Gateway
 **Location:** `gateway/`
 A single entry point for all services, providing routing, rate limiting, authentication, and observability.
-- **Routes**: All core platform and microservices with specific path-based routing
-- **Features**: 
+
+- **Features**:
   - Request/response transformation
   - Load balancing
   - Circuit breaker patterns
@@ -41,7 +36,6 @@ A single entry point for all services, providing routing, rate limiting, authent
   - JWT authentication
   - HTTPS support with development certificate
 - **Service Routes**:
-  - Core Platform: `/api/core/*`
   - Identity Service: `/api/identity/*`
   - Investor Profile: `/api/investor-profile/*`
   - eKYC Service: `/api/ekyc/*`
@@ -53,15 +47,18 @@ A single entry point for all services, providing routing, rate limiting, authent
   - Trading Service: `/api/trading/*`
   - Sentiment Analysis: `/api/sentiment/*`
   - Predictive Analytics: `/api/predictive/*`
+  - Price Forecasting: `/api/forecast/*`
   - Financial RAG: `/api/rag/v1/*` and `/api/financial-rag/v1/*`
   - Accounting Service: `/api/accounting/*`
 - **Access Points**:
   - HTTPS: `https://localhost:5000`
   - HTTP: `http://localhost:5001`
 
-### C. Investor Management Module (Microservices)
+### B. Investor Management Module (Microservices)
+
 **Location:** `modules/InvestorManagement/services/`
-A specialized module broken down into microservices.
+A specialized module containing .NET microservices for core operations.
+
 - **IdentityService** (ABP) - User authentication and authorization
 - **InvestorProfileService** (ABP) - Investor profile management
 - **EkycService** (ABP) - Electronic Know Your Customer verification
@@ -72,36 +69,34 @@ A specialized module broken down into microservices.
 - **NotificationService** (Minimal API) - Email and push notifications
 - **MarketDataService** (Minimal API) - Real-time market data integration
 - **TradingService** (Minimal API) - Buy/sell order execution
+- **VnStockService** (Minimal API) - Vietnam stock market data integration
 
-### D. AI Intelligence Module (Microservices) 🚀
+### C. AI Intelligence Module (Microservices) 🚀
+
 **Location:** `modules/AIIntelligence/services/`
 **Stack:** Python 3.11, FastAPI, ML/NLP libraries
-AI-powered analytics and insights for intelligent fund management.
-- **SentimentAnalysisService** (FastAPI) - ✅ **Active**
-  - Analyzes market sentiment from financial news
-  - Uses FinBERT (financial BERT model)
-  - Real-time and historical sentiment tracking
-- **PredictiveAnalyticsService** (FastAPI) - ✅ **Active**
-  - Forecasts cash flows and liquidity
-  - Time-series predictions for subscriptions/redemptions
-  - Provides flow forecasts via API endpoints
-- **FinancialRAGService** (FastAPI) - 📋 **Planned**
-  - Retrieval-Augmented Generation for financial reports
-  - Answer queries from PDF documents using vector search
+AI-powered analytics, insights, and data processing for intelligent fund management.
+
+- **SentimentAnalysisService** (FastAPI) - Analyzes market sentiment from financial news.
+- **PredictiveAnalyticsService** (FastAPI) - Forecasts cash flows and liquidity.
+- **PriceForecastingService** (FastAPI) - Asset price forecasting and predictions.
+- **FinancialRAGService** (FastAPI) - Retrieval-Augmented Generation for financial reports.
+- **NewsCrawlerService** (FastAPI) - Collects and aggregates financial news data.
+- **ETLPipelineService** (FastAPI) - Data extraction, transformation, and loading for ML models.
 
 ### D. Accounting Module (Microservice)
+
 **Location:** `modules/Accounting/services/`
 **Stack:** .NET 10, ABP Framework, PostgreSQL
 Automated NAV calculation, fund accounting, and valuation.
-- **AccountingService** (ABP) - ✅ **Active**
-  - Computes Net Asset Value (NAV) per share for each fund daily.
-  - Integrates with MarketDataService for security prices.
-  - Provides REST APIs for triggering calculations and retrieving results.
-  - Runs on internal port 5005, exposed via API Gateway at `/api/accounting/*`.
+
+- **AccountingService** (ABP) - Computes Net Asset Value (NAV) per share for each fund daily.
 
 ### E. Frontend (Single Application)
+
 **Location:** `smartfund-frontend/`
 **Stack:** Next.js 16, React 19, Tailwind CSS, TypeScript
+
 - **Structure**: Single application with role-based routing
 - **Public Pages**: Marketing and authentication pages
 - **Investor Dashboard**: Portfolio management for individual investors
@@ -112,29 +107,32 @@ Automated NAV calculation, fund accounting, and valuation.
 
 ## 3. Directory Guide
 
-| Path | Description |
-|------|-------------|
-| `src/` | Core ABP Backend (Modular Monolith Host). |
-| `modules/InvestorManagement/` | Microservices for Investor Domain. |
-| `modules/AIIntelligence/` | **AI Services** (Sentiment Analysis, Predictive Analytics). |
-| `smartfund-frontend/` | Frontend Application (Next.js 16). |
-| `docs/` | Project documentation. |
-| `.claude/rules/` | Agent behavior rules and coding standards. |
+| Path                          | Description                                                                |
+| ----------------------------- | -------------------------------------------------------------------------- |
+| `gateway/`                    | Unified API Gateway.                                                       |
+| `modules/InvestorManagement/` | Microservices for Investor Domain.                                         |
+| `modules/AIIntelligence/`     | **AI Services** (Sentiment, Predictive Analytics, Forecasting, RAG, etc.). |
+| `modules/Accounting/`         | Microservice for Fund Accounting.                                          |
+| `smartfund-frontend/`         | Frontend Application (Next.js 16).                                         |
+| `docs/`                       | Project documentation.                                                     |
+| `.claude/rules/`              | Agent behavior rules and coding standards.                                 |
 
-**Note:** The `nextapp/` directory has been fully deprecated and removed. All frontend code is now in `smartfund-frontend/`.
+**Note:** The modular monolith (`src/`) has been fully transitioned into microservices within `modules/`. The `nextapp/` directory has been fully deprecated and removed. All frontend code is now in `smartfund-frontend/`.
 
 ---
 
 ## 4. Technology Stack & Standards
 
 ### Backend (.NET Services)
-- **Framework**: ABP Framework 10.0
+
+- **Framework**: ABP Framework 10.0 / ASP.NET Core Minimal APIs
 - **Language**: C# (.NET 10)
 - **Database**: PostgreSQL (Service-per-DB pattern)
 - **Messaging**: RabbitMQ for inter-service communication
 - **API Spec**: OpenAPI (Swagger) with automatic documentation
 
 ### AI Services (Python)
+
 - **Framework**: FastAPI
 - **Language**: Python 3.11+
 - **ML/NLP**: Transformers, PyTorch, scikit-learn, pandas
@@ -143,6 +141,7 @@ Automated NAV calculation, fund accounting, and valuation.
 - **Task Queue**: Celery for background processing
 
 ### Frontend
+
 - **Framework**: Next.js 16 (App Router)
 - **Language**: TypeScript 5
 - **Styling**: Tailwind CSS 4, custom CSS variables
@@ -151,6 +150,7 @@ Automated NAV calculation, fund accounting, and valuation.
 - **Authentication**: NextAuth.js with custom session management
 
 ### Infrastructure
+
 - **Containerization**: Docker for service packaging
 - **Orchestration**: Docker Compose for local development
 - **Database**: PostgreSQL with pgvector extension
@@ -162,21 +162,24 @@ Automated NAV calculation, fund accounting, and valuation.
 ## 5. Key Documentation Links
 
 ### General
+
 - [Project Overview](docs/project_overview.md) - High-level project description and goals
 - [Frontend Architecture](docs/micro-frontend_architecture_plan.md) - Application structure and routing
 
 ### Backend Development
+
 - [Service Development Guide](.claude/rules/SERVICE_DEVELOPMENT_GUIDE.md) - **READ BEFORE BACKEND WORK**
 - [Authentication & Data Flow](docs/AUTHENTICATION_DATA_FLOW.md) - OAuth2/OIDC flow and security
 - [NAV Auto-Calculation Implementation Plan](docs/implementation_plan_nav_auto.md) - Detailed plan for UC1 (Automated NAV Calculation)
 
 ### AI Intelligence Module
+
 - [Sentiment Analysis - Architecture](docs/SENTIMENT_ANALYSIS_MODULE_ARCHITECTURE.md) - Complete technical specification
 - [Sentiment Analysis - Summary](docs/SENTIMENT_ANALYSIS_SUMMARY.md) - Executive summary
 - [AIIntelligence Module README](modules/AIIntelligence/README.md) - Module overview and setup
-- [Predictive Analytics API](modules/AIIntelligence/services/PredictiveAnalyticsService/) - Flow forecasting endpoints
 
 ### Frontend Development
+
 - [Frontend README](smartfund-frontend/README.md) - Setup and development guide
 - [API Client Documentation](smartfund-frontend/src/lib/api/README.md) - API integration patterns
 
@@ -185,20 +188,24 @@ Automated NAV calculation, fund accounting, and valuation.
 ## 6. Development Status
 
 ### ✅ Completed
-- Investor management microservices
-- Core ABP platform
-- Public marketing website with AI feature highlights
-- Sentiment Analysis Service
-- Predictive Analytics Service
+
+- Full transition from Modular Monolith to Microservices
+- Investor management microservices (Identity, Profile, Ekyc, Compliance, Audit, Balance, Payment, Notification, Market Data, Trading, VnStock)
+- Unified API Gateway integration
+- AI Intelligence modules (Sentiment, Predictive Analytics, Price Forecasting, News Crawler, ETL Pipeline)
 - Frontend authentication and session management
+- Public marketing website with AI feature highlights
 
 ### 🚧 In Progress
-- Financial RAG Service implementation
+
+- Advanced Financial RAG Service implementation
 - Enhanced compliance monitoring
 - Real-time trading dashboard
 - Advanced portfolio analytics
+- Multi-tenancy support across all microservices
 
 ### 📋 Planned
+
 - Mobile application (React Native)
 - Advanced risk modeling
 - Blockchain integration for transparency
@@ -209,9 +216,11 @@ Automated NAV calculation, fund accounting, and valuation.
 ## 7. Multi-Tenancy Implementation Status
 
 ### Current State
+
 The SFMS system is in the process of implementing multi-tenancy support across all services. A detailed evaluation has been completed and is available in [evaluation-summary.md](evaluation-summary.md).
 
 **Key Findings:**
+
 - ✅ ABP Framework provides built-in multi-tenancy capabilities
 - ✅ InvestorProfileService repository interface updated for tenant-awareness
 - ⚠️ Entity implementations need `IMultiTenant` interface
@@ -219,38 +228,37 @@ The SFMS system is in the process of implementing multi-tenancy support across a
 - ⚠️ Cross-service tenant propagation not yet implemented
 
 **Next Steps:**
+
 1. Update domain entities to implement `IMultiTenant`
-2. Fix InvestorAppService to use tenant-aware repository methods
+2. Fix application services to use tenant-aware repository methods
 3. Implement tenant resolution in Python services
 4. Add tenant context to inter-service communication
-
-### Implementation Phases
-1. **Phase 1 (Foundation)**: Update entities and repositories (2-3 weeks)
-2. **Phase 2 (Service Updates)**: Make all services tenant-aware (3-4 weeks)
-3. **Phase 3 (Testing)**: Validate data isolation and performance (2 weeks)
 
 For complete details, see the [Multi-Tenancy Evaluation Summary](evaluation-summary.md).
 
 ## 8. Getting Started
 
 ### Prerequisites
+
 - .NET 10 SDK
-- Node.js 20+ and pnpm
+- Node.js 20+ and pnpm / bun
 - Python 3.11+
 - Docker and Docker Compose
 - PostgreSQL 15+ with pgvector
 - Redis 7+
 
 ### Quick Start
+
 1. Clone the repository
-2. Run `docker-compose up` for infrastructure services
+2. Run `docker-compose.gateway.yml` and other infra stacks as needed. (See `modules/README-RUN-ALL.md`)
 3. Follow service-specific README files for individual components
 
 ### Running the Frontend
+
 ```bash
 cd smartfund-frontend
-pnpm install
-pnpm dev
+bun install  # or pnpm install
+bun dev      # or pnpm dev
 ```
 
 The application will be available at `http://localhost:3000`
