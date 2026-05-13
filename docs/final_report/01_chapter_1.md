@@ -1,44 +1,161 @@
 # CHƯƠNG 1: MỞ ĐẦU (INTRODUCTION)
 
+Chương này trình bày cơ sở lựa chọn đề tài, mục tiêu sản phẩm và mục tiêu kỹ thuật, phạm vi nghiên cứu cũng như các phương pháp đã áp dụng khi thực hiện đồ án. Nội dung được căn cứ theo định hướng báo cáo tại tài liệu hướng dẫn cấu trúc (`docs/final_report/std_outline.md`) và bối cảnh hệ thống được mô tả trong tài liệu dự án (`docs/project_overview.md`, `index.md`).
+
+---
+
 ## 1.1 Lý do chọn đề tài
 
-Trong bối cảnh nền kinh tế số phát triển mạnh mẽ, thị trường tài chính và chứng khoán tại Việt Nam đang chứng kiến sự bùng nổ về số lượng nhà đầu tư cá nhân và tổ chức tham gia vào các quỹ đầu tư. Điều này kéo theo khối lượng dữ liệu giao dịch khổng lồ và yêu cầu các công ty quản lý quỹ phải xử lý thông tin một cách nhanh chóng, chính xác. Tuy nhiên, nhiều quy trình nghiệp vụ quan trọng trong quản lý quỹ hiện nay như định danh khách hàng, quản lý danh mục, và đặc biệt là tính toán Giá trị tài sản ròng (Net Asset Value - NAV) vẫn còn phụ thuộc vào các công cụ truyền thống, tốn nhiều thời gian và dễ xảy ra sai sót.
+### 1.1.1 Bối cảnh và vấn đề thực tiễn
 
-Đồng thời, sự tiến bộ của Trí tuệ Nhân tạo (AI), đặc biệt là Xử lý ngôn ngữ tự nhiên (NLP) và các mô hình học sâu, đã mở ra cơ hội lớn cho việc tự động phân tích dữ liệu tài chính. Tuy nhiên, việc áp dụng AI một cách bài bản vào một hệ thống lõi (core system) dành riêng cho quỹ đầu tư vẫn còn nhiều khoảng trống. Các hệ thống dạng khối (Monolith) cũ gặp khó khăn khi cần mở rộng quy mô (scale) hoặc tích hợp các thuật toán học máy phức tạp.
+Trong bối cảnh nền kinh tế số phát triển mạnh mẽ, thị trường tài chính và chứng khoán tại Việt Nam đang chứng kiến sự gia tăng đáng kể về số lượng nhà đầu tư cá nhân và tổ chức tham gia vào các quỹ đầu tư mở. Điều này làm tăng khối lượng giao dịch, yêu cầu minh bạch số dư chứng chỉ quỹ (CCQ), đồng thời đặt áp lực lên các công ty quản lý quỹ (AMC) trong việc xử lý thông tin nhanh, nhất quán và tuân thủ quy định.
 
-Xuất phát từ những bài toán thực tiễn nêu trên, em quyết định chọn đề tài **"Xây dựng Hệ thống Quản lý Quỹ đầu tư thông minh tích hợp Trí tuệ Nhân tạo (Smart Fund Management System - SFMS)"**. Việc xây dựng hệ thống trên kiến trúc Microservices hiện đại kết hợp với các công cụ AI không chỉ giúp tự động hóa quy trình nghiệp vụ chuyên sâu, mà còn nâng cao năng lực cạnh tranh cho các công ty quản lý quỹ thông qua việc cung cấp các công cụ phân tích thị trường tức thời.
+Ở khía cạnh vận hành, nhiều quy trình nghiệp vụ cốt lõi vẫn tiềm ẩn rủi ro khi phụ thuộc vào bảng tính thủ công hoặc các hệ thống cũ khó mở rộng, ví dụ:
+
+- **Định danh khách hàng (KYC/eKYC)**: cần chuẩn hóa luồng thu thập hồ sơ, lưu vết và kiểm soát truy cập;
+- **Theo dõi số dư và luồng tiền quỹ**: cần dữ liệu tin cậy, phân tách rõ nghiệp vụ “đọc” và “ghi” để giảm sai sót;
+- **Tính toán Giá trị tài sản ròng (NAV)**: là chỉ số then chốt, đòi hỏi tính đúng theo quy tắc kế toán quỹ và khả năng lặp lại (reproducibility) khi kiểm toán;
+- **Phân tích thị trường và hỗ trợ quyết định**: ngoài dữ liệu giá và tin tức, tổ chức cần công cụ hỗ trợ đọc hiểu tài liệu dài (báo cáo tài chính, tài liệu nội bộ) và theo dõi tâm lý thị trường ở quy mô lớn.
+
+Song song đó, **Trí tuệ nhân tạo (AI)** và đặc biệt là **Xử lý ngôn ngữ tự nhiên (NLP)** đã trở thành công cụ khả thi trong Fintech: từ phân loại cảm xúc tin tức, dự báo dòng tiền, đến **Retrieval-Augmented Generation (RAG)** nhằm trả lời câu hỏi dựa trên văn bản nguồn có kiểm chứng. Tuy nhiên, việc “ghép” AI vào hệ thống lõi quản lý quỹ không chỉ là bài toán mô hình học máy, mà còn là bài toán **kiến trúc phần mềm**: phân tách dịch vụ, xác thực đa dịch vụ, quan sát được (observability), và kiểm soát phạm vi dữ liệu theo từng quỹ/tenant.
+
+### 1.1.2 Tính cấp thiết
+
+Tính cấp thiết của đề tài đến từ ba nhóm lý chính:
+
+1. **Nhu cầu chuyển đổi số có kiểm soát**: thị trường yêu cầu tự động hóa nhưng vẫn phải đảm bảo kiểm toán, phân quyền và khả năng truy vết (audit trail).
+2. **Áp lực tích hợp dữ liệu thị trường theo thời gian thực/gần thời gian thực**: nhà đầu tư kỳ vọng trải nghiệm tra cứu, đặt lệnh và theo dõi danh mục mượt mà; phía vận hành cần dịch vụ dữ liệu thị trường ổn định.
+3. **Khoảng trống giữa “bản demo AI” và “hệ thống có thể vận hành”**: một sản phẩm khả thi cần cổng API thống nhất, tách biệt ranh giới dịch vụ, và cơ chế triển khai (container/Docker) phù hợp môi trường phát triển hiện đại.
+
+### 1.1.3 Ý nghĩa khoa học và thực tiễn
+
+Về **ý nghĩa thực tiễn**, việc xây dựng **Smart Fund Management System (SFMS)** giúp minh họa một quy trình end-to-end: từ đăng nhập/đăng ký (OIDC), các dịch vụ nghiệp vụ quỹ, đến các dịch vụ AI chạy độc lập và được định tuyến qua **API Gateway**. Điều này sát với mô hình vận hành phổ biến trong doanh nghiệp: nhiều team (backend .NET, AI Python, frontend web) cùng làm việc trên một nền tảng có ranh giới rõ.
+
+Về **ý nghĩa học thuật và đào tạo**, đề tài buộc sinh viên phải vận dụng đồng thời các kiến thức: kiến trúc phân tán nhẹ (microservices), thiết kế theo miền (DDD) ở các dịch vụ ABP, API tối giản (Minimal APIs) ở các dịch vụ đòi hỏi độ trễ thấp, cùng các kỹ thuật AI/RAG và lưu trữ vector (PostgreSQL + **pgvector**).
+
+Xuất phát từ các vấn đề trên, em chọn đề tài **“Xây dựng Hệ thống Quản lý Quỹ đầu tư thông minh tích hợp Trí tuệ Nhân tạo (Smart Fund Management System - SFMS)”** như một điểm neo giữa bài toán nghiệp vụ tài chính và bài toán kỹ thuật phần mềm hiện đại.
+
+---
 
 ## 1.2 Mục tiêu của đề tài
 
 ### 1.2.1 Mục tiêu về sản phẩm
-*   **Xây dựng thành công nền tảng SFMS**: Hoàn thiện một hệ thống phần mềm có thể chạy thực tế, phân chia rõ ràng các module nghiệp vụ: Quản lý Nhà đầu tư (Investor Management), Kế toán quỹ (Accounting/NAV), và Trí tuệ Nhân tạo (AI Intelligence).
-*   **Số hóa quy trình vận hành**: Tự động hóa quy trình đăng ký và định danh khách hàng điện tử (eKYC); tự động hóa công tác tính toán NAV hằng ngày theo chuẩn kế toán quỹ.
-*   **Tích hợp năng lực AI**: Đưa vào sử dụng các mô hình AI phục vụ dự báo giá (Price Forecasting), phân tích cảm xúc tin tức (Sentiment Analysis) và Chatbot hỗ trợ đọc hiểu tài liệu quỹ (Financial RAG).
+
+* **Hoàn thiện nền tảng SFMS ở mức “chạy được, ghép được, mở rộng được”**: xây dựng một hệ thống có thể triển khai trong môi trường phát triển, với các thành phần chính được mô tả trong tài liệu dự án, gồm:
+  * **Cổng API thống nhất (Unified API Gateway)**: điểm vào duy nhất cho client, hỗ trợ định tuyến tới các microservice nghiệp vụ và các dịch vụ AI.
+  * **Nhóm dịch vụ Quản lý nhà đầu tư (Investor Management)**: định danh, hồ sơ, eKYC, tuân thủ, kiểm toán hoạt động, số dư quỹ, thanh toán/thông báo, dữ liệu thị trường, giao dịch, tích hợp nguồn dữ liệu chứng khoán Việt Nam (VnStock) theo định hướng kiến trúc trong `index.md`.
+  * **Nhóm dịch vụ AI Intelligence (Python/FastAPI)**: phân tích sentiment, dự báo/dòng tiền, dự báo giá, crawler tin tức, pipeline ETL, và phân hệ **Financial RAG** phục vụ đọc hiểu tài liệu quỹ.
+  * **Nhóm dịch vụ kế toán quỹ (Accounting/NAV)**: hỗ trợ tự động hóa tính toán NAV theo hướng triển khai của dự án.
+  * **Ứng dụng web hiện đại (Next.js)**: kênh tương tác cho nhà đầu tư và kênh quản trị cho đội vận hành.
+
+* **Số hóa các quy trình nghiệp vụ tiêu biểu**:
+  * Chuẩn hóa luồng **đăng ký – xác thực – phiên làm việc** thông qua OAuth2/OIDC (minh họa tích hợp Identity Service và frontend).
+  * Tự động hóa các bước mang tính “lặp lại cao” như tiếp nhận hồ sơ eKYC, ghi nhận sự kiện kiểm toán, truy vấn số dư/lệnh, và các tác vụ nền trong AI (crawler/ETL, job phân tích).
+
+* **Tích hợp AI theo hướng “có ranh giới trách nhiệm”**:
+  * AI được triển khai thành dịch vụ độc lập, có endpoint rõ ràng, phù hợp mô hình vận hành và bảo mật theo lớp (gateway + token).
+  * Các năng lực AI cần đi kèm cơ chế kiểm chứng tối thiểu: ví dụ RAG trả lời kèm nguồn trích dẫn; sentiment/history phục vụ quan sát xu hướng thay vì “khẳng định tuyệt đối”.
 
 ### 1.2.2 Mục tiêu về kỹ thuật
-*   **Làm chủ kiến trúc Microservices**: Phân tích, thiết kế và triển khai thành công hệ thống dưới dạng các dịch vụ độc lập, giao tiếp với nhau thông qua API Gateway và hệ thống hướng sự kiện (RabbitMQ Message Broker).
-*   **Làm chủ công nghệ Backend hiện đại**: Ứng dụng thành thạo .NET 10 cùng ABP Framework cho các dịch vụ đòi hỏi Domain-Driven Design (DDD), và ASP.NET Core Minimal APIs cho các dịch vụ cần độ trễ thấp.
-*   **Áp dụng công nghệ AI tiên tiến**: Ứng dụng Python (FastAPI) vào việc triển khai mô hình học sâu, làm quen với cơ sở dữ liệu vector (pgvector) để thực hiện Retrieval-Augmented Generation (RAG).
+
+* **Làm chủ kiến trúc microservices ở mức triển khai thực tế trong phạm vi đồ án**:
+  * Phân tách dịch vụ theo bounded context, giao tiếp qua HTTP REST/OpenAPI và định tuyến tập trung tại gateway.
+  * Sử dụng **RabbitMQ** cho các kịch bản hướng sự kiện (theo định hướng kiến trúc dự án), đồng thời nhận thức các hạng mục “đang hoàn thiện” như multi-tenancy xuyên suốt.
+
+* **Làm chủ nền tảng .NET 10 và hệ sinh thái ABP** ở các dịch vụ cần mô hình miền phức tạp; đồng thời áp dụng **Minimal APIs** cho các dịch vụ nhẹ, độ trễ thấp (ví dụ market data, trading, fund balance—đúng tinh thần phân loại trong `index.md`).
+
+* **Làm chủ Python/FastAPI cho AI services**:
+  * Triển khai API có tài liệu (OpenAPI), tách worker/tác vụ nền khi cần (ví dụ pipeline Celery trong các dịch vụ AI).
+  * Làm quen **pgvector** phục vụ lưu trữ embedding phục vụ RAG.
+
+* **Làm chủ frontend Next.js (App Router) + TypeScript**:
+  * Phân vùng route theo vai trò (public/investor/admin), quản lý session/token an toàn ở mức ứng dụng web.
+
+* **Thiết lập môi trường công nghiệp nhẹ**:
+  * Docker/Docker Compose cho hạ tầng phụ trợ (PostgreSQL, Redis, RabbitMQ) theo hướng dẫn vận hành trong tài liệu module.
+  * Quản lý mã nguồn bằng Git, kiểm tra chất lượng bằng test/lint/type-check ở mức phù hợp phạm vi đồ án.
+
+---
 
 ## 1.3 Đối tượng và phạm vi nghiên cứu
 
 ### 1.3.1 Đối tượng nghiên cứu
-*   **Người dùng cuối (End-users)**: Nhà đầu tư cá nhân và tổ chức muốn mua/bán Chứng chỉ quỹ (CCQ), tra cứu biến động thị trường và quản lý tài sản.
-*   **Đội ngũ vận hành (Admin/Operators)**: Các chuyên viên quản lý quỹ, kiểm soát viên tuân thủ (Compliance), và nhân viên kế toán quỹ.
 
-### 1.3.2 Phạm vi của đồ án
-*   **Phạm vi chức năng**: 
-    *   Tập trung hoàn thiện các tính năng cốt lõi: Mở tài khoản eKYC, đặt lệnh mua/bán CCQ, quản lý số dư (Fund Balance) và duyệt tự động hạn mức.
-    *   Hoàn thiện mô-đun Trí tuệ nhân tạo (Sentiment Analysis, Predictive Analytics, Financial RAG).
-*   **Giới hạn đề tài**:
-    *   Hệ thống mô phỏng việc thanh toán qua cổng giả lập, chưa tích hợp kết nối trực tiếp đến ngân hàng thực tế do rào cản về bảo mật và pháp lý.
-    *   Dữ liệu thị trường được lấy thực tế thông qua tích hợp API VnStock, tập trung vào thị trường chứng khoán Việt Nam.
+* **Người dùng cuối (End-users)**:
+  * Nhà đầu tư cá nhân và tổ chức có nhu cầu tham gia quỹ, theo dõi thông tin thị trường và thao tác các chức năng self-service được hệ thống hỗ trợ.
+
+* **Đội ngũ vận hành và quản trị (Admin/Operators)**:
+  * Chuyên viên quản lý quỹ, kiểm soát tuân thủ (Compliance), kế toán/kiểm toán nội bộ, và các vai trò liên quan tới phê duyệt/giám sát quy trình.
+
+* **Đối tượng kỹ thuật (hệ thống phần mềm)**:
+  * Tập các microservice .NET, microservice Python AI, gateway, cơ sở dữ liệu và các thành phần hạ tầng kèm theo (Redis/RabbitMQ) như một hệ thống phân tán thống nhất.
+
+### 1.3.2 Phạm vi chức năng (trong phạm vi đồ án)
+
+Theo `project_overview.md` và `index.md`, phạm vi tập trung của đồ án được hiểu theo hướng “bao phủ các phân hệ chính”, cụ thể:
+
+* **Quản lý nhà đầu tư và hồ sơ**: đăng ký/đăng nhập, hồ sơ nhà đầu tư, eKYC, các dịch vụ hỗ trợ vận hành (audit/compliance ở mức tích hợp kiến trúc).
+* **Dữ liệu thị trường và giao dịch**: tích hợp dữ liệu thị trường, hỗ trợ kịch bản đặt lệnh/điều phối nghiệp vụ liên quan trong phạm vi demo/triển khai phát triển.
+* **Kế toán quỹ và NAV**: triển khai và minh họa luồng tính toán/đồng bộ dữ liệu phục vụ NAV theo kế hoạch chức năng của dự án (chi tiết thuật toán và chứng minh số học sẽ được trình bày ở các chương sau).
+* **AI Intelligence**:
+  * Sentiment analysis phục vụ đọc “tâm lý thị trường” từ tin tức.
+  * Predictive analytics phục vụ cảnh báo/dự báo dòng tiền ở mức MVP.
+  * Price forecasting phục vụ minh họa khả năng tích hợp mô hình dự báo giá trong kiến trúc dịch vụ.
+  * Financial RAG: tích hợp theo hướng “upload tài liệu – truy vấn – trả lời có nguồn”; một số hạng mục nâng cao (đa tenant sâu, tối ưu chi phí LLM ở quy mô lớn…) thuộc phần tiếp tục hoàn thiện theo trạng thái dự án.
+
+### 1.3.3 Giới hạn phạm vi (ngoài phạm vi hoặc chỉ ở mức minh họa)
+
+Để đảm bảo tính khả thi của đồ án trong thời gian và điều kiện pháp lý/bảo mật thực tế, các giới hạn sau được xác định rõ:
+
+* **Thanh toán và kết nối ngân hàng thực tế**: hệ thống có thể mô phỏng/tích hợp cổng thanh toán ở mức phát triển; không đặt mục tiêu hoàn tất tích hợp production với ngân hàng thật trong phạm vi đồ án.
+
+* **Pháp lý chứng khoán và quy trình phê duyệt sản phẩm quỹ**: đồ án tập trung vào phần mềm và kiến trúc; không thay thế tư vấn pháp lý hay quy trình cấp phép của cơ quan quản lý.
+
+* **Dữ liệu thị trường**: ưu tiên phạm vi thị trường Việt Nam thông qua các tích hợp được mô tả trong tài liệu dự án (ví dụ VnStock); không mở rộng đến toàn bộ thị trường toàn cầu.
+
+* **Multi-tenancy toàn diện**: theo `index.md`, multi-tenancy đang trong quá trình hoàn thiện xuyên các dịch vụ; đồ án ghi nhận đây là hướng phát triển, không ép buộc hoàn thiện 100% mọi ranh giới tenant ở mọi microservice trong phạm vi báo cáo.
+
+* **Đảm bảo hiệu năng tuyệt đối ở quy mô production**: đồ án chấp nhận các chỉ số hiệu năng ở mức “đo được trong môi trường lab”, và hướng tới tối ưu trong các chương triển khai/đánh giá, thay vì cam kết SLA doanh nghiệp.
+
+---
 
 ## 1.4 Phương pháp nghiên cứu
 
-Để thực hiện thành công đồ án, các phương pháp nghiên cứu sau đã được áp dụng:
+Phương pháp thực hiện được tổ chức theo bốn nhóm hoạt động chính, phù hợp với định hướng của `std_outline.md` (khảo sát thực tế + cơ sở lý thuyết + phương pháp phát triển phần mềm + thực nghiệm đánh giá).
 
-*   **Phương pháp khảo sát và phân tích thực tiễn**: Tìm hiểu, thu thập tài liệu về nghiệp vụ quản lý quỹ, cách thức tính toán NAV, và quy trình eKYC chuẩn mực tại các công ty quản lý tài sản tại Việt Nam.
-*   **Phương pháp nghiên cứu lý thuyết**: Nghiên cứu tài liệu học thuật và kỹ thuật từ các nguồn uy tín về Kiến trúc Microservices (Microservices Architecture Pattern), Domain-Driven Design (DDD) trong .NET, và các kỹ thuật Xử lý ngôn ngữ tự nhiên (NLP) phục vụ cho tài chính.
-*   **Phương pháp phát triển phần mềm Agile**: Áp dụng chu trình phát triển phần mềm lặp lại (Iterative) và linh hoạt. Chia hệ thống thành nhiều dịch vụ nhỏ (services), triển khai và kiểm thử từng phần (Identity, Market Data, AI Pipelines) trước khi ghép nối lại qua API Gateway.
-*   **Phương pháp thực nghiệm và đánh giá**: Triển khai hệ thống lên môi trường Docker container, tiến hành gọi API để kiểm thử tính đúng đắn của công thức tính NAV và đánh giá thời gian phản hồi (latency) của các mô hình AI RAG.
+### 1.4.1 Khảo sát và thu thập yêu cầu từ thực tiễn
+
+* Khảo sát quy trình nghiệp vụ quản lý quỹ ở mức “mô hình hóa được”: mở tài khoản, xác minh danh tính, theo dõi CCQ, các thao tác vận hành liên quan tới dữ liệu thị trường và báo cáo.
+* Thu thập yêu cầu phi chức năng tối thiểu: bảo mật theo lớp (gateway + token), khả năng mở rộng theo dịch vụ, khả năng quan sát lỗi (logging/trace ở mức dự án).
+* Đối chiếu với các tài liệu nội bộ của dự án (overview, index, các tài liệu module AI, luồng xác thực) để đảm bảo phần “phân tích” không tách rời triển khai thực tế.
+
+### 1.4.2 Nghiên cứu lý thuyết và công nghệ nền
+
+* Nghiên cứu kiến trúc **microservices** và các họa tiết (patterns) đi kèm: API Gateway, tách database theo dịch vụ (ở mức khái niệm), message broker.
+* Nghiên cứu **DDD** trong bối cảnh ABP (aggregate, application service, repository) cho các dịch vụ nặng miền.
+* Nghiên cứu các kỹ thuật AI phục vụ tài chính: FinBERT cho sentiment, pipeline RAG (chunking – embedding – retrieval – generation), và các vấn đề triển khai (latency, chi phí token, an toàn dữ liệu).
+
+### 1.4.3 Phương pháp phát triển phần mềm
+
+* Áp dụng hướng **phát triển lặp (iterative/incremental)**: ưu tiên làm “đường ray” (gateway + identity + một dịch vụ nghiệp vụ + một màn hình frontend) trước, sau đó mở rộng dần các microservice và các dịch vụ AI.
+* Áp dụng tinh thần **Agile thực hành trong phạm vi nhóm/cá nhân**: chia backlog theo module (Investor, Market/Trading, Accounting, AI), hoàn thiện theo sprint nhỏ, tích hợp liên tục ở mức local/CI tùy điều kiện.
+* Kiểm soát chất lượng mã nguồn bằng review + type-check + test (mức độ thực hiện tuỳ phân hệ; các hạn chế về hạ tầng test của repo—nếu có—sẽ được nêu trung thực ở chương thử nghiệm).
+
+### 1.4.4 Thực nghiệm, triển khai và đánh giá
+
+* Triển khai môi trường phát triển có Docker cho các thành phần hạ tầng phụ trợ; chạy dịch vụ theo hướng dẫn vận hành trong tài liệu module (`modules/README-RUN-ALL.md` và README từng service).
+* Thực nghiệm luồng tích hợp: gọi API qua gateway, kiểm tra các route nhóm `/api/...` theo bản đồ định tuyến trong `index.md`.
+* Đánh giá theo hai trục:
+  * **Đúng nghiệp vụ/kỹ thuật**: testcase chức năng cho các API quan trọng, kiểm tra luồng auth.
+  * **Hiệu năng tương đối**: đo thời gian phản hồi các endpoint nhạy cảm (đặc biệt AI/RAG) trong điều kiện phát triển, ghi nhận các bottleneck (I/O DB, gọi LLM embedding, queue worker).
+
+---
+
+## 1.5 Cấu trúc báo cáo (liên kết tới các chương tiếp theo)
+
+Để phù hợp với dàn bài chuẩn, các nội dung chi tiết được phân bổ như sau:
+
+* **Chương 2** trình bày cơ sở lý thuyết và công nghệ (microservices, DDD/ABP, FastAPI/AI, PostgreSQL/pgvector, Redis/RabbitMQ, Next.js/OIDC…).
+* **Chương 3** trình bày phân tích – thiết kế (yêu cầu, use case, luồng xử lý, ERD/schema tiêu biểu, kiến trúc tổng thể).
+* **Chương 4** trình bày cài đặt – thử nghiệm (môi trường, minh họa triển khai, kịch bản test).
+* **Chương 5** trình bày đánh giá – kết luận và hướng phát triển (khớp với mục “Planned/In progress” trong tài liệu dự án).

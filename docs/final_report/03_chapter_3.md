@@ -1,92 +1,796 @@
 # CHƯƠNG 3: PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG (ANALYSIS & DESIGN)
 
+Chương này trình bày phân tích yêu cầu chức năng và phi chức năng; **sơ đồ luồng nghiệp vụ (BFD)** và **sơ đồ luồng dữ liệu (DFD)** ở các mức 0–1–2; đặc tả use case; thiết kế luồng xử lý (activity/sequence); thiết kế cơ sở dữ liệu theo hướng **database-per-service**; và kiến trúc tổng thể của **Smart Fund Management System (SFMS)**. Nội dung được căn cứ theo dàn bài chuẩn (`docs/final_report/std_outline.md`), bản đồ kiến trúc (`index.md`), tổng quan dự án (`docs/project_overview.md`) và luồng xác thực (`docs/AUTHENTICATION_DATA_FLOW.md`).
+
+---
+
 ## 3.1 Phân tích yêu cầu
 
-Hệ thống SFMS được thiết kế nhằm đáp ứng cả nhu cầu của người dùng cuối (Nhà đầu tư) và đơn vị vận hành (Quản trị viên quỹ).
-
 ### 3.1.1 Yêu cầu chức năng
-*   **Quản lý Nhà đầu tư**: Cho phép đăng ký tài khoản mới, thực hiện quy trình eKYC (xác thực khuôn mặt và giấy tờ), cập nhật thông tin cá nhân và quản lý số dư (Fund Balance).
-*   **Quản lý Danh mục & Giao dịch**: Đặt lệnh mua/bán Chứng chỉ quỹ (CCQ). Hiển thị trực quan dữ liệu giá từ thị trường (VnStock).
-*   **Kế toán quỹ (NAV Calculation)**: Tự động tổng hợp dữ liệu giao dịch và cập nhật NAV mỗi cuối ngày dựa trên sự biến động của giá tài sản trên sàn chứng khoán.
-*   **Trợ lý AI & Phân tích**: Cung cấp Chatbot (RAG) giúp nhà đầu tư hỏi đáp trực tiếp về tài liệu quỹ. Hiển thị báo cáo tự động về chỉ số cảm xúc thị trường (Sentiment Index) hằng ngày.
+
+Yêu cầu chức năng được nhóm theo **bounded context** tương ứng các microservice và route trên **API Gateway** (tham chiếu `index.md`).
+
+#### A. Nhóm Định danh & hồ sơ nhà đầu tư
+
+| Mã | Chức năng | Mô tả | Ghi chú gateway / dịch vụ |
+| :--- | :--- | :--- | :--- |
+| FR-IM-01 | Đăng ký / đăng nhập | Người dùng đăng ký tài khoản (nhà đầu tư/chuyên viên theo luồng public), đăng nhập bảo mật | OAuth2/OIDC qua Identity; client NextAuth |
+| FR-IM-02 | Quản lý phiên & token | Gia hạn access token, đăng xuất an toàn | Refresh token; revoke theo policy |
+| FR-IM-03 | Hồ sơ nhà đầu tư | Xem/cập nhật thông tin hồ sơ được phép chỉnh sửa | `/api/investor-profile/*` |
+| FR-IM-04 | eKYC | Nộp giấy tờ/ảnh, theo dõi trạng thái xác minh | `/api/ekyc/*` |
+| FR-IM-05 | Số dư & chứng chỉ quỹ | Tra cứu số dư, lịch sử biến động liên quan CCQ | `/api/fund-balance/*` |
+| FR-IM-06 | Thanh toán (phạm vi đồ án) | Ghi nhận/luồng thanh toán ở mức tích hợp demo | `/api/payment/*` |
+| FR-IM-07 | Thông báo | Gửi/nhận thông báo giao dịch, nhắc hệ thống | `/api/notification/*`, `/api/notifications/*` |
+
+#### B. Nhóm Thị trường & giao dịch
+
+| Mã | Chức năng | Mô tả | Ghi chú |
+| :--- | :--- | :--- | :--- |
+| FR-MT-01 | Dữ liệu thị trường | Tra cứu giá, mã chứng khoán, dữ liệu phục vụ danh mục | MarketData; tích hợp nguồn VN qua VnStock (theo `index.md`) |
+| FR-MT-02 | Đặt lệnh mua/bán | Tạo lệnh subscription/redemption CCQ (theo nghiệp vụ triển khai) | `/api/trading/*` |
+| FR-MT-03 | Giám sát tuân thủ | Kiểm tra hạn mức, cảnh báo theo quy tắc | ComplianceService |
+
+#### C. Nhóm Kế toán quỹ & NAV
+
+| Mã | Chức năng | Mô tả | Ghi chú |
+| :--- | :--- | :--- | :--- |
+| FR-AC-01 | Tính NAV | Tổng hợp giá trị tài sản, nợ phải trả, số CCQ lưu hành; xuất NAV | AccountingService `/api/accounting/*` |
+| FR-AC-02 | Kích hoạt tính NAV | Theo lịch (batch) hoặc kích hoạt thủ công (operator) | Phối hợp MarketData + FundBalance |
+
+#### D. Nhóm AI Intelligence
+
+| Mã | Chức năng | Mô tả | Ghi chú |
+| :--- | :--- | :--- | :--- |
+| FR-AI-01 | Sentiment | Phân tích sentiment tin tức/ticker | `/api/sentiment/*` |
+| FR-AI-02 | Predictive analytics | Dự báo dòng tiền, cảnh báo thanh khoản (MVP) | `/api/predictive/*` |
+| FR-AI-03 | Price forecasting | Dự báo giá/biến động theo mô hình triển khai | `/api/forecast/*` |
+| FR-AI-04 | Financial RAG | Tải PDF quỹ, ingest chunk + embedding, hỏi đáp có trích dẫn nguồn | `/api/rag/v1/*`, `/api/financial-rag/v1/*` |
+| FR-AI-05 | News crawler & ETL | Thu thập tin, làm sạch và đưa vào pipeline ML | Dịch vụ Python độc lập |
+
+#### E. Nhóm Quản trị, kiểm toán & công khai
+
+| Mã | Chức năng | Mô tả |
+| :--- | :--- | :--- |
+| FR-OP-01 | Kiểm toán hoạt động | Ghi nhận hành động quan trọng phục vụ truy vết |
+| FR-OP-02 | Cổng quản trị | Quản lý quỹ, duyệt hồ sơ, dashboard AI theo vai trò finance-admin |
+| FR-OP-03 | Website công khai | Giới thiệu sản phẩm, định hướng đăng ký/đăng nhập |
+
+**Ghi chú phạm vi triển khai RAG:** Theo kiến trúc tài liệu dự án, Financial RAG phục vụ chủ yếu **kênh quản trị quỹ** (upload tài liệu, truy vấn theo ngữ cảnh quỹ). Luồng “chatbot cho nhà đầu tư” có thể được mở rộng trong tương lai nhưng không nhất thiết là phần cứng của mọi bản triển khai.
 
 ### 3.1.2 Yêu cầu phi chức năng
-*   **Hiệu năng**: Hệ thống tính toán NAV không được vượt quá 10 phút để xử lý cho 10.000 tài khoản. Các phản hồi từ API Gateway phải dưới 200ms.
-*   **Tính sẵn sàng và bảo mật**: Áp dụng cơ chế JWT thông qua chuẩn OIDC. Mật khẩu phải được băm (hash). Microservices được thiết kế không có trạng thái (stateless) để dễ dàng triển khai đa bản sao (horizontal scaling).
 
-## 3.2 Sơ đồ Use Case
+| Mã | Nhóm NFR | Yêu cầu | Cách đo / thiết kế đáp ứng |
+| :--- | :--- | :--- | :--- |
+| NFR-01 | Hiệu năng | API đọc thường xuyên (profile, market quote) phản hồi nhanh; batch NAV không block toàn hệ thống | Cache Redis; tách worker/batch; chỉ mục DB |
+| NFR-02 | Khả dụng | Giảm “điểm chết đơn lẻ”: lỗi một microservice không làm sập toàn bộ gateway | Circuit breaker, health check, scale theo dịch vụ |
+| NFR-03 | Bảo mật | Xác thực tập trung OIDC; gateway kiểm JWT trước khi forward | JwtBearer + JWKS; policy theo route |
+| NFR-04 | Toàn vẹn dữ liệu | Giao dịch tài chính ghi nhận đúng ACID trong phạm vi một dịch vụ | PostgreSQL transaction; idempotency key cho job |
+| NFR-05 | Khả năng mở rộng | Stateless service; scale ngang các instance API | Container hóa; không lưu session trong tiến trình app |
+| NFR-06 | Quan sát được | Theo dõi request, log tập trung, trace phân tán | OpenTelemetry + Serilog trên gateway (theo `gateway/ApiGateway.csproj`) |
+| NFR-07 | Tuân thủ & phân quyền | RBAC theo role/permission; phân tách route public/protected | ABP permission; gateway policies |
 
-Sơ đồ Use Case của hệ thống được chia làm hai nhóm đối tượng tác nhân (Actor) chính:
+**Mục tiêu định lượng tham chiếu (điều chỉnh theo kết quả đo Chương 4):** Ví dụ thiết kế có thể đặt ngưỡng *p95* độ trễ gateway cho API đọc dưới vài trăm ms ở môi trường lab; NAV batch cho quy mô demo trong thời gian chấp nhận được. Các con số cụ thể nên được **đo lại và ghi nhận** trong chương thử nghiệm, tránh cam kết SLA production trong phạm vi đồ án.
 
-**1. Tác nhân Nhà đầu tư (Investor):**
-*   Đăng ký / Đăng nhập hệ thống.
-*   Thực hiện eKYC để kích hoạt tài khoản giao dịch.
-*   Tra cứu thông tin Quỹ, Biến động giá, Tin tức thị trường.
-*   Trò chuyện với AI Chatbot tài chính (RAG).
-*   Đặt lệnh Mua (Subscription) / Bán (Redemption) CCQ.
+### 3.1.3 Sơ đồ luồng nghiệp vụ (BFD — Business Flow Diagram)
 
-**2. Tác nhân Quản trị viên (Admin/Operator):**
-*   Quản lý danh sách Nhà đầu tư và Trạng thái eKYC.
-*   Xác nhận các khoản thanh toán giao dịch.
-*   Chạy tiến trình (Trigger) tính toán Kế toán quỹ (NAV) thủ công hoặc tự động.
-*   Đăng tải tài liệu Quỹ (Bản cáo bạch) vào hệ thống (để AI trích xuất vector).
-*   Giám sát hạn mức rủi ro danh mục (Compliance).
+**BFD** mô tả **chuỗi hoạt động nghiệp vụ** (ai làm gì, theo thứ tự nào) ở các mức độ trừu tượng tăng dần. Khác với DFD (tập trung **luồng dữ liệu** giữa tiến trình và kho dữ liệu), BFD phục vụ đối thoại với chuyên gia nghiệp vụ quỹ và làm cơ sở cho đặc tả use case.
 
-*[CHÈN HÌNH ẢNH SƠ ĐỒ USE CASE TỔNG QUÁT Ở ĐÂY]*
+**Quy ước ký hiệu trong các sơ đồ Mermaid dưới đây:**
 
-## 3.3 Thiết kế luồng xử lý (Sequence/Activity Diagrams)
+| Ký hiệu / hình dạng | Ý nghĩa (BFD) |
+| :--- | :--- |
+| Hình thoi / nút bắt đầu–kết thúc | Điểm vào / điểm ra luồng |
+| Hình chữ nhật bo góc | Bước nghiệp vụ (hoạt động) |
+| Hình chữ nhật có nhãn `subgraph` | Nhóm chức năng nghiệp vụ |
+| Mũi tên | Thứ tự thực hiện hoặc phụ thuộc |
 
-Để làm rõ nguyên lý hoạt động của nền tảng SFMS, dưới đây là đặc tả các luồng nghiệp vụ phức tạp nhất thông qua sơ đồ tuần tự (Sequence Diagram).
+#### 3.1.3.1 BFD mức 0 (bối cảnh nghiệp vụ)
 
-### 3.3.1 Luồng thực hiện và phê duyệt eKYC
-Quy trình định danh khách hàng điện tử yêu cầu sự kết hợp giữa hệ thống Identity và dịch vụ EkycService chuyên biệt.
-1. Khách hàng tải lên ảnh CCCD/CMND và ảnh chụp khuôn mặt qua Frontend.
-2. Frontend gọi qua API Gateway đến **EkycService**.
-3. EkycService xử lý nhận diện AI, so khớp ảnh chụp và thông tin OCR trên giấy tờ.
-4. Nếu hợp lệ, EkycService phát ra sự kiện `EkycVerifiedEvent` lên RabbitMQ.
-5. **InvestorProfileService** (Microservice khác) bắt được sự kiện này, tiến hành cập nhật trạng thái hồ sơ tài khoản thành "Đã xác thực" (Active).
+Mức 0 thể hiện **toàn bộ phạm vi SFMS** như một “hộp đen” nghiệp vụ: các bên liên quan bên ngoài tương tác với hệ thống để thực hiện quản lý quỹ và phân tích hỗ trợ.
 
-*[CHÈN HÌNH ẢNH SƠ ĐỒ SEQUENCE LUỒNG EKYC Ở ĐÂY]*
+```mermaid
+flowchart LR
+  subgraph External["Tác nhân & môi trường bên ngoài"]
+    INV((Nhà đầu tư))
+    AMC((Đội vận hành quỹ / Tuân thủ))
+    MKT((Nguồn dữ liệu thị trường))
+    AIEXT((Nhà cung cấp dịch vụ AI tùy chọn))
+  end
 
-### 3.3.2 Luồng truy vấn AI Chatbot với Financial RAG
-Đây là chức năng mang lại giá trị gia tăng lớn nhất cho trải nghiệm đầu tư thông minh.
-1. Nhà đầu tư đặt câu hỏi liên quan đến tài chính/quỹ thông qua giao diện Chatbot.
-2. API Gateway chuyển request đến **FinancialRAGService** (Python FastAPI).
-3. Service này sử dụng mô hình học máy để chuyển câu hỏi văn bản thành Vector (Embedding).
-4. Thực hiện lệnh truy vấn tương đồng (Cosine Similarity) vào cơ sở dữ liệu **pgvector** để lấy ra các đoạn văn bản tài liệu Quỹ có liên quan nhất.
-5. Ghép câu hỏi gốc và ngữ cảnh vừa tìm được, gửi lên Mô hình ngôn ngữ (LLM) để tổng hợp ra câu trả lời cuối cùng và trả về cho Frontend.
+  SFMS{{"SFMS — Quản lý quỹ & AI hỗ trợ"}}
 
-*[CHÈN HÌNH ẢNH SƠ ĐỒ SEQUENCE LUỒNG RAG Ở ĐÂY]*
+  INV <-->|"Đăng ký, eKYC, giao dịch CCQ, tra cứu"| SFMS
+  AMC <-->|"Quản trị quỹ, NAV, tài liệu, giám sát"| SFMS
+  MKT -->|"Giá, tin tức (API)"| SFMS
+  AIEXT <-->|"Embedding / LLM (nếu dùng managed)"| SFMS
+```
 
-### 3.3.3 Luồng tính toán NAV (Net Asset Value) cuối ngày
-1. Job Schedule (Cron) tại **AccountingService** kích hoạt vào cuối phiên giao dịch hằng ngày.
-2. AccountingService gọi sang **MarketDataService** để kéo thông tin giá chốt phiên của tất cả các cổ phiếu đang nằm trong danh mục quỹ.
-3. AccountingService gọi sang **FundBalanceService** để lấy thông tin tổng nợ hiện tại.
-4. Hệ thống thực hiện công thức tính `(Tổng Tài Sản - Tổng Nợ) / Số lượng CCQ phát hành` và lưu kết quả NAV vào cơ sở dữ liệu Kế toán.
+#### 3.1.3.2 BFD mức 1 (phân rã các khối nghiệp vụ chính)
 
-*[CHÈN HÌNH ẢNH SƠ ĐỒ SEQUENCE LUỒNG TÍNH NAV Ở ĐÂY]*
+Mức 1 mở “hộp đen” SFMS thành **năm khối nghiệp vụ** tương thích các nhóm FR tại mục 3.1.1: tiếp nhận nhà đầu tư; thị trường & giao dịch; kế toán & NAV; trí tuệ nhân tạo; quản trị & kiểm soát.
 
-## 3.4 Thiết kế Cơ sở dữ liệu
+```mermaid
+flowchart TB
+  START([Bắt đầu luồng nghiệp vụ]) --> B1
 
-Thay vì sử dụng một CSDL trung tâm phình to gây nghẽn cổ chai (bottleneck), SFMS sử dụng cơ chế **Database-per-service**:
-*   `IdentityDB`: Chứa bảng User, Roles, Tokens phục vụ phân quyền.
-*   `InvestorProfileDB`: Chứa thông tin hồ sơ `Investors`, `BankAccounts`, `IdentityDocuments`.
-*   `TradingDB`: Quản lý các lệnh `Orders`, lịch sử giao dịch.
-*   `AccountingDB`: Lưu trữ lịch sử `NavRecords`, sổ cái (ledger).
-*   `AiIntelligenceDB` (PostgreSQL với extension pgvector): Lưu trữ bảng `Documents`, `DocumentChunks` cùng với trường kiểu Vector nhúng.
+  subgraph B1["B1 — Tiếp nhận & quản lý nhà đầu tư"]
+    B1a[Đăng ký / đăng nhập OIDC]
+    B1b[Quản lý hồ sơ]
+    B1c[eKYC & cập nhật trạng thái]
+    B1d[Số dư CCQ & thông báo]
+    B1a --> B1b --> B1c --> B1d
+  end
 
-Sự tách biệt này buộc hệ thống phải tuân thủ nguyên tắc Eventual Consistency (Nhất quán cuối) giữa các CSDL, sử dụng Message Broker để đồng bộ dữ liệu chéo thay vì Join trực tiếp giữa các bảng.
+  subgraph B2["B2 — Thị trường & giao dịch"]
+    B2a[Tra cứu giá / tin]
+    B2b[Đặt lệnh mua-bán CCQ]
+    B2c[Kiểm tra hạn mức / tuân thủ]
+    B2a --> B2b --> B2c
+  end
 
-*[CHÈN HÌNH SƠ ĐỒ ERD (ENTITY RELATIONSHIP DIAGRAM) CỦA CÁC DB QUAN TRỌNG Ở ĐÂY]*
+  subgraph B3["B3 — Kế toán quỹ & NAV"]
+    B3a[Thu thập giá & danh mục]
+    B3b[Tính NAV theo ngày / quỹ]
+    B3c[Công bố / tra cứu kết quả]
+    B3a --> B3b --> B3c
+  end
 
-## 3.5 Kiến trúc hệ thống tổng quát
+  subgraph B4["B4 — AI Intelligence"]
+    B4a[Thu thập tin & ETL]
+    B4b[Sentiment / dự báo / forecasting]
+    B4c[RAG: tài liệu quỹ & Q&A có nguồn]
+    B4a --> B4b
+    B4a --> B4c
+  end
 
-Kiến trúc phần mềm SFMS được thiết kế theo hướng phân tán:
+  subgraph B5["B5 — Quản trị & kiểm toán"]
+    B5a[Phân quyền & audit log]
+    B5b[Giám sát vận hành]
+    B5a --> B5b
+  end
 
-1. **Presentation Layer (Frontend)**: Ứng dụng Next.js kết nối HTTP(s) chuẩn REST.
-2. **API Gateway Layer**: Unified API Gateway (cổng `localhost:5000`) là điểm tiếp nhận duy nhất.
-3. **Business Microservices (.NET)**: Bao gồm IdentityService, InvestorProfileService, TradingService, AccountingService. Mỗi dịch vụ tự cô lập theo chuẩn DDD (Domain-Driven Design).
-4. **AI Intelligence Microservices (Python)**: Gồm SentimentAnalysisService, PredictiveAnalyticsService, RAGService độc lập, tối ưu cho xử lý dữ liệu nặng.
-5. **Infrastructure Layer**: Bao gồm hệ quản trị CSDL (PostgreSQL), Redis cho bộ nhớ đệm (Cache) tốc độ cao, và RabbitMQ làm trục xương sống trao đổi bản tin không đồng bộ giữa các Microservices.
+  B1d --> B2a
+  B2c --> B3a
+  B3c --> ENDD([Kết thúc / báo cáo])
+  B4b --> ENDD
+  B4c --> ENDD
+  B5b -.->|Giám sát| B1
+  B5b -.->|Giám sát| B2
+  B5b -.->|Giám sát| B3
+  B5b -.->|Giám sát| B4
+```
 
-*[CHÈN HÌNH ẢNH SƠ ĐỒ KIẾN TRÚC HỆ THỐNG MICROSERVICES Ở ĐÂY]*
+*Nét đứt `-.->` thể hiện giám sát song song, không chặn luồng nghiệp vụ chính.*
+
+#### 3.1.3.3 BFD mức 2 (phân rã chi tiết hai luồng tiêu biểu)
+
+**Quy tắc mức 2:** chọn **một–hai** luồng có giá trị báo cáo cao; tại đây phân rã **(A) Giao dịch CCQ** và **(B) Tính NAV cuối phiên**.
+
+**(A) BFD mức 2 — Giao dịch chứng chỉ quỹ (mua/bán)**
+
+```mermaid
+flowchart TB
+  A0([Nhà đầu tư gửi yêu cầu giao dịch]) --> A1[Xác thực phiên & quyền]
+  A1 --> A2[Kiểm tra điều kiện hồ sơ / eKYC]
+  A2 -->|Hợp lệ| A3[Nhập tham số lệnh subscription/redemption]
+  A2 -->|Chưa hợp lệ| AX([Từ chối / yêu cầu bổ sung])
+  A3 --> A4[Kiểm tra hạn mức & quy tắc Compliance]
+  A4 -->|Đạt| A5[Ghi nhận lệnh & trạng thái]
+  A4 -->|Không đạt| AY([Từ chối lệnh])
+  A5 --> A6[Cập nhật số dư / thông báo]
+  A6 --> AZ([Hoàn tất])
+```
+
+**(B) BFD mức 2 — Tính NAV**
+
+```mermaid
+flowchart TB
+  N0([Kích hoạt NAV: lịch hoặc thủ công]) --> N1[Xác định quỹ & ngày giao dịch]
+  N1 --> N2[Nạp danh mục & vị thế]
+  N2 --> N3[Lấy giá đóng / định giá từng mã]
+  N3 -->|Thiếu giá| NE([Báo lỗi / hoãn bước NAV])
+  N3 -->|Đủ giá| N4[Tổng hợp tài sản & nợ]
+  N4 --> N5[Xác định số CCQ lưu hành]
+  N5 --> N6[Tính NAV/CCQ & lưu kết quả]
+  N6 --> NZ([Kết thúc: công bố nội bộ / API])
+```
+
+---
+
+### 3.1.4 Sơ đồ luồng dữ liệu (DFD — Data Flow Diagram)
+
+**DFD** theo trường phái **Gane–Sarson / Yourdon** mô tả **tiến trình (bubble)**, **kho dữ liệu (data store)**, **luồng dữ liệu** và **tác nhân ngoài**. Trong báo cáo kỹ sư, DFD mức 0 trùng với **sơ đồ ngữ cảnh (context diagram)**; mức 1 phân rã các tiến trình chính; mức 2 phân rã một tiến trình quan trọng của mức 1.
+
+**Quy ước trong Mermaid:**
+
+| Ký hiệu | Ý nghĩa (DFD) |
+| :--- | :--- |
+| `((Tiến trình))` hoặc tròn | Tiến trình xử lý (process) |
+| `[("D1: Tên kho")]` | Kho dữ liệu (data store) — tương ứng DB logic tại mục 3.4 |
+| `[Tác nhân]` | Thực thể ngoài (external entity) |
+| `-->|"Tên luồng dữ liệu"|` | Luồng dữ liệu có nhãn |
+
+#### 3.1.4.1 DFD mức 0 — Sơ đồ ngữ cảnh (Context Diagram)
+
+Một tiến trình duy nhất **0.0 SFMS** trao đổi dữ liệu với các thực thể bên ngoài.
+
+```mermaid
+flowchart LR
+  INV[Nhà đầu tư]
+  AMC[Quản trị viên quỹ]
+  MKT[Nguồn thị trường / VnStock & API]
+  AIP[Nhà cung cấp AI managed]
+
+  P0((0.0 SFMS))
+
+  INV <-->|"Yêu cầu dịch vụ, hồ sơ, lệnh; phản hồi trạng thái"| P0
+  AMC <-->|"Cấu hình quỹ, NAV, tài liệu; báo cáo"| P0
+  MKT -->|"Bản tin giá, tin tức"| P0
+  P0 -->|"Truy vấn embedding/LLM"| AIP
+  AIP -->|"Vector / văn bản sinh"| P0
+```
+
+#### 3.1.4.2 DFD mức 1 — Phân rã tiến trình chính
+
+Mức 1 bóc **0.0** thành các tiến trình **1.0–5.0** và các kho **D1–D7** (database-per-service — khớp mục 3.4).
+
+```mermaid
+flowchart TB
+  INV[Nhà đầu tư]
+  AMC[Quản trị viên]
+  MKT[Nguồn thị trường]
+
+  subgraph Stores["Kho dữ liệu (logical)"]
+    D1[("D1: IdentityDB")]
+    D2[("D2: InvestorProfileDB")]
+    D3[("D3: EkycDB")]
+    D4[("D4: Trading & FundBalance DB")]
+    D5[("D5: AccountingDB")]
+    D6[("D6: MarketData cache/DB")]
+    D7[("D7: RAG / Sentiment DB")]
+  end
+
+  P1((1.0 Định danh OIDC))
+  P2((2.0 Hồ sơ & eKYC))
+  P3((3.0 Lệnh & số dư CCQ))
+  P4((4.0 Tính NAV))
+  P5((5.0 AI: sentiment / forecast / RAG))
+
+  INV -->|"Đăng ký / token"| P1
+  P1 <-->|"User, role"| D1
+  INV -->|"Hồ sơ"| P2
+  AMC -->|"Duyệt / cấu hình"| P2
+  P2 <-->|"Profile"| D2
+  P2 <-->|"Hồ sơ eKYC"| D3
+
+  INV -->|"Lệnh mua/bán"| P3
+  P3 <-->|"Orders, positions"| D4
+  MKT -->|"Quotes"| P4
+  P4 <-->|"Giá tham chiếu"| D6
+  P4 <-->|"Holdings, liabilities, NAV"| D5
+
+  AMC -->|"PDF, câu hỏi"| P5
+  P5 <-->|"Chunks, vectors, logs"| D7
+  P5 -->|"Câu trả lời + nguồn"| AMC
+  P3 -->|"Xác nhận lệnh"| INV
+  P4 -->|"Bản ghi NAV"| AMC
+```
+
+*Gateway (YARP) có thể được mô hình hóa như **kênh vận chuyển** giữa client và các tiến trình 1.0–5.0; ở DFD cổ điển thường gộp vào biên hệ thống hoặc vẽ riêng ở mức triển khai (Chương 3.5).*
+
+#### 3.1.4.3 DFD mức 2 — Phân rã tiến trình 4.0 (Tính NAV)
+
+Mức 2 minh họa chi tiết **tiến trình 4.0** thành **4.1–4.4**, phản ánh logic trong `NavCalculatorService` (nạp vị thế → lấy giá → tổng tài sản/nợ → số CCQ → NAV).
+
+```mermaid
+flowchart TB
+  AMC[Quản trị / Scheduler]
+  MKT[Nguồn giá thị trường]
+
+  D5a[("D5a: Holdings / portfolio")]
+  D5b[("D5b: Liabilities")]
+  D5c[("D5c: Share class / CCQ outstanding")]
+  D5d[("D5d: NavCalculation records")]
+
+  P41((4.1 Nạp danh mục & vị thế))
+  P42((4.2 Định giá từng chứng khoán))
+  P43((4.3 Tổng hợp tài sản & nợ))
+  P44((4.4 Tính NAV & ghi kết quả))
+
+  AMC -->|"fundId, ngày NAV"| P41
+  P41 <-->|"Holding rows"| D5a
+  P41 --> P42
+  MKT -->|"Giá theo symbol/date"| P42
+  P42 --> P43
+  P43 <-->|"Tổng nợ"| D5b
+  P43 --> P44
+  P44 <-->|"Outstanding shares"| D5c
+  P44 <-->|"NavCalculation"| D5d
+  P44 -->|"NavCalculationDto"| AMC
+```
+
+#### 3.1.4.4 DFD mức 2 — Phân rã tiến trình 5.0 (Financial RAG)
+
+Mức 2 cho **5.0** tách **upload**, **ingest nền**, **truy vấn** — khớp `FinancialRAGService` (API + Celery + `query_fund`).
+
+```mermaid
+flowchart TB
+  AMC[Quản trị viên]
+
+  D7a[("D7a: Document metadata")]
+  D7b[("D7b: Chunks + embeddings")]
+  D7c[("D7c: Query logs")]
+
+  P51((5.1 Tiếp nhận PDF & enqueue))
+  P52((5.2 Ingest: chunk & embed))
+  P53((5.3 Truy vấn RAG & trả lời))
+
+  AMC -->|"multipart PDF"| P51
+  P51 <-->|"status=processing"| D7a
+  P51 -->|"IngestionJob"| P52
+  P52 <-->|"chunks, vectors"| D7b
+  P52 -->|"status=ready/failed"| D7a
+
+  AMC -->|"question, fundId"| P53
+  P53 <-->|"top-k retrieval"| D7b
+  P53 -->|"answer, sources, latency"| AMC
+  P53 -.->|"best-effort log"| D7c
+```
+
+---
+
+## 3.2 Đặc tả Use Case
+
+### 3.2.1 Tác nhân (Actors)
+
+| Actor | Mô tả |
+| :--- | :--- |
+| **Nhà đầu tư** | Người dùng đăng ký/đăng nhập, eKYC, tra cứu thị trường, đặt lệnh, theo dõi số dư |
+| **Quản trị viên / Chuyên viên quỹ** | Quản lý quỹ, duyệt/từ chối hồ sơ, vận hành NAV, tải tài liệu phục vụ RAG, xem dashboard AI |
+| **Hệ thống bên ngoài** | Nguồn dữ liệu thị trường (API), nhà cung cấp embedding/LLM (nếu cấu hình managed) |
+| **Scheduler / Worker** | Kích hoạt batch (NAV), job Celery (ingestion RAG, sentiment batch) |
+
+### 3.2.2 Sơ đồ Use Case tổng quát
+
+Sơ đồ sau mô tả các nhóm chức năng chính và quan hệ “bao gồm/mở rộng” ở mức khái niệm. Khi chèn vào Word, có thể export hình từ Mermaid hoặc vẽ lại bằng Enterprise Architect theo cùng topology.
+
+```mermaid
+flowchart TB
+  subgraph Actors
+    INV((Nhà đầu tư))
+    ADM((Quản trị viên))
+    EXT((Nguồn dữ liệu thị trường))
+  end
+
+  subgraph UC_Investor["Nhóm Investor / Identity"]
+    UC1[Đăng ký tài khoản]
+    UC2[Đăng nhập OIDC]
+    UC3[Nộp eKYC]
+    UC4[Tra cứu hồ sơ & số dư]
+    UC5[Đặt lệnh mua/bán CCQ]
+  end
+
+  subgraph UC_Market["Nhóm Market / Trading"]
+    UC6[Tra cứu giá & tin thị trường]
+    UC7[Đặt lệnh giao dịch]
+  end
+
+  subgraph UC_Accounting["Nhóm Accounting / NAV"]
+    UC8[Chạy tính NAV]
+    UC9[Tra cứu lịch sử NAV]
+  end
+
+  subgraph UC_AI["Nhóm AI Intelligence"]
+    UC10[Phân tích sentiment]
+    UC11[Dự báo dòng tiền / thanh khoản]
+    UC12[Dự báo giá]
+    UC13[Tải PDF & ingest RAG]
+    UC14[Truy vấn RAG theo quỹ]
+  end
+
+  INV --> UC1
+  INV --> UC2
+  INV --> UC3
+  INV --> UC4
+  INV --> UC5
+  INV --> UC6
+  UC5 -.->|mở rộng| UC7
+
+  ADM --> UC8
+  ADM --> UC9
+  ADM --> UC13
+  ADM --> UC14
+  ADM --> UC10
+
+  UC6 --> EXT
+  UC8 --> UC6
+```
+
+### 3.2.3 Đặc tả chi tiết một số Use Case tiêu biểu
+
+#### UC-02 — Đăng nhập (OAuth2 Authorization Code + PKCE)
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Mục tiêu** | Xác thực người dùng và cấp access token để gọi API qua gateway |
+| **Tác nhân chính** | Nhà đầu tư / Quản trị viên |
+| **Tiền điều kiện** | Tài khoản tồn tại trên IdentityService; client OIDC đã đăng ký |
+| **Hậu điều kiện thành công** | Session NextAuth có access token (và refresh token nếu cấu hình); người dùng vào được vùng bảo vệ |
+| **Luồng chính** | (1) Chọn đăng nhập (2) Sinh PKCE (3) Redirect `/connect/authorize` (4) Nhập credential (5) Nhận authorization code (6) Đổi code lấy token (7) Lưu session an toàn |
+| **Luồng ngoại lệ** | Sai mật khẩu; state không khớp; hủy đăng nhập |
+
+*Nguồn kỹ thuật:* `docs/AUTHENTICATION_DATA_FLOW.md`.
+
+#### UC-04 — Nộp eKYC
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Mục tiêu** | Thu thập bằng chứng định danh điện tử, cập nhật trạng thái hồ sơ |
+| **Tác nhân** | Nhà đầu tư |
+| **Tiền điều kiện** | Đã đăng nhập |
+| **Hậu điều kiện** | Hồ sơ ở trạng thái chờ duyệt / đã xác minh / từ chối (theo quy tắc nghiệp vụ) |
+| **Ghi chú kiến trúc** | eKYC là microservice riêng; đồng bộ trạng thái có thể qua API hoặc message tùy triển khai |
+
+#### UC-14 — Truy vấn Financial RAG (theo quỹ)
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Mục tiêu** | Trả lời câu hỏi dựa trên tài liệu đã ingest, kèm trích dẫn |
+| **Tác nhân** | Quản trị viên (finance-admin) |
+| **Tiền điều kiện** | Có tài liệu trạng thái “ready”; token hợp lệ |
+| **Hậu điều kiện** | API trả JSON: câu trả lời, confidence, sources |
+| **Ràng buộc** | Phải truyền ngữ cảnh quỹ (`fundId`, payload context) để giới hạn phạm vi retrieval |
+
+#### UC-08 — Chạy tính NAV (batch)
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Mục tiêu** | Cập nhật NAV sau khi có giá chốt và số liệu nợ/số lượng CCQ |
+| **Tác nhân** | Scheduler hoặc Quản trị viên |
+| **Tiền điều kiện** | Dữ liệu thị trường và số dư/kế toán đủ điều kiện tính |
+| **Hậu điều kiện** | Bản ghi NAV mới được lưu AccountingDB |
+
+---
+
+## 3.3 Thiết kế luồng xử lý (Activity / Sequence Diagrams)
+
+### 3.3.1 Sequence — Đăng nhập OAuth2 + PKCE (NextAuth ↔ IdentityService)
+
+Luồng sau khớp mô tả trong `docs/AUTHENTICATION_DATA_FLOW.md` (rút gọn bước cho gọn báo cáo).
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor U as Người dùng
+  participant B as Browser
+  participant N as NextAuth (Next.js)
+  participant I as IdentityService (OpenIddict)
+
+  U->>B: Chọn Đăng nhập
+  B->>N: Bắt đầu session OAuth
+  N->>N: Sinh code_verifier, code_challenge (S256)
+  B->>I: GET /connect/authorize (client_id, scope, PKCE, state)
+  I-->>B: Trang đăng nhập ABP
+  U->>B: Nhập username/password
+  B->>I: Gửi credential
+  I-->>B: Redirect callback ?code=&state=
+  B->>N: Callback NextAuth
+  N->>I: POST /connect/token (authorization_code + code_verifier)
+  I-->>N: access_token, refresh_token, id_token
+  N-->>B: Set session (httpOnly cookie / encrypted JWT)
+  B-->>U: Vào ứng dụng đã xác thực
+```
+
+### 3.3.2 Sequence — Gọi API qua Gateway (JWT validation + forward)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant FE as Frontend (Next.js)
+  participant GW as API Gateway (YARP)
+  participant BE as Backend Microservice
+
+  FE->>GW: HTTPS + Authorization: Bearer access_token
+  GW->>GW: JwtBearer: parse JWT, JWKS, RS256, exp/aud/iss
+  GW->>GW: Áp dụng AuthorizationPolicy theo route
+  GW->>BE: Forward + header correlation (ví dụ X-Request-Id)
+  BE-->>GW: JSON response
+  GW-->>FE: JSON response
+```
+
+*Chi tiết bước kiểm token:* trích `Authorization` header, lấy public key qua **JWKS**, xác thực chữ ký **RS256**, kiểm tra `exp`, `nbf`, `aud`, `iss`, trích `sub`/roles phục vụ authorization — theo `docs/AUTHENTICATION_DATA_FLOW.md` mục “API Gateway Token Validation”.
+
+### 3.3.3 Activity — Quy trình eKYC (mức nghiệp vụ)
+
+```mermaid
+flowchart TD
+  A[Bắt đầu] --> B{Đã đăng nhập?}
+  B -- Không --> Z[Kết thúc: yêu cầu đăng nhập]
+  B -- Có --> C[Chọn loại giấy tờ / tải ảnh]
+  C --> D[Gửi hồ sơ lên EkycService qua Gateway]
+  D --> E{Hợp lệ định dạng & kích thước?}
+  E -- Không --> F[Trả lỗi cho người dùng]
+  E -- Có --> G[Xử lý OCR / so khớp khuôn mặt theo policy]
+  G --> H{Kết quả xác minh}
+  H -- Đạt --> I[Cập nhật trạng thái hồ sơ: Verified]
+  H -- Không đạt --> J[Trạng thái Rejected + lý do]
+  I --> K[Kết thúc thành công]
+  J --> K
+  F --> Z
+```
+
+### 3.3.4 Sequence — Truy vấn Financial RAG (retrieve + generate)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor ADM as Quản trị viên
+  participant FE as Admin UI
+  participant GW as API Gateway
+  participant RAG as FinancialRAGService
+  participant DB as PostgreSQL + pgvector
+  participant LLM as LLM Provider
+
+  ADM->>FE: Nhập câu hỏi + chọn ngữ cảnh quỹ
+  FE->>GW: POST /api/rag/v1/funds/{fundId}/query + Bearer token
+  GW->>RAG: Forward (JWT đã kiểm)
+  RAG->>RAG: Embedding câu hỏi
+  RAG->>DB: Vector search top-k chunks
+  DB-->>RAG: Danh sách đoạn văn + metadata trang
+  RAG->>LLM: Prompt = câu hỏi + ngữ cảnh trích xuất
+  LLM-->>RAG: Câu trả lời + (tuỳ cấu hình) confidence
+  RAG-->>GW: JSON answer + sources
+  GW-->>FE: Hiển thị kèm trích dẫn
+```
+
+**Upload & ingest (bất đồng bộ):** `POST .../documents` có thể trả ngay bản ghi `processing`, worker Celery xử lý PDF → chunk → embedding → lưu vector → `ready`/`failed` (theo kiến trúc mô tả trong `modules/AIIntelligence/services/FinancialRAGService/README.md`).
+
+### 3.3.5 Sequence — Tính NAV cuối phiên (khái niệm tích hợp)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant SCH as Scheduler / Operator
+  participant ACC as AccountingService
+  participant MD as MarketDataService
+  participant FB as FundBalanceService
+  participant DB as AccountingDB
+
+  SCH->>ACC: Trigger job NAV (theo lịch hoặc thủ công)
+  ACC->>MD: Lấy giá chốt / định giá tài sản danh mục
+  MD-->>ACC: Bảng giá & metadata
+  ACC->>FB: Lấy số dư / nợ / chỉ tiêu phục vụ NAV
+  FB-->>ACC: Dữ liệu nghiệp vụ
+  ACC->>ACC: Áp dụng công thức NAV theo quy tắc kế toán quỹ
+  ACC->>DB: Ghi NavRecord / bút toán liên quan
+  ACC-->>SCH: Báo cáo hoàn tất / log lỗi từng bước
+```
+
+---
+
+## 3.4 Thiết kế cơ sở dữ liệu
+
+### 3.4.1 Nguyên tắc Database-per-service
+
+SFMS áp dụng **mỗi microservice sở hữu schema/database riêng** (khái niệm database-per-service) nhằm:
+
+- Giảm coupling trực tiếp giữa các team và các bảng dữ liệu;
+- Cho phép scale và migration độc lập;
+- Buộc tích hợp giữa bounded context qua **API** hoặc **sự kiện**, thay vì join SQL xuyên dịch vụ.
+
+Hệ quả: cần thiết kế **nhất quán cuối (eventual consistency)** cho một số chỉ tiêu xuyên dịch vụ (ví dụ trạng thái hồ sơ sau eKYC).
+
+### 3.4.2 Bản đồ CSDL logic (đặt tên theo mục đích)
+
+| CSDL / schema logic | Dịch vụ tiêu biểu | Nội dung dữ liệu chính |
+| :--- | :--- | :--- |
+| **IdentityDB** | IdentityService | User, role, permission, token OIDC/OpenIddict |
+| **InvestorProfileDB** | InvestorProfileService | Hồ sơ nhà đầu tư, thông tin liên hệ, liên kết user |
+| **EkycDB** | EkycService | Hồ sơ eKYC, trạng thái, artifact OCR |
+| **TradingDB** | TradingService | Lệnh, trạng thái khớp lệnh theo phạm vi triển khai |
+| **FundBalanceDB** | FundBalanceService | Số dư CCQ, biến động số dư |
+| **AccountingDB** | AccountingService | Bút toán, NAV record, tham chiếu định giá |
+| **MarketDataDB** | MarketDataService | Cache series giá, metadata mã CK |
+| **SentimentDB** | SentimentAnalysisService | Bài viết, sentiment aggregate/history |
+| **RagDB** (`sfms_rag`) | FinancialRAGService | Metadata file, chunk, vector embedding |
+
+*Tên thực tế của database trên PostgreSQL có thể khác theo biến môi trường; bảng trên là **logical view** phục vụ báo cáo.*
+
+### 3.4.3 ERD khái niệm — Identity & Investor Profile (rút gọn)
+
+```mermaid
+erDiagram
+  USER ||--o{ USER_ROLE : has
+  ROLE ||--o{ USER_ROLE : assigned
+  USER ||--|| INVESTOR_PROFILE : owns
+  INVESTOR_PROFILE ||--o{ BANK_ACCOUNT : contains
+  INVESTOR_PROFILE ||--o{ IDENTITY_DOCUMENT : contains
+
+  USER {
+    uuid id PK
+    string email
+    string password_hash
+    datetime created_at
+  }
+
+  INVESTOR_PROFILE {
+    uuid id PK
+    uuid user_id FK
+    string full_name
+    string status
+    datetime updated_at
+  }
+```
+
+### 3.4.4 ERD khái niệm — Trading & Fund Balance (rút gọn)
+
+```mermaid
+erDiagram
+  INVESTOR_PROFILE ||--o{ FUND_ORDER : places
+  FUND ||--o{ FUND_ORDER : concerns
+  INVESTOR_PROFILE ||--o{ FUND_POSITION : holds
+  FUND ||--o{ FUND_POSITION : values
+
+  FUND_ORDER {
+    uuid id PK
+    uuid investor_id FK
+    uuid fund_id FK
+    string side
+    decimal amount
+    string status
+    datetime placed_at
+  }
+
+  FUND_POSITION {
+    uuid id PK
+    uuid investor_id FK
+    uuid fund_id FK
+    decimal units
+    datetime as_of
+  }
+```
+
+### 3.4.5 ERD khái niệm — Financial RAG (metadata + vector)
+
+```mermaid
+erDiagram
+  FUND ||--o{ RAG_DOCUMENT : has
+  RAG_DOCUMENT ||--o{ RAG_CHUNK : split_into
+
+  RAG_DOCUMENT {
+    uuid id PK
+    uuid fund_id FK
+    string filename
+    string status
+    string error_message
+    datetime uploaded_at
+  }
+
+  RAG_CHUNK {
+    uuid id PK
+    uuid document_id FK
+    int page
+    text content
+    vector embedding
+  }
+```
+
+Kiểu `vector` biểu diễn cột **pgvector**; chiều vector (ví dụ 1024) theo mô hình embedding cấu hình trong dịch vụ.
+
+### 3.4.6 Ràng buộc toàn vẹn & chỉ mục (gợi ý thiết kế)
+
+- **Khóa ngoại** trong cùng một dịch vụ để đảm bảo quan hệ 1–n, n–1 hợp lệ.
+- **Unique constraint** trên các trường tự nhiên (email user, mã lệnh nội bộ nếu có).
+- **Index** cho các cột lọc theo thời gian (`placed_at`, `as_of`) và cho vector search (index phù hợp pgvector theo tài liệu ops).
+
+---
+
+## 3.5 Kiến trúc hệ thống
+
+### 3.5.1 Mô hình phân lớp logic
+
+SFMS là hệ **client–server phân tán**, không dùng MVC cổ điển đơn lớp, mà tách:
+
+1. **Presentation layer:** Next.js (SSR/CSR tuỳ route), UI component, React Query.
+2. **Edge / API layer:** API Gateway (YARP) — routing, authN/Z, rate limit, observability.
+3. **Domain services layer:** microservice .NET (ABP hoặc Minimal API) và microservice Python (FastAPI).
+4. **Data layer:** PostgreSQL (+ pgvector), Redis, message broker RabbitMQ.
+
+### 3.5.2 Sơ đồ kiến trúc triển khai tổng quát
+
+```mermaid
+flowchart TB
+  subgraph Client["Lớp trình bày"]
+    WEB[Next.js 16 - smartfund-frontend]
+  end
+
+  subgraph Edge["Cổng API"]
+    GW[API Gateway - YARP :5000]
+  end
+
+  subgraph DotNet["Microservices .NET"]
+    ID[IdentityService]
+    PR[InvestorProfileService]
+    EK[EkycService]
+    CP[ComplianceService]
+    AU[AuditService]
+    FB[FundBalanceService]
+    PY[PaymentService]
+    NT[NotificationService]
+    MD[MarketDataService]
+    TR[TradingService]
+    AC[AccountingService]
+  end
+
+  subgraph Python["Microservices Python / FastAPI"]
+    SE[SentimentAnalysisService]
+    PA[PredictiveAnalyticsService]
+    PF[PriceForecastingService]
+    RAG[FinancialRAGService]
+    NC[NewsCrawlerService]
+    ET[ETLPipelineService]
+  end
+
+  subgraph Data["Hạ tầng dữ liệu"]
+    PG[(PostgreSQL)]
+    RD[(Redis)]
+    MQ[[RabbitMQ]]
+  end
+
+  WEB -->|HTTPS REST + Bearer JWT| GW
+  WEB -->|OAuth2/OIDC trực tiếp hoặc qua gateway| ID
+
+  GW --> ID
+  GW --> PR
+  GW --> EK
+  GW --> CP
+  GW --> AU
+  GW --> FB
+  GW --> PY
+  GW --> NT
+  GW --> MD
+  GW --> TR
+  GW --> AC
+  GW --> SE
+  GW --> PA
+  GW --> PF
+  GW --> RAG
+  GW --> NC
+  GW --> ET
+
+  ID --> PG
+  PR --> PG
+  EK --> PG
+  TR --> PG
+  AC --> PG
+  RAG --> PG
+  SE --> PG
+
+  SE --> RD
+  MD --> RD
+  RAG --> RD
+
+  ID --> MQ
+  EK --> MQ
+```
+
+### 3.5.3 Phân nhánh route trên gateway (tham chiếu)
+
+Bảng sau giúp độc giả liên hệ **thiết kế triển khai** với **đặc tả chức năng** (không thay thế file cấu hình YARP thực tế).
+
+| Tiền tố path (ví dụ) | Nhóm nghiệp vụ |
+| :--- | :--- |
+| `/api/identity/*` | Định danh OIDC, user management |
+| `/api/investor-profile/*` | Hồ sơ nhà đầu tư |
+| `/api/ekyc/*` | eKYC |
+| `/api/fund-balance/*` | Số dư quỹ |
+| `/api/market-data/*`, `/api/trading/*` | Thị trường & giao dịch |
+| `/api/accounting/*` | NAV / kế toán quỹ |
+| `/api/sentiment/*`, `/api/predictive/*`, `/api/forecast/*` | AI phân tích |
+| `/api/rag/v1/*`, `/api/financial-rag/v1/*` | Financial RAG |
+
+---
+
+## 3.6 Kết chương
+
+Chương 3 đã hoàn thành phân tích yêu cầu (3.1, gồm **BFD** mục 3.1.3 và **DFD** mục 3.1.4 ở các mức 0–1–2), đặc tả use case và sơ đồ tổng quát (3.2), thiết kế luồng xử lý bằng sequence/activity (3.3), thiết kế dữ liệu theo database-per-service kèm ERD khái niệm (3.4), và kiến trúc phân tán qua gateway (3.5). Chương 4 sẽ trình bày môi trường triển khai, minh họa cài đặt và kịch bản kiểm thử dựa trên các luồng đã thiết kế.
