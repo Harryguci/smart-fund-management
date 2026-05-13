@@ -1,6 +1,6 @@
 # CHƯƠNG 3: PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG (ANALYSIS & DESIGN)
 
-Chương này trình bày phân tích yêu cầu chức năng và phi chức năng; **sơ đồ luồng nghiệp vụ (BFD)** và **sơ đồ luồng dữ liệu (DFD)** ở các mức 0–1–2; đặc tả use case; thiết kế luồng xử lý (activity/sequence); thiết kế cơ sở dữ liệu theo hướng **database-per-service**; và kiến trúc tổng thể của **Smart Fund Management System (SFMS)**. Nội dung được căn cứ theo dàn bài chuẩn (`docs/final_report/std_outline.md`), bản đồ kiến trúc (`index.md`), tổng quan dự án (`docs/project_overview.md`) và luồng xác thực (`docs/AUTHENTICATION_DATA_FLOW.md`).
+Chương này trình bày phân tích yêu cầu chức năng và phi chức năng; **sơ đồ luồng nghiệp vụ (BFD)** và **sơ đồ luồng dữ liệu (DFD)** ở các mức 0–1–2; **đặc tả use case** (tác nhân, sơ đồ, **ánh xạ FR → UC**, đặc tả chi tiết); thiết kế luồng xử lý (activity/sequence); thiết kế cơ sở dữ liệu theo hướng **database-per-service**; và kiến trúc tổng thể của **Smart Fund Management System (SFMS)**. Nội dung được căn cứ theo dàn bài chuẩn (`docs/final_report/std_outline.md`), bản đồ kiến trúc (`index.md`), tổng quan dự án (`docs/project_overview.md`) và luồng xác thực (`docs/AUTHENTICATION_DATA_FLOW.md`).
 
 ---
 
@@ -345,26 +345,44 @@ flowchart TB
 
 | Actor | Mô tả |
 | :--- | :--- |
-| **Nhà đầu tư** | Người dùng đăng ký/đăng nhập, eKYC, tra cứu thị trường, đặt lệnh, theo dõi số dư |
-| **Quản trị viên / Chuyên viên quỹ** | Quản lý quỹ, duyệt/từ chối hồ sơ, vận hành NAV, tải tài liệu phục vụ RAG, xem dashboard AI |
-| **Hệ thống bên ngoài** | Nguồn dữ liệu thị trường (API), nhà cung cấp embedding/LLM (nếu cấu hình managed) |
-| **Scheduler / Worker** | Kích hoạt batch (NAV), job Celery (ingestion RAG, sentiment batch) |
+| **Khách / công chúng** | Truy cập website công khai, đọc giới thiệu SFMS (chưa đăng nhập) |
+| **Nhà đầu tư** | Đăng ký/đăng nhập, eKYC, tra cứu thị trường, đặt lệnh, theo dõi số dư, thanh toán (phạm vi demo), thông báo, xem sentiment/dự báo (nếu UI mở cho investor) |
+| **Ứng viên chuyên viên** | Gửi hồ sơ đăng ký chuyên viên chờ phê duyệt (theo luồng public registration) |
+| **Quản trị viên / Chuyên viên quỹ** | Quản lý quỹ, duyệt/từ chối hồ sơ & đăng ký chuyên viên, vận hành NAV, tài liệu RAG, dashboard AI, tuân thủ, audit |
+| **Hệ thống bên ngoài** | Nguồn dữ liệu thị trường (API, VnStock), nhà cung cấp embedding/LLM (managed) |
+| **Scheduler / Worker** | Job nền: NAV định kỳ, Celery ingest RAG, batch sentiment, crawler/ETL |
 
 ### 3.2.2 Sơ đồ Use Case tổng quát
 
 Sơ đồ sau mô tả các nhóm chức năng chính và quan hệ “bao gồm/mở rộng” ở mức khái niệm. Khi chèn vào Word, có thể export hình từ Mermaid hoặc vẽ lại bằng Enterprise Architect theo cùng topology.
 
+*Bổ sung so với phiên bản trước:* tác nhân **Khách**, **Ứng viên chuyên viên**, **Scheduler/Worker**; các use case **thanh toán, thông báo, tuân thủ, audit, đăng ký chuyên viên, website công khai, ETL/crawler nền**, và **gia hạn token**.
+
 ```mermaid
 flowchart TB
   subgraph Actors
+    PUB((Khách / công chúng))
     INV((Nhà đầu tư))
+    SPEC((Ứng viên chuyên viên))
     ADM((Quản trị viên))
     EXT((Nguồn dữ liệu thị trường))
+    AIEXT((Dịch vụ AI bên ngoài))
+    SYS((Scheduler / Worker))
+  end
+
+  subgraph UC_Public["Nhóm công khai"]
+    UC0[Xem website & giới thiệu]
+  end
+
+  subgraph UC_Reg["Nhóm đăng ký"]
+    UC1[Đăng ký tài khoản nhà đầu tư]
+    UC1b[Đăng ký chuyên viên chờ duyệt]
+    UC1c[Phê duyệt / từ chối đăng ký chuyên viên]
   end
 
   subgraph UC_Investor["Nhóm Investor / Identity"]
-    UC1[Đăng ký tài khoản]
     UC2[Đăng nhập OIDC]
+    UC2b[Gia hạn token / refresh]
     UC3[Nộp eKYC]
     UC4[Tra cứu hồ sơ & số dư]
     UC5[Đặt lệnh mua/bán CCQ]
@@ -373,6 +391,12 @@ flowchart TB
   subgraph UC_Market["Nhóm Market / Trading"]
     UC6[Tra cứu giá & tin thị trường]
     UC7[Đặt lệnh giao dịch]
+    UC18[Kiểm tra hạn mức & tuân thủ]
+  end
+
+  subgraph UC_PayNotif["Thanh toán & thông báo"]
+    UC16[Thanh toán / ghi nhận giao dịch demo]
+    UC17[Nhận & xem thông báo]
   end
 
   subgraph UC_Accounting["Nhóm Accounting / NAV"]
@@ -386,14 +410,29 @@ flowchart TB
     UC12[Dự báo giá]
     UC13[Tải PDF & ingest RAG]
     UC14[Truy vấn RAG theo quỹ]
+    UC20[Thu thập tin & ETL / crawler nền]
   end
 
+  subgraph UC_Gov["Quản trị & kiểm toán"]
+    UC19[Tra cứu nhật ký kiểm toán]
+  end
+
+  PUB --> UC0
   INV --> UC1
+  SPEC --> UC1b
+  ADM --> UC1c
+
   INV --> UC2
+  INV --> UC2b
   INV --> UC3
   INV --> UC4
   INV --> UC5
   INV --> UC6
+  INV --> UC10
+  INV --> UC16
+  INV --> UC17
+
+  UC5 -.->|bao gồm kiểm tra| UC18
   UC5 -.->|mở rộng| UC7
 
   ADM --> UC8
@@ -401,12 +440,49 @@ flowchart TB
   ADM --> UC13
   ADM --> UC14
   ADM --> UC10
+  ADM --> UC11
+  ADM --> UC12
+  ADM --> UC18
+  ADM --> UC19
+
+  SYS --> UC8
+  SYS --> UC20
+  UC13 -.->|hàng đợi ingest| SYS
 
   UC6 --> EXT
   UC8 --> UC6
+  UC10 --> AIEXT
+  UC14 --> AIEXT
+  UC20 --> EXT
 ```
 
+#### 3.2.2a Ánh xạ yêu cầu chức năng (FR) → Use case
+
+| Mã FR (mục 3.1.1) | Use case tương ứng trên sơ đồ / đặc tả |
+| :--- | :--- |
+| FR-OP-03 | **UC0** — Website công khai |
+| FR-IM-01 | **UC1**, **UC2** — Đăng ký, đăng nhập; đăng ký chuyên viên **UC1b** + **UC1c** (phê duyệt) |
+| FR-IM-02 | **UC2b** — Refresh token (bổ sung đặc tả **UC-15**) |
+| FR-IM-03 | **UC4** (hồ sơ) |
+| FR-IM-04 | **UC3** — eKYC (**UC-04**) |
+| FR-IM-05 | **UC4** (số dư CCQ) |
+| FR-IM-06 | **UC16** — Thanh toán (**UC-16**) |
+| FR-IM-07 | **UC17** — Thông báo (**UC-17**) |
+| FR-MT-01 | **UC6** |
+| FR-MT-02 | **UC5**, **UC7** |
+| FR-MT-03 | **UC18** — Tuân thủ / hạn mức (**UC-18**) |
+| FR-AC-01, FR-AC-02 | **UC8**, **UC9** |
+| FR-AI-01 | **UC10** |
+| FR-AI-02 | **UC11** |
+| FR-AI-03 | **UC12** |
+| FR-AI-04 | **UC13**, **UC14** |
+| FR-AI-05 | **UC20** — Crawler & ETL nền (**UC-20**) |
+| FR-OP-01 | **UC19** — Audit (**UC-19**) |
+| FR-OP-02 | **UC1c**, **UC8–UC14**, **UC18**, **UC19** (các chức năng cổng quản trị) |
+
 ### 3.2.3 Đặc tả chi tiết một số Use Case tiêu biểu
+
+*Quy ước mã:* trên sơ đồ Mermaid, nhãn **UC1…UC20** là tên hiển thị; trong bảng đặc tả dưới đây dùng mã **UC-xx** (hai chữ số) để tham chiếu chéo với mục **3.2.2a**. Ví dụ nút **UC3** (Nộp eKYC) tương ứng đặc tả **UC-04**.
 
 #### UC-02 — Đăng nhập (OAuth2 Authorization Code + PKCE)
 
@@ -441,14 +517,120 @@ flowchart TB
 | **Hậu điều kiện** | API trả JSON: câu trả lời, confidence, sources |
 | **Ràng buộc** | Phải truyền ngữ cảnh quỹ (`fundId`, payload context) để giới hạn phạm vi retrieval |
 
-#### UC-08 — Chạy tính NAV (batch)
+#### UC-00 — Xem website công khai
 
 | Thuộc tính | Nội dung |
 | :--- | :--- |
-| **Mục tiêu** | Cập nhật NAV sau khi có giá chốt và số liệu nợ/số lượng CCQ |
-| **Tác nhân** | Scheduler hoặc Quản trị viên |
-| **Tiền điều kiện** | Dữ liệu thị trường và số dư/kế toán đủ điều kiện tính |
-| **Hậu điều kiện** | Bản ghi NAV mới được lưu AccountingDB |
+| **Mục tiêu** | Giới thiệu SFMS, định hướng đăng ký/đăng nhập mà không cần tài khoản |
+| **Tác nhân** | Khách / công chúng |
+| **Tiền điều kiện** | Không |
+| **Hậu điều kiện** | Người dùng có thể chuyển tới luồng đăng ký hoặc đăng nhập |
+| **Luồng chính** | Truy cập trang chủ → đọc nội dung marketing → (tuỳ chọn) chọn Đăng ký / Đăng nhập |
+
+#### UC-01 — Đăng ký tài khoản nhà đầu tư
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Mục tiêu** | Tạo tài khoản nhà đầu tư qua luồng đăng ký public (multipart + thông tin hồ sơ theo API gateway) |
+| **Tác nhân** | Nhà đầu tư |
+| **Tiền điều kiện** | Chưa có phiên hoặc chưa có tài khoản hợp lệ |
+| **Hậu điều kiện** | Tài khoản được tạo hoặc nhận thông báo bước tiếp theo (xác minh email / chờ duyệt — theo cấu hình Identity) |
+| **Luồng ngoại lệ** | Trùng email, lỗi validate, lỗi upload giấy tờ |
+
+#### UC-01b / UC-01c — Đăng ký & phê duyệt chuyên viên
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Mục tiêu** | Ứng viên nộp hồ sơ; quản trị viên có quyền `ApproveSpecialistRegistration` phê duyệt hoặc từ chối |
+| **Tác nhân** | Ứng viên chuyên viên; Quản trị viên |
+| **Tiền điều kiện** | Endpoint public registration và portal admin IAM hoạt động |
+| **Hậu điều kiện** | Trạng thái hồ sơ *pending* → *approved* / *rejected* với lý do |
+| **Ghi chú** | Luồng mô tả trong `smartfund-frontend/README.md` (Admin → Specialist applications) |
+
+#### UC-15 — Gia hạn phiên (Refresh token)
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Mục tiêu** | Lấy access token mới khi token cũ hết hạn, duy trì phiên làm việc |
+| **Tác nhân** | Nhà đầu tư / Quản trị viên (qua NextAuth) |
+| **Tiền điều kiện** | Có refresh token hợp lệ (nếu cấu hình `offline_access`) |
+| **Hậu điều kiện** | Session được cập nhật; API gateway tiếp tục chấp nhận Bearer token mới |
+| **Nguồn kỹ thuật** | `docs/AUTHENTICATION_DATA_FLOW.md` mục Token Refresh |
+
+#### UC-16 — Thanh toán (phạm vi demo)
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Mục tiêu** | Ghi nhận hoặc mô phỏng luồng thanh toán liên quan giao dịch quỹ trong môi trường phát triển |
+| **Tác nhân** | Nhà đầu tư; (tuỳ nghiệp vụ) Quản trị viên đối soát |
+| **Tiền điều kiện** | PaymentService khả dụng; có token hợp lệ |
+| **Hậu điều kiện** | Giao dịch thanh toán ở trạng thái xác định (thành công/thất bại demo) |
+| **Giới hạn** | Không thay thế cổng ngân hàng production (đã nêu Chương 1) |
+
+#### UC-17 — Nhận & xem thông báo
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Mục tiêu** | Gửi/nhận thông báo (email/push/in-app theo triển khai) cho sự kiện: eKYC, lệnh, NAV, lỗi hệ thống |
+| **Tác nhân** | Nhà đầu tư; Quản trị viên |
+| **Tiền điều kiện** | NotificationService sẵn sàng; người dùng đã xác thực khi cần |
+| **Hậu điều kiện** | Danh sách thông báo được cập nhật; trạng thái đã đọc (nếu có) |
+
+#### UC-18 — Kiểm tra hạn mức & tuân thủ
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Mục tiêu** | Áp dụng quy tắc hạn mức / rủi ro trước hoặc sau khi ghi nhận lệnh (theo policy ComplianceService) |
+| **Tác nhân** | Hệ thống (tự động); Quản trị viên (cấu hình, xử lý ngoại lệ) |
+| **Tiền điều kiện** | Quy tắc tuân thủ đã được định nghĩa trong phạm vi triển khai |
+| **Hậu điều kiện** | Lệnh được chấp nhận, từ chối, hoặc chuyển trạng thái chờ xử lý thủ công |
+| **Quan hệ** | Use case **bao gồm** (include) trong **Đặt lệnh** (UC5) trên sơ đồ |
+
+#### UC-19 — Tra cứu nhật ký kiểm toán
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Mục tiêu** | Ghi nhận và tra cứu hành động quan trọng phục vụ truy vết nội bộ |
+| **Tác nhân** | Quản trị viên (quyền phù hợp) |
+| **Tiền điều kiện** | AuditService hoạt động; có token finance/admin tùy route |
+| **Hậu điều kiện** | Nhật ký được lọc theo thời gian/người dùng/hành động |
+
+#### UC-20 — Thu thập tin & ETL nền (Crawler / Pipeline)
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Mục tiêu** | Thu thập tin tài chính, làm sạch và đưa dữ liệu vào pipeline phục vụ sentiment / mô hình ML |
+| **Tác nhân** | Scheduler / Worker; có thể kích hoạt thủ công qua vận hành |
+| **Tiền điều kiện** | NewsCrawlerService / ETLPipelineService cấu hình nguồn và hàng đợi |
+| **Hậu điều kiện** | Dữ liệu mới trong kho phục vụ AI hoặc báo lỗi job có log |
+
+#### UC-11 — Dự báo dòng tiền & cảnh báo thanh khoản (Predictive analytics)
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Mục tiêu** | Xem dự báo net flow, khoảng tin cậy hoặc cảnh báo thanh khoản theo `fundId` (MVP) |
+| **Tác nhân** | Quản trị viên (finance-admin); có thể mở cho nhà đầu tư nếu cấu hình sản phẩm |
+| **Tiền điều kiện** | PredictiveAnalyticsService và nguồn dữ liệu FundBalance hoạt động |
+| **Hậu điều kiện** | API trả chuỗi dự báo / cảnh báo theo contract gateway `/api/predictive/*` |
+
+#### UC-12 — Dự báo giá (Price forecasting)
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Mục tiêu** | Tra cứu dự báo giá / xu hướng tài sản theo mô hình triển khai |
+| **Tác nhân** | Quản trị viên (thường); nhà đầu tư nếu có màn hình tương ứng |
+| **Tiền điều kiện** | PriceForecastingService khả dụng |
+| **Hậu điều kiện** | Phản hồi JSON theo route `/api/forecast/*` |
+
+#### UC-13 — Tải tài liệu PDF & ingest RAG
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Mục tiêu** | Đăng tải báo cáo PDF quỹ, tạo bản ghi `processing`, worker ingest chunk + embedding tới trạng thái `ready` / `failed` |
+| **Tác nhân** | Quản trị viên (finance-admin) |
+| **Tiền điều kiện** | `DATABASE_URL`, khóa embedding/LLM hợp lệ; Celery worker chạy khi ingest bất đồng bộ |
+| **Hậu điều kiện** | Tài liệu xuất hiện trong danh sách có `errorMessage` nếu thất bại; sẵn sàng cho **UC-14** |
+| **Ghi chú** | Chi tiết kỹ thuật: `modules/AIIntelligence/services/FinancialRAGService/README.md` |
 
 ---
 
@@ -793,4 +975,4 @@ Bảng sau giúp độc giả liên hệ **thiết kế triển khai** với **�
 
 ## 3.6 Kết chương
 
-Chương 3 đã hoàn thành phân tích yêu cầu (3.1, gồm **BFD** mục 3.1.3 và **DFD** mục 3.1.4 ở các mức 0–1–2), đặc tả use case và sơ đồ tổng quát (3.2), thiết kế luồng xử lý bằng sequence/activity (3.3), thiết kế dữ liệu theo database-per-service kèm ERD khái niệm (3.4), và kiến trúc phân tán qua gateway (3.5). Chương 4 sẽ trình bày môi trường triển khai, minh họa cài đặt và kịch bản kiểm thử dựa trên các luồng đã thiết kế.
+Chương 3 đã hoàn thành phân tích yêu cầu (3.1, gồm **BFD** mục 3.1.3 và **DFD** mục 3.1.4 ở các mức 0–1–2), đặc tả use case với **ánh xạ FR → UC** (3.2.2a) và sơ đồ tổng quát bổ sung tác nhân/use case còn thiếu (3.2.2), đặc tả chi tiết (3.2.3), thiết kế luồng xử lý bằng sequence/activity (3.3), thiết kế dữ liệu theo database-per-service kèm ERD khái niệm (3.4), và kiến trúc phân tán qua gateway (3.5). Chương 4 sẽ trình bày môi trường triển khai, minh họa cài đặt và kịch bản kiểm thử dựa trên các luồng đã thiết kế.
