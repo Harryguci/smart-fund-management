@@ -69,6 +69,39 @@ def _ai_config_issues() -> list[str]:
     return settings.validate_embedding_provider_config() + settings.validate_llm_provider_config()
 
 
+def _normalize_source_item(source) -> dict:
+    """Normalize legacy tuple sources and new structured source dictionaries."""
+    if isinstance(source, dict):
+        return source
+
+    if isinstance(source, tuple):
+        return {
+            "documentId": source[0] if len(source) > 0 else "",
+            "title": source[1] if len(source) > 1 else "",
+            "page": source[2] if len(source) > 2 else 1,
+            "snippet": source[3] if len(source) > 3 else "",
+            "score": source[4] if len(source) > 4 else None,
+            "chunkId": source[5] if len(source) > 5 else None,
+            "sourceType": source[6] if len(source) > 6 else "document",
+            "url": source[7] if len(source) > 7 else None,
+            "displayUrl": source[8] if len(source) > 8 else None,
+            "publishedAt": source[9] if len(source) > 9 else None,
+        }
+
+    return {
+        "documentId": getattr(source, "documentId", ""),
+        "title": getattr(source, "title", ""),
+        "page": getattr(source, "page", 1),
+        "snippet": getattr(source, "snippet", ""),
+        "score": getattr(source, "score", None),
+        "chunkId": getattr(source, "chunkId", None),
+        "sourceType": getattr(source, "sourceType", "document"),
+        "url": getattr(source, "url", None),
+        "displayUrl": getattr(source, "displayUrl", None),
+        "publishedAt": getattr(source, "publishedAt", None),
+    }
+
+
 async def _get_session():
     if AsyncSessionLocal is None:
         return
@@ -247,6 +280,16 @@ async def post_fund_query(
         )
 
     started = time.perf_counter()
+    web_search_enabled = bool(body.useWebSearch)
+    web_search_query = None
+    web_search_freshness = body.webSearchFreshness
+    web_search_max_results = body.webSearchMaxResults
+    if isinstance(body.context, dict):
+        web_search_enabled = web_search_enabled or bool(body.context.get("useWebSearch"))
+        web_search_query = body.context.get("webSearchQuery")
+        web_search_freshness = body.context.get("webSearchFreshness", web_search_freshness)
+        web_search_max_results = body.context.get("webSearchMaxResults", web_search_max_results)
+
     async with AsyncSessionLocal() as session:
         answer, confidence, sources = await query_fund(
             fund_id=fund_id,
@@ -254,6 +297,11 @@ async def post_fund_query(
             question=body.question,
             session=session,
             language=body.language,
+            query_context=body.context,
+            use_web_search=web_search_enabled,
+            web_search_query=web_search_query,
+            web_search_freshness=web_search_freshness,
+            web_search_max_results=web_search_max_results,
         )
     latency_ms = (time.perf_counter() - started) * 1000
 
@@ -265,14 +313,18 @@ async def post_fund_query(
         disclaimer="AI-generated answer. Verify with cited sources before acting.",
         sources=[
             RagSourceItem(
-                documentId=doc_id,
-                title=doc_title,
-                page=page,
-                snippet=snippet,
-                score=score,
-                chunkId=chunk_id,
+                documentId=source["documentId"],
+                title=source["title"],
+                page=source["page"],
+                snippet=source["snippet"],
+                score=source.get("score"),
+                chunkId=source.get("chunkId"),
+                sourceType=source.get("sourceType", "document"),
+                url=source.get("url"),
+                displayUrl=source.get("displayUrl"),
+                publishedAt=source.get("publishedAt"),
             )
-            for doc_id, doc_title, page, snippet, score, chunk_id in sources
+            for source in (_normalize_source_item(src) for src in sources)
         ],
     )
 
@@ -307,6 +359,10 @@ async def post_fund_query(
                         "snippet": src.snippet,
                         "score": src.score,
                         "chunkId": src.chunkId,
+                        "sourceType": src.sourceType,
+                        "url": src.url,
+                        "displayUrl": src.displayUrl,
+                        "publishedAt": src.publishedAt,
                     }
                     for src in response.sources
                 ],

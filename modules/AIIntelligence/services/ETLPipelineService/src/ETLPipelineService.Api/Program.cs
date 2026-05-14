@@ -6,6 +6,7 @@ using ETLPipelineService.Core;
 using ETLPipelineService.Core.Pipeline;
 using ETLPipelineService.Infrastructure;
 using ETLPipelineService.Infrastructure.Services;
+using ETLPipelineService.Core.Contracts.Models;
 using ETLPipelineService.Transformers;
 using ETLPipelineService.Extractors;
 using ETLPipelineService.Loaders;
@@ -42,6 +43,9 @@ builder.Services.AddCore();
 // Register Pipelines
 builder.Services.AddScoped<MarketDataPipeline>();
 builder.Services.AddScoped<NewsDataPipeline>();
+builder.Services.AddScoped<FundBalancePipeline>();
+builder.Services.AddScoped<InvestorCohortPipeline>();
+builder.Services.AddScoped<NarrativeDocumentPipeline>();
 
 // Register Transformers
 builder.Services.AddScoped<ITransformer<RawMarketData, TickerFeature>, FeatureEngineer>();
@@ -57,6 +61,28 @@ builder.Services.AddScoped<IExtractor<RawArticle>>(sp =>
 // Register Loaders
 builder.Services.AddScoped<ILoader<TickerFeature>, FeatureStoreLoader>(sp => 
     new FeatureStoreLoader(builder.Configuration.GetConnectionString("DefaultConnection") ?? "", sp.GetRequiredService<ILogger<FeatureStoreLoader>>()));
+builder.Services.AddScoped<ILoader<EtlRejectionRecord>, EtlRejectionLoader>(sp =>
+    new EtlRejectionLoader(builder.Configuration, sp.GetRequiredService<ILogger<EtlRejectionLoader>>()));
+builder.Services.AddScoped<ILoader<FundSnapshot>, FundSnapshotLoader>(sp =>
+    new FundSnapshotLoader(
+        builder.Configuration.GetConnectionString("DefaultConnection") ?? "",
+        sp.GetRequiredService<ILoader<EtlRejectionRecord>>(),
+        sp.GetRequiredService<ILogger<FundSnapshotLoader>>()));
+builder.Services.AddScoped<ILoader<InvestorCohortSnapshot>, InvestorCohortSnapshotLoader>(sp =>
+    new InvestorCohortSnapshotLoader(
+        builder.Configuration,
+        sp.GetRequiredService<ILoader<EtlRejectionRecord>>(),
+        sp.GetRequiredService<ILogger<InvestorCohortSnapshotLoader>>()));
+builder.Services.AddScoped<ILoader<NarrativeDocument>, NarrativeDocumentLoader>(sp =>
+    new NarrativeDocumentLoader(
+        builder.Configuration,
+        sp.GetRequiredService<ILoader<EtlRejectionRecord>>(),
+        sp.GetRequiredService<ILogger<NarrativeDocumentLoader>>()));
+
+// Register Extractors for canonical fund snapshots
+builder.Services.AddScoped<IExtractor<FundSnapshot>, FundBalanceSnapshotExtractor>();
+builder.Services.AddScoped<IExtractor<InvestorCohortSnapshot>, InvestorCohortSnapshotExtractor>();
+builder.Services.AddScoped<IExtractor<NarrativeDocument>, NarrativeDocumentExtractor>();
 
 
 
@@ -78,6 +104,30 @@ builder.Services.AddQuartz(q =>
         .ForJob(newsJobKey)
         .WithIdentity("NewsDataETLTrigger")
         .WithCronSchedule("0 30 * * * ?")); // Every hour at :30
+
+    var fundBalanceJobKey = new JobKey("FundBalanceETLJob");
+    q.AddJob<ETLPipelineService.Api.Workers.FundBalanceETLJob>(opts => opts.WithIdentity(fundBalanceJobKey));
+
+    q.AddTrigger(opts => opts
+        .ForJob(fundBalanceJobKey)
+        .WithIdentity("FundBalanceETLTrigger")
+        .WithCronSchedule("0 0 1 * * ?")); // Daily at 01:00
+
+    var investorCohortJobKey = new JobKey("InvestorCohortETLJob");
+    q.AddJob<ETLPipelineService.Api.Workers.InvestorCohortETLJob>(opts => opts.WithIdentity(investorCohortJobKey));
+
+    q.AddTrigger(opts => opts
+        .ForJob(investorCohortJobKey)
+        .WithIdentity("InvestorCohortETLTrigger")
+        .WithCronSchedule("0 30 1 * * ?")); // Daily at 01:30
+
+    var narrativeJobKey = new JobKey("NarrativeDocumentETLJob");
+    q.AddJob<ETLPipelineService.Api.Workers.NarrativeDocumentETLJob>(opts => opts.WithIdentity(narrativeJobKey));
+
+    q.AddTrigger(opts => opts
+        .ForJob(narrativeJobKey)
+        .WithIdentity("NarrativeDocumentETLTrigger")
+        .WithCronSchedule("0 0 2 * * ?")); // Daily at 02:00
 });
 
 builder.Services.AddQuartzHostedService(q => q.WaitForJobsToComplete = true);
@@ -111,9 +161,20 @@ app.MapGet("/health", () => Results.Ok(new { Status = "Healthy", Version = "1.0.
 // Pipeline Endpoints
 var pipelineGroup = app.MapGroup("/api/v1/pipeline");
 
-pipelineGroup.MapPost("/trigger/{name}", (string name, IServiceProvider serviceProvider, ILogger<Program> logger) => 
+pipelineGroup.MapPost("/trigger/{name}", (string name, HttpContext httpContext, IServiceProvider serviceProvider, ILogger<Program> logger) => 
 {
     logger.LogInformation("Manually triggering pipeline: {Name}", name);
+
+    var fromDate = DateOnly.TryParse(httpContext.Request.Query["fromDate"], out var from)
+        ? from
+        : (DateOnly?)null;
+    var toDate = DateOnly.TryParse(httpContext.Request.Query["toDate"], out var to)
+        ? to
+        : (DateOnly?)null;
+    var useWatermark = !string.Equals(
+        httpContext.Request.Query["useWatermark"].ToString(),
+        "false",
+        StringComparison.OrdinalIgnoreCase);
     
     // Fire and forget the pipeline execution using a new scope
     _ = Task.Run(async () => 
@@ -130,6 +191,36 @@ pipelineGroup.MapPost("/trigger/{name}", (string name, IServiceProvider serviceP
             {
                 var pipeline = scope.ServiceProvider.GetRequiredService<NewsDataPipeline>();
                 await pipeline.ExecuteAsync();
+            }
+            else if (name.ToLower() == "fund-balance")
+            {
+                var pipeline = scope.ServiceProvider.GetRequiredService<FundBalancePipeline>();
+                await pipeline.ExecuteAsync(new FundBalancePipelineRequest
+                {
+                    FromDate = fromDate,
+                    ToDate = toDate,
+                    UseWatermark = useWatermark
+                });
+            }
+            else if (name.ToLower() == "investor-cohort")
+            {
+                var pipeline = scope.ServiceProvider.GetRequiredService<InvestorCohortPipeline>();
+                await pipeline.ExecuteAsync(new FundBalancePipelineRequest
+                {
+                    FromDate = fromDate,
+                    ToDate = toDate,
+                    UseWatermark = useWatermark
+                });
+            }
+            else if (name.ToLower() == "narrative-docs")
+            {
+                var pipeline = scope.ServiceProvider.GetRequiredService<NarrativeDocumentPipeline>();
+                await pipeline.ExecuteAsync(new FundBalancePipelineRequest
+                {
+                    FromDate = fromDate,
+                    ToDate = toDate,
+                    UseWatermark = useWatermark
+                });
             }
             else
             {

@@ -9,25 +9,20 @@ from app.core.config import settings
 _llm = None
 
 BASE_SYSTEM_PROMPT = (
-    "You are a financial document assistant. Answer the user's question "
-    "based solely on the provided context from fund documents. "
-    "If the context does not contain relevant information, say so. "
-    "Do not make up information. Be concise and factual."
+    "You are a financial research assistant. Answer the user's question "
+    "using the provided context only. Structured ETL snapshots are the "
+    "primary source of truth for latest NAV, fund, investor-cohort, and "
+    "deterministic narrative facts generated from ETL. Local fund documents "
+    "remain the primary long-form narrative source. Web search results may be "
+    "included for recent or external facts. If the context does not contain "
+    "relevant information, say so. Do not make up information. Be concise "
+    "and factual."
 )
 
 LANGUAGE_INSTRUCTIONS = {
     "en": "Answer in English.",
     "vi": "Trả lời bằng tiếng Việt.",
 }
-
-SYSTEM_PROMPT = f"{BASE_SYSTEM_PROMPT} {LANGUAGE_INSTRUCTIONS['en']}"
-
-PROMPT = ChatPromptTemplate.from_messages(
-    [
-        ("system", SYSTEM_PROMPT),
-        ("human", "Context:\n{context}\n\nQuestion: {question}"),
-    ]
-)
 
 
 def get_llm():
@@ -70,12 +65,11 @@ async def generate_answer(question: str, context_chunks: list[str], language: st
     """
     Generate an answer from the given question and context chunks.
 
-    Uses a LangChain prompt template + ChatVLLM for structured generation.
     Returns an empty string if the LLM returns no content.
 
     Args:
         question: The user's question.
-        context_chunks: Retrieved document chunks for context.
+        context_chunks: Retrieved context snippets for the model.
         language: Desired response language ("en" or "vi").
     """
     llm = get_llm()
@@ -83,7 +77,7 @@ async def generate_answer(question: str, context_chunks: list[str], language: st
     chain = prompt | llm
 
     context = "\n\n".join(
-        f"[Source {i+1}]\n{c}" for i, c in enumerate(context_chunks)
+        f"[Source {i + 1}]\n{c}" for i, c in enumerate(context_chunks)
     )
 
     response = await chain.ainvoke({"context": context, "question": question})

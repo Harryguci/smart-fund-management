@@ -1,4 +1,6 @@
 using ETLPipelineService.Core.Interfaces;
+using ETLPipelineService.Core.Contracts.Providers;
+using ETLPipelineService.Infrastructure.Providers;
 using ETLPipelineService.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,6 +33,12 @@ public static class DependencyInjection
         });
 
 
+
+        // Domain providers
+        services.AddSingleton<IFundBalanceProvider, FundBalanceDbProvider>();
+        services.AddSingleton<IInvestorCohortProvider, InvestorCohortDbProvider>();
+        services.AddSingleton<INarrativeDocumentProvider, FundNarrativeDbProvider>();
+        services.AddSingleton<IPipelineCheckpointStore, EtlWatermarkStore>();
 
         // Database Migrator
         services.AddScoped<DatabaseMigrator>();

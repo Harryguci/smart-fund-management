@@ -156,6 +156,7 @@ async def readiness_check():
     # Check provider-specific AI config
     issues.extend(settings.validate_embedding_provider_config())
     issues.extend(settings.validate_llm_provider_config())
+    issues.extend(settings.validate_web_search_provider_config())
 
     healthy = len(issues) == 0
     return {

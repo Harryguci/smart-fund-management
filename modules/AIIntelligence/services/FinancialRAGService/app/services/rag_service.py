@@ -1,30 +1,155 @@
-"""RAG query service using direct DB vector search + LLM generation.
+"""Hybrid RAG query service.
 
-Replaces the previous LangChain PGVector approach with a direct flow:
-1. Embed the question using embedding_service
-2. Search for similar chunks via ChunkRepository (which queries rag.rag_chunks)
-3. Format context from retrieved chunks
-4. Generate answer using LLM via llm_service
-
-This ensures query and ingestion use the same storage (rag.rag_chunks table).
+The service prefers indexed fund documents, but can also augment answers with
+fresh web search results when explicitly requested.
 """
 
-import logging
-from pathlib import Path
+from __future__ import annotations
 
-logger = logging.getLogger(__name__)
+import logging
+from typing import Any
 
 from app.core.config import settings
 from app.db.repositories.chunk_repository import ChunkRepository
 from app.services.embedding_service import embed_text
 from app.services.llm_service import generate_answer
+from app.services.structured_context_service import build_structured_context
+from app.services.web_search_service import get_web_search_client
 
-SYSTEM_PROMPT = (
-    "You are a financial document assistant. Answer the user's question "
-    "based solely on the provided context from fund documents. "
-    "If the context does not contain relevant information, say so. "
-    "Do not make up information. Be concise and factual."
-)
+logger = logging.getLogger(__name__)
+
+
+def _safe_preview(text: str, limit: int = 200) -> str:
+    return text[: limit - 3] + "..." if len(text) > limit else text
+
+
+def _build_local_context(
+    results: list[tuple[Any, Any, float]],
+) -> tuple[list[str], list[dict[str, Any]]]:
+    context_chunks: list[str] = []
+    sources: list[dict[str, Any]] = []
+
+    for chunk, doc, score in results:
+        snippet = _safe_preview(chunk.content)
+        context_chunks.append(
+            "\n".join(
+                [
+                    "[Local fund document]",
+                    f"Title: {doc.title}",
+                    f"Document ID: {doc.id}",
+                    f"Page: {chunk.page}",
+                    f"Similarity: {round(float(score), 4)}",
+                    "Content:",
+                    chunk.content,
+                ]
+            )
+        )
+        sources.append(
+            {
+                "documentId": doc.id,
+                "title": doc.title,
+                "page": chunk.page,
+                "snippet": snippet,
+                "score": round(float(score), 4),
+                "chunkId": chunk.id,
+                "sourceType": "document",
+                "url": None,
+                "displayUrl": None,
+                "publishedAt": None,
+            }
+        )
+
+    return context_chunks, sources
+
+
+def _build_web_query(
+    question: str,
+    *,
+    fund_id: str,
+    query_context: dict[str, Any] | None,
+    web_search_query: str | None,
+) -> str:
+    """Build a search query that biases Google toward the relevant fund."""
+    if web_search_query and web_search_query.strip():
+        return web_search_query.strip()
+
+    parts = [question.strip()]
+    if fund_id:
+        parts.append(fund_id)
+
+    if isinstance(query_context, dict):
+        fund_name = query_context.get("fundName") or query_context.get("portfolioName")
+        if isinstance(fund_name, str) and fund_name.strip():
+            parts.append(fund_name.strip())
+
+        portfolio_id = query_context.get("portfolioId")
+        if isinstance(portfolio_id, str) and portfolio_id.strip():
+            parts.append(portfolio_id.strip())
+
+        symbols = query_context.get("symbols")
+        if isinstance(symbols, list):
+            parts.extend(str(symbol).strip() for symbol in symbols[:5] if str(symbol).strip())
+
+        view = query_context.get("view")
+        if isinstance(view, str) and view.strip():
+            parts.append(view.strip())
+
+    deduped: list[str] = []
+    seen: set[str] = set()
+    for part in parts:
+        normalized = " ".join(part.split())
+        if normalized and normalized.lower() not in seen:
+            seen.add(normalized.lower())
+            deduped.append(normalized)
+    return " ".join(deduped)
+
+
+def _build_web_context(
+    results: list[Any],
+) -> tuple[list[str], list[dict[str, Any]]]:
+    context_chunks: list[str] = []
+    sources: list[dict[str, Any]] = []
+
+    for index, result in enumerate(results, start=1):
+        context_chunks.append(
+            "\n".join(
+                [
+                    "[Web search result]",
+                    f"Rank: {index}",
+                    f"Title: {result.title}",
+                    f"URL: {result.link}",
+                    f"Display URL: {result.display_link or result.link}",
+                    f"Published: {result.published_at or 'unknown'}",
+                    "Snippet:",
+                    result.snippet,
+                ]
+            )
+        )
+        sources.append(
+            {
+                "documentId": f"web-{index}",
+                "title": result.title,
+                "page": index,
+                "snippet": _safe_preview(result.snippet),
+                "score": round(max(0.0, 1.0 - (index - 1) * 0.05), 4),
+                "chunkId": None,
+                "sourceType": "web",
+                "url": result.link,
+                "displayUrl": result.display_link or result.link,
+                "publishedAt": result.published_at,
+            }
+        )
+
+    return context_chunks, sources
+
+
+def _confidence_score(local_count: int, web_count: int) -> float:
+    score = 0.25
+    score += min(0.45, 0.11 * local_count)
+    score += min(0.20, 0.05 * web_count)
+    if local_count and web_count:
+        score += 0.05
+    return min(0.95, score)
 
 
 async def query_fund(
@@ -34,17 +159,17 @@ async def query_fund(
     question: str,
     session,
     language: str = "en",
-) -> tuple[str, float, list[tuple[str, str, int, str, float, str]]]:
+    query_context: dict[str, Any] | None = None,
+    use_web_search: bool = False,
+    web_search_query: str | None = None,
+    web_search_freshness: str | None = None,
+    web_search_max_results: int | None = None,
+) -> tuple[str, float, list[dict[str, Any]]]:
     """
-    Run RAG: embed question, retrieve relevant chunks via vector search,
-    then generate answer using the LLM.
-
-    Returns:
-        (answer, confidence, sources)
-        sources: list of (document_id, title, page, snippet, similarity, chunk_id)
+    Run hybrid RAG: retrieve local chunks, optionally add fresh web search results,
+    then generate an answer with the configured LLM.
     """
     try:
-        # 1. Embed the question
         query_embedding = await embed_text(question)
         if not query_embedding:
             return (
@@ -53,7 +178,6 @@ async def query_fund(
                 [],
             )
 
-        # 2. Search for similar chunks using the passed session
         chunk_repo = ChunkRepository(session)
         results = await chunk_repo.search_similar(
             fund_id=fund_id,
@@ -62,54 +186,100 @@ async def query_fund(
             top_k=settings.RAG_TOP_K,
         )
 
-        # 3. Build context chunks and sources from results
-        context_chunks = []
-        sources = []
-        for chunk, doc, score in results:
-            context_chunks.append(chunk.content)
-            snippet = (
-                chunk.content[:200] + "..."
-                if len(chunk.content) > 200
-                else chunk.content
+        local_context_chunks, local_sources = _build_local_context(results)
+        all_context_chunks = list(local_context_chunks)
+        all_sources = list(local_sources)
+        structured_context_chunks: list[str] = []
+        structured_sources: list[dict[str, Any]] = []
+        if settings.ETL_DATABASE_URL:
+            structured_context_chunks, structured_sources = await build_structured_context(
+                fund_id=fund_id,
+                tenant_id=tenant_id,
+                max_snapshots=3,
             )
-            sources.append(
-                (doc.id, doc.title, chunk.page, snippet, round(float(score), 4), chunk.id)
-            )
+            all_context_chunks = structured_context_chunks + all_context_chunks
+            all_sources = structured_sources + all_sources
+        web_sources: list[dict[str, Any]] = []
 
-        # 4. If no relevant documents found
-        if not context_chunks:
+        should_search_web = use_web_search or bool(
+            settings.WEB_SEARCH_AUTO_FALLBACK and not local_context_chunks
+        )
+
+        if should_search_web:
+            config_issues = settings.validate_web_search_provider_config(enabled=True)
+            if config_issues:
+                logger.warning(
+                    "Web search requested but not configured: %s",
+                    ", ".join(config_issues),
+                )
+                if not local_context_chunks:
+                    return (
+                        "Web search is enabled but not configured. Set WEB_SEARCH_PROVIDER to 'duckduckgo' or configure the selected provider credentials.",
+                        0.0,
+                        [],
+                    )
+            else:
+                search_client = get_web_search_client()
+                search_query = _build_web_query(
+                    question,
+                    fund_id=fund_id,
+                    query_context=query_context,
+                    web_search_query=web_search_query,
+                )
+                try:
+                    if search_client is None:
+                        logger.info("Web search provider disabled by configuration")
+                        if not local_context_chunks:
+                            return (
+                                "Web search is disabled. Set WEB_SEARCH_PROVIDER to 'duckduckgo' or 'brave' to enable fresh results.",
+                                0.0,
+                                [],
+                            )
+                    else:
+                        web_results = await search_client.search(
+                            search_query,
+                            max_results=web_search_max_results,
+                            freshness=web_search_freshness,
+                        )
+                        web_context_chunks, web_sources = _build_web_context(web_results)
+                        all_context_chunks.extend(web_context_chunks)
+                        all_sources.extend(web_sources)
+                except Exception as exc:
+                    logger.warning("Web search query failed: %s", exc, exc_info=True)
+
+        if not all_context_chunks:
             logger.info(
-                "No relevant chunks found for fund=%s tenant=%s",
+                "No relevant local or web context found for fund=%s tenant=%s",
                 fund_id,
                 tenant_id,
             )
             return (
                 "I could not find any relevant information in the uploaded documents "
-                "for this fund. The question may be outside the scope of the available documents.",
+                "or recent web search results for this fund. The question may be "
+                "outside the scope of the available data.",
                 0.0,
                 [],
             )
 
-        # 5. Generate answer using LLM with context
-        answer = await generate_answer(question, context_chunks, language=language)
+        answer = await generate_answer(question, all_context_chunks, language=language)
         if not answer:
-            answer = "I could not generate an answer based on the available documents."
+            answer = "I could not generate an answer based on the available context."
 
-        # Confidence heuristic based on number of relevant chunks and question length
-        confidence = min(
-            0.95,
-            0.3 + 0.1 * len(context_chunks) + min(0.3, len(question) / 100),
-        )
+        confidence = _confidence_score(len(local_sources), len(web_sources))
+        if structured_context_chunks:
+            confidence = min(0.98, confidence + 0.1)
 
         logger.info(
-            "Query answered: fund=%s tenant=%s chunks=%d confidence=%.2f",
+            "Query answered: fund=%s tenant=%s structured_chunks=%d local_chunks=%d web_sources=%d confidence=%.2f",
             fund_id,
             tenant_id,
-            len(context_chunks),
+            len(structured_context_chunks),
+            len(local_sources),
+            len(web_sources),
             confidence,
         )
 
-        return answer, confidence, sources
+        return answer, confidence, all_sources
 
     except Exception as e:
         logger.error("RAG query failed: %s", e, exc_info=True)
@@ -124,5 +294,3 @@ async def query_fund(
             0.0,
             [],
         )
-
-

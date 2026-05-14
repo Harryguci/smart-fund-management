@@ -33,6 +33,7 @@ describe("admin ai api", () => {
       body: JSON.stringify({
         question: "What changed?",
         context: { portfolioId: "PORT-01", symbols: ["AAPL", "MSFT"], view: "holdings" },
+        useWebSearch: false,
       }),
     });
   });

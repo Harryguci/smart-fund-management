@@ -63,12 +63,23 @@ export async function postFundRagQuery(
   context?: FundRagQueryContext,
   conversationId?: string,
   language: string = "en",
+  useWebSearch: boolean = false,
+  webSearchFreshness?: string,
+  webSearchMaxResults?: number,
 ): Promise<FundRagAnswer> {
   const path = `/api/rag/v1/funds/${encodeURIComponent(fundId)}/query`;
   return apiRequest<FundRagAnswer>(path, {
     accessToken,
     method: "POST",
-    body: JSON.stringify({ question, context, conversationId, language }),
+    body: JSON.stringify({
+      question,
+      context,
+      conversationId,
+      language,
+      useWebSearch,
+      webSearchFreshness,
+      webSearchMaxResults,
+    }),
   });
 }
 

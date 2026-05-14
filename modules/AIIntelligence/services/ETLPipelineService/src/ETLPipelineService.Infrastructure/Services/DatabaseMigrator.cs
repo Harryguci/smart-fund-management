@@ -24,6 +24,7 @@ public class DatabaseMigrator
         {
             _configuration.GetConnectionString("DefaultConnection"),
             _configuration.GetConnectionString("MarketDataConnection"),
+            _configuration.GetConnectionString("FundBalanceConnection"),
             _configuration.GetConnectionString("NewsCrawlerConnection")
         };
 
@@ -58,6 +59,8 @@ public class DatabaseMigrator
         _logger.LogInformation("Creating tables in {DbName}...", defaultBuilder.Database);
 
         await targetConn.ExecuteAsync("CREATE EXTENSION IF NOT EXISTS vector;");
+        await targetConn.ExecuteAsync("CREATE EXTENSION IF NOT EXISTS pgcrypto;");
+        await targetConn.ExecuteAsync("CREATE SCHEMA IF NOT EXISTS ai;");
         
         // Self-healing: Drop if old structure (missing 'date' column)
         var tableExists = await targetConn.ExecuteScalarAsync<bool>(@"
@@ -92,6 +95,95 @@ public class DatabaseMigrator
                 PRIMARY KEY (ticker, date)
             );");
 
+        await targetConn.ExecuteAsync(@"
+            CREATE TABLE IF NOT EXISTS ai.fund_snapshots (
+                tenant_id TEXT NOT NULL,
+                fund_id TEXT NOT NULL,
+                snapshot_date DATE NOT NULL,
+                snapshot_granularity TEXT NOT NULL DEFAULT 'daily',
+                nav NUMERIC(20,6) NULL,
+                aum NUMERIC(20,6) NULL,
+                daily_return NUMERIC(20,8) NULL,
+                week_to_date_return NUMERIC(20,8) NULL,
+                month_to_date_return NUMERIC(20,8) NULL,
+                net_fund_flow NUMERIC(20,6) NULL,
+                subscription_amount NUMERIC(20,6) NULL,
+                redemption_amount NUMERIC(20,6) NULL,
+                cash_ratio NUMERIC(10,6) NULL,
+                top_holdings_concentration NUMERIC(10,6) NULL,
+                unrealized_pnl NUMERIC(20,6) NULL,
+                realized_pnl NUMERIC(20,6) NULL,
+                risk_flags JSONB NULL,
+                source_metadata JSONB NOT NULL,
+                processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                PRIMARY KEY (tenant_id, fund_id, snapshot_date, snapshot_granularity)
+            );");
+
+        await targetConn.ExecuteAsync(@"
+            CREATE TABLE IF NOT EXISTS ai.investor_cohort_snapshots (
+                tenant_id TEXT NOT NULL,
+                fund_id TEXT NOT NULL,
+                cohort_id TEXT NOT NULL,
+                cohort_name TEXT NOT NULL,
+                snapshot_date DATE NOT NULL,
+                investor_count INTEGER NOT NULL DEFAULT 0,
+                active_investor_count INTEGER NOT NULL DEFAULT 0,
+                new_investor_count INTEGER NOT NULL DEFAULT 0,
+                retained_investor_count INTEGER NOT NULL DEFAULT 0,
+                average_ticket_size NUMERIC(20,6) NULL,
+                net_fund_flow NUMERIC(20,6) NULL,
+                subscription_count INTEGER NOT NULL DEFAULT 0,
+                redemption_count INTEGER NOT NULL DEFAULT 0,
+                compliance_summary_json JSONB NULL,
+                source_metadata JSONB NOT NULL,
+                processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                PRIMARY KEY (tenant_id, fund_id, cohort_id, snapshot_date)
+            );");
+
+        await targetConn.ExecuteAsync(@"
+            CREATE TABLE IF NOT EXISTS ai.narrative_documents (
+                document_key TEXT NOT NULL PRIMARY KEY,
+                tenant_id TEXT NOT NULL,
+                fund_id TEXT NOT NULL,
+                document_type TEXT NOT NULL,
+                title TEXT NOT NULL,
+                body TEXT NOT NULL,
+                language TEXT NULL,
+                tags TEXT[] NOT NULL DEFAULT '{}',
+                published_at TIMESTAMPTZ NULL,
+                effective_from TIMESTAMPTZ NULL,
+                effective_to TIMESTAMPTZ NULL,
+                source_metadata JSONB NOT NULL,
+                processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            );");
+
+        await targetConn.ExecuteAsync(@"
+            CREATE TABLE IF NOT EXISTS ai.etl_watermarks (
+                pipeline_name TEXT NOT NULL,
+                provider_name TEXT NOT NULL,
+                tenant_id TEXT NULL,
+                fund_id TEXT NULL,
+                watermark_type TEXT NOT NULL,
+                watermark_value TEXT NOT NULL,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                PRIMARY KEY (pipeline_name, provider_name, tenant_id, fund_id, watermark_type)
+            );");
+
+        await targetConn.ExecuteAsync(@"
+            CREATE TABLE IF NOT EXISTS ai.etl_rejections (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                pipeline_name TEXT NOT NULL,
+                source_name TEXT NOT NULL,
+                tenant_id TEXT NULL,
+                fund_id TEXT NULL,
+                source_entity TEXT NOT NULL,
+                source_key TEXT NULL,
+                reason_code TEXT NOT NULL,
+                reason_message TEXT NOT NULL,
+                payload JSONB NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            );");
+
 
         // Initialize source tables in MarketData database
         var marketBuilder = new NpgsqlConnectionStringBuilder(_configuration.GetConnectionString("MarketDataConnection"));
@@ -120,7 +212,11 @@ public class DatabaseMigrator
 
         // Diagnostic: Check actual row counts
         var eodCount = await marketConn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM market_data.eod_bars");
-        var quoteCount = await marketConn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM market_data.market_quotes");
+        var quoteCount = await marketConn.ExecuteScalarAsync<int>(@"
+            SELECT CASE
+                WHEN to_regclass('market_data.market_quotes') IS NULL THEN 0
+                ELSE (SELECT COUNT(*) FROM market_data.market_quotes)
+            END;");
         
         _logger.LogInformation("Market Data Probe: eod_bars={EodCount}, market_quotes={QuoteCount}", eodCount, quoteCount);
 

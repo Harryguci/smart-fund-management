@@ -18,6 +18,9 @@ class RagQueryRequest(BaseModel):
     filters: Optional[RagQueryFilters] = None
     conversationId: Optional[str] = None
     context: Optional[dict] = None
+    useWebSearch: bool = False
+    webSearchFreshness: Optional[str] = None
+    webSearchMaxResults: Optional[int] = None
     language: str = "en"
 
 
@@ -28,6 +31,10 @@ class RagSourceItem(BaseModel):
     snippet: str
     score: Optional[float] = None
     chunkId: Optional[str] = None
+    sourceType: str = "document"
+    url: Optional[str] = None
+    displayUrl: Optional[str] = None
+    publishedAt: Optional[str] = None
 
 
 class RagAnswerResponse(BaseModel):

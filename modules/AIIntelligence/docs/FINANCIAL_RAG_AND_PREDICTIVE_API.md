@@ -31,6 +31,8 @@ Answer a natural language question using indexed documents for a specific fund.
 ```json
 {
   "question": "string",
+  "useWebSearch": false,
+  "webSearchFreshness": "d30",
   "filters": {
     "docTypes": ["prospectus", "policy"],
     "fromDate": "2024-01-01",
@@ -52,11 +54,14 @@ All properties in `filters` are optional.
       "documentId": "doc-123",
       "title": "Fund Prospectus 2024",
       "page": 12,
-      "snippet": "Text excerpt explaining the relevant policy..."
+      "snippet": "Text excerpt explaining the relevant policy...",
+      "sourceType": "document"
     }
   ]
 }
 ```
+
+If `useWebSearch` is `true`, the service can also return `sourceType: "web"` entries with `url`, `displayUrl`, and `publishedAt` fields for recent external citations.
 
 ### GET `/api/rag/v1/funds/{fundId}/documents`
 

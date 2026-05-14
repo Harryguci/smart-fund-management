@@ -24,6 +24,7 @@ class Settings(BaseSettings):
 
     # Database
     DATABASE_URL: Optional[str] = None
+    ETL_DATABASE_URL: Optional[str] = None
 
     # Blob storage (local path for PDF files)
     STORAGE_BASE_PATH: str = "./data/documents"
@@ -67,6 +68,27 @@ class Settings(BaseSettings):
     RAG_CHUNK_SIZE: int = 512
     RAG_CHUNK_OVERLAP: int = 50
     RAG_TOP_K: int = 5
+
+    # Web search augmentation for fresh data
+    WEB_SEARCH_PROVIDER: Literal["none", "duckduckgo", "brave"] = "duckduckgo"
+
+    # Brave Search API (optional provider)
+    BRAVE_API_KEY: str = ""
+    BRAVE_SEARCH_BASE_URL: str = "https://api.search.brave.com/res/v1/web/search"
+    BRAVE_SEARCH_COUNTRY: str = "US"
+    BRAVE_SEARCH_LANGUAGE: str = "en"
+    BRAVE_UI_LANGUAGE: str = "en-US"
+    BRAVE_SAFESEARCH: str = "strict"
+    BRAVE_INCLUDE_EXTRA_SNIPPETS: bool = True
+    BRAVE_RESULT_FILTERS: str = "web"
+
+    # DuckDuckGo free provider
+    DUCKDUCKGO_BASE_URL: str = "https://html.duckduckgo.com/html/"
+    DUCKDUCKGO_SAFESEARCH: str = "moderate"
+    WEB_SEARCH_MAX_RESULTS: int = 5
+    WEB_SEARCH_TIMEOUT_SECONDS: float = 10.0
+    WEB_SEARCH_DATE_RESTRICT: str = "pm"
+    WEB_SEARCH_AUTO_FALLBACK: bool = False
 
     # ──────────────────────────────────────────────────
     # Distributed task queue (Celery + Redis)
@@ -147,6 +169,21 @@ class Settings(BaseSettings):
                 issues.append("embedding.self_hosted.base_url:not_configured")
             if not self.effective_embedding_model:
                 issues.append("embedding.self_hosted.model:not_configured")
+        return issues
+
+    def validate_web_search_provider_config(self, *, enabled: bool = False) -> list[str]:
+        issues: list[str] = []
+        if not enabled and self.WEB_SEARCH_PROVIDER == "none":
+            return issues
+
+        if self.WEB_SEARCH_PROVIDER == "brave":
+            if not self.BRAVE_API_KEY:
+                issues.append("web_search.brave.api_key:not_configured")
+            if not self.BRAVE_SEARCH_BASE_URL:
+                issues.append("web_search.brave.base_url:not_configured")
+        elif self.WEB_SEARCH_PROVIDER == "duckduckgo":
+            if not self.DUCKDUCKGO_BASE_URL:
+                issues.append("web_search.duckduckgo.base_url:not_configured")
         return issues
 
     class Config:

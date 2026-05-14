@@ -1,0 +1,217 @@
+using Dapper;
+using ETLPipelineService.Core.Contracts.Models;
+using ETLPipelineService.Core.Contracts.Providers;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+
+namespace ETLPipelineService.Infrastructure.Providers;
+
+public sealed class FundNarrativeDbProvider : INarrativeDocumentProvider
+{
+    private sealed record SnapshotRow(
+        string FundId,
+        string TenantId,
+        DateOnly SnapshotDate,
+        decimal? Nav,
+        decimal? Aum,
+        decimal? DailyReturn,
+        decimal? WeekToDateReturn,
+        decimal? MonthToDateReturn,
+        decimal? NetFundFlow,
+        decimal? SubscriptionAmount,
+        decimal? RedemptionAmount,
+        decimal? CashRatio,
+        string[]? RiskFlags);
+
+    private sealed record CohortRow(
+        string FundId,
+        string TenantId,
+        DateOnly SnapshotDate,
+        int InvestorCount,
+        int ActiveInvestorCount,
+        int NewInvestorCount,
+        int RetainedInvestorCount,
+        decimal? AverageTicketSize,
+        decimal? NetFundFlow,
+        int SubscriptionCount,
+        int RedemptionCount);
+
+    private readonly string _connectionString;
+    private readonly ILogger<FundNarrativeDbProvider> _logger;
+
+    public FundNarrativeDbProvider(IConfiguration configuration, ILogger<FundNarrativeDbProvider> logger)
+    {
+        _connectionString = configuration.GetConnectionString("DefaultConnection")
+            ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
+        _logger = logger;
+    }
+
+    public async IAsyncEnumerable<NarrativeDocument> GetNarrativeDocumentsAsync(
+        string? tenantId = null,
+        string? fundId = null,
+        string? documentType = null,
+        DateOnly? fromDate = null,
+        DateOnly? toDate = null,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+    {
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync(ct);
+
+        const string fundSql = """
+            select
+                tenant_id as TenantId,
+                fund_id as FundId,
+                snapshot_date as SnapshotDate,
+                nav as Nav,
+                aum as Aum,
+                daily_return as DailyReturn,
+                week_to_date_return as WeekToDateReturn,
+                month_to_date_return as MonthToDateReturn,
+                net_fund_flow as NetFundFlow,
+                subscription_amount as SubscriptionAmount,
+                redemption_amount as RedemptionAmount,
+                cash_ratio as CashRatio,
+                risk_flags as RiskFlags
+            from ai.fund_snapshots
+            where (@tenantId is null or tenant_id = @tenantId)
+              and (@fundId is null or fund_id = @fundId)
+              and (@documentType is null or @documentType = '' or 'daily_fund_commentary' = @documentType)
+              and (@fromDate is null or snapshot_date >= @fromDate)
+              and (@toDate is null or snapshot_date <= @toDate)
+            order by snapshot_date desc
+            limit 10;
+            """;
+
+        const string cohortSql = """
+            select
+                tenant_id as TenantId,
+                fund_id as FundId,
+                snapshot_date as SnapshotDate,
+                investor_count as InvestorCount,
+                active_investor_count as ActiveInvestorCount,
+                new_investor_count as NewInvestorCount,
+                retained_investor_count as RetainedInvestorCount,
+                average_ticket_size as AverageTicketSize,
+                net_fund_flow as NetFundFlow,
+                subscription_count as SubscriptionCount,
+                redemption_count as RedemptionCount
+            from ai.investor_cohort_snapshots
+            where (@tenantId is null or tenant_id = @tenantId)
+              and (@fundId is null or fund_id = @fundId)
+              and (@documentType is null or @documentType = '' or 'investor_cohort_summary' = @documentType)
+              and (@fromDate is null or snapshot_date >= @fromDate)
+              and (@toDate is null or snapshot_date <= @toDate)
+            order by snapshot_date desc
+            limit 10;
+            """;
+
+        var fundRows = (await connection.QueryAsync<SnapshotRow>(
+            new CommandDefinition(fundSql, new { tenantId, fundId, documentType, fromDate, toDate }, cancellationToken: ct))).AsList();
+        var cohortRows = (await connection.QueryAsync<CohortRow>(
+            new CommandDefinition(cohortSql, new { tenantId, fundId, documentType, fromDate, toDate }, cancellationToken: ct))).AsList();
+
+        _logger.LogInformation(
+            "Loaded narrative source rows fund={FundId} fundRows={FundCount} cohortRows={CohortCount}",
+            fundId ?? "*",
+            fundRows.Count,
+            cohortRows.Count);
+
+        foreach (var row in fundRows)
+        {
+            yield return BuildFundNarrative(row);
+        }
+
+        foreach (var row in cohortRows)
+        {
+            yield return BuildCohortNarrative(row);
+        }
+    }
+
+    private static NarrativeDocument BuildFundNarrative(SnapshotRow row)
+    {
+        var riskFlags = row.RiskFlags is { Length: > 0 } ? string.Join(", ", row.RiskFlags) : "none";
+        var title = $"Daily fund commentary - {row.FundId} - {row.SnapshotDate:yyyy-MM-dd}";
+        var body = string.Join("\n", new[]
+        {
+            $"Fund {row.FundId} closed {row.SnapshotDate:yyyy-MM-dd} with NAV {row.Nav:0.######} and AUM {row.Aum:0.######}.",
+            $"Daily return was {row.DailyReturn:0.######}, week-to-date return was {row.WeekToDateReturn:0.######}, and month-to-date return was {row.MonthToDateReturn:0.######}.",
+            $"Net fund flow was {row.NetFundFlow:0.######}, supported by subscriptions of {row.SubscriptionAmount:0.######} and redemptions of {row.RedemptionAmount:0.######}.",
+            $"Cash ratio was {row.CashRatio:0.######}. Risk flags: {riskFlags}."
+        });
+
+        var documentKey = $"{row.TenantId}:{row.FundId}:daily-fund-commentary:{row.SnapshotDate:yyyy-MM-dd}";
+        var source = new SourceRecordMetadata
+        {
+            SourceSystem = "etl",
+            SourceEntity = "fund_snapshots",
+            SourceVersion = "v1",
+            SourceTimestamp = row.SnapshotDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+            IngestedAt = DateTime.UtcNow,
+            TenantId = row.TenantId,
+            FundId = row.FundId,
+            ExternalId = documentKey,
+            RecordHash = documentKey
+        };
+
+        return new NarrativeDocument
+        {
+            DocumentKey = documentKey,
+            TenantId = row.TenantId,
+            FundId = row.FundId,
+            DocumentType = "daily_fund_commentary",
+            Title = title,
+            Body = body,
+            Language = "en",
+            Tags = ["fund", "nav", "daily-commentary"],
+            PublishedAt = row.SnapshotDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+            EffectiveFrom = row.SnapshotDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+            EffectiveTo = row.SnapshotDate.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+            Source = source,
+            ProcessedAt = DateTime.UtcNow
+        };
+    }
+
+    private static NarrativeDocument BuildCohortNarrative(CohortRow row)
+    {
+        var title = $"Investor cohort summary - {row.FundId} - {row.SnapshotDate:yyyy-MM-dd}";
+        var body = string.Join("\n", new[]
+        {
+            $"For {row.SnapshotDate:yyyy-MM-dd}, the fund had {row.InvestorCount} investors and {row.ActiveInvestorCount} active investors.",
+            $"New investors: {row.NewInvestorCount}, retained investors: {row.RetainedInvestorCount}.",
+            $"Average ticket size was {row.AverageTicketSize:0.######} and net fund flow was {row.NetFundFlow:0.######}.",
+            $"Subscription count: {row.SubscriptionCount}, redemption count: {row.RedemptionCount}."
+        });
+
+        var documentKey = $"{row.TenantId}:{row.FundId}:investor-cohort-summary:{row.SnapshotDate:yyyy-MM-dd}";
+        var source = new SourceRecordMetadata
+        {
+            SourceSystem = "etl",
+            SourceEntity = "investor_cohort_snapshots",
+            SourceVersion = "v1",
+            SourceTimestamp = row.SnapshotDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+            IngestedAt = DateTime.UtcNow,
+            TenantId = row.TenantId,
+            FundId = row.FundId,
+            ExternalId = documentKey,
+            RecordHash = documentKey
+        };
+
+        return new NarrativeDocument
+        {
+            DocumentKey = documentKey,
+            TenantId = row.TenantId,
+            FundId = row.FundId,
+            DocumentType = "investor_cohort_summary",
+            Title = title,
+            Body = body,
+            Language = "en",
+            Tags = ["investor", "cohort", "daily-summary"],
+            PublishedAt = row.SnapshotDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+            EffectiveFrom = row.SnapshotDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+            EffectiveTo = row.SnapshotDate.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+            Source = source,
+            ProcessedAt = DateTime.UtcNow
+        };
+    }
+}

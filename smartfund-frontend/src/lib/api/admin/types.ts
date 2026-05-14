@@ -175,6 +175,10 @@ export type FundRagSource = {
   snippet: string;
   score?: number;
   chunkId?: string;
+  sourceType?: "document" | "web";
+  url?: string | null;
+  displayUrl?: string | null;
+  publishedAt?: string | null;
 };
 
 export type FundRagQueryContext = {
@@ -182,6 +186,11 @@ export type FundRagQueryContext = {
   symbols?: string[];
   asOf?: string;
   view?: "holdings" | "risk" | "flows";
+  useWebSearch?: boolean;
+  webSearchQuery?: string;
+  webSearchFreshness?: string;
+  webSearchMaxResults?: number;
+  fundName?: string;
 };
 
 export type ChatMessageRole = "user" | "assistant";

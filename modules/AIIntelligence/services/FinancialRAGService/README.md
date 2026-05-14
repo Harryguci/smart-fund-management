@@ -1,11 +1,13 @@
 # Financial RAG Service
 
 Document Q&A for funds in the SmartFund admin console. Upload PDFs, ingest asynchronously, ask questions, and get AI-assisted answers with traceable sources.
+When enabled, the service can also augment answers with a configurable web-search provider for fresher external context.
 
 This version uses provider patterns:
 
 - LLM provider: `self_hosted` (OpenAI-compatible endpoint) or `gemini` (direct API)
 - Embedding provider: hosted VoyageAI (`voyage-large-2-instruct`, 1024 dimensions)
+- Web search provider: free DuckDuckGo HTML search by default, optional Brave Search API
 
 The `self_hosted` LLM path can point to a FinGPT checkpoint served behind an OpenAI-compatible endpoint such as vLLM or TGI.
 
@@ -64,13 +66,14 @@ curl http://localhost:8001/health
 
 - `GET /api/v1/funds/{fundId}/documents` - List indexed documents with status (`processing|ready|failed`)
 - `POST /api/v1/funds/{fundId}/documents` - Upload PDF (multipart/form-data, field `file`), returns immediately while ingestion runs in Celery
-- `POST /api/v1/funds/{fundId}/query` - Ask a question (body: `{ "question": "...", "context": { ... } }`)
+- `POST /api/v1/funds/{fundId}/query` - Ask a question (body: `{ "question": "...", "context": { ... }, "useWebSearch": true }`)
 
 ## Configuration
 
 | Variable                 | Description                                                        |
 | ------------------------ | ------------------------------------------------------------------ |
 | DATABASE_URL             | PostgreSQL connection string for sfms_rag                          |
+| ETL_DATABASE_URL         | Optional ETL PostgreSQL connection for structured snapshots and narrative docs |
 | LLM_PROVIDER             | `self_hosted` or `gemini`                                          |
 | EMBEDDING_PROVIDER       | `voyage`                                                           |
 | SELF_HOSTED_LLM_BASE_URL | OpenAI-compatible LLM endpoint (default: http://localhost:8003/v1) |
@@ -84,6 +87,20 @@ curl http://localhost:8001/health
 | RAG_CHUNK_SIZE           | Chunk size in tokens (default: 512)                                |
 | RAG_CHUNK_OVERLAP        | Overlap between chunks (default: 50)                               |
 | RAG_TOP_K                | Number of chunks to retrieve (default: 5)                          |
+| WEB_SEARCH_PROVIDER      | `duckduckgo` (default), `brave`, or `none`                         |
+| BRAVE_API_KEY            | Brave Search API subscription token                                |
+| BRAVE_SEARCH_COUNTRY     | Brave country code (default: US)                                   |
+| BRAVE_SEARCH_LANGUAGE    | Brave content language (default: en)                               |
+| BRAVE_UI_LANGUAGE        | Brave UI language (default: en-US)                                 |
+| BRAVE_SAFESEARCH         | Brave safe search mode (`strict`, `moderate`, `off`)               |
+| BRAVE_INCLUDE_EXTRA_SNIPPETS | Include extra Brave result snippets                           |
+| BRAVE_RESULT_FILTERS     | Brave result types to include (default: `web`)                     |
+| DUCKDUCKGO_BASE_URL      | DuckDuckGo HTML search URL (default: free provider)                |
+| DUCKDUCKGO_SAFESEARCH    | DuckDuckGo safe search mode (`off`, `moderate`, `strict`)          |
+| WEB_SEARCH_MAX_RESULTS   | Max web results to include in the prompt                            |
+| WEB_SEARCH_TIMEOUT_SECONDS | Timeout for Brave search requests (default: 10)                  |
+| WEB_SEARCH_DATE_RESTRICT  | Freshness filter for the selected provider                         |
+| WEB_SEARCH_AUTO_FALLBACK  | If true, use web search when local chunks are empty                |
 | CELERY_BROKER_URL        | Redis URL for Celery broker (default: redis://localhost:6379/0)    |
 | CELERY_RESULT_BACKEND    | Redis URL for Celery results (default: redis://localhost:6379/1)   |
 | STORAGE_BASE_PATH        | Local path for PDF files (default: ./data/documents)               |

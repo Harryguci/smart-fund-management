@@ -240,11 +240,25 @@ export function RagChatMessage({ message }: RagChatMessageProps) {
                     className="p-2.5 rounded-lg bg-black/30 border border-white/5 text-[11px] hover:border-white/10 transition-colors"
                   >
                     <div className="flex items-center justify-between mb-1.5">
-                      <span className="font-black text-white uppercase tracking-tighter truncate max-w-[150px] text-[10px]">
-                        {source.title}
-                      </span>
+                      {source.url ? (
+                        <a
+                          href={source.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-black text-white uppercase tracking-tighter truncate max-w-[150px] text-[10px] hover:text-[var(--mg-accent-start)] transition-colors"
+                          title={source.url}
+                        >
+                          {source.title}
+                        </a>
+                      ) : (
+                        <span className="font-black text-white uppercase tracking-tighter truncate max-w-[150px] text-[10px]">
+                          {source.title}
+                        </span>
+                      )}
                       <span className="text-[8px] font-bold text-[var(--mg-text-muted)] uppercase ml-2 flex-shrink-0">
-                        PAGE {source.page}
+                        {source.sourceType === "web"
+                          ? source.displayUrl || source.url || "WEB"
+                          : `PAGE ${source.page}`}
                         {source.score != null
                           ? ` • ${(source.score * 100).toFixed(0)}%`
                           : ""}
