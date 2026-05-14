@@ -56,6 +56,12 @@ public sealed record QuoteHistoryPointDto
     [JsonPropertyName("tsUtc")]
     public DateTimeOffset TsUtc { get; init; }
 
+    [JsonPropertyName("providerTsUtc")]
+    public DateTimeOffset? ProviderTsUtc { get; init; }
+
+    [JsonPropertyName("sequence")]
+    public long? Sequence { get; init; }
+
     [JsonPropertyName("lastPrice")]
     public decimal LastPrice { get; init; }
 

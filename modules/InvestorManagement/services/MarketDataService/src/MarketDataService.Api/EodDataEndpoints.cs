@@ -69,7 +69,8 @@ public static class EodDataEndpoints
                 Close = r.Close,
                 Volume = r.Volume,
                 Currency = r.Currency,
-                Provider = r.Provider
+                Provider = r.Provider,
+                SourceTsUtc = r.SourceTsUtc
             }).ToList();
 
             return Results.Ok(new EodBarsResponseDto

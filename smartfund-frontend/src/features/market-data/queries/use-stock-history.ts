@@ -11,16 +11,20 @@ export interface EodBar {
   volume: number;
   currency: string;
   provider?: string;
+  sourceTsUtc?: string | null;
 }
 
 export interface IntradayPoint {
   symbol: string;
   tsUtc: string;
+  providerTsUtc?: string | null;
+  sequence?: number | null;
   lastPrice: number;
   bid?: number;
   ask?: number;
   volume?: number;
   currency?: string;
+  provider?: string;
 }
 
 export interface IntradayResponse {

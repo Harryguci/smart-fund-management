@@ -2,8 +2,8 @@
 
 import { useQueries } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
-import { getQuoteHistory } from "@/lib/api/market-data";
 import Link from "next/link";
+import { getQuoteHistory } from "@/lib/api/market-data";
 import { useMarketQuotesBatch } from "@/features/market-data/queries/use-market-quotes-batch";
 import { MiniQuoteSparkline } from "@/features/market-intelligence/components/mini-quote-sparkline";
 
@@ -17,7 +17,17 @@ function formatCapPlaceholder(symbol: string): string {
   if (s === "AAPL") return "$2.67T";
   if (s === "IVV" || s === "SPY") return "$412.5B";
   if (s === "BTC" || s === "GBTC") return "$1.34T";
-  return "—";
+  return "-";
+}
+
+function formatAge(tsUtc?: string | null) {
+  if (!tsUtc) return "-";
+  const ts = new Date(tsUtc).getTime();
+  if (Number.isNaN(ts)) return "-";
+  const ageSeconds = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (ageSeconds < 60) return `${ageSeconds}s`;
+  if (ageSeconds < 3600) return `${Math.floor(ageSeconds / 60)}m`;
+  return `${Math.floor(ageSeconds / 3600)}h`;
 }
 
 export function IntelligenceWatchlistTable({ symbols, onRemoveSymbol }: Props) {
@@ -60,7 +70,10 @@ export function IntelligenceWatchlistTable({ symbols, onRemoveSymbol }: Props) {
                 <th className="px-5 py-3 text-left font-bold">Asset</th>
                 <th className="px-3 py-3 text-right font-bold">Price</th>
                 <th className="px-3 py-3 text-right font-bold">Change</th>
+                <th className="px-3 py-3 text-right font-bold">Bid / Ask</th>
                 <th className="px-3 py-3 text-right font-bold">Mkt cap</th>
+                <th className="px-3 py-3 text-right font-bold">Provider</th>
+                <th className="px-3 py-3 text-right font-bold">Age</th>
                 <th className="px-5 py-3 text-right font-bold">Activity</th>
                 {onRemoveSymbol ? (
                   <th className="px-3 py-3 text-right font-bold w-16" />
@@ -70,12 +83,12 @@ export function IntelligenceWatchlistTable({ symbols, onRemoveSymbol }: Props) {
             <tbody className="divide-y divide-[var(--mg-border)]">
               {symbols.map((symbol, idx) => {
                 const normalized = symbol.trim().toUpperCase();
-                const quote = quotesQuery.data?.find(
-                  (q) => q.symbol === normalized,
-                );
+                const quote = quotesQuery.data?.find((q) => q.symbol === normalized);
                 const hist = historyQueries[idx]?.data?.points ?? [];
                 const pct = quote?.changePercent;
                 const up = (pct ?? 0) >= 0;
+                const spread =
+                  quote?.bid != null && quote?.ask != null ? quote.ask - quote.bid : null;
 
                 return (
                   <tr
@@ -91,9 +104,9 @@ export function IntelligenceWatchlistTable({ symbols, onRemoveSymbol }: Props) {
                       </Link>
                       <div className="text-[10px] text-[var(--mg-text-muted)] uppercase tracking-wider mt-0.5">
                         {normalized === "AAPL"
-                          ? "Equity · Tech"
+                          ? "Equity / Tech"
                           : normalized === "IVV" || normalized === "SPY"
-                            ? "ETF · Core"
+                            ? "ETF / Core"
                             : "Listed"}
                       </div>
                     </td>
@@ -103,11 +116,11 @@ export function IntelligenceWatchlistTable({ symbols, onRemoveSymbol }: Props) {
                             minimumFractionDigits: 2,
                             maximumFractionDigits: 4,
                           })
-                        : "—"}
+                        : "-"}
                     </td>
                     <td className="px-3 py-4 text-right">
                       {pct === undefined || pct === null ? (
-                        "—"
+                        "-"
                       ) : (
                         <span
                           className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${
@@ -121,8 +134,52 @@ export function IntelligenceWatchlistTable({ symbols, onRemoveSymbol }: Props) {
                         </span>
                       )}
                     </td>
+                    <td className="px-3 py-4 text-right text-[var(--mg-text-muted)]">
+                      {quote?.bid != null || quote?.ask != null ? (
+                        <div className="flex flex-col items-end">
+                          <span className="font-mono text-[var(--mg-text-primary)]">
+                            {quote?.bid?.toLocaleString(undefined, {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 4,
+                            }) ?? "-"}{" "}
+                            /{" "}
+                            {quote?.ask?.toLocaleString(undefined, {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 4,
+                            }) ?? "-"}
+                          </span>
+                          <span className="mt-1 text-[10px] text-[var(--mg-text-muted)]">
+                            Spread{" "}
+                            {spread != null
+                              ? spread.toLocaleString(undefined, {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 4,
+                                })
+                              : "-"}
+                          </span>
+                        </div>
+                      ) : (
+                        "-"
+                      )}
+                    </td>
                     <td className="px-3 py-4 text-right text-[var(--mg-text-muted)] font-mono">
                       {formatCapPlaceholder(normalized)}
+                    </td>
+                    <td className="px-3 py-4 text-right text-[var(--mg-text-muted)]">
+                      <div className="flex flex-col items-end">
+                        <span>{quote?.provider ?? "-"}</span>
+                        <span className="mt-1 text-[10px] text-[var(--mg-text-muted)]">
+                          {quote?.isPriceOverridden ? "Overridden" : "Live"}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-3 py-4 text-right text-[var(--mg-text-muted)]">
+                      <div className="flex flex-col items-end">
+                        <span>{formatAge(quote?.tsUtc)}</span>
+                        <span className="mt-1 text-[10px] text-[var(--mg-text-muted)]">
+                          {quote?.providerTsUtc ? formatAge(quote.providerTsUtc) : "-"}
+                        </span>
+                      </div>
                     </td>
                     <td className="px-5 py-2 text-right">
                       <MiniQuoteSparkline points={hist} className="ml-auto" />

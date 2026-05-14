@@ -3,10 +3,9 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.dependencies import get_valuation_service
 from app.db.session import get_db
 from app.db.repositories.valuation_repository import ValuationRepository
-from app.integrations.market_data_client import MarketDataClient
-from app.integrations.rag_client import RAGClient
 from app.services.valuation_service import ValuationService
 from app.schemas.forecast import (
     FairValueRequest,
@@ -16,13 +15,6 @@ from app.schemas.forecast import (
 )
 
 router = APIRouter()
-
-
-async def get_valuation_service():
-    """Dependency to get ValuationService instance."""
-    market_client = MarketDataClient()
-    rag_client = RAGClient()
-    return ValuationService(market_client, rag_client)
 
 
 @router.post("/fair-value", response_model=FairValueResponse)

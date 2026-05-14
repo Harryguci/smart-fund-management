@@ -1,7 +1,10 @@
+"use client";
+
 import * as React from "react";
 import { useTranslations } from "next-intl";
+import { Switch, Tooltip as AntTooltip } from "antd";
+import { RobotOutlined } from "@ant-design/icons";
 import {
-  ComposedChart,
   AreaChart,
   Area,
   Bar,
@@ -13,6 +16,7 @@ import {
   Cell,
   Brush,
   Line,
+  ComposedChart,
 } from "recharts";
 import {
   useStockHistory,
@@ -20,9 +24,14 @@ import {
   type EodBar,
   type IntradayPoint,
 } from "../../queries/use-stock-history";
-import { usePriceForecast } from "../../queries/use-price-forecast";
-import { Switch, Badge } from "antd";
-import { RobotOutlined } from "@ant-design/icons";
+import {
+  useForecastHistory,
+  useRealTimeForecast,
+} from "@/features/ai-intelligence/queries/use-price-forecast";
+import type {
+  ForecastHistoryRecord,
+  PriceForecastResponse,
+} from "@/lib/api/price-forecasting";
 
 interface PriceHistoryChartProps {
   symbol: string;
@@ -38,14 +47,249 @@ const RANGES = [
   { label: "ALL", limit: 5000, type: "eod" },
 ];
 
+type ChartPoint = {
+  dateLabel: string;
+  actualOpen?: number | null;
+  actualHigh?: number | null;
+  actualLow?: number | null;
+  actualClose?: number | null;
+  actualVolume?: number | null;
+  actualProvider?: string | null;
+  sourceTsUtc?: string | null;
+  bodyRange?: [number, number] | null;
+  wickRange?: [number, number] | null;
+  liveForecastPrice?: number | null;
+  liveForecastLower?: number | null;
+  liveForecastUpper?: number | null;
+  liveForecastDate?: string | null;
+  liveForecastModel?: string | null;
+  liveForecastConfidence?: number | null;
+  historicalForecastPrice?: number | null;
+  historicalForecastLower?: number | null;
+  historicalForecastUpper?: number | null;
+  historicalForecastDate?: string | null;
+  historicalForecastModel?: string | null;
+  historicalForecastConfidence?: number | null;
+  historicalForecastActual?: number | null;
+  historicalForecastError?: number | null;
+  historicalForecastErrorPct?: number | null;
+};
+
+function toDateKey(value: string): string {
+  return value.slice(0, 10);
+}
+
+function formatMoney(value: number | null | undefined): string {
+  if (value === undefined || value === null || Number.isNaN(value)) return "-";
+  return value.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function formatDate(value?: string | null): string {
+  if (!value) return "-";
+  const ts = new Date(value).getTime();
+  if (Number.isNaN(ts)) return "-";
+  return new Date(value).toLocaleString();
+}
+
+function formatAge(value?: string | null): string {
+  if (!value) return "-";
+  const ts = new Date(value).getTime();
+  if (Number.isNaN(ts)) return "-";
+  const ageSeconds = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (ageSeconds < 60) return `${ageSeconds}s`;
+  if (ageSeconds < 3600) return `${Math.floor(ageSeconds / 60)}m`;
+  return `${Math.floor(ageSeconds / 3600)}h`;
+}
+
+function formatPercent(value?: number | null): string {
+  if (value === undefined || value === null || Number.isNaN(value)) return "-";
+  return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
+}
+
+function mapHistoryToPoints(
+  rows: ForecastHistoryRecord[] | undefined,
+  actualByDate: Map<string, number>,
+): ChartPoint[] {
+  return (rows ?? []).map((row) => {
+    const dateKey = toDateKey(row.forecast_date);
+    const actual = actualByDate.get(dateKey) ?? null;
+    const previousDate = new Date(row.forecast_date);
+    previousDate.setDate(previousDate.getDate() - 1);
+    const previousActual = actualByDate.get(toDateKey(previousDate.toISOString())) ?? null;
+    const error = actual != null ? actual - row.predicted_price : null;
+    const errorPct =
+      actual != null && actual !== 0 ? ((error ?? 0) / actual) * 100 : null;
+
+    return {
+      dateLabel: dateKey,
+      historicalForecastPrice: row.predicted_price,
+      historicalForecastLower: row.confidence_lower ?? null,
+      historicalForecastUpper: row.confidence_upper ?? null,
+      historicalForecastDate: row.forecast_date,
+      historicalForecastModel: row.model_version,
+      historicalForecastConfidence: row.confidence_score,
+      historicalForecastActual: actual,
+      historicalForecastError: error,
+      historicalForecastErrorPct: errorPct,
+      // Keep the actual close available for merged rendering if an actual bar exists.
+      actualClose: actual ?? undefined,
+    };
+  });
+}
+
+function mergePoints(points: ChartPoint[]): ChartPoint[] {
+  const map = new Map<string, ChartPoint>();
+  for (const point of points) {
+    const existing = map.get(point.dateLabel) ?? { dateLabel: point.dateLabel };
+    map.set(point.dateLabel, {
+      ...existing,
+      ...point,
+      bodyRange:
+        point.bodyRange ?? existing.bodyRange ?? null,
+      wickRange:
+        point.wickRange ?? existing.wickRange ?? null,
+    });
+  }
+  return [...map.values()].sort((a, b) => a.dateLabel.localeCompare(b.dateLabel));
+}
+
+function ForecastTooltip({
+  active,
+  payload,
+  label,
+  isIntraday,
+}: {
+  active?: boolean;
+  payload?: Array<{ payload: ChartPoint }>;
+  label?: string;
+  isIntraday: boolean;
+}) {
+  if (!active || !payload?.length) return null;
+
+  const point = payload[0]!.payload;
+
+  return (
+    <div className="bg-[#0A0E14] border border-white/10 p-3 rounded-lg shadow-xl min-w-[240px]">
+      <p className="text-[10px] text-[var(--mg-text-muted)] mb-2">{label}</p>
+
+      {isIntraday ? (
+        <div className="space-y-1 text-xs">
+          <div className="flex justify-between gap-4">
+            <span className="text-[var(--mg-text-muted)]">Close</span>
+            <span className="font-semibold text-white">
+              {formatMoney(point.actualClose)}
+            </span>
+          </div>
+          <div className="flex justify-between gap-4">
+            <span className="text-[var(--mg-text-muted)]">Volume</span>
+            <span className="text-white">
+              {point.actualVolume?.toLocaleString() ?? "-"}
+            </span>
+          </div>
+          <div className="flex justify-between gap-4">
+            <span className="text-[var(--mg-text-muted)]">Provider</span>
+            <span className="text-white">{point.actualProvider ?? "-"}</span>
+          </div>
+          <div className="flex justify-between gap-4">
+            <span className="text-[var(--mg-text-muted)]">Source TS</span>
+            <span className="text-white">{formatDate(point.sourceTsUtc)}</span>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-1 text-xs">
+          <div className="flex justify-between gap-4">
+            <span className="text-[var(--mg-text-muted)]">Actual</span>
+            <span className="font-semibold text-white">
+              {formatMoney(point.actualClose)}
+            </span>
+          </div>
+          {point.historicalForecastPrice != null && (
+            <>
+              <div className="flex justify-between gap-4">
+                <span className="text-[var(--mg-text-muted)]">Forecast</span>
+                <span className="font-semibold text-[var(--mg-accent-start)]">
+                  {formatMoney(point.historicalForecastPrice)}
+                </span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-[var(--mg-text-muted)]">Error</span>
+                <span
+                  className={
+                    (point.historicalForecastError ?? 0) >= 0
+                      ? "text-emerald-400"
+                      : "text-rose-400"
+                  }
+                >
+                  {formatMoney(point.historicalForecastError)}
+                </span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-[var(--mg-text-muted)]">Error %</span>
+                <span className="text-white">
+                  {formatPercent(point.historicalForecastErrorPct)}
+                </span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-[var(--mg-text-muted)]">Model</span>
+                <span className="text-white">
+                  {point.historicalForecastModel ?? "-"}
+                </span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-[var(--mg-text-muted)]">Confidence</span>
+                <span className="text-white">
+                  {point.historicalForecastConfidence != null
+                    ? `${Math.round(point.historicalForecastConfidence * 100)}%`
+                    : "-"}
+                </span>
+              </div>
+            </>
+          )}
+          {point.liveForecastPrice != null && (
+            <>
+              <div className="flex justify-between gap-4 border-t border-[var(--mg-border)] pt-1 mt-1">
+                <span className="text-[var(--mg-text-muted)]">Live forecast</span>
+                <span className="font-semibold text-[var(--mg-info)]">
+                  {formatMoney(point.liveForecastPrice)}
+                </span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-[var(--mg-text-muted)]">Band</span>
+                <span className="text-white">
+                  {formatMoney(point.liveForecastLower)} / {formatMoney(point.liveForecastUpper)}
+                </span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-[var(--mg-text-muted)]">Forecast model</span>
+                <span className="text-white">{point.liveForecastModel ?? "-"}</span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-[var(--mg-text-muted)]">Forecast confidence</span>
+                <span className="text-white">
+                  {point.liveForecastConfidence != null
+                    ? `${Math.round(point.liveForecastConfidence * 100)}%`
+                    : "-"}
+                </span>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
   const t = useTranslations("AdminMarket");
-  const [selectedRange, setSelectedRange] = React.useState(RANGES[4]); // Default 1M (now index 1)
+  const [selectedRange, setSelectedRange] = React.useState(RANGES[4]);
   const [zoomRange, setZoomRange] = React.useState<{
     start?: number;
     end?: number;
   }>({});
-  const [showForecast, setShowForecast] = React.useState(false);
+  const [showForecast, setShowForecast] = React.useState(true);
 
   const isIntraday = selectedRange.type === "intraday";
 
@@ -61,109 +305,207 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
     isError: intraError,
   } = useStockIntraday(symbol, selectedRange.limit);
 
-  const { data: forecastData, isLoading: forecastLoading } = usePriceForecast(
-    symbol,
-    30,
-  );
+  const liveForecastQuery = useRealTimeForecast(symbol, 30);
+  const forecastHistoryQuery = useForecastHistory(symbol, 24);
 
   const isLoading = isIntraday ? intraLoading : eodLoading;
   const isError = isIntraday ? intraError : eodError;
   const rawData = isIntraday ? intraData?.points : eodData?.bars;
 
-  // Reset zoom when range (limit) changes
   React.useEffect(() => {
     setZoomRange({});
   }, [selectedRange]);
 
-  const chartData = React.useMemo(() => {
+  const actualPoints = React.useMemo(() => {
     if (!rawData) return [];
 
     if (isIntraday) {
       const points = rawData as IntradayPoint[];
       if (points.length === 0) return [];
 
-      // Sort by actual time
       const sorted = [...points].sort(
         (a, b) => new Date(a.tsUtc).getTime() - new Date(b.tsUtc).getTime(),
       );
-
-      // Filter to only include the last session (most recent day)
-      const lastPointDate = new Date(
-        sorted[sorted.length - 1].tsUtc,
-      ).toLocaleDateString();
+      const lastPointDate = new Date(sorted[sorted.length - 1].tsUtc).toLocaleDateString();
       const lastSessionPoints = sorted.filter(
         (p) => new Date(p.tsUtc).toLocaleDateString() === lastPointDate,
       );
 
-      const minTime = new Date(lastSessionPoints[0].tsUtc).getTime();
-      const maxTime = new Date(
-        lastSessionPoints[lastSessionPoints.length - 1].tsUtc,
-      ).getTime();
-      const timeSpan = maxTime - minTime;
-
       return lastSessionPoints.map((p, idx) => ({
-        ...p,
-        time: new Date(p.tsUtc).getTime() + idx, // Ensure uniqueness to avoid vertical lines
-        price: p.lastPrice,
-        low: p.lastPrice,
-        high: p.lastPrice,
-      }));
-    } else {
-      const sortedBars = [...(rawData as EodBar[])].sort((a, b) =>
-        a.barDate.localeCompare(b.barDate),
-      );
-
-      return sortedBars.map((b) => ({
-        ...b,
-        dateLabel: b.barDate,
-        bodyRange: [Math.min(b.open, b.close), Math.max(b.open, b.close)],
-        wickRange: [b.low, b.high],
+        dateLabel: new Date(p.tsUtc).toISOString().slice(0, 10),
+        actualClose: p.lastPrice,
+        actualOpen: p.lastPrice,
+        actualHigh: p.lastPrice,
+        actualLow: p.lastPrice,
+        actualVolume: p.volume ?? null,
+        actualProvider: p.provider ?? null,
+        sourceTsUtc: p.providerTsUtc ?? p.tsUtc,
+        bodyRange: [p.lastPrice, p.lastPrice] as [number, number],
+        wickRange: [p.lastPrice, p.lastPrice] as [number, number],
+        time: new Date(p.tsUtc).getTime() + idx,
       }));
     }
+
+    const bars = [...(rawData as EodBar[])].sort((a, b) =>
+      a.barDate.localeCompare(b.barDate),
+    );
+
+    return bars.map((b) => ({
+      dateLabel: b.barDate,
+      actualOpen: b.open,
+      actualHigh: b.high,
+      actualLow: b.low,
+      actualClose: b.close,
+      actualVolume: b.volume,
+      actualProvider: b.provider ?? null,
+      sourceTsUtc: b.sourceTsUtc ?? null,
+      bodyRange: [Math.min(b.open, b.close), Math.max(b.open, b.close)] as [number, number],
+      wickRange: [b.low, b.high] as [number, number],
+    }));
   }, [rawData, isIntraday]);
 
-  const combinedData = React.useMemo(() => {
-    if (!showForecast || !forecastData || isIntraday) return chartData;
+  const actualByDate = React.useMemo(() => {
+    const map = new Map<string, number>();
+    for (const point of actualPoints) {
+      if (point.actualClose != null) {
+        map.set(point.dateLabel, point.actualClose);
+      }
+    }
+    return map;
+  }, [actualPoints]);
 
-    const forecastPoints = forecastData.points.map((p) => ({
-      dateLabel: p.timestamp.split("T")[0],
-      close: p.predicted_price,
-      predictedPrice: p.predicted_price,
-      confidenceLower: p.confidence_lower,
-      confidenceUpper: p.confidence_upper,
-      confidenceRange: [p.confidence_lower, p.confidence_upper],
-      isForecast: true,
-      // For candlestick rendering (if needed, but usually we just show a line for forecast)
-      bodyRange: [p.predicted_price, p.predicted_price],
-      wickRange: [p.confidence_lower, p.confidence_upper],
+  const liveForecastPoints = React.useMemo(() => {
+    const forecast = liveForecastQuery.data as PriceForecastResponse | undefined;
+    if (!forecast?.predictions?.length) return [];
+
+    return forecast.predictions.map((p) => ({
+      dateLabel: p.date.slice(0, 10),
+      liveForecastPrice: p.predictedPrice,
+      liveForecastLower: p.confidenceLower ?? null,
+      liveForecastUpper: p.confidenceUpper ?? null,
+      liveForecastDate: p.date,
+      liveForecastModel: forecast.modelVersion,
+      liveForecastConfidence: forecast.confidenceScore,
+      liveForecastCurrentPrice: forecast.currentPrice,
     }));
+  }, [liveForecastQuery.data]);
 
-    return [...chartData, ...forecastPoints];
-  }, [chartData, forecastData, showForecast, isIntraday]);
+  const forecastHistoryPoints = React.useMemo(() => {
+    const history = forecastHistoryQuery.data?.history ?? [];
+    return mapHistoryToPoints(history, actualByDate);
+  }, [actualByDate, forecastHistoryQuery.data]);
 
-  const timeSpan = React.useMemo(() => {
-    if (!isIntraday || chartData.length < 2) return 0;
-    const minTime = (chartData[0] as any).time;
-    const maxTime = (chartData[chartData.length - 1] as any).time;
-    return maxTime - minTime;
-  }, [chartData, isIntraday]);
+  const combinedData = React.useMemo(() => {
+    return mergePoints([
+      ...actualPoints,
+      ...(showForecast && !isIntraday ? forecastHistoryPoints : []),
+      ...(showForecast && !isIntraday ? liveForecastPoints : []),
+    ]);
+  }, [actualPoints, forecastHistoryPoints, liveForecastPoints, showForecast, isIntraday]);
 
-  const { minLow, maxHigh } = React.useMemo(() => {
-    const visibleData =
-      zoomRange.start !== undefined && zoomRange.end !== undefined
-        ? combinedData.slice(zoomRange.start, zoomRange.end + 1)
-        : combinedData;
+  const chartData = React.useMemo(() => {
+    if (!isIntraday) return combinedData;
 
+    return combinedData.length > 0 ? combinedData : actualPoints;
+  }, [actualPoints, combinedData, isIntraday]);
+
+  const displayData = React.useMemo(() => {
+    if (!isIntraday && zoomRange.start !== undefined && zoomRange.end !== undefined) {
+      return chartData.slice(zoomRange.start, zoomRange.end + 1);
+    }
+    return chartData;
+  }, [chartData, isIntraday, zoomRange.end, zoomRange.start]);
+
+  const visibleLowHigh = React.useMemo(() => {
+    const visibleData = displayData;
     if (visibleData.length === 0) return { minLow: 0, maxHigh: 0 };
 
-    const lows = visibleData.map((b: any) => b.confidenceLower ?? b.low);
-    const highs = visibleData.map((b: any) => b.confidenceUpper ?? b.high);
+    const lows = visibleData.map((b: any) =>
+      b.historicalForecastLower ?? b.liveForecastLower ?? b.actualLow ?? b.actualClose ?? 0,
+    );
+    const highs = visibleData.map((b: any) =>
+      b.historicalForecastUpper ?? b.liveForecastUpper ?? b.actualHigh ?? b.actualClose ?? 0,
+    );
 
     return {
       minLow: Math.min(...lows),
       maxHigh: Math.max(...highs),
     };
-  }, [combinedData, zoomRange]);
+  }, [displayData]);
+
+  const forecastMetrics = React.useMemo(() => {
+    const compared = forecastHistoryPoints.filter(
+      (p) => p.historicalForecastError != null && p.historicalForecastActual != null,
+    );
+
+    if (compared.length === 0) {
+      return {
+        count: 0,
+        mae: null as number | null,
+        mape: null as number | null,
+        directionalAccuracy: null as number | null,
+      };
+    }
+
+    let absErrorSum = 0;
+    let absPctSum = 0;
+    let directionHits = 0;
+    let directionCount = 0;
+
+    for (const item of compared) {
+      const error = Math.abs(item.historicalForecastError ?? 0);
+      absErrorSum += error;
+      if (item.historicalForecastActual && item.historicalForecastActual !== 0) {
+        absPctSum += error / Math.abs(item.historicalForecastActual);
+      }
+
+      const currentDate = item.historicalForecastDate ?? "";
+      const previousDate = new Date(currentDate);
+      previousDate.setDate(previousDate.getDate() - 1);
+      const previousActual =
+        actualByDate.get(previousDate.toISOString().slice(0, 10)) ?? null;
+      const actual = item.historicalForecastActual ?? null;
+      const forecast = item.historicalForecastPrice ?? null;
+
+      if (previousActual != null && actual != null && forecast != null) {
+        const actualDirection = actual - previousActual;
+        const forecastDirection = forecast - previousActual;
+        if ((actualDirection >= 0 && forecastDirection >= 0) || (actualDirection < 0 && forecastDirection < 0)) {
+          directionHits += 1;
+        }
+        directionCount += 1;
+      }
+    }
+
+    return {
+      count: compared.length,
+      mae: absErrorSum / compared.length,
+      mape: absPctSum / compared.length,
+      directionalAccuracy: directionCount > 0 ? directionHits / directionCount : null,
+    };
+  }, [actualByDate, forecastHistoryPoints]);
+
+  const liveForecastSummary = React.useMemo(() => {
+    const forecast = liveForecastQuery.data as PriceForecastResponse | undefined;
+    if (!forecast?.predictions?.length) return null;
+    const last = forecast.predictions[forecast.predictions.length - 1];
+    return {
+      modelVersion: forecast.modelVersion,
+      confidenceScore: forecast.confidenceScore,
+      currentPrice: forecast.currentPrice,
+      lastPredictedPrice: last.predictedPrice,
+      lastLower: last.confidenceLower,
+      lastUpper: last.confidenceUpper,
+      generatedAt: forecast.generatedAt,
+      modelsUsed: forecast.modelsUsed ?? [],
+    };
+  }, [liveForecastQuery.data]);
+
+  const forecastAuditRows = React.useMemo(() => {
+    return [...forecastHistoryPoints]
+      .sort((a, b) => (b.historicalForecastDate ?? "").localeCompare(a.historicalForecastDate ?? ""))
+      .slice(0, 12);
+  }, [forecastHistoryPoints]);
 
   if (isLoading) {
     return (
@@ -191,34 +533,49 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
     );
   }
 
-  const padding = (maxHigh - minLow) * 0.15;
+  const padding = (visibleLowHigh.maxHigh - visibleLowHigh.minLow) * 0.15;
 
   return (
     <div className="w-full h-[450px] mg-card p-4 flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-bold text-[var(--mg-text-primary)] uppercase tracking-wider">
-          {isIntraday
-            ? t("intradayTitle", { defaultValue: "Intraday Performance" })
-            : t("priceHistoryTitle", { defaultValue: "Price History" })}
-        </h3>
+      <div className="flex items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h3 className="text-sm font-bold text-[var(--mg-text-primary)] uppercase tracking-wider">
+            {isIntraday
+              ? t("intradayTitle", { defaultValue: "Intraday Performance" })
+              : t("priceHistoryTitle", { defaultValue: "Price History" })}
+          </h3>
+          {!isIntraday && liveForecastSummary && (
+            <p className="text-[11px] text-[var(--mg-text-secondary)] max-w-2xl">
+              Forecast model {liveForecastSummary.modelVersion} expects {formatMoney(liveForecastSummary.lastPredictedPrice)} next, from current {formatMoney(liveForecastSummary.currentPrice)}.
+              {forecastMetrics.count > 0
+                ? ` Historical forecast MAE ${formatMoney(forecastMetrics.mae)}, directional accuracy ${forecastMetrics.directionalAccuracy != null ? `${Math.round(forecastMetrics.directionalAccuracy * 100)}%` : "-"}`
+                : " No forecast history available yet."}
+            </p>
+          )}
+        </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
+          {!isIntraday && liveForecastSummary && (
+            <div className="hidden md:flex flex-wrap items-center gap-2">
+              <span className="text-[10px] text-[var(--mg-text-muted)] uppercase tracking-wider">Model</span>
+              <span className="text-[10px] font-bold text-[var(--mg-text-primary)]">{liveForecastSummary.modelVersion}</span>
+              <span className="text-[10px] text-[var(--mg-text-muted)] uppercase tracking-wider">Confidence</span>
+              <span className="text-[10px] font-bold text-[var(--mg-text-primary)]">{Math.round(liveForecastSummary.confidenceScore * 100)}%</span>
+            </div>
+          )}
+
           <div className="flex items-center gap-2 px-3 py-1 bg-[var(--mg-bg-elevated)] rounded-lg border border-[var(--mg-border)]">
             <RobotOutlined
-              className={
-                showForecast
-                  ? "text-[var(--mg-accent-start)]"
-                  : "text-[var(--mg-text-muted)]"
-              }
+              className={showForecast ? "text-[var(--mg-accent-start)]" : "text-[var(--mg-text-muted)]"}
             />
             <span className="text-[10px] font-bold text-[var(--mg-text-secondary)] uppercase">
-              AI Forecast
+              Forecast overlay
             </span>
             <Switch
               size="small"
               checked={showForecast}
               onChange={setShowForecast}
-              disabled={isIntraday || !forecastData}
+              disabled={isIntraday || !liveForecastQuery.data}
             />
           </div>
 
@@ -240,32 +597,46 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
         </div>
       </div>
 
+      {!isIntraday && (
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div className="mg-card p-3">
+            <p className="text-[10px] uppercase tracking-wider text-[var(--mg-text-muted)]">Forecast points</p>
+            <p className="mt-1 text-lg font-black text-[var(--mg-text-primary)]">{forecastHistoryQuery.data?.history?.length ?? 0}</p>
+          </div>
+          <div className="mg-card p-3">
+            <p className="text-[10px] uppercase tracking-wider text-[var(--mg-text-muted)]">MAE</p>
+            <p className="mt-1 text-lg font-black text-[var(--mg-text-primary)]">
+              {forecastMetrics.mae != null ? formatMoney(forecastMetrics.mae) : "-"}
+            </p>
+          </div>
+          <div className="mg-card p-3">
+            <p className="text-[10px] uppercase tracking-wider text-[var(--mg-text-muted)]">MAPE</p>
+            <p className="mt-1 text-lg font-black text-[var(--mg-text-primary)]">
+              {forecastMetrics.mape != null ? formatPercent(forecastMetrics.mape * 100) : "-"}
+            </p>
+          </div>
+          <div className="mg-card p-3">
+            <p className="text-[10px] uppercase tracking-wider text-[var(--mg-text-muted)]">Directional hit</p>
+            <p className="mt-1 text-lg font-black text-[var(--mg-text-primary)]">
+              {forecastMetrics.directionalAccuracy != null
+                ? `${Math.round(forecastMetrics.directionalAccuracy * 100)}%`
+                : "-"}
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="flex-1 w-full min-h-0">
         <ResponsiveContainer width="100%" height="100%">
           {isIntraday ? (
-            <AreaChart
-              data={chartData}
-              margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
-            >
+            <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id="colorPrice" x1="0" y1="0" x2="0" y2="1">
-                  <stop
-                    offset="5%"
-                    stopColor="var(--mg-accent-start)"
-                    stopOpacity={0.3}
-                  />
-                  <stop
-                    offset="95%"
-                    stopColor="var(--mg-accent-start)"
-                    stopOpacity={0}
-                  />
+                  <stop offset="5%" stopColor="var(--mg-accent-start)" stopOpacity={0.3} />
+                  <stop offset="95%" stopColor="var(--mg-accent-start)" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke="var(--mg-border)"
-                vertical={false}
-              />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--mg-border)" vertical={false} />
               <XAxis
                 type="number"
                 dataKey="time"
@@ -276,14 +647,10 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                 minTickGap={50}
                 tickFormatter={(v) => {
                   try {
-                    const date = new Date(v);
-                    return date.toLocaleTimeString([], {
+                    return new Date(v).toLocaleTimeString([], {
                       hour: "2-digit",
                       minute: "2-digit",
                       second: "2-digit",
-                      ...(timeSpan < 60000
-                        ? { fractionalSecondDigits: 3 }
-                        : {}),
                     });
                   } catch {
                     return v;
@@ -291,7 +658,10 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                 }}
               />
               <YAxis
-                domain={[minLow - padding, maxHigh + padding]}
+                domain={[
+                  visibleLowHigh.minLow - padding,
+                  visibleLowHigh.maxHigh + padding,
+                ]}
                 stroke="var(--mg-text-muted)"
                 fontSize={10}
                 tickFormatter={(v) => v.toLocaleString()}
@@ -299,31 +669,18 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                 tickMargin={8}
               />
               <Tooltip
+                content={<ForecastTooltip isIntraday />}
                 labelFormatter={(v) => {
                   try {
-                    return new Date(v).toLocaleString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      second: "2-digit",
-                      ...(timeSpan < 60000
-                        ? { fractionalSecondDigits: 3 }
-                        : {}),
-                    });
+                    return new Date(v).toLocaleString();
                   } catch {
-                    return v;
+                    return String(v);
                   }
-                }}
-                contentStyle={{
-                  backgroundColor: "var(--mg-bg-elevated)",
-                  borderColor: "var(--mg-border-strong)",
-                  color: "var(--mg-text-primary)",
-                  fontSize: "12px",
-                  borderRadius: "8px",
                 }}
               />
               <Area
                 type="linear"
-                dataKey="price"
+                dataKey="actualClose"
                 stroke="var(--mg-accent-start)"
                 fillOpacity={1}
                 fill="url(#colorPrice)"
@@ -333,35 +690,14 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
               />
             </AreaChart>
           ) : (
-            <ComposedChart
-              data={combinedData}
-              margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
-            >
+            <ComposedChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
               <defs>
-                <linearGradient
-                  id="forecastGradient"
-                  x1="0"
-                  y1="0"
-                  x2="0"
-                  y2="1"
-                >
-                  <stop
-                    offset="5%"
-                    stopColor="var(--mg-info)"
-                    stopOpacity={0.15}
-                  />
-                  <stop
-                    offset="95%"
-                    stopColor="var(--mg-info)"
-                    stopOpacity={0.01}
-                  />
+                <linearGradient id="forecastGradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--mg-info)" stopOpacity={0.18} />
+                  <stop offset="95%" stopColor="var(--mg-info)" stopOpacity={0.01} />
                 </linearGradient>
               </defs>
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke="var(--mg-border)"
-                vertical={false}
-              />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--mg-border)" vertical={false} />
               <XAxis xAxisId="wick" dataKey="dateLabel" hide />
               <XAxis
                 xAxisId="body"
@@ -370,133 +706,66 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                 fontSize={10}
                 tickMargin={8}
                 tickFormatter={(v) => {
-                  const parts = v.split("-");
-                  return selectedRange.limit > 300
-                    ? parts[0]
-                    : `${parts[1]}/${parts[2]}`;
+                  const parts = String(v).split("-");
+                  return selectedRange.limit > 300 ? parts[0] : `${parts[1]}/${parts[2]}`;
                 }}
               />
               <YAxis
-                domain={[minLow - padding, maxHigh + padding]}
+                domain={[
+                  visibleLowHigh.minLow - padding,
+                  visibleLowHigh.maxHigh + padding,
+                ]}
                 stroke="var(--mg-text-muted)"
                 fontSize={10}
                 tickFormatter={(v) => v.toLocaleString()}
                 orientation="right"
                 tickMargin={8}
               />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "var(--mg-bg-elevated)",
-                  borderColor: "var(--mg-border-strong)",
-                  color: "var(--mg-text-primary)",
-                  fontSize: "12px",
-                  borderRadius: "8px",
-                  boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1)",
-                }}
-                itemStyle={{ color: "var(--mg-text-primary)" }}
-                labelStyle={{
-                  color: "var(--mg-text-secondary)",
-                  marginBottom: "4px",
-                }}
-                formatter={(value: any, name: string, props: any) => {
-                  const payload = props.payload;
-                  if (payload.isForecast) {
-                    // Only show tooltip content once (for the predictedPrice line/area)
-                    if (name !== "predictedPrice") return [null, null];
-
-                    return [
-                      <div key="forecast" className="space-y-1">
-                        <div className="flex justify-between gap-4">
-                          <span className="text-[var(--mg-accent-start)] font-bold">
-                            AI Prediction:
-                          </span>
-                          <span className="font-bold">
-                            {payload.predictedPrice?.toLocaleString()}
-                          </span>
-                        </div>
-                        <div className="flex justify-between gap-4 border-t border-[var(--mg-border)] pt-1 mt-1">
-                          <span className="text-[var(--mg-text-muted)]">
-                            Confidence Upper:
-                          </span>
-                          <span>
-                            {payload.confidenceUpper?.toLocaleString()}
-                          </span>
-                        </div>
-                        <div className="flex justify-between gap-4">
-                          <span className="text-[var(--mg-text-muted)]">
-                            Confidence Lower:
-                          </span>
-                          <span>
-                            {payload.confidenceLower?.toLocaleString()}
-                          </span>
-                        </div>
-                      </div>,
-                      "",
-                    ];
-                  }
-
-                  if (name === "bodyRange") {
-                    const { open, high, low, close, volume } = payload;
-                    return [
-                      <div key="ohlc" className="space-y-1">
-                        <div className="flex justify-between gap-4">
-                          <span className="text-[var(--mg-text-muted)]">
-                            Price:
-                          </span>
-                          <span className="font-bold">
-                            {close?.toLocaleString()}
-                          </span>
-                        </div>
-                        <div className="flex justify-between gap-4">
-                          <span className="text-[var(--mg-text-muted)]">
-                            Top (H):
-                          </span>
-                          <span>{high?.toLocaleString()}</span>
-                        </div>
-                        <div className="flex justify-between gap-4">
-                          <span className="text-[var(--mg-text-muted)]">
-                            Bottom (L):
-                          </span>
-                          <span>{low?.toLocaleString()}</span>
-                        </div>
-                        <div className="flex justify-between gap-4 border-t border-[var(--mg-border)] pt-1 mt-1">
-                          <span className="text-[var(--mg-text-muted)]">
-                            Volume:
-                          </span>
-                          <span>{volume?.toLocaleString() || "0"}</span>
-                        </div>
-                      </div>,
-                      "",
-                    ];
-                  }
-                  return [null, null]; // Hide other entries (wickRange, confidenceUpper)
-                }}
-              />
+              <Tooltip content={<ForecastTooltip isIntraday={false} />} />
 
               {showForecast && (
-                <Area
-                  xAxisId="body"
-                  type="monotone"
-                  dataKey="confidenceRange"
-                  stroke="none"
-                  fill="url(#forecastGradient)"
-                  connectNulls
-                  isAnimationActive={false}
-                />
-              )}
-
-              {showForecast && (
-                <Line
-                  xAxisId="body"
-                  type="monotone"
-                  dataKey="predictedPrice"
-                  stroke="var(--mg-info)"
-                  strokeWidth={2}
-                  strokeDasharray="5 5"
-                  dot={false}
-                  connectNulls
-                  isAnimationActive={false}
-                />
+                <>
+                  <Area
+                    xAxisId="body"
+                    type="monotone"
+                    dataKey="liveForecastUpper"
+                    stroke="none"
+                    fill="url(#forecastGradient)"
+                    connectNulls
+                    isAnimationActive={false}
+                  />
+                  <Area
+                    xAxisId="body"
+                    type="monotone"
+                    dataKey="liveForecastLower"
+                    stroke="none"
+                    fill="rgba(0,0,0,0.55)"
+                    connectNulls
+                    isAnimationActive={false}
+                  />
+                  <Line
+                    xAxisId="body"
+                    type="monotone"
+                    dataKey="historicalForecastPrice"
+                    stroke="var(--mg-text-muted)"
+                    strokeWidth={2}
+                    dot={false}
+                    strokeDasharray="3 4"
+                    connectNulls
+                    isAnimationActive={false}
+                  />
+                  <Line
+                    xAxisId="body"
+                    type="monotone"
+                    dataKey="liveForecastPrice"
+                    stroke="var(--mg-info)"
+                    strokeWidth={2}
+                    dot={false}
+                    strokeDasharray="6 5"
+                    connectNulls
+                    isAnimationActive={false}
+                  />
+                </>
               )}
 
               <Bar
@@ -508,11 +777,7 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                 {chartData.map((entry, index) => (
                   <Cell
                     key={`wick-${index}`}
-                    fill={
-                      (entry as any).close >= (entry as any).open
-                        ? "#10b981"
-                        : "#ef4444"
-                    }
+                    fill={(entry.actualClose ?? 0) >= (entry.actualOpen ?? 0) ? "#10b981" : "#ef4444"}
                   />
                 ))}
               </Bar>
@@ -526,11 +791,7 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                 {chartData.map((entry, index) => (
                   <Cell
                     key={`body-${index}`}
-                    fill={
-                      (entry as any).close >= (entry as any).open
-                        ? "#10b981"
-                        : "#ef4444"
-                    }
+                    fill={(entry.actualClose ?? 0) >= (entry.actualOpen ?? 0) ? "#10b981" : "#ef4444"}
                   />
                 ))}
               </Bar>
@@ -551,6 +812,94 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
           )}
         </ResponsiveContainer>
       </div>
+
+      {!isIntraday && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--mg-text-muted)]">
+                Forecast audit
+              </p>
+              <p className="text-[11px] text-[var(--mg-text-secondary)]">
+                Latest forecast runs compared against realized prices.
+              </p>
+            </div>
+            <div className="text-[10px] text-[var(--mg-text-muted)]">
+              Showing {forecastAuditRows.length} rows
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-lg border border-[var(--mg-border)]">
+            <table className="min-w-full text-xs">
+              <thead className="bg-[var(--mg-border-ghost)]/25">
+                <tr className="text-[10px] uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
+                  <th className="px-4 py-2 text-left font-bold">Forecast date</th>
+                  <th className="px-3 py-2 text-left font-bold">Model</th>
+                  <th className="px-3 py-2 text-right font-bold">Predicted</th>
+                  <th className="px-3 py-2 text-right font-bold">Actual</th>
+                  <th className="px-3 py-2 text-right font-bold">Error</th>
+                  <th className="px-3 py-2 text-right font-bold">Error %</th>
+                  <th className="px-3 py-2 text-right font-bold">Confidence</th>
+                  <th className="px-4 py-2 text-right font-bold">Source age</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--mg-border)] bg-[var(--mg-bg-subtle)]/20">
+                {forecastAuditRows.length === 0 ? (
+                  <tr>
+                    <td className="px-4 py-4 text-sm text-[var(--mg-text-muted)]" colSpan={8}>
+                      No forecast history yet.
+                    </td>
+                  </tr>
+                ) : (
+                  forecastAuditRows.map((row) => {
+                    const up = (row.historicalForecastError ?? 0) >= 0;
+                    return (
+                      <tr key={`${row.historicalForecastDate}-${row.historicalForecastModel}-${row.historicalForecastPrice}`} className="text-[11px] text-[var(--mg-text-secondary)]">
+                        <td className="px-4 py-2 text-[var(--mg-text-primary)] font-medium">
+                          {formatDate(row.historicalForecastDate)}
+                        </td>
+                        <td className="px-3 py-2">
+                          {row.historicalForecastModel ?? "-"}
+                        </td>
+                        <td className="px-3 py-2 text-right text-[var(--mg-text-primary)] font-semibold">
+                          {formatMoney(row.historicalForecastPrice)}
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          {formatMoney(row.historicalForecastActual)}
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          <span className={up ? "text-emerald-400" : "text-rose-400"}>
+                            {formatMoney(row.historicalForecastError)}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          {formatPercent(row.historicalForecastErrorPct)}
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          {row.historicalForecastConfidence != null
+                            ? `${Math.round(row.historicalForecastConfidence * 100)}%`
+                            : "-"}
+                        </td>
+                        <td className="px-4 py-2 text-right text-[var(--mg-text-muted)]">
+                          {formatAge(row.historicalForecastDate)}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {!isIntraday && showForecast && forecastHistoryPoints.length > 0 && (
+        <div className="text-[10px] text-[var(--mg-text-muted)] flex flex-wrap gap-x-4 gap-y-1">
+          <span>Forecast history points: {forecastHistoryPoints.length}</span>
+          <span>Compared points: {forecastMetrics.count}</span>
+          <span>Last forecast update: {formatAge(liveForecastSummary?.generatedAt)}</span>
+        </div>
+      )}
     </div>
   );
 }

@@ -27,6 +27,9 @@ public sealed record EodBarPointDto
 
     [JsonPropertyName("provider")]
     public string Provider { get; init; } = "eoddata";
+
+    [JsonPropertyName("sourceTsUtc")]
+    public DateTimeOffset? SourceTsUtc { get; init; }
 }
 
 public sealed record EodBarsResponseDto

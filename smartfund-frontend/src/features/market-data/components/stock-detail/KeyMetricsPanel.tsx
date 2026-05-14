@@ -12,11 +12,16 @@ export function KeyMetricsPanel({ symbol }: KeyMetricsPanelProps) {
   const quote = quotes?.[0];
 
   const metrics = [
-    { label: t("lastPrice", { defaultValue: "Last Price" }), value: quote?.lastPrice?.toFixed(2) || "N/A" },
-    { label: t("change", { defaultValue: "Change" }), value: quote?.changePercent ? `${quote.changePercent > 0 ? '+' : ''}${quote.changePercent.toFixed(2)}%` : "N/A" },
-    { label: t("volume", { defaultValue: "Volume" }), value: quote?.volume ? (quote.volume / 1000000).toFixed(2) + "M" : "N/A" },
-    { label: t("bidAsk", { defaultValue: "Bid / Ask" }), value: (quote?.bid && quote?.ask) ? `${quote.bid.toFixed(2)} / ${quote.ask.toFixed(2)}` : "N/A" },
+    { label: t("lastPrice", { defaultValue: "Last Price" }), value: quote?.lastPrice?.toFixed(2) ?? "N/A" },
+    { label: t("change", { defaultValue: "Change" }), value: quote?.change != null ? `${quote.change >= 0 ? "+" : ""}${quote.change.toFixed(2)}` : "N/A" },
+    { label: t("changePercent", { defaultValue: "Change %" }), value: quote?.changePercent != null ? `${quote.changePercent >= 0 ? "+" : ""}${quote.changePercent.toFixed(2)}%` : "N/A" },
+    { label: t("volume", { defaultValue: "Volume" }), value: quote?.volume != null ? (quote.volume / 1000000).toFixed(2) + "M" : "N/A" },
+    { label: t("bidAsk", { defaultValue: "Bid / Ask" }), value: quote?.bid != null || quote?.ask != null ? `${quote?.bid?.toFixed(2) ?? "-"} / ${quote?.ask?.toFixed(2) ?? "-"}` : "N/A" },
     { label: t("currency", { defaultValue: "Currency" }), value: quote?.currency || "N/A" },
+    { label: t("provider", { defaultValue: "Provider" }), value: quote?.provider || "N/A" },
+    { label: t("sequence", { defaultValue: "Sequence" }), value: quote?.sequence != null ? String(quote.sequence) : "N/A" },
+    { label: t("providerTsUtc", { defaultValue: "Provider TS" }), value: quote?.providerTsUtc ? new Date(quote.providerTsUtc).toLocaleString() : "N/A" },
+    { label: t("override", { defaultValue: "Override" }), value: quote?.isPriceOverridden ? "Yes" : "No" },
   ];
 
   return (

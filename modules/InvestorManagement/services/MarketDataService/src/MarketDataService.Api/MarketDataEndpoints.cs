@@ -111,6 +111,8 @@ public static class MarketDataEndpoints
                 {
                     Symbol = q.Symbol,
                     TsUtc = q.TsUtc,
+                    ProviderTsUtc = q.ProviderTsUtc,
+                    Sequence = q.Sequence,
                     LastPrice = q.LastPrice,
                     Bid = q.Bid,
                     Ask = q.Ask,

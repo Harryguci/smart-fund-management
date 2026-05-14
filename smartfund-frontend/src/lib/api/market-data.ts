@@ -27,12 +27,15 @@ export type MarketSymbolConfig = {
   symbol: string;
   isActive: boolean;
   pollingTier: string;
+  providerName?: string;
   createdAt: string;
 };
 
 export type QuoteHistoryPoint = {
   symbol: string;
   tsUtc: string;
+  providerTsUtc?: string | null;
+  sequence?: number | null;
   lastPrice: number;
   bid?: number | null;
   ask?: number | null;

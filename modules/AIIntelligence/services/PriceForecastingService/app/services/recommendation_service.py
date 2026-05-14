@@ -30,7 +30,8 @@ class RecommendationService:
     async def generate_recommendation(
         self,
         symbol: str,
-        portfolio_weight: Optional[float] = None
+        portfolio_weight: Optional[float] = None,
+        settings: Optional[Dict] = None,
     ) -> Dict:
         """
         Generate a comprehensive trade recommendation.
@@ -54,7 +55,7 @@ class RecommendationService:
             logger.info(f"Fetching price forecast for {symbol}")
             forecast_result = await self.forecast_service.generate_forecast(
                 symbol=symbol,
-                horizon=30,  # 30-day forecast for recommendations
+                horizon=(settings or {}).get("forecast_horizon_days", 30),
                 include_confidence=True,
                 include_sentiment=True,
                 use_ensemble=True
@@ -79,7 +80,7 @@ class RecommendationService:
             # 3. Get sentiment analysis
             logger.info(f"Fetching sentiment analysis for {symbol}")
             sentiment_result = await self.sentiment_client.get_ticker_sentiment(
-                symbol, days=7
+                symbol, days=(settings or {}).get("sentiment_lookback_days", 7)
             )
             
             # Extract sentiment metrics
@@ -102,7 +103,8 @@ class RecommendationService:
                 sentiment_score=sentiment_score,
                 sentiment_direction=sentiment_direction,
                 current_price=current_price,
-                portfolio_weight=portfolio_weight
+                portfolio_weight=portfolio_weight,
+                settings=settings,
             )
             
             # 6. Add additional context
@@ -126,7 +128,8 @@ class RecommendationService:
 
     async def generate_portfolio_recommendations(
         self,
-        portfolio: Dict[str, float]  # {symbol: weight}
+        portfolio: Dict[str, float],  # {symbol: weight}
+        settings: Optional[Dict] = None,
     ) -> Dict:
         """
         Generate recommendations for all holdings in a portfolio.
@@ -154,7 +157,8 @@ class RecommendationService:
                 try:
                     recommendation = await self.generate_recommendation(
                         symbol=symbol,
-                        portfolio_weight=weight
+                        portfolio_weight=weight,
+                        settings=settings,
                     )
                     individual_recommendations.append(recommendation)
                     
@@ -287,7 +291,8 @@ class RecommendationService:
         sentiment_score: float,
         sentiment_direction: str,
         current_price: float,
-        portfolio_weight: Optional[float]
+        portfolio_weight: Optional[float],
+        settings: Optional[Dict],
     ) -> Dict:
         """
         Generate final recommendation based on combined signals.
@@ -300,20 +305,34 @@ class RecommendationService:
         - STRONG SELL: Downside > 15% AND Forecast Trend < 0 AND Sentiment Bearish
         """
         try:
+            settings = settings or {}
+            buy_upside_threshold_pct = float(settings.get("buy_upside_threshold_pct", 10.0))
+            sell_downside_threshold_pct = abs(float(settings.get("sell_downside_threshold_pct", 10.0)))
+            strong_buy_upside_threshold_pct = float(settings.get("strong_buy_upside_threshold_pct", 15.0))
+            strong_sell_downside_threshold_pct = abs(float(settings.get("strong_sell_downside_threshold_pct", 15.0)))
+            positive_forecast_threshold = float(settings.get("positive_forecast_threshold_pct", 2.0)) / 100
+            negative_forecast_threshold = abs(float(settings.get("negative_forecast_threshold_pct", 2.0))) / 100
+            min_confidence_threshold = float(settings.get("min_confidence_threshold", 0.65))
+            stop_loss_pct = abs(float(settings.get("stop_loss_pct", 8.0))) / 100
+            take_profit_pct = abs(float(settings.get("take_profit_pct", 12.0))) / 100
+            max_portfolio_weight_for_buy = float(settings.get("max_portfolio_weight_for_buy", 0.10))
+            allow_hold_recommendations = bool(settings.get("allow_hold_recommendations", True))
+            time_horizon_days = int(settings.get("forecast_horizon_days", 30))
+
             # Count positive and negative signals
             positive_signals = 0
             negative_signals = 0
             
             # 1. Valuation signal
-            if upside_pct > 10:
+            if upside_pct > buy_upside_threshold_pct:
                 positive_signals += 1
-            elif upside_pct < -10:
+            elif upside_pct < -sell_downside_threshold_pct:
                 negative_signals += 1
             
             # 2. Forecast trend signal
-            if forecast_trend > 0.02:  # 2% positive trend
+            if forecast_trend > positive_forecast_threshold:
                 positive_signals += 1
-            elif forecast_trend < -0.02:  # 2% negative trend
+            elif forecast_trend < -negative_forecast_threshold:
                 negative_signals += 1
             
             # 3. Sentiment signal
@@ -324,33 +343,58 @@ class RecommendationService:
             
             # Generate recommendation based on signal count and strength
             recommendation = "HOLD"
-            confidence = 0.6
+            confidence = round(
+                min(
+                    0.95,
+                    max(
+                        0.35,
+                        (forecast_confidence * 0.4)
+                        + (valuation_confidence * 0.4)
+                        + (abs(sentiment_score - 0.5) * 2 * 0.2),
+                    ),
+                ),
+                2,
+            )
             reasoning_parts = []
             risk_factors = []
             
             # Strong signals
-            if upside_pct > 15 and forecast_trend > 0.05 and sentiment_direction == "bullish":
+            if (
+                upside_pct > strong_buy_upside_threshold_pct
+                and forecast_trend > (positive_forecast_threshold * 2)
+                and sentiment_direction == "bullish"
+            ):
                 recommendation = "STRONG BUY"
-                confidence = 0.9
+                confidence = max(confidence, 0.9)
                 reasoning_parts.append(f"Strong positive signals across all dimensions")
-            elif upside_pct < -15 and forecast_trend < -0.05 and sentiment_direction == "bearish":
+            elif (
+                upside_pct < -strong_sell_downside_threshold_pct
+                and forecast_trend < -(negative_forecast_threshold * 2)
+                and sentiment_direction == "bearish"
+            ):
                 recommendation = "STRONG SELL"
-                confidence = 0.9
+                confidence = max(confidence, 0.9)
                 reasoning_parts.append(f"Strong negative signals across all dimensions")
             
             # Regular signals
             elif positive_signals >= 2 and negative_signals <= 1:
                 recommendation = "BUY"
-                confidence = 0.75
+                confidence = max(confidence, 0.75)
                 reasoning_parts.append(f"Multiple positive indicators")
             elif negative_signals >= 2 and positive_signals <= 1:
                 recommendation = "SELL"
-                confidence = 0.75
+                confidence = max(confidence, 0.75)
                 reasoning_parts.append(f"Multiple negative indicators")
             else:
                 recommendation = "HOLD"
-                confidence = 0.6
+                confidence = max(confidence, 0.6 if allow_hold_recommendations else min_confidence_threshold)
                 reasoning_parts.append(f"Mixed or neutral signals")
+
+            if confidence < min_confidence_threshold:
+                recommendation = "HOLD"
+                reasoning_parts.append(
+                    f"Confidence {confidence:.2f} is below configured threshold {min_confidence_threshold:.2f}"
+                )
             
             # Add specific reasoning
             if upside_pct > 0:
@@ -369,17 +413,20 @@ class RecommendationService:
             # Calculate target price (simplified)
             if recommendation in ["BUY", "STRONG BUY"]:
                 target_price = current_price * (1 + upside_pct/100)
-                stop_loss = current_price * 0.9  # 10% stop loss
+                stop_loss = current_price * (1 - stop_loss_pct)
+                take_profit = current_price * (1 + take_profit_pct)
             elif recommendation in ["SELL", "STRONG SELL"]:
-                target_price = current_price * (1 + upside_pct/100)  # Target is valuation-based
-                stop_loss = current_price * 1.1  # 10% stop loss for sells (inverse)
+                target_price = current_price * (1 + upside_pct/100)
+                stop_loss = current_price * (1 + stop_loss_pct)
+                take_profit = current_price * (1 - take_profit_pct)
             else:  # HOLD
                 target_price = current_price
                 stop_loss = None
+                take_profit = None
             
             # Portfolio-specific considerations
             if portfolio_weight is not None:
-                if portfolio_weight > 0.1 and recommendation == "BUY":
+                if portfolio_weight > max_portfolio_weight_for_buy and recommendation == "BUY":
                     risk_factors.append("Already significant portfolio exposure")
                 elif portfolio_weight > 0.05 and recommendation == "STRONG BUY":
                     reasoning_parts.append(f"Consider adding to existing {portfolio_weight:.1%} position")
@@ -402,15 +449,20 @@ class RecommendationService:
                 "confidence": confidence,
                 "target_price": round(target_price, 2),
                 "stop_loss_price": round(stop_loss, 2) if stop_loss else None,
+                "take_profit_price": round(take_profit, 2) if take_profit else None,
                 "reasoning": reasoning,
                 "risk_factors": risk_factors,
-                "time_horizon": 30,  # 30-day horizon for recommendations
+                "time_horizon": time_horizon_days,
                 "signal_analysis": {
                     "positive_signals": positive_signals,
                     "negative_signals": negative_signals,
                     "valuation_upside": upside_pct,
                     "forecast_trend": forecast_trend,
-                    "sentiment_direction": sentiment_direction
+                    "sentiment_direction": sentiment_direction,
+                    "valuation_rating": valuation_rating,
+                    "forecast_confidence": forecast_confidence,
+                    "valuation_confidence": valuation_confidence,
+                    "sentiment_score": sentiment_score,
                 }
             }
             
@@ -472,6 +524,7 @@ class RecommendationService:
             "confidence": confidence,
             "target_price": round(target_price, 2),
             "stop_loss_price": round(current_price * 0.9, 2) if recommendation == "BUY" else None,
+            "take_profit_price": round(current_price * 1.12, 2) if recommendation == "BUY" else None,
             "reasoning": reasoning,
             "risk_factors": ["Fallback recommendation - limited data"],
             "time_horizon": 30,
@@ -488,6 +541,7 @@ class RecommendationService:
             "confidence": 0.5,
             "target_price": round(current_price, 2),
             "stop_loss_price": None,
+            "take_profit_price": None,
             "reasoning": "Technical analysis inconclusive - maintain current position",
             "risk_factors": ["Analysis error"],
             "time_horizon": 30

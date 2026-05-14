@@ -5,10 +5,24 @@ import {
   getFairValueAnalysis,
   getRecommendations,
   getBatchRecommendations,
+  getRecommendationHistory,
+  getRecommendationRuns,
+  getRecommendationSettings,
+  getRecommendationTaskStatus,
   runStressTest,
+  executeRecommendationRun,
+  queueRecommendationRun,
   getForecastHistory,
+  updateRecommendationSettings,
   type PriceForecastRequest,
   type FairValueRequest,
+  type RecommendationHistoryResponse,
+  type RecommendationQueueResponse,
+  type RecommendationRunExecutionResponse,
+  type RecommendationRunsResponse,
+  type RecommendationSettings,
+  type RecommendationTaskStatus,
+  type RecommendationRunRequest,
   type StressTestRequest,
   type PriceForecastResponse,
   type FairValueResponse,
@@ -74,6 +88,105 @@ export function useStressTest() {
     mutationFn: (request: StressTestRequest) => runStressTest(request, accessToken!),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["ai-intelligence", "stress-test"] });
+    },
+  });
+}
+
+export function useRecommendationHistory(symbol: string, days = 30, enabled = true) {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken as string | undefined;
+
+  return useQuery<RecommendationHistoryResponse>({
+    queryKey: ["ai-intelligence", "recommendation-history", symbol, days],
+    queryFn: () => getRecommendationHistory(symbol, accessToken!, { days }),
+    enabled: Boolean(accessToken) && enabled && Boolean(symbol),
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useRecommendationSettings(enabled = true) {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken as string | undefined;
+
+  return useQuery<RecommendationSettings>({
+    queryKey: ["ai-intelligence", "recommendations", "admin-settings"],
+    queryFn: () => getRecommendationSettings(accessToken!),
+    enabled: Boolean(accessToken) && enabled,
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useUpdateRecommendationSettings() {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken as string | undefined;
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: RecommendationSettings) =>
+      updateRecommendationSettings(payload, accessToken!),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["ai-intelligence", "recommendations", "admin-settings"],
+      });
+    },
+  });
+}
+
+export function useRecommendationRuns(limit = 20, enabled = true) {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken as string | undefined;
+
+  return useQuery<RecommendationRunsResponse>({
+    queryKey: ["ai-intelligence", "recommendations", "runs", limit],
+    queryFn: () => getRecommendationRuns(accessToken!, { limit }),
+    enabled: Boolean(accessToken) && enabled,
+    staleTime: 30 * 1000,
+    refetchInterval: 60 * 1000,
+  });
+}
+
+export function useExecuteRecommendationRun() {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken as string | undefined;
+  const queryClient = useQueryClient();
+
+  return useMutation<RecommendationRunExecutionResponse, Error, RecommendationRunRequest>({
+    mutationFn: (payload) => executeRecommendationRun(payload, accessToken!),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["ai-intelligence", "recommendations", "runs"],
+      });
+    },
+  });
+}
+
+export function useQueueRecommendationRun() {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken as string | undefined;
+  const queryClient = useQueryClient();
+
+  return useMutation<RecommendationQueueResponse, Error, RecommendationRunRequest>({
+    mutationFn: (payload) => queueRecommendationRun(payload, accessToken!),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["ai-intelligence", "recommendations", "runs"],
+      });
+    },
+  });
+}
+
+export function useRecommendationTaskStatus(taskId?: string, enabled = true) {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken as string | undefined;
+
+  return useQuery<RecommendationTaskStatus>({
+    queryKey: ["ai-intelligence", "recommendations", "task", taskId],
+    queryFn: () => getRecommendationTaskStatus(taskId!, accessToken!),
+    enabled: Boolean(accessToken) && enabled && Boolean(taskId),
+    staleTime: 0,
+    refetchInterval: (query) => {
+      const state = query.state.data?.state;
+      return state === "SUCCESS" || state === "FAILURE" ? false : 5_000;
     },
   });
 }

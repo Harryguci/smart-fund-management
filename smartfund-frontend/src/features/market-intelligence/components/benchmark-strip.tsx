@@ -9,6 +9,16 @@ import {
 } from "@/lib/api/market-data";
 import { MiniQuoteSparkline } from "@/features/market-intelligence/components/mini-quote-sparkline";
 
+function formatAge(tsUtc?: string | null) {
+  if (!tsUtc) return "-";
+  const ts = new Date(tsUtc).getTime();
+  if (Number.isNaN(ts)) return "-";
+  const ageSeconds = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (ageSeconds < 60) return `${ageSeconds}s`;
+  if (ageSeconds < 3600) return `${Math.floor(ageSeconds / 60)}m`;
+  return `${Math.floor(ageSeconds / 3600)}h`;
+}
+
 export function BenchmarkStrip() {
   const { data: session } = useSession();
   const accessToken = session?.accessToken as string | undefined;
@@ -56,8 +66,7 @@ export function BenchmarkStrip() {
   if (benchmarksQuery.error || !benchmarksQuery.data?.length) {
     return (
       <p className="text-sm text-rose-400">
-        Could not load benchmark configuration. Check MarketDataService
-        appsettings Benchmarks.
+        Could not load benchmark configuration. Check MarketDataService appsettings Benchmarks.
       </p>
     );
   }
@@ -70,7 +79,7 @@ export function BenchmarkStrip() {
         const pct = quote?.changePercent;
         const pctLabel =
           pct === undefined || pct === null
-            ? "—"
+            ? "-"
             : `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`;
         const up = (pct ?? 0) >= 0;
 
@@ -90,8 +99,12 @@ export function BenchmarkStrip() {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
                       })
-                    : "—"}
+                    : "-"}
                 </p>
+                <div className="mt-1 text-[10px] text-[var(--mg-text-muted)]">
+                  <div>{quote?.provider ?? "-"}</div>
+                  <div>{quote?.tsUtc ? formatAge(quote.tsUtc) : "-"}</div>
+                </div>
               </div>
               <span
                 className={`text-xs font-bold px-2 py-0.5 rounded-full ${

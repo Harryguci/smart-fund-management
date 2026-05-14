@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     # RabbitMQ
     RABBITMQ_URL: str = os.getenv("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/")
     RABBITMQ_EXCHANGE: str = os.getenv("RABBITMQ_EXCHANGE", "SFMS.AIIntelligence")
+
+    # Celery
+    CELERY_BROKER_URL: str = os.getenv("CELERY_BROKER_URL", os.getenv("REDIS_URL", "redis://localhost:6379/0"))
+    CELERY_RESULT_BACKEND: str = os.getenv("CELERY_RESULT_BACKEND", os.getenv("REDIS_URL", "redis://localhost:6379/0"))
+    RECOMMENDATION_SCHEDULER_POLL_MINUTES: int = int(os.getenv("RECOMMENDATION_SCHEDULER_POLL_MINUTES", "5"))
     
     # External Services
     SENTIMENT_SERVICE_URL: str = os.getenv("SENTIMENT_SERVICE_URL", "http://localhost:8000")
@@ -50,6 +55,7 @@ class Settings(BaseSettings):
     # Authentication
     JWT_PUBLIC_KEY: Optional[str] = os.getenv("JWT_PUBLIC_KEY")
     JWT_ALGORITHM: str = os.getenv("JWT_ALGORITHM", "RS256")
+    DEFAULT_TENANT_ID: str = os.getenv("DEFAULT_TENANT_ID", "00000000-0000-0000-0000-000000000000")
     
     # ML Models - Hugging Face
     FINBERT_MODEL_NAME: str = os.getenv("FINBERT_MODEL_NAME", "ProsusAI/finbert")

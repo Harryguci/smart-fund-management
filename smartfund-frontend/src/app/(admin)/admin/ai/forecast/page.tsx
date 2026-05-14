@@ -7,6 +7,7 @@ import { useFundsSummary } from "@/features/admin-ops/queries/use-funds-summary"
 import { useFlowsForecast, useLiquidityAlerts } from "@/features/admin-ops/queries/use-flows-forecast";
 import { FlowsForecastChart } from "@/features/admin-ops/components/flows-forecast-chart";
 import { AiLabel } from "@/features/admin-ops/components/ai-label";
+import { RecommendationSettingsPanel } from "@/features/admin-ops/components/recommendation-settings-panel";
 import { BrainCircuit, TrendingUp, AlertTriangle, Search } from "lucide-react";
 
 export default function AdminAiForecastPage() {
@@ -173,6 +174,8 @@ export default function AdminAiForecastPage() {
           </div>
         </div>
       </div>
+
+      <RecommendationSettingsPanel />
     </section>
   );
 }

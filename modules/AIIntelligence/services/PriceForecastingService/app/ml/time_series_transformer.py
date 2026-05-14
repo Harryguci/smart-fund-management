@@ -19,6 +19,7 @@ class TimeSeriesTransformerForecaster:
     def __init__(
         self,
         model_path: Optional[str] = None,
+        model_name: Optional[str] = None,
         prediction_horizon: int = 5,
         context_length: int = 60,
         device: str = "cpu"
@@ -26,6 +27,7 @@ class TimeSeriesTransformerForecaster:
         self.prediction_horizon = prediction_horizon
         self.context_length = context_length
         self.device = device
+        self.model_name = model_name
         
         # Initialize model architecture
         self.model = FinancialTransformer(
@@ -48,18 +50,22 @@ class TimeSeriesTransformerForecaster:
     def forecast(
         self,
         tech_features: np.ndarray,
-        embeddings: np.ndarray
+        embeddings: Optional[np.ndarray] = None,
+        static_features: Optional[np.ndarray] = None,
     ) -> Dict[str, np.ndarray]:
         """
         Generate predictions using the transformer model.
         
         Args:
-            tech_features: Array of shape (context_length, 6)
-            embeddings: Array of shape (context_length, 1024)
+            tech_features: Either shape (context_length, 6) engineered features
+                or raw OHLCV history from the ensemble path.
+            embeddings: Optional array of shape (context_length, 1024)
             
         Returns:
             Dictionary with forecasts
         """
+        tech_features, embeddings = self._prepare_inputs(tech_features, embeddings, static_features)
+
         # Convert to tensors
         tech_tensor = torch.FloatTensor(tech_features).unsqueeze(0).to(self.device)
         embed_tensor = torch.FloatTensor(embeddings).unsqueeze(0).to(self.device)
@@ -77,6 +83,85 @@ class TimeSeriesTransformerForecaster:
             "lower_95": forecast * 0.98, 
             "upper_95": forecast * 1.02
         }
+
+    def _prepare_inputs(
+        self,
+        tech_features: np.ndarray,
+        embeddings: Optional[np.ndarray],
+        static_features: Optional[np.ndarray],
+    ) -> tuple[np.ndarray, np.ndarray]:
+        feature_array = np.asarray(tech_features, dtype=np.float32)
+
+        if feature_array.ndim != 2:
+            raise ValueError("Expected 2D input for transformer forecaster")
+
+        if embeddings is not None:
+            embedding_array = np.asarray(embeddings, dtype=np.float32)
+        elif static_features is not None:
+            embedding_array = np.asarray(static_features, dtype=np.float32)
+        elif feature_array.shape[1] >= 5:
+            feature_array, embedding_array = self._build_from_ohlcv(feature_array)
+        else:
+            embedding_array = np.zeros((feature_array.shape[0], 1024), dtype=np.float32)
+
+        if feature_array.shape[0] > self.context_length:
+            feature_array = feature_array[-self.context_length :]
+            embedding_array = embedding_array[-self.context_length :]
+        elif feature_array.shape[0] < self.context_length:
+            pad_rows = self.context_length - feature_array.shape[0]
+            feature_array = np.pad(feature_array, ((pad_rows, 0), (0, 0)), mode="edge")
+            embedding_array = np.pad(embedding_array, ((pad_rows, 0), (0, 0)), mode="constant")
+
+        if feature_array.shape[1] != 6:
+            raise ValueError(f"Transformer expects 6 technical features, received {feature_array.shape[1]}")
+        if embedding_array.shape[1] != 1024:
+            raise ValueError(f"Transformer expects 1024 embedding features, received {embedding_array.shape[1]}")
+
+        return feature_array, embedding_array
+
+    def _build_from_ohlcv(self, ohlcv: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        closes = ohlcv[:, 3]
+        volumes = ohlcv[:, 4] if ohlcv.shape[1] > 4 else np.zeros(len(ohlcv), dtype=np.float32)
+        returns = np.diff(closes, prepend=closes[0])
+        momentum = np.tanh(returns / np.maximum(np.abs(closes), 1e-6))
+        volume_change = np.tanh(np.diff(volumes, prepend=volumes[0]) / np.maximum(np.abs(volumes) + 1.0, 1.0))
+        rolling_mean = self._rolling_mean(closes, window=5)
+        rolling_std = self._rolling_std(closes, window=5)
+        relative_price = np.where(rolling_mean == 0, 0, (closes - rolling_mean) / np.maximum(np.abs(rolling_mean), 1e-6))
+
+        technical = np.column_stack(
+            [
+                closes,
+                momentum,
+                relative_price,
+                rolling_std,
+                np.tanh(volumes / np.maximum(np.max(np.abs(volumes)), 1.0)),
+                volume_change,
+            ]
+        ).astype(np.float32)
+
+        embeddings = np.zeros((len(ohlcv), 1024), dtype=np.float32)
+        embeddings[:, 0] = closes
+        embeddings[:, 1] = rolling_mean
+        embeddings[:, 2] = rolling_std
+        embeddings[:, 3] = volumes
+        embeddings[:, 4] = momentum
+        embeddings[:, 5] = relative_price
+        return technical, embeddings
+
+    def _rolling_mean(self, values: np.ndarray, window: int) -> np.ndarray:
+        result = np.zeros(len(values), dtype=np.float32)
+        for idx in range(len(values)):
+            start = max(0, idx - window + 1)
+            result[idx] = float(np.mean(values[start : idx + 1]))
+        return result
+
+    def _rolling_std(self, values: np.ndarray, window: int) -> np.ndarray:
+        result = np.zeros(len(values), dtype=np.float32)
+        for idx in range(len(values)):
+            start = max(0, idx - window + 1)
+            result[idx] = float(np.std(values[start : idx + 1]))
+        return result
 
     async def train_on_ticker(
         self, 

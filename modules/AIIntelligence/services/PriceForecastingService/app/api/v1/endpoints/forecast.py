@@ -10,9 +10,9 @@ from app.schemas.forecast import (
     PriceForecastResponse,
     PriceForecastPoint,
 )
+from app.api.dependencies import get_forecast_service, get_transformer_service
 from app.services.forecast_service import ForecastService
 from app.services.transformer_service import TransformerForecastService
-from app.main import get_forecast_service, get_transformer_service
 
 router = APIRouter()
 

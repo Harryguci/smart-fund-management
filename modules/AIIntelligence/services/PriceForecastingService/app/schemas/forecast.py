@@ -110,10 +110,102 @@ class RecommendationFrontend(BaseModel):
     confidence: float = Field(..., ge=0.0, le=1.0, description="Confidence score")
     targetPrice: float = Field(..., description="Target price")
     stopLoss: Optional[float] = Field(None, description="Stop loss price")
+    takeProfit: Optional[float] = Field(None, description="Take profit price")
     reasoning: str = Field(..., description="Reasoning for recommendation")
     riskFactors: List[str] = Field(default_factory=list, description="Risk factors")
     timeHorizon: int = Field(30, description="Time horizon in days")
     generatedAt: str = Field(..., description="Recommendation generation timestamp")
+
+
+class RecommendationHistoryItemFrontend(BaseModel):
+    """Historical recommendation snapshot with realized outcome data."""
+
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel_case)
+
+    id: str
+    runId: Optional[str] = None
+    symbol: str
+    recommendation: str
+    confidenceScore: Optional[float] = None
+    currentPrice: Optional[float] = None
+    currentMarketPrice: Optional[float] = None
+    targetPrice: Optional[float] = None
+    stopLossPrice: Optional[float] = None
+    takeProfitPrice: Optional[float] = None
+    reasoningText: Optional[str] = None
+    riskFactors: List[str] = Field(default_factory=list)
+    signalAnalysis: Dict[str, Any] = Field(default_factory=dict)
+    dataSources: Dict[str, Any] = Field(default_factory=dict)
+    portfolioWeight: Optional[float] = None
+    timeHorizonDays: Optional[int] = None
+    recommendationScope: Optional[str] = None
+    outcomeStatus: Optional[str] = None
+    realizedReturnPct: Optional[float] = None
+    sentimentScore: Optional[float] = None
+    createdAt: str
+    expiresAt: Optional[str] = None
+
+
+class RecommendationHistoryResponseFrontend(BaseModel):
+    """Recommendation history response."""
+
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel_case)
+
+    symbol: str
+    currentMarketPrice: Optional[float] = None
+    history: List[RecommendationHistoryItemFrontend] = Field(default_factory=list)
+
+
+class RecommendationSettingsFrontend(BaseModel):
+    """Admin-configurable recommendation settings."""
+
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel_case)
+
+    isEnabled: bool = True
+    schedulerEnabled: bool = False
+    schedulerCron: str = "0 7 * * 1-5"
+    schedulerTimezone: str = "UTC"
+    universeSymbols: List[str] = Field(default_factory=list)
+    forecastHorizonDays: int = 30
+    sentimentLookbackDays: int = 7
+    minConfidenceThreshold: float = 0.65
+    buyUpsideThresholdPct: float = 10.0
+    sellDownsideThresholdPct: float = 10.0
+    strongBuyUpsideThresholdPct: float = 15.0
+    strongSellDownsideThresholdPct: float = 15.0
+    positiveForecastThresholdPct: float = 2.0
+    negativeForecastThresholdPct: float = 2.0
+    stopLossPct: float = 8.0
+    takeProfitPct: float = 12.0
+    recommendationExpiryDays: int = 30
+    maxPortfolioWeightForBuy: float = 0.10
+    allowHoldRecommendations: bool = True
+
+
+class RecommendationRunRequestFrontend(BaseModel):
+    """Manual execution request for recommendation analysis."""
+
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel_case)
+
+    symbols: List[str] = Field(default_factory=list)
+    triggerType: str = "manual"
+
+
+class RecommendationRunResponseFrontend(BaseModel):
+    """Recommendation run metadata."""
+
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel_case)
+
+    id: str
+    tenantId: str
+    triggerType: str
+    status: str
+    symbols: List[str] = Field(default_factory=list)
+    generatedCount: int = 0
+    errorText: Optional[str] = None
+    createdAt: Optional[str] = None
+    startedAt: Optional[str] = None
+    completedAt: Optional[str] = None
 
 
 class StressTestRequest(BaseModel):

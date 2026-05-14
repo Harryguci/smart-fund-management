@@ -16,9 +16,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.dependencies import get_forecast_service
 from app.db.session import get_db
 from app.db.repositories.forecast_repository import ForecastRepository
-from app.main import get_forecast_service
 from app.services.forecast_service import ForecastService
 from app.ml.model_evaluator import ModelEvaluator, BacktestResult, run_model_evaluation
 from app.integrations.market_data_client import MarketDataClient

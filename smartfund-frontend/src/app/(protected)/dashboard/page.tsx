@@ -6,6 +6,7 @@ import { MarketBenchmarksBar } from "@/features/investor/components/market-bench
 import { PortfolioKpiCards } from "@/features/investor/components/portfolio-kpi-cards";
 import { FundAllocationChart } from "@/features/investor/components/fund-allocation-chart";
 import { FundPositionsTable } from "@/features/investor/components/fund-positions-table";
+import { InvestorAiOutlookCard } from "@/features/investor/components/investor-ai-outlook-card";
 import { RecentTransactions } from "@/features/investor/components/recent-transactions";
 
 export default async function DashboardPage() {
@@ -55,8 +56,11 @@ export default async function DashboardPage() {
         <div className="lg:col-span-2">
           <FundAllocationChart />
         </div>
-        <div className="lg:col-span-3">
+        <div className="lg:col-span-2">
           <RecentTransactions limit={8} />
+        </div>
+        <div className="lg:col-span-1">
+          <InvestorAiOutlookCard />
         </div>
       </div>
 

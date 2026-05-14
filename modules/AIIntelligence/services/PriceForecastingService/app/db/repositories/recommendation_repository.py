@@ -2,11 +2,11 @@
 
 from datetime import datetime, timedelta
 from typing import List, Optional, Dict, Any
-from sqlalchemy import Select, select, desc, and_
+from sqlalchemy import Select, select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
-import json
 
 from app.db.models.ai_recommendation import AIRecommendation
+from app.db.repositories._uuid import normalize_uuid
 
 
 class RecommendationRepository:
@@ -21,14 +21,21 @@ class RecommendationRepository:
         symbol: str,
         recommendation: str,
         confidence_score: float,
+        current_price: float,
         target_price: float,
         stop_loss_price: Optional[float],
+        take_profit_price: Optional[float],
         reasoning_text: str,
         risk_factors: List[str],
         time_horizon: int,
         sentiment_score: Optional[float] = None,
         forecast_id: Optional[str] = None,
-        valuation_id: Optional[str] = None
+        valuation_id: Optional[str] = None,
+        signal_analysis: Optional[Dict[str, Any]] = None,
+        data_sources: Optional[Dict[str, Any]] = None,
+        portfolio_weight: Optional[float] = None,
+        run_id: Optional[str] = None,
+        recommendation_scope: str = "SYMBOL",
     ) -> AIRecommendation:
         """
         Persist a new AI recommendation.
@@ -54,13 +61,22 @@ class RecommendationRepository:
         expires_at = datetime.utcnow() + timedelta(days=time_horizon)
         
         recommendation_obj = AIRecommendation(
-            tenant_id=tenant_id or str(tenant_id),
+            tenant_id=normalize_uuid(tenant_id),
             symbol=symbol.upper(),
             recommendation=recommendation,
             confidence_score=confidence_score,
+            current_price=current_price,
             target_price=target_price,
             stop_loss_price=stop_loss_price,
+            take_profit_price=take_profit_price,
             reasoning_text=reasoning_text,
+            risk_factors_json=risk_factors,
+            signal_analysis_json=signal_analysis,
+            data_sources_json=data_sources,
+            portfolio_weight=portfolio_weight,
+            time_horizon_days=time_horizon,
+            recommendation_scope=recommendation_scope,
+            run_id=normalize_uuid(run_id, default=None) if run_id else None,
             sentiment_score=sentiment_score,
             forecast_id=forecast_id,
             valuation_id=valuation_id,
@@ -91,7 +107,7 @@ class RecommendationRepository:
         )
         
         if tenant_id:
-            stmt = stmt.where(AIRecommendation.tenant_id == tenant_id)
+            stmt = stmt.where(AIRecommendation.tenant_id == normalize_uuid(tenant_id))
         
         stmt = stmt.order_by(desc(AIRecommendation.created_at)).limit(1)
         
@@ -112,7 +128,7 @@ class RecommendationRepository:
         )
         
         if tenant_id:
-            stmt = stmt.where(AIRecommendation.tenant_id == tenant_id)
+            stmt = stmt.where(AIRecommendation.tenant_id == normalize_uuid(tenant_id))
         
         stmt = stmt.order_by(desc(AIRecommendation.created_at)).limit(limit)
         
@@ -141,7 +157,7 @@ class RecommendationRepository:
             stmt = stmt.where(AIRecommendation.symbol.in_([s.upper() for s in symbols]))
         
         if tenant_id:
-            stmt = stmt.where(AIRecommendation.tenant_id == tenant_id)
+            stmt = stmt.where(AIRecommendation.tenant_id == normalize_uuid(tenant_id))
         
         stmt = stmt.order_by(desc(AIRecommendation.created_at))
         
@@ -167,17 +183,72 @@ class RecommendationRepository:
         
         return recommendations
 
-    def to_dict(self, recommendation: AIRecommendation) -> Dict[str, Any]:
+    def to_dict(
+        self,
+        recommendation: AIRecommendation,
+        current_market_price: Optional[float] = None,
+    ) -> Dict[str, Any]:
         """Convert AIRecommendation ORM object to dictionary."""
+        outcome_status = recommendation.outcome_status or "OPEN"
+        realized_return_pct = recommendation.realized_return_pct
+
+        if current_market_price is not None and recommendation.current_price:
+            outcome_status, realized_return_pct = self._evaluate_outcome(
+                recommendation,
+                current_market_price,
+            )
+
         return {
-            'id': str(recommendation.id),
-            'symbol': recommendation.symbol,
-            'recommendation': recommendation.recommendation,
-            'confidence_score': recommendation.confidence_score,
-            'target_price': recommendation.target_price,
-            'stop_loss_price': recommendation.stop_loss_price,
-            'reasoning_text': recommendation.reasoning_text,
-            'sentiment_score': recommendation.sentiment_score,
-            'created_at': recommendation.created_at.isoformat(),
-            'expires_at': recommendation.expires_at.isoformat() if recommendation.expires_at else None
+            "id": str(recommendation.id),
+            "run_id": str(recommendation.run_id) if recommendation.run_id else None,
+            "symbol": recommendation.symbol,
+            "recommendation": recommendation.recommendation,
+            "confidence_score": recommendation.confidence_score,
+            "current_price": recommendation.current_price,
+            "current_market_price": current_market_price,
+            "target_price": recommendation.target_price,
+            "stop_loss_price": recommendation.stop_loss_price,
+            "take_profit_price": recommendation.take_profit_price,
+            "reasoning_text": recommendation.reasoning_text,
+            "risk_factors": recommendation.risk_factors_json or [],
+            "signal_analysis": recommendation.signal_analysis_json or {},
+            "data_sources": recommendation.data_sources_json or {},
+            "portfolio_weight": recommendation.portfolio_weight,
+            "time_horizon_days": recommendation.time_horizon_days,
+            "recommendation_scope": recommendation.recommendation_scope,
+            "outcome_status": outcome_status,
+            "realized_return_pct": realized_return_pct,
+            "sentiment_score": recommendation.sentiment_score,
+            "created_at": recommendation.created_at.isoformat(),
+            "expires_at": recommendation.expires_at.isoformat() if recommendation.expires_at else None,
         }
+
+    def _evaluate_outcome(
+        self,
+        recommendation: AIRecommendation,
+        current_market_price: float,
+    ) -> tuple[str, Optional[float]]:
+        direction = recommendation.recommendation.upper()
+        entry_price = recommendation.current_price
+        if not entry_price:
+            return recommendation.outcome_status or "OPEN", recommendation.realized_return_pct
+
+        if direction in {"BUY", "STRONG BUY"}:
+            realized_return_pct = ((current_market_price - entry_price) / entry_price) * 100
+            if recommendation.stop_loss_price is not None and current_market_price <= recommendation.stop_loss_price:
+                return "STOP_LOSS_HIT", round(realized_return_pct, 2)
+            if recommendation.take_profit_price is not None and current_market_price >= recommendation.take_profit_price:
+                return "TAKE_PROFIT_HIT", round(realized_return_pct, 2)
+        elif direction in {"SELL", "STRONG SELL"}:
+            realized_return_pct = ((entry_price - current_market_price) / entry_price) * 100
+            if recommendation.stop_loss_price is not None and current_market_price >= recommendation.stop_loss_price:
+                return "STOP_LOSS_HIT", round(realized_return_pct, 2)
+            if recommendation.take_profit_price is not None and current_market_price <= recommendation.take_profit_price:
+                return "TAKE_PROFIT_HIT", round(realized_return_pct, 2)
+        else:
+            realized_return_pct = ((current_market_price - entry_price) / entry_price) * 100
+
+        if recommendation.expires_at and recommendation.expires_at < datetime.utcnow():
+            return "EXPIRED", round(realized_return_pct, 2)
+
+        return "OPEN", round(realized_return_pct, 2)

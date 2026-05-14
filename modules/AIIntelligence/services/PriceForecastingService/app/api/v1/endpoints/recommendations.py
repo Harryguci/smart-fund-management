@@ -1,18 +1,29 @@
 from datetime import datetime
 from typing import Dict, List, Optional
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.dependencies import get_forecast_service, get_valuation_service
 from app.db.session import get_db
+from app.db.repositories.recommendation_repository import RecommendationRepository
+from app.db.repositories.recommendation_run_repository import RecommendationRunRepository
+from app.db.repositories.recommendation_settings_repository import RecommendationSettingsRepository
+from app.services.recommendation_batch_service import RecommendationBatchService
 from app.services.forecast_service import ForecastService
 from app.services.valuation_service import ValuationService
 from app.services.recommendation_service import RecommendationService
 from app.integrations.sentiment_client import SentimentClient
 from app.integrations.market_data_client import MarketDataClient
+from app.workers.tasks_recommendations import execute_run_task
+from app.workers.celery_app import celery_app
 from app.schemas.forecast import (
-    RecommendationRequest,
     RecommendationResponse,
     RecommendationFrontend,
+    RecommendationHistoryItemFrontend,
+    RecommendationHistoryResponseFrontend,
+    RecommendationRunRequestFrontend,
+    RecommendationRunResponseFrontend,
+    RecommendationSettingsFrontend,
 )
 
 router = APIRouter()
@@ -37,9 +48,141 @@ async def get_recommendation_service(
         market_client=market_client
     )
 
+@router.get("/admin/settings", response_model=RecommendationSettingsFrontend)
+async def get_recommendation_settings(
+    db: AsyncSession = Depends(get_db),
+    tenant_id: Optional[str] = Query(None, description="Tenant ID for multi-tenancy"),
+):
+    repository = RecommendationSettingsRepository(db)
+    settings_obj = await repository.get_settings(tenant_id=tenant_id)
+    return RecommendationSettingsFrontend(**repository.to_dict(settings_obj))
 
-# Import dependency factories from main
-from app.main import get_forecast_service, get_valuation_service
+
+@router.put("/admin/settings", response_model=RecommendationSettingsFrontend)
+async def update_recommendation_settings(
+    payload: RecommendationSettingsFrontend,
+    db: AsyncSession = Depends(get_db),
+    tenant_id: Optional[str] = Query(None, description="Tenant ID for multi-tenancy"),
+):
+    repository = RecommendationSettingsRepository(db)
+    settings_obj = await repository.upsert_settings(
+        payload={
+            "is_enabled": payload.isEnabled,
+            "scheduler_enabled": payload.schedulerEnabled,
+            "scheduler_cron": payload.schedulerCron,
+            "scheduler_timezone": payload.schedulerTimezone,
+            "universe_symbols_json": payload.universeSymbols,
+            "forecast_horizon_days": payload.forecastHorizonDays,
+            "sentiment_lookback_days": payload.sentimentLookbackDays,
+            "min_confidence_threshold": payload.minConfidenceThreshold,
+            "buy_upside_threshold_pct": payload.buyUpsideThresholdPct,
+            "sell_downside_threshold_pct": payload.sellDownsideThresholdPct,
+            "strong_buy_upside_threshold_pct": payload.strongBuyUpsideThresholdPct,
+            "strong_sell_downside_threshold_pct": payload.strongSellDownsideThresholdPct,
+            "positive_forecast_threshold_pct": payload.positiveForecastThresholdPct,
+            "negative_forecast_threshold_pct": payload.negativeForecastThresholdPct,
+            "stop_loss_pct": payload.stopLossPct,
+            "take_profit_pct": payload.takeProfitPct,
+            "recommendation_expiry_days": payload.recommendationExpiryDays,
+            "max_portfolio_weight_for_buy": payload.maxPortfolioWeightForBuy,
+            "allow_hold_recommendations": payload.allowHoldRecommendations,
+        },
+        tenant_id=tenant_id,
+    )
+    return RecommendationSettingsFrontend(**repository.to_dict(settings_obj))
+
+
+@router.post("/admin/runs/execute")
+async def execute_recommendation_run(
+    payload: RecommendationRunRequestFrontend,
+    db: AsyncSession = Depends(get_db),
+    tenant_id: Optional[str] = Query(None, description="Tenant ID for multi-tenancy"),
+):
+    try:
+        batch_service = RecommendationBatchService(db)
+        result = await batch_service.execute_run(
+            tenant_id=tenant_id,
+            symbols=payload.symbols,
+            trigger_type=payload.triggerType,
+        )
+        return {
+            "run": RecommendationRunResponseFrontend(**result["run"]),
+            "recommendations": [
+                RecommendationFrontend(
+                    symbol=item["symbol"],
+                    recommendation=item["recommendation"],
+                    confidence=item["confidence"],
+                    targetPrice=item["target_price"],
+                    stopLoss=item.get("stop_loss_price"),
+                    takeProfit=item.get("take_profit_price"),
+                    reasoning=item["reasoning"],
+                    riskFactors=item.get("risk_factors", []),
+                    timeHorizon=item.get("time_horizon", 30),
+                    generatedAt=item["generated_at"],
+                )
+                for item in result["recommendations"]
+            ],
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Recommendation run failed: {str(exc)}")
+
+
+@router.post("/admin/runs/queue")
+async def queue_recommendation_run(
+    payload: RecommendationRunRequestFrontend,
+    db: AsyncSession = Depends(get_db),
+    tenant_id: Optional[str] = Query(None, description="Tenant ID for multi-tenancy"),
+):
+    settings_repository = RecommendationSettingsRepository(db)
+    settings_data = settings_repository.to_dict(await settings_repository.get_settings(tenant_id=tenant_id))
+    if not settings_data["is_enabled"]:
+        raise HTTPException(status_code=400, detail="Recommendation generation is disabled in settings")
+
+    task = execute_run_task.delay(
+        tenant_id=tenant_id,
+        symbols=payload.symbols or None,
+        trigger_type=payload.triggerType,
+    )
+    return {
+        "taskId": task.id,
+        "status": "queued",
+        "tenantId": tenant_id,
+        "symbols": payload.symbols,
+    }
+
+
+@router.get("/admin/runs/tasks/{task_id}")
+async def get_recommendation_run_task_status(task_id: str):
+    result = celery_app.AsyncResult(task_id)
+    response = {
+        "taskId": task_id,
+        "state": result.state,
+    }
+    if result.ready():
+        response["result"] = result.result
+    return response
+
+
+@router.get("/admin/runs")
+async def list_recommendation_runs(
+    db: AsyncSession = Depends(get_db),
+    tenant_id: Optional[str] = Query(None, description="Tenant ID for multi-tenancy"),
+    limit: int = Query(default=20, ge=1, le=100),
+):
+    repository = RecommendationRunRepository(db)
+    runs = await repository.list_runs(tenant_id=tenant_id, limit=limit)
+    return {"runs": [RecommendationRunResponseFrontend(**repository.to_dict(run)) for run in runs]}
+
+
+@router.get("/active")
+async def get_active_recommendations(
+    symbols: Optional[List[str]] = Query(default=None),
+    db: AsyncSession = Depends(get_db),
+    tenant_id: Optional[str] = Query(None, description="Tenant ID for multi-tenancy"),
+):
+    repository = RecommendationRepository(db)
+    records = await repository.get_active_recommendations(symbols=symbols, tenant_id=tenant_id)
+    return {"recommendations": [repository.to_dict(record) for record in records]}
 
 
 @router.get("/{symbol}", response_model=RecommendationResponse)
@@ -48,7 +191,7 @@ async def get_recommendation(
     portfolio_weight: Optional[float] = None,
     recommendation_service: RecommendationService = Depends(get_recommendation_service),
     db: AsyncSession = Depends(get_db),
-    tenant_id: Optional[str] = None
+    tenant_id: Optional[str] = Query(None, description="Tenant ID for multi-tenancy"),
 ):
     """
     UC4: Get AI-generated trade recommendation.
@@ -57,10 +200,32 @@ async def get_recommendation(
     to generate a comprehensive trade recommendation with confidence scoring.
     """
     try:
-        # Use the real recommendation service
+        settings_repository = RecommendationSettingsRepository(db)
+        recommendation_repository = RecommendationRepository(db)
+        settings_data = settings_repository.to_dict(await settings_repository.get_settings(tenant_id=tenant_id))
+
         recommendation_data = await recommendation_service.generate_recommendation(
             symbol=symbol,
-            portfolio_weight=portfolio_weight
+            portfolio_weight=portfolio_weight,
+            settings=settings_data,
+        )
+
+        await recommendation_repository.save_recommendation(
+            tenant_id=tenant_id,
+            symbol=symbol,
+            recommendation=recommendation_data["recommendation"],
+            confidence_score=recommendation_data["confidence"],
+            current_price=recommendation_data["current_price"],
+            target_price=recommendation_data["target_price"],
+            stop_loss_price=recommendation_data.get("stop_loss_price"),
+            take_profit_price=recommendation_data.get("take_profit_price"),
+            reasoning_text=recommendation_data["reasoning"],
+            risk_factors=recommendation_data.get("risk_factors", []),
+            time_horizon=recommendation_data.get("time_horizon", 30),
+            sentiment_score=recommendation_data.get("signal_analysis", {}).get("sentiment_score"),
+            signal_analysis=recommendation_data.get("signal_analysis"),
+            data_sources=recommendation_data.get("data_sources"),
+            portfolio_weight=portfolio_weight,
         )
         
         # Map to response schema
@@ -84,7 +249,7 @@ async def get_recommendation_frontend(
     portfolio_weight: Optional[float] = None,
     recommendation_service: RecommendationService = Depends(get_recommendation_service),
     db: AsyncSession = Depends(get_db),
-    tenant_id: Optional[str] = None
+    tenant_id: Optional[str] = Query(None, description="Tenant ID for multi-tenancy"),
 ):
     """
     Frontend-aligned recommendation endpoint.
@@ -92,10 +257,32 @@ async def get_recommendation_frontend(
     Returns recommendation in camelCase format matching TypeScript interfaces.
     """
     try:
-        # Use the real recommendation service
+        settings_repository = RecommendationSettingsRepository(db)
+        recommendation_repository = RecommendationRepository(db)
+        settings_data = settings_repository.to_dict(await settings_repository.get_settings(tenant_id=tenant_id))
+
         recommendation_data = await recommendation_service.generate_recommendation(
             symbol=symbol,
-            portfolio_weight=portfolio_weight
+            portfolio_weight=portfolio_weight,
+            settings=settings_data,
+        )
+
+        await recommendation_repository.save_recommendation(
+            tenant_id=tenant_id,
+            symbol=symbol,
+            recommendation=recommendation_data["recommendation"],
+            confidence_score=recommendation_data["confidence"],
+            current_price=recommendation_data["current_price"],
+            target_price=recommendation_data["target_price"],
+            stop_loss_price=recommendation_data.get("stop_loss_price"),
+            take_profit_price=recommendation_data.get("take_profit_price"),
+            reasoning_text=recommendation_data["reasoning"],
+            risk_factors=recommendation_data.get("risk_factors", []),
+            time_horizon=recommendation_data.get("time_horizon", 30),
+            sentiment_score=recommendation_data.get("signal_analysis", {}).get("sentiment_score"),
+            signal_analysis=recommendation_data.get("signal_analysis"),
+            data_sources=recommendation_data.get("data_sources"),
+            portfolio_weight=portfolio_weight,
         )
         
         # Map to frontend schema
@@ -105,6 +292,7 @@ async def get_recommendation_frontend(
             confidence=recommendation_data["confidence"],
             targetPrice=recommendation_data["target_price"],
             stopLoss=recommendation_data.get("stop_loss_price"),
+            takeProfit=recommendation_data.get("take_profit_price"),
             reasoning=recommendation_data["reasoning"],
             riskFactors=recommendation_data.get("risk_factors", []),
             timeHorizon=recommendation_data.get("time_horizon", 30),
@@ -120,7 +308,7 @@ async def get_portfolio_recommendations(
     portfolio: Dict[str, float],
     recommendation_service: RecommendationService = Depends(get_recommendation_service),
     db: AsyncSession = Depends(get_db),
-    tenant_id: Optional[str] = None
+    tenant_id: Optional[str] = Query(None, description="Tenant ID for multi-tenancy"),
 ):
     """
     Get recommendations for all holdings in a portfolio.
@@ -129,9 +317,11 @@ async def get_portfolio_recommendations(
         portfolio: Dictionary of symbol: weight pairs
     """
     try:
-        # Use the real recommendation service
+        settings_repository = RecommendationSettingsRepository(db)
+        settings_data = settings_repository.to_dict(await settings_repository.get_settings(tenant_id=tenant_id))
         portfolio_result = await recommendation_service.generate_portfolio_recommendations(
-            portfolio=portfolio
+            portfolio=portfolio,
+            settings=settings_data,
         )
         
         return {
@@ -152,15 +342,17 @@ async def get_portfolio_recommendations_frontend(
     portfolio: Dict[str, float],
     recommendation_service: RecommendationService = Depends(get_recommendation_service),
     db: AsyncSession = Depends(get_db),
-    tenant_id: Optional[str] = None
+    tenant_id: Optional[str] = Query(None, description="Tenant ID for multi-tenancy"),
 ):
     """
     Frontend-aligned portfolio recommendations endpoint.
     """
     try:
-        # Use the real recommendation service
+        settings_repository = RecommendationSettingsRepository(db)
+        settings_data = settings_repository.to_dict(await settings_repository.get_settings(tenant_id=tenant_id))
         portfolio_result = await recommendation_service.generate_portfolio_recommendations(
-            portfolio=portfolio
+            portfolio=portfolio,
+            settings=settings_data,
         )
         
         # Format for frontend consumption
@@ -172,6 +364,7 @@ async def get_portfolio_recommendations_frontend(
                 "confidence": rec["confidence"],
                 "targetPrice": rec["target_price"],
                 "stopLoss": rec.get("stop_loss_price"),
+                "takeProfit": rec.get("take_profit_price"),
                 "reasoning": rec["reasoning"],
                 "riskFactors": rec.get("risk_factors", []),
                 "timeHorizon": rec.get("time_horizon", 30),
@@ -198,22 +391,30 @@ async def get_portfolio_recommendations_frontend(
         raise HTTPException(status_code=500, detail=f"Portfolio analysis failed: {str(e)}")
 
 
-@router.get("/{symbol}/history")
+@router.get("/{symbol}/history", response_model=RecommendationHistoryResponseFrontend)
 async def get_recommendation_history(
     symbol: str,
-    days: int = 30,
-    db: AsyncSession = Depends(get_db)
+    days: int = Query(default=30, ge=1, le=365),
+    recommendation_service: RecommendationService = Depends(get_recommendation_service),
+    db: AsyncSession = Depends(get_db),
+    tenant_id: Optional[str] = Query(None, description="Tenant ID for multi-tenancy"),
 ):
     """
     Get historical recommendations for a symbol.
     """
     try:
-        # TODO: Implement actual historical data retrieval
-        return {
-            "symbol": symbol,
-            "history": [],
-            "message": "Historical recommendation data will be available once recommendations are generated"
-        }
+        repository = RecommendationRepository(db)
+        records = await repository.get_recommendation_history(symbol, limit=days, tenant_id=tenant_id)
+        current_market_price = await recommendation_service._get_current_price(symbol)
+        history = [
+            RecommendationHistoryItemFrontend(**repository.to_dict(record, current_market_price=current_market_price))
+            for record in records
+        ]
+        return RecommendationHistoryResponseFrontend(
+            symbol=symbol.upper(),
+            currentMarketPrice=current_market_price,
+            history=history,
+        )
         
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to retrieve history: {str(e)}")

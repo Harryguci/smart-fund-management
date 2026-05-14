@@ -14,6 +14,16 @@ type StockBoardProps = {
 
 const RENDER_TIME = Date.now();
 
+function formatAge(tsUtc?: string | null) {
+  if (!tsUtc) return "-";
+  const ts = new Date(tsUtc).getTime();
+  if (Number.isNaN(ts)) return "-";
+  const ageSeconds = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (ageSeconds < 60) return `${ageSeconds}s`;
+  if (ageSeconds < 3600) return `${Math.floor(ageSeconds / 60)}m`;
+  return `${Math.floor(ageSeconds / 3600)}h`;
+}
+
 export function StockBoard({
   initialSymbols = [],
   enableWatchlist = true,
@@ -117,6 +127,8 @@ export function StockBoard({
                 <th className="py-1.5 px-3 text-right font-medium">Ask</th>
                 <th className="py-1.5 px-3 text-right font-medium">Currency</th>
                 <th className="py-1.5 px-3 text-right font-medium">Provider</th>
+                <th className="py-1.5 px-3 text-right font-medium">Override</th>
+                <th className="py-1.5 px-3 text-right font-medium">Provider TS</th>
                 <th className="py-1.5 pl-3 pr-1 text-right font-medium">Age</th>
                 {enableWatchlist && <th className="py-1.5 pl-2 pr-0 text-right font-medium" />}
               </tr>
@@ -162,6 +174,12 @@ export function StockBoard({
                     </td>
                     <td className="py-1.5 px-3 text-right">{quote ? quote.currency : "-"}</td>
                     <td className="py-1.5 px-3 text-right">{quote ? quote.provider : "-"}</td>
+                    <td className="py-1.5 px-3 text-right">
+                      {quote ? (quote.isPriceOverridden ? "Yes" : "No") : "-"}
+                    </td>
+                    <td className="py-1.5 px-3 text-right text-[var(--mg-text-muted)]">
+                      {quote?.providerTsUtc ? formatAge(quote.providerTsUtc) : "-"}
+                    </td>
                     <td className="py-1.5 pl-3 pr-1 text-right text-[var(--mg-text-muted)]">
                       {quote ? ageLabel : "-"}
                     </td>
