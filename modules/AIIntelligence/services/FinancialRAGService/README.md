@@ -1,7 +1,6 @@
 # Financial RAG Service
 
-Document Q&A for funds in the SmartFund admin console. Upload PDFs, ingest asynchronously, ask questions, and get AI-assisted answers with traceable sources.
-When enabled, the service can also augment answers with a configurable web-search provider for fresher external context.
+Document Q&A for funds in the SmartFund admin console. Upload PDFs, ingest asynchronously, ask questions, and get AI-assisted answers with traceable sources. When `FUND_ADMIN_API_BASE_URL` is set, each query also loads **live fund metrics** (NAV, AUM, investor count, etc.) from the Fund Balance admin API using the caller's JWT, merged with PDF retrieval. When enabled, the service can also augment answers with a configurable web-search provider for fresher external context.
 
 This version uses provider patterns:
 
@@ -66,7 +65,7 @@ curl http://localhost:8001/health
 
 - `GET /api/v1/funds/{fundId}/documents` - List indexed documents with status (`processing|ready|failed`)
 - `POST /api/v1/funds/{fundId}/documents` - Upload PDF (multipart/form-data, field `file`), returns immediately while ingestion runs in Celery
-- `POST /api/v1/funds/{fundId}/query` - Ask a question (body: `{ "question": "...", "context": { ... }, "useWebSearch": true }`)
+- `POST /api/v1/funds/{fundId}/query` - Ask a question (body: `question`, optional `context`, `conversationId`, `language`, `useWebSearch`, and web-search fields inside `context` when used)
 
 ## Configuration
 
@@ -106,6 +105,8 @@ curl http://localhost:8001/health
 | STORAGE_BASE_PATH        | Local path for PDF files (default: ./data/documents)               |
 | JWT_EXPECTED_ISSUER      | Optional issuer validation for gateway-passed JWT                  |
 | JWT_EXPECTED_AUDIENCE    | Optional audience validation for gateway-passed JWT                |
+| FUND_ADMIN_API_BASE_URL  | Optional gateway base URL (e.g. `http://sfms-api-gateway:8080`); enables `GET /api/admin/funds/{fundId}` with forwarded `Authorization` |
+| FUND_ADMIN_API_TIMEOUT_SECONDS | HTTP timeout for fund admin calls (default: 10)              |
 
 ## Scaling
 

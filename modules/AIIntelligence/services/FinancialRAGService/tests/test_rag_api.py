@@ -84,7 +84,9 @@ def test_query_returns_config_message_when_db_not_configured(client: TestClient,
 
 def test_query_returns_config_message_when_ai_not_configured(client: TestClient, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(settings, "DATABASE_URL", "postgresql://test/test")
+    monkeypatch.setattr(settings, "EMBEDDING_PROVIDER", "voyage")
     monkeypatch.setattr(settings, "VOYAGE_API_KEY", "")
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "self_hosted")
     monkeypatch.setattr(settings, "SELF_HOSTED_LLM_BASE_URL", "")
     monkeypatch.setattr(settings, "RAG_LLM_MODEL", "")
     monkeypatch.setattr(rag, "AsyncSessionLocal", _FakeSessionFactory())
@@ -111,19 +113,7 @@ def test_query_returns_answer_and_sources_when_query_succeeds(client: TestClient
     monkeypatch.setattr(settings, "RAG_LLM_MODEL", "mistralai/Mistral-7B-Instruct-v0.3")
     monkeypatch.setattr(rag, "AsyncSessionLocal", _FakeSessionFactory())
 
-    async def _fake_query_fund(
-        *,
-        fund_id: str,
-        tenant_id: str,
-        question: str,
-        session,
-        language: str = "en",
-        query_context=None,
-        use_web_search: bool = False,
-        web_search_query=None,
-        web_search_freshness=None,
-        web_search_max_results=None,
-    ):
+    async def _fake_query_fund(*, fund_id: str, tenant_id: str, question: str, session, **kwargs):
         assert fund_id == "fund-a"
         assert tenant_id == "tenant-a"
         assert question == "Summarize risk profile"
@@ -240,19 +230,7 @@ def test_full_user_flow_upload_process_query_with_logging(client: TestClient, mo
             state["query_logs"].append(kwargs)
             return kwargs
 
-    async def _fake_query_fund(
-        *,
-        fund_id: str,
-        tenant_id: str,
-        question: str,
-        session,
-        language: str = "en",
-        query_context=None,
-        use_web_search: bool = False,
-        web_search_query=None,
-        web_search_freshness=None,
-        web_search_max_results=None,
-    ):
+    async def _fake_query_fund(*, fund_id: str, tenant_id: str, question: str, session, **kwargs):
         assert fund_id == "fund-a"
         assert tenant_id == "tenant-a"
         return (

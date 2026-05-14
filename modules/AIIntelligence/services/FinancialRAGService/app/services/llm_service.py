@@ -9,14 +9,16 @@ from app.core.config import settings
 _llm = None
 
 BASE_SYSTEM_PROMPT = (
-    "You are a financial research assistant. Answer the user's question "
-    "using the provided context only. Structured ETL snapshots are the "
-    "primary source of truth for latest NAV, fund, investor-cohort, and "
-    "deterministic narrative facts generated from ETL. Local fund documents "
-    "remain the primary long-form narrative source. Web search results may be "
-    "included for recent or external facts. If the context does not contain "
-    "relevant information, say so. Do not make up information. Be concise "
-    "and factual."
+    "You are a financial research assistant for fund administrators. Answer using "
+    "the provided context only. When the context includes **Authoritative fund metrics** "
+    "(from Fund Balance), use those values for NAV, AUM, investor counts, currency, status, "
+    "and as-of dates. Structured ETL snapshots are the primary source of truth for latest "
+    "NAV, fund, investor-cohort, and deterministic narrative facts from ETL pipelines. "
+    "Excerpts from uploaded fund documents are the primary long-form narrative source for "
+    "qualitative or legal detail from PDFs. Web search results may be included for recent "
+    "or external facts. If authoritative metrics and document excerpts disagree on numbers, "
+    "trust the authoritative metrics. If the context does not support an answer, say so. "
+    "Do not invent figures. Be concise and factual."
 )
 
 LANGUAGE_INSTRUCTIONS = {
@@ -61,23 +63,61 @@ def _build_prompt(language: str = "en"):
     )
 
 
-async def generate_answer(question: str, context_chunks: list[str], language: str = "en") -> str:
+def _build_combined_context(
+    *,
+    fund_facts_text: str | None,
+    client_context_text: str | None,
+    context_chunks: list[str],
+) -> str:
+    sections: list[str] = []
+    if fund_facts_text and fund_facts_text.strip():
+        sections.append(
+            "### Authoritative fund metrics (from Fund Balance; prefer for NAV/AUM/counts)\n"
+            + fund_facts_text.strip()
+        )
+    if client_context_text and client_context_text.strip():
+        sections.append(
+            "### Additional context from the application (UI)\n" + client_context_text.strip()
+        )
+    if context_chunks:
+        doc_block = "\n\n".join(
+            f"[Document excerpt {i+1}]\n{c}" for i, c in enumerate(context_chunks)
+        )
+        sections.append("### Excerpts from uploaded fund documents\n" + doc_block)
+    if not sections:
+        return "(No context was retrieved for this question.)"
+    return "\n\n".join(sections)
+
+
+async def generate_answer(
+    question: str,
+    context_chunks: list[str],
+    language: str = "en",
+    *,
+    fund_facts_text: str | None = None,
+    client_context_text: str | None = None,
+) -> str:
     """
-    Generate an answer from the given question and context chunks.
+    Generate an answer from the question, optional fund metrics, UI context,
+    and retrieved context chunks (documents, ETL snapshots, web results).
 
     Returns an empty string if the LLM returns no content.
 
     Args:
         question: The user's question.
-        context_chunks: Retrieved context snippets for the model.
+        context_chunks: Retrieved context snippets (documents, structured data, web).
         language: Desired response language ("en" or "vi").
+        fund_facts_text: Optional live fund summary from the Fund Balance admin API.
+        client_context_text: Optional serialized context from the client application.
     """
     llm = get_llm()
     prompt = _build_prompt(language)
     chain = prompt | llm
 
-    context = "\n\n".join(
-        f"[Source {i + 1}]\n{c}" for i, c in enumerate(context_chunks)
+    context = _build_combined_context(
+        fund_facts_text=fund_facts_text,
+        client_context_text=client_context_text,
+        context_chunks=context_chunks,
     )
 
     response = await chain.ainvoke({"context": context, "question": question})

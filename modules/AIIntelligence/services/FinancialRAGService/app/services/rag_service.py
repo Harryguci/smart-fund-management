@@ -164,12 +164,19 @@ async def query_fund(
     web_search_query: str | None = None,
     web_search_freshness: str | None = None,
     web_search_max_results: int | None = None,
+    fund_facts_text: str | None = None,
+    client_context_text: str | None = None,
 ) -> tuple[str, float, list[dict[str, Any]]]:
     """
     Run hybrid RAG: retrieve local chunks, optionally add fresh web search results,
     then generate an answer with the configured LLM.
     """
     try:
+        has_live_context = bool(
+            (fund_facts_text and fund_facts_text.strip())
+            or (client_context_text and client_context_text.strip())
+        )
+
         query_embedding = await embed_text(question)
         if not query_embedding:
             return (
@@ -212,7 +219,7 @@ async def query_fund(
                     "Web search requested but not configured: %s",
                     ", ".join(config_issues),
                 )
-                if not local_context_chunks:
+                if not all_context_chunks and not has_live_context:
                     return (
                         "Web search is enabled but not configured. Set WEB_SEARCH_PROVIDER to 'duckduckgo' or configure the selected provider credentials.",
                         0.0,
@@ -229,7 +236,7 @@ async def query_fund(
                 try:
                     if search_client is None:
                         logger.info("Web search provider disabled by configuration")
-                        if not local_context_chunks:
+                        if not all_context_chunks and not has_live_context:
                             return (
                                 "Web search is disabled. Set WEB_SEARCH_PROVIDER to 'duckduckgo' or 'brave' to enable fresh results.",
                                 0.0,
@@ -247,27 +254,43 @@ async def query_fund(
                 except Exception as exc:
                     logger.warning("Web search query failed: %s", exc, exc_info=True)
 
-        if not all_context_chunks:
+        if not all_context_chunks and not has_live_context:
             logger.info(
-                "No relevant local or web context found for fund=%s tenant=%s",
+                "No relevant local or web context and no live fund summary for fund=%s tenant=%s",
                 fund_id,
                 tenant_id,
             )
             return (
                 "I could not find any relevant information in the uploaded documents "
-                "or recent web search results for this fund. The question may be "
-                "outside the scope of the available data.",
+                "or recent web search results for this fund, and no live fund summary was available. "
+                "The question may be outside the scope of the available data. "
+                "Upload documents or configure fund admin API access for operational metrics.",
                 0.0,
                 [],
             )
 
-        answer = await generate_answer(question, all_context_chunks, language=language)
+        if not all_context_chunks:
+            logger.info(
+                "No RAG chunks; answering from live fund / UI context only fund=%s tenant=%s",
+                fund_id,
+                tenant_id,
+            )
+
+        answer = await generate_answer(
+            question,
+            all_context_chunks,
+            language=language,
+            fund_facts_text=fund_facts_text,
+            client_context_text=client_context_text,
+        )
         if not answer:
             answer = "I could not generate an answer based on the available context."
 
         confidence = _confidence_score(len(local_sources), len(web_sources))
         if structured_context_chunks:
             confidence = min(0.98, confidence + 0.1)
+        if has_live_context and not local_context_chunks and not web_sources:
+            confidence = min(0.98, confidence + 0.05)
 
         logger.info(
             "Query answered: fund=%s tenant=%s structured_chunks=%d local_chunks=%d web_sources=%d confidence=%.2f",

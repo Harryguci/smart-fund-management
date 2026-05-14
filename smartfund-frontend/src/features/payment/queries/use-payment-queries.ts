@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo } from "react";
 import { useSession } from "next-auth/react";
 import {
   initiateDeposit,
@@ -26,8 +27,9 @@ export function useInitiateDeposit() {
 
 export function usePaymentTransactionStatus(transactionId?: string, enabled: boolean = true) {
   const { data: session } = useSession();
+  const queryClient = useQueryClient();
 
-  return useQuery({
+  const statusQuery = useQuery({
     queryKey: ["paymentTransaction", transactionId],
     queryFn: () => getTransactionStatus(transactionId!, session?.accessToken as string),
     enabled: !!transactionId && !!session?.accessToken && enabled,
@@ -45,6 +47,14 @@ export function usePaymentTransactionStatus(transactionId?: string, enabled: boo
       return 5000;
     },
   });
+
+  useEffect(() => {
+    if (statusQuery.data?.status === PaymentStatus.Completed) {
+      void queryClient.invalidateQueries({ queryKey: ["investor", "wallet"] });
+    }
+  }, [statusQuery.data?.status, queryClient]);
+
+  return statusQuery;
 }
 
 export function usePendingManualDeposits(limit: number = 50) {
@@ -86,8 +96,9 @@ export function useRejectManualDeposit() {
 
 export function useMyDeposits(query: MyDepositsQuery = {}, enabled: boolean = true) {
   const { data: session } = useSession();
+  const queryClient = useQueryClient();
 
-  return useQuery({
+  const depositsQuery = useQuery({
     queryKey: ["myDeposits", query],
     queryFn: () => getMyDeposits(session?.accessToken as string, query),
     enabled: !!session?.accessToken && enabled,
@@ -101,4 +112,16 @@ export function useMyDeposits(query: MyDepositsQuery = {}, enabled: boolean = tr
       return hasNonTerminal ? 5000 : 15000;
     },
   });
+
+  const depositStatusFingerprint = useMemo(
+    () => (depositsQuery.data ?? []).map((d) => `${d.transactionId}:${d.status}`).join("|"),
+    [depositsQuery.data]
+  );
+
+  useEffect(() => {
+    if (!depositStatusFingerprint) return;
+    void queryClient.invalidateQueries({ queryKey: ["investor", "wallet"] });
+  }, [depositStatusFingerprint, queryClient]);
+
+  return depositsQuery;
 }

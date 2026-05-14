@@ -204,28 +204,93 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         await connection.ExecuteAsync(sql);
     }
 
+    /// <summary>
+    /// Latest completed NAV run per fund plus prior calendar day's net assets (for 1d % change).
+    /// </summary>
+    private const string NavOverlayCtes = """
+        WITH latest_nav AS (
+            SELECT DISTINCT ON (fund_id)
+                fund_id,
+                (total_assets - total_liabilities) AS net_assets,
+                nav_per_share,
+                calculation_date,
+                calculated_at_utc
+            FROM fund_balance.nav_calculation_runs
+            WHERE lower(trim(coalesce(status, ''))) = 'completed'
+            ORDER BY fund_id, calculation_date DESC, calculated_at_utc DESC
+        ),
+        prior_nav AS (
+            SELECT DISTINCT ON (n.fund_id)
+                n.fund_id,
+                (n.total_assets - n.total_liabilities) AS prior_net
+            FROM fund_balance.nav_calculation_runs n
+            INNER JOIN latest_nav ln ON ln.fund_id = n.fund_id
+            WHERE lower(trim(coalesce(n.status, ''))) = 'completed'
+              AND n.calculation_date::date < ln.calculation_date::date
+            ORDER BY n.fund_id, n.calculation_date DESC, n.calculated_at_utc DESC
+        )
+        """;
+
+    private const string FundSummarySelectFromSummariesSql = """
+        select
+            fund_id      as FundId,
+            name         as Name,
+            currency     as Currency,
+            nav          as Nav,
+            (coalesce(nav_date, current_date)::timestamp at time zone 'UTC') as NavDate,
+            aum          as Aum,
+            aum_change_1d as AumChange1d,
+            cash_pct     as CashPercentage,
+            investor_count as InvestorCount,
+            lower(status) as Status
+        from fund_balance.fund_admin_summaries
+        where is_deleted = false
+        order by fund_id
+        """;
+
     public async Task<IReadOnlyList<FundSummaryDto>> GetFundSummariesAsync(CancellationToken cancellationToken)
     {
-        const string sql = """
+        const string sql = NavOverlayCtes + """
             select
-                fund_id      as FundId,
-                name         as Name,
-                currency     as Currency,
-                nav          as Nav,
-                (coalesce(nav_date, current_date)::timestamp at time zone 'UTC') as NavDate,
-                aum          as Aum,
-                aum_change_1d as AumChange1d,
-                cash_pct     as CashPercentage,
-                investor_count as InvestorCount,
-                status       as Status
-            from fund_balance.fund_admin_summaries
-            where is_deleted = false
-            order by fund_id
+                f.fund_id      as FundId,
+                f.name         as Name,
+                f.currency     as Currency,
+                coalesce(ln.nav_per_share, f.nav) as Nav,
+                coalesce(
+                    ln.calculation_date,
+                    (f.nav_date::timestamp at time zone 'UTC'),
+                    (current_date::timestamp at time zone 'UTC')
+                ) as NavDate,
+                coalesce(ln.net_assets, f.aum) as Aum,
+                case
+                    when ln.fund_id is not null and p.prior_net is not null and p.prior_net > 0
+                        then ((ln.net_assets - p.prior_net) / p.prior_net) * 100.0
+                    when ln.fund_id is not null then null
+                    else f.aum_change_1d
+                end as AumChange1d,
+                f.cash_pct     as CashPercentage,
+                f.investor_count as InvestorCount,
+                lower(f.status) as Status
+            from fund_balance.fund_admin_summaries f
+            left join latest_nav ln on ln.fund_id = f.fund_id
+            left join prior_nav p on p.fund_id = f.fund_id
+            where f.is_deleted = false
+            order by f.fund_id
             """;
 
         await using var connection = _connectionFactory();
-        var rows = await connection.QueryAsync<FundSummaryDto>(new CommandDefinition(sql, cancellationToken: cancellationToken));
-        return rows.ToList();
+        try
+        {
+            var rows = await connection.QueryAsync<FundSummaryDto>(
+                new CommandDefinition(sql, cancellationToken: cancellationToken));
+            return rows.ToList();
+        }
+        catch (PostgresException ex) when (ex.SqlState is "42P01" or "3F000")
+        {
+            var rows = await connection.QueryAsync<FundSummaryDto>(
+                new CommandDefinition(FundSummarySelectFromSummariesSql, cancellationToken: cancellationToken));
+            return rows.ToList();
+        }
     }
 
     public async Task<FundDetailsDto?> GetFundByIdAsync(string fundId, bool includeDeleted, CancellationToken cancellationToken)
@@ -1059,7 +1124,42 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         bool includeDeleted,
         CancellationToken cancellationToken)
     {
-        const string sql = """
+        const string sql = NavOverlayCtes + """
+            select
+                f.fund_id as FundId,
+                f.name as Name,
+                f.currency as Currency,
+                coalesce(ln.nav_per_share, f.nav) as Nav,
+                coalesce(
+                    ln.calculation_date,
+                    (f.nav_date::timestamp at time zone 'UTC'),
+                    (current_date::timestamp at time zone 'UTC')
+                ) as NavDate,
+                coalesce(ln.net_assets, f.aum) as Aum,
+                case
+                    when ln.fund_id is not null and p.prior_net is not null and p.prior_net > 0
+                        then ((ln.net_assets - p.prior_net) / p.prior_net) * 100.0
+                    when ln.fund_id is not null then null
+                    else f.aum_change_1d
+                end as AumChange1d,
+                f.cash_pct as CashPercentage,
+                f.investor_count as InvestorCount,
+                lower(f.status) as Status,
+                f.is_deleted as IsDeleted,
+                f.created_at_utc as CreatedAtUtc,
+                f.created_by as CreatedBy,
+                f.updated_at_utc as UpdatedAtUtc,
+                f.updated_by as UpdatedBy,
+                f.deleted_at_utc as DeletedAtUtc,
+                f.deleted_by as DeletedBy
+            from fund_balance.fund_admin_summaries f
+            left join latest_nav ln on ln.fund_id = f.fund_id
+            left join prior_nav p on p.fund_id = f.fund_id
+            where f.fund_id = @fundId
+              and (@includeDeleted = true or f.is_deleted = false)
+            """;
+
+        const string fallbackSql = """
             select
                 fund_id as FundId,
                 name as Name,
@@ -1083,12 +1183,24 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
               and (@includeDeleted = true or is_deleted = false)
             """;
 
-        return await connection.QuerySingleOrDefaultAsync<FundDetailsDto>(
-            new CommandDefinition(
-                sql,
-                new { fundId, includeDeleted },
-                transaction,
-                cancellationToken: cancellationToken));
+        try
+        {
+            return await connection.QuerySingleOrDefaultAsync<FundDetailsDto>(
+                new CommandDefinition(
+                    sql,
+                    new { fundId, includeDeleted },
+                    transaction,
+                    cancellationToken: cancellationToken));
+        }
+        catch (PostgresException ex) when (ex.SqlState is "42P01" or "3F000")
+        {
+            return await connection.QuerySingleOrDefaultAsync<FundDetailsDto>(
+                new CommandDefinition(
+                    fallbackSql,
+                    new { fundId, includeDeleted },
+                    transaction,
+                    cancellationToken: cancellationToken));
+        }
     }
 
     private static InvestorCertificatePositionDto ToPositionDto(CertificatePositionRow row)

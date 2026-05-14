@@ -11,7 +11,6 @@ import {
   Globe,
   Shuffle,
   Building,
-  Calculator,
   Wallet,
   Landmark,
   BarChart3,

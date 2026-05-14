@@ -7,7 +7,7 @@ import time
 from typing import Annotated
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 
 from app.core.config import settings
 from app.core.security import UserContext, require_finance_admin
@@ -25,6 +25,10 @@ from app.integrations.rabbitmq import publish_rag_query_completed
 from app.services.document_store import save_document, delete_document
 from app.services.ingestion_queue import IngestionJob
 from app.services.runtime import ingestion_queue
+from app.services.fund_facts_client import (
+    fetch_fund_facts_summary_text,
+    format_client_context_dict,
+)
 from app.services.rag_service import query_fund
 
 logger = logging.getLogger(__name__)
@@ -234,10 +238,12 @@ async def post_fund_document(
 async def post_fund_query(
     fund_id: str,
     body: RagQueryRequest,
+    request: Request,
     current_user: UserContext = Depends(require_finance_admin),
 ) -> RagAnswerResponse:
     """
-    Answer a natural language question using indexed documents for a fund.
+    Answer a natural language question using live fund metrics (when configured),
+    optional UI context, and indexed fund documents.
     """
     # #region agent log
     _debug_log(
@@ -279,6 +285,12 @@ async def post_fund_query(
             sources=[],
         )
 
+    authorization = request.headers.get("Authorization")
+    fund_facts_text = await fetch_fund_facts_summary_text(fund_id, authorization)
+    client_context_text = (
+        format_client_context_dict(body.context) if body.context else None
+    )
+
     started = time.perf_counter()
     web_search_enabled = bool(body.useWebSearch)
     web_search_query = None
@@ -302,6 +314,8 @@ async def post_fund_query(
             web_search_query=web_search_query,
             web_search_freshness=web_search_freshness,
             web_search_max_results=web_search_max_results,
+            fund_facts_text=fund_facts_text,
+            client_context_text=client_context_text,
         )
     latency_ms = (time.perf_counter() - started) * 1000
 

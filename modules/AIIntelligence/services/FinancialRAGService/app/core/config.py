@@ -102,6 +102,12 @@ class Settings(BaseSettings):
     RABBITMQ_URL: Optional[str] = None
     RABBITMQ_EXCHANGE: str = "SFMS.AIIntelligence"
 
+    # Optional: internal gateway or FundBalance base URL (no trailing path).
+    # When set, RAG forwards the caller's Authorization to GET /api/admin/funds/{fundId}
+    # so live NAV/AUM/investor counts can augment answers alongside PDF chunks.
+    FUND_ADMIN_API_BASE_URL: Optional[str] = None
+    FUND_ADMIN_API_TIMEOUT_SECONDS: float = 10.0
+
     # Multi-tenancy settings
     TENANT_HEADER_NAME: str = "X-Tenant-Id"
     TENANT_RESOLUTION_ENABLED: bool = True

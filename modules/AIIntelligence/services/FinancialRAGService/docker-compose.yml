@@ -49,8 +49,8 @@ services:
       # Gemini provider (direct API)
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_LLM_MODEL=${GEMINI_LLM_MODEL:-gemini-2.5-flash-lite}
-      # Storage
-      - STORAGE_BASE_PATH=/app/data/documents
+      # Optional: set when api-gateway is on the same Docker network, e.g.
+      # FUND_ADMIN_API_BASE_URL=http://sfms-api-gateway:8080
     volumes:
       - rag-documents:/app/data/documents
     healthcheck:

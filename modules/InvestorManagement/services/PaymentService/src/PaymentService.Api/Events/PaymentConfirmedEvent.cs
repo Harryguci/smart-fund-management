@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json.Serialization;
 using PaymentService.Api.Models.Enums;
 
 namespace PaymentService.Api.Events;
@@ -9,7 +10,11 @@ public sealed class PaymentConfirmedEvent
     public Guid InvestorId { get; set; }
     public decimal Amount { get; set; }
     public string Currency { get; set; } = "VND";
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
     public PaymentProviderType Provider { get; set; }
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
     public PaymentMethod Method { get; set; }
     public DateTime OccurredAtUtc { get; set; }
 

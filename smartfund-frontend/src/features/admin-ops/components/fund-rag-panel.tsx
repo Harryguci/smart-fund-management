@@ -16,7 +16,7 @@ import { AiLabel } from "@/features/admin-ops/components/ai-label";
 import { RagChatSidebar } from "@/features/admin-ops/components/rag-chat-sidebar";
 import { RagChatMessage } from "@/features/admin-ops/components/rag-chat-message";
 import { RagChatInput } from "@/features/admin-ops/components/rag-chat-input";
-import { ShieldCheck, Menu, MessageSquare, ChevronLeft } from "lucide-react";
+import { Menu, MessageSquare, ChevronLeft } from "lucide-react";
 
 const STORAGE_KEY_PREFIX = "rag-conversations-";
 const LANGUAGE_STORAGE_KEY = "rag-language";
@@ -368,8 +368,10 @@ export function FundRagPanel({
                 <p className="text-xs font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                   Ask a question to get started
                 </p>
-                <p className="text-[10px] text-[var(--mg-text-muted)] mt-1">
-                  Press Enter to send, Shift+Enter for new line
+                <p className="text-[10px] text-[var(--mg-text-muted)] mt-1 max-w-sm">
+                  Answers use uploaded documents and, when configured, live fund
+                  metrics (NAV, AUM, investor count) from Fund Balance. Press Enter
+                  to send, Shift+Enter for new line.
                 </p>
               </div>
             )}

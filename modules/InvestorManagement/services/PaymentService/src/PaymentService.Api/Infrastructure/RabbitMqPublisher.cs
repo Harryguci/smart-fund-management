@@ -24,20 +24,47 @@ public sealed class RabbitMqPublisher : IAsyncDisposable
         var rabbitSection = configuration.GetSection("RabbitMQ");
         _exchange = rabbitSection["Exchange"] ?? "SFMS.Payments";
 
-        var host = rabbitSection["Host"];
+        // Prefer ABP-style RabbitMQ:Connections:Default:* (docker-compose) over flat RabbitMQ:* from appsettings.
+        // appsettings often use Host=localhost for dev machines; in Docker that must not win when Connections
+        // points at the real broker (e.g. sfms-rabbitmq).
+        static string? Conn(IConfiguration cfg, string key) => cfg[$"RabbitMQ:Connections:Default:{key}"];
+
+        var host = Conn(configuration, "HostName");
+        if (string.IsNullOrWhiteSpace(host))
+        {
+            host = rabbitSection["Host"];
+        }
+
         if (string.IsNullOrWhiteSpace(host))
         {
             _logger.LogDebug("RabbitMQ host not configured; payment events will not be published.");
             return;
         }
 
+        var port =
+            configuration.GetValue<int?>("RabbitMQ:Connections:Default:Port")
+            ?? rabbitSection.GetValue<int?>("Port")
+            ?? 5672;
+        var virtualHost =
+            Conn(configuration, "VirtualHost")
+            ?? rabbitSection["VirtualHost"]
+            ?? "/";
+        var userName =
+            Conn(configuration, "UserName")
+            ?? rabbitSection["Username"]
+            ?? "guest";
+        var password =
+            Conn(configuration, "Password")
+            ?? rabbitSection["Password"]
+            ?? "guest";
+
         _factory = new ConnectionFactory
         {
             HostName = host,
-            Port = rabbitSection.GetValue<int?>("Port") ?? 5672,
-            VirtualHost = rabbitSection["VirtualHost"] ?? "/",
-            UserName = rabbitSection["Username"] ?? "guest",
-            Password = rabbitSection["Password"] ?? "guest",
+            Port = port,
+            VirtualHost = virtualHost,
+            UserName = userName,
+            Password = password,
             DispatchConsumersAsync = true
         };
     }
