@@ -178,7 +178,7 @@ export function StockBoard({
                       {quote ? (quote.isPriceOverridden ? "Yes" : "No") : "-"}
                     </td>
                     <td className="py-1.5 px-3 text-right text-[var(--mg-text-muted)]">
-                      {quote?.providerTsUtc ? formatAge(quote.providerTsUtc) : "-"}
+                      {quote?.providerTsUtc ?? quote?.tsUtc ? formatAge(quote.providerTsUtc ?? quote.tsUtc) : "-"}
                     </td>
                     <td className="py-1.5 pl-3 pr-1 text-right text-[var(--mg-text-muted)]">
                       {quote ? ageLabel : "-"}

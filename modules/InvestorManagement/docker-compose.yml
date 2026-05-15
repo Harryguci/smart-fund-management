@@ -430,6 +430,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: Host=postgres;Database=SmartFund_ETL;Username=sfms;Password=changeme_postgres
       ConnectionStrings__MarketDataConnection: Host=postgres;Database=sfms_market_data;Username=sfms;Password=changeme_postgres
+      ConnectionStrings__FundBalanceConnection: Host=postgres;Database=sfms_fund_balance;Username=sfms;Password=changeme_postgres
       ConnectionStrings__NewsCrawlerConnection: Host=postgres;Database=smartfund_crawler;Username=sfms;Password=changeme_postgres
       ConnectionStrings__RabbitMQConnection: amqp://sfms:changeme_rabbit@sfms-rabbitmq:5672/sfms
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
@@ -453,6 +454,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: Host=postgres;Database=SmartFund_ETL;Username=sfms;Password=changeme_postgres
       ConnectionStrings__MarketDataConnection: Host=postgres;Database=sfms_market_data;Username=sfms;Password=changeme_postgres
+      ConnectionStrings__FundBalanceConnection: Host=postgres;Database=sfms_fund_balance;Username=sfms;Password=changeme_postgres
       ConnectionStrings__NewsCrawlerConnection: Host=postgres;Database=smartfund_crawler;Username=sfms;Password=changeme_postgres
     entrypoint: ["dotnet", "ETLPipelineService.Api.dll", "--migrate"]
     depends_on:

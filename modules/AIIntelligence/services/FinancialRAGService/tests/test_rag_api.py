@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from jose import jwt
 
 from app.api.v1.endpoints import rag
-from app.core.config import settings
+from app.core.config import Settings, settings
 from app.main import app
 
 
@@ -57,7 +57,7 @@ def test_get_documents_requires_auth(client: TestClient):
 
 def test_get_documents_returns_empty_when_db_not_configured(client: TestClient, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(settings, "DATABASE_URL", None)
-    monkeypatch.setattr(rag, "AsyncSessionLocal", None)
+    monkeypatch.setattr(rag, "get_async_session_local", lambda: None)
 
     response = client.get("/api/v1/funds/fund-a/documents", headers=_auth_headers())
 
@@ -67,7 +67,7 @@ def test_get_documents_returns_empty_when_db_not_configured(client: TestClient, 
 
 def test_query_returns_config_message_when_db_not_configured(client: TestClient, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(settings, "DATABASE_URL", None)
-    monkeypatch.setattr(rag, "AsyncSessionLocal", None)
+    monkeypatch.setattr(rag, "get_async_session_local", lambda: None)
 
     response = client.post(
         "/api/v1/funds/fund-a/query",
@@ -89,7 +89,7 @@ def test_query_returns_config_message_when_ai_not_configured(client: TestClient,
     monkeypatch.setattr(settings, "LLM_PROVIDER", "self_hosted")
     monkeypatch.setattr(settings, "SELF_HOSTED_LLM_BASE_URL", "")
     monkeypatch.setattr(settings, "RAG_LLM_MODEL", "")
-    monkeypatch.setattr(rag, "AsyncSessionLocal", _FakeSessionFactory())
+    monkeypatch.setattr(rag, "get_async_session_local", lambda: _FakeSessionFactory())
 
     response = client.post(
         "/api/v1/funds/fund-a/query",
@@ -111,7 +111,7 @@ def test_query_returns_answer_and_sources_when_query_succeeds(client: TestClient
     monkeypatch.setattr(settings, "VOYAGE_API_KEY", "voyage-test-key")
     monkeypatch.setattr(settings, "SELF_HOSTED_LLM_BASE_URL", "http://localhost:8003/v1")
     monkeypatch.setattr(settings, "RAG_LLM_MODEL", "mistralai/Mistral-7B-Instruct-v0.3")
-    monkeypatch.setattr(rag, "AsyncSessionLocal", _FakeSessionFactory())
+    monkeypatch.setattr(rag, "get_async_session_local", lambda: _FakeSessionFactory())
 
     async def _fake_query_fund(*, fund_id: str, tenant_id: str, question: str, session, **kwargs):
         assert fund_id == "fund-a"
@@ -158,7 +158,7 @@ def test_query_returns_config_message_when_gemini_missing_api_key(
     monkeypatch.setattr(settings, "EMBEDDING_PROVIDER", "voyage")
     monkeypatch.setattr(settings, "VOYAGE_API_KEY", "voyage-test-key")
     monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
-    monkeypatch.setattr(rag, "AsyncSessionLocal", _FakeSessionFactory())
+    monkeypatch.setattr(rag, "get_async_session_local", lambda: _FakeSessionFactory())
 
     response = client.post(
         "/api/v1/funds/fund-a/query",
@@ -175,7 +175,7 @@ def test_query_returns_config_message_when_gemini_missing_api_key(
 def test_upload_rejects_non_pdf_file(client: TestClient, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(settings, "DATABASE_URL", "postgresql://test/test")
     monkeypatch.setattr(settings, "VOYAGE_API_KEY", "voyage-test-key")
-    monkeypatch.setattr(rag, "AsyncSessionLocal", _FakeSessionFactory())
+    monkeypatch.setattr(rag, "get_async_session_local", lambda: _FakeSessionFactory())
 
     response = client.post(
         "/api/v1/funds/fund-a/documents",
@@ -194,7 +194,7 @@ def test_full_user_flow_upload_process_query_with_logging(client: TestClient, mo
     monkeypatch.setattr(settings, "VOYAGE_API_KEY", "voyage-test-key")
     monkeypatch.setattr(settings, "SELF_HOSTED_LLM_BASE_URL", "http://localhost:8003/v1")
     monkeypatch.setattr(settings, "RAG_LLM_MODEL", "mistralai/Mistral-7B-Instruct-v0.3")
-    monkeypatch.setattr(rag, "AsyncSessionLocal", _FakeSessionFactory())
+    monkeypatch.setattr(rag, "get_async_session_local", lambda: _FakeSessionFactory())
 
     state: dict[str, object] = {
         "enqueued": [],
@@ -281,7 +281,7 @@ def test_full_user_flow_upload_process_query_with_logging(client: TestClient, mo
 def test_upload_with_real_pdf_file(client: TestClient, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(settings, "DATABASE_URL", "postgresql://test/test")
     monkeypatch.setattr(settings, "VOYAGE_API_KEY", "voyage-test-key")
-    monkeypatch.setattr(rag, "AsyncSessionLocal", _FakeSessionFactory())
+    monkeypatch.setattr(rag, "get_async_session_local", lambda: _FakeSessionFactory())
 
     state: dict[str, object] = {
         "enqueued": [],
@@ -337,3 +337,12 @@ def test_upload_with_real_pdf_file(client: TestClient, monkeypatch: pytest.Monke
     assert body["status"] == "processing"
     assert len(state["created_docs"]) == 1
     assert len(state["enqueued"]) == 1
+
+
+def test_settings_accept_rag_database_url_alias(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("RAG_DATABASE_URL", "postgresql://alias/test")
+
+    alias_settings = Settings(_env_file=None)
+
+    assert alias_settings.DATABASE_URL == "postgresql://alias/test"

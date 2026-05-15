@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,7 +12,9 @@ from app.schemas.forecast import (
 )
 from app.api.dependencies import get_forecast_service, get_transformer_service
 from app.services.forecast_service import ForecastService
-from app.services.transformer_service import TransformerForecastService
+
+if TYPE_CHECKING:
+    from app.services.transformer_service import TransformerForecastService
 
 router = APIRouter()
 
@@ -20,7 +22,7 @@ router = APIRouter()
 @router.post("/transformer", response_model=PriceForecastResponse)
 async def forecast_price_transformer(
     request: PriceForecastRequest,
-    transformer_service: TransformerForecastService = Depends(get_transformer_service),
+    transformer_service: "TransformerForecastService" = Depends(get_transformer_service),
     tenant_id: Optional[str] = Query(None, description="Tenant ID for multi-tenancy")
 ):
     """

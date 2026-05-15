@@ -58,6 +58,16 @@ type FundRagPanelProps = {
   queryContext?: FundRagQueryContext;
 };
 
+function getRagErrorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    const message = error.message?.trim();
+    if (message) {
+      return message;
+    }
+  }
+  return "Sorry, I encountered an error while processing your question. Please try again.";
+}
+
 export function FundRagPanel({
   fundId,
   fundName,
@@ -237,12 +247,11 @@ export function FundRagPanel({
           };
           appendMessage(aiMessage);
         },
-        onError: () => {
+        onError: (error) => {
           const errorMessage: ChatMessage = {
             id: generateId(),
             role: "assistant",
-            content:
-              "Sorry, I encountered an error while processing your question. Please try again.",
+            content: getRagErrorMessage(error),
             timestamp: new Date().toISOString(),
           };
           appendMessage(errorMessage);

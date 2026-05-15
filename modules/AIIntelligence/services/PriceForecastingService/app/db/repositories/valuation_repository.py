@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import json
 
 from app.db.models.fair_value_analysis import FairValueAnalysis
+from app.db.repositories._uuid import normalize_uuid
 
 
 class ValuationRepository:
@@ -51,7 +52,7 @@ class ValuationRepository:
             Saved FairValueAnalysis object
         """
         valuation = FairValueAnalysis(
-            tenant_id=tenant_id or str(tenant_id),
+            tenant_id=normalize_uuid(tenant_id),
             symbol=symbol.upper(),
             dcf_value=dcf_value,
             pe_based_value=pe_based_value,
@@ -86,7 +87,7 @@ class ValuationRepository:
         )
         
         if tenant_id:
-            stmt = stmt.where(FairValueAnalysis.tenant_id == tenant_id)
+            stmt = stmt.where(FairValueAnalysis.tenant_id == str(normalize_uuid(tenant_id)))
         
         stmt = stmt.order_by(desc(FairValueAnalysis.analysis_date)).limit(1)
         
@@ -107,7 +108,7 @@ class ValuationRepository:
         )
         
         if tenant_id:
-            stmt = stmt.where(FairValueAnalysis.tenant_id == tenant_id)
+            stmt = stmt.where(FairValueAnalysis.tenant_id == str(normalize_uuid(tenant_id)))
         
         stmt = stmt.order_by(desc(FairValueAnalysis.analysis_date)).limit(limit)
         

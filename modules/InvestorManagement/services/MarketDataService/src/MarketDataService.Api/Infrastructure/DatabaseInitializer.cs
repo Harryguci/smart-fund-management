@@ -121,14 +121,28 @@ internal static class DatabaseInitializer
         if (defaultSymbols != null && defaultSymbols.Any())
         {
             const string seedSql = """
-                insert into market_data.market_symbols (symbol, is_active, polling_tier)
-                values (@symbol, true, 'default')
-                on conflict do nothing;
+                insert into market_data.market_symbols as ms (symbol, is_active, polling_tier, provider_name)
+                values (@symbol, true, 'default', @providerName)
+                on conflict (symbol)
+                do update set provider_name = case
+                    when ms.provider_name = '' then excluded.provider_name
+                    else ms.provider_name
+                end;
                 """;
 
             foreach (var symbol in defaultSymbols)
             {
-                await connection.ExecuteAsync(new CommandDefinition(seedSql, new { symbol }, cancellationToken: ct));
+                var normalized = (symbol ?? string.Empty).Trim().ToUpperInvariant();
+                if (string.IsNullOrWhiteSpace(normalized)) continue;
+
+                await connection.ExecuteAsync(new CommandDefinition(
+                    seedSql,
+                    new
+                    {
+                        symbol = normalized,
+                        providerName = MarketSymbolRouting.ResolvePrimaryProvider(normalized),
+                    },
+                    cancellationToken: ct));
             }
         }
     }

@@ -871,6 +871,8 @@
     "backToMarket": "Back to Market",
     "realTimeQuote": "Real-time Quote",
     "noData": "No data available",
+    "intradayTitle": "Intraday Performance",
+    "priceHistoryTitle": "Price History",
     "lastPrice": "Last Price",
     "change": "Change",
     "volume": "Volume",

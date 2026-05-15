@@ -108,9 +108,14 @@ class AnalysisAgentService:
     ) -> Optional[Any]:
         """Generate or reuse a report for a symbol."""
         if not force_regenerate:
-            existing = await self.repo.get_latest_analysis_report(symbol)
-            if existing and existing.status == "completed":
-                logger.info("Report already exists for %s, skipping", symbol)
+            today_utc = datetime.utcnow().date()
+            existing = await self.repo.get_completed_analysis_report_for_date(symbol, today_utc)
+            if existing:
+                logger.info(
+                    "Report already exists for %s on %s, skipping",
+                    symbol,
+                    existing.generated_at.date().isoformat(),
+                )
                 return existing
 
         return await self.generate_forecast_report(symbol)

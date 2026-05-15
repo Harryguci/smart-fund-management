@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 
 from app.core.config import settings
 from app.core.security import UserContext, require_finance_admin
-from app.db.session import AsyncSessionLocal, get_db
+from app.db.session import get_async_session_local
 from app.db.repositories.document_repository import DocumentRepository
 from app.db.repositories.query_log_repository import QueryLogRepository
 from app.schemas.rag import (
@@ -26,9 +26,13 @@ from app.services.document_store import save_document, delete_document
 from app.services.ingestion_queue import IngestionJob
 from app.services.runtime import ingestion_queue
 from app.services.fund_facts_client import (
+    extract_date_from_question,
+    fetch_fund_nav_history_summary_text,
     fetch_fund_facts_summary_text,
     format_client_context_dict,
 )
+from app.services.market_context_client import fetch_market_context_texts
+from app.services.news_context_client import fetch_news_context_texts
 from app.services.rag_service import query_fund
 
 logger = logging.getLogger(__name__)
@@ -62,7 +66,7 @@ PLACEHOLDER_ANSWER = (
 
 def _require_db():
     """Dependency that raises if DB is not configured."""
-    if not settings.DATABASE_URL or AsyncSessionLocal is None:
+    if not settings.DATABASE_URL or get_async_session_local() is None:
         raise HTTPException(
             status_code=503,
             detail="Document storage is not configured. Set DATABASE_URL.",
@@ -107,9 +111,10 @@ def _normalize_source_item(source) -> dict:
 
 
 async def _get_session():
-    if AsyncSessionLocal is None:
+    session_factory = get_async_session_local()
+    if session_factory is None:
         return
-    async with AsyncSessionLocal() as session:
+    async with session_factory() as session:
         yield session
 
 
@@ -125,10 +130,11 @@ async def get_fund_documents(
     """
     List documents that have been indexed for a fund.
     """
-    if not settings.DATABASE_URL or AsyncSessionLocal is None:
+    session_factory = get_async_session_local()
+    if not settings.DATABASE_URL or session_factory is None:
         return RagDocumentsResponse(documents=[])
 
-    async with AsyncSessionLocal() as session:
+    async with session_factory() as session:
         repo = DocumentRepository(session)
         docs = await repo.list_by_fund(fund_id, tenant_id=current_user.tenant_id)
         return RagDocumentsResponse(
@@ -162,7 +168,8 @@ async def post_fund_document(
     """
     Upload a PDF document for a fund. The document is stored, chunked, embedded, and indexed for Q&A.
     """
-    if not settings.DATABASE_URL or AsyncSessionLocal is None:
+    session_factory = get_async_session_local()
+    if not settings.DATABASE_URL or session_factory is None:
         raise HTTPException(
             status_code=503,
             detail="Document storage is not configured. Set DATABASE_URL.",
@@ -198,7 +205,7 @@ async def post_fund_document(
     )
     title = file.filename or "document.pdf"
 
-    async with AsyncSessionLocal() as session:
+    async with session_factory() as session:
         repo = DocumentRepository(session)
         doc = await repo.create(
             doc_id=doc_id,
@@ -253,139 +260,219 @@ async def post_fund_query(
         message="Received fund query request",
         data={
             "fund_id": fund_id,
-            "has_db_session_factory": AsyncSessionLocal is not None,
+            "has_db_session_factory": get_async_session_local() is not None,
             "has_database_url": bool(settings.DATABASE_URL),
             "question_len": len(body.question or ""),
         },
     )
     # #endregion
-    if not settings.DATABASE_URL or AsyncSessionLocal is None:
+    session_factory = get_async_session_local()
+    if not settings.DATABASE_URL or session_factory is None:
         return RagAnswerResponse(
             answer="Document storage is not configured. Set DATABASE_URL to enable Q&A.",
             confidence=0.0,
             sources=[],
         )
-    ai_issues = _ai_config_issues()
-    if ai_issues:
-        # #region agent log
-        _debug_log(
-            run_id="diagnose-request-path",
-            hypothesis_id="H12",
-            location="app/api/v1/endpoints/rag.py:post_fund_query:ai_config_issues",
-            message="Returning early due to AI config issues",
-            data={"issues": ai_issues},
-        )
-        # #endregion
-        return RagAnswerResponse(
-            answer=(
-                "AI services are not configured. "
-                f"Resolve: {', '.join(ai_issues)}."
-            ),
-            confidence=0.0,
-            sources=[],
-        )
-
-    authorization = request.headers.get("Authorization")
-    fund_facts_text = await fetch_fund_facts_summary_text(fund_id, authorization)
-    client_context_text = (
-        format_client_context_dict(body.context) if body.context else None
-    )
-
-    started = time.perf_counter()
-    web_search_enabled = bool(body.useWebSearch)
-    web_search_query = None
-    web_search_freshness = body.webSearchFreshness
-    web_search_max_results = body.webSearchMaxResults
-    if isinstance(body.context, dict):
-        web_search_enabled = web_search_enabled or bool(body.context.get("useWebSearch"))
-        web_search_query = body.context.get("webSearchQuery")
-        web_search_freshness = body.context.get("webSearchFreshness", web_search_freshness)
-        web_search_max_results = body.context.get("webSearchMaxResults", web_search_max_results)
-
-    async with AsyncSessionLocal() as session:
-        answer, confidence, sources = await query_fund(
-            fund_id=fund_id,
-            tenant_id=current_user.tenant_id,
-            question=body.question,
-            session=session,
-            language=body.language,
-            query_context=body.context,
-            use_web_search=web_search_enabled,
-            web_search_query=web_search_query,
-            web_search_freshness=web_search_freshness,
-            web_search_max_results=web_search_max_results,
-            fund_facts_text=fund_facts_text,
-            client_context_text=client_context_text,
-        )
-    latency_ms = (time.perf_counter() - started) * 1000
-
-    response = RagAnswerResponse(
-        answer=answer,
-        confidence=round(confidence, 2),
-        conversationId=body.conversationId,
-        latencyMs=round(latency_ms, 2),
-        disclaimer="AI-generated answer. Verify with cited sources before acting.",
-        sources=[
-            RagSourceItem(
-                documentId=source["documentId"],
-                title=source["title"],
-                page=source["page"],
-                snippet=source["snippet"],
-                score=source.get("score"),
-                chunkId=source.get("chunkId"),
-                sourceType=source.get("sourceType", "document"),
-                url=source.get("url"),
-                displayUrl=source.get("displayUrl"),
-                publishedAt=source.get("publishedAt"),
-            )
-            for source in (_normalize_source_item(src) for src in sources)
-        ],
-    )
-
-    asyncio.create_task(
-        publish_rag_query_completed(
-            fund_id=fund_id,
-            question=body.question,
-            confidence=response.confidence,
-            source_count=len(response.sources),
-            language=body.language,
-        )
-    )
-
-    # Best-effort persistence of Q&A logs for offline evaluation/model optimization.
     try:
-        async with AsyncSessionLocal() as log_session:
-            log_repo = QueryLogRepository(log_session)
-            await log_repo.create(
+        ai_issues = _ai_config_issues()
+        if ai_issues:
+            _debug_log(
+                run_id="diagnose-request-path",
+                hypothesis_id="H12",
+                location="app/api/v1/endpoints/rag.py:post_fund_query:ai_config_issues",
+                message="Returning early due to AI config issues",
+                data={"issues": ai_issues},
+            )
+            return RagAnswerResponse(
+                answer=(
+                    "AI services are not configured. "
+                    f"Resolve: {', '.join(ai_issues)}."
+                ),
+                confidence=0.0,
+                sources=[],
+            )
+
+        authorization = request.headers.get("Authorization")
+        fund_facts_text = None
+        try:
+            fund_facts_text = await fetch_fund_facts_summary_text(fund_id, authorization)
+        except Exception as exc:
+            logger.warning("Failed to fetch live fund facts for %s: %s", fund_id, exc, exc_info=True)
+
+        extra_context_sections: list[str] = []
+        question_text = body.question or ""
+        question_date = extract_date_from_question(question_text)
+
+        if question_date and "nav" in question_text.lower():
+            try:
+                nav_history_text = await fetch_fund_nav_history_summary_text(
+                    fund_id,
+                    authorization,
+                    from_date=question_date,
+                )
+            except Exception as exc:
+                logger.warning("Failed to fetch NAV history for %s: %s", fund_id, exc, exc_info=True)
+                nav_history_text = None
+            if nav_history_text:
+                extra_context_sections.append(
+                    "### Historical NAV data from Fund Balance\n" + nav_history_text
+                )
+
+        try:
+            market_contexts = await fetch_market_context_texts(
+                question_text,
+                authorization,
+                query_context=body.context,
+            )
+        except Exception as exc:
+            logger.warning("Failed to fetch market context for %s: %s", fund_id, exc, exc_info=True)
+            market_contexts = []
+        if market_contexts:
+            extra_context_sections.append(
+                "### Live market data from Market Data Service\n" + "\n\n".join(market_contexts)
+            )
+
+        try:
+            news_contexts = await fetch_news_context_texts(
+                question_text,
+                authorization,
+                query_context=body.context,
+            )
+        except Exception as exc:
+            logger.warning("Failed to fetch news context for %s: %s", fund_id, exc, exc_info=True)
+            news_contexts = []
+        if news_contexts:
+            extra_context_sections.append(
+                "### Latest system news from NewsCrawlerService\n" + "\n\n".join(news_contexts)
+            )
+
+        client_context_text = None
+        if body.context:
+            extra_context_sections.insert(
+                0,
+                "### Additional context from the application (UI)\n" + format_client_context_dict(body.context),
+            )
+        if extra_context_sections:
+            client_context_text = "\n\n".join(extra_context_sections)
+
+        started = time.perf_counter()
+        web_search_enabled = bool(body.useWebSearch)
+        web_search_query = None
+        web_search_freshness = body.webSearchFreshness
+        web_search_max_results = body.webSearchMaxResults
+        if isinstance(body.context, dict):
+            web_search_enabled = web_search_enabled or bool(body.context.get("useWebSearch"))
+            web_search_query = body.context.get("webSearchQuery")
+            web_search_freshness = body.context.get("webSearchFreshness", web_search_freshness)
+            web_search_max_results = body.context.get("webSearchMaxResults", web_search_max_results)
+
+        async with session_factory() as session:
+            answer, confidence, sources = await query_fund(
                 fund_id=fund_id,
                 tenant_id=current_user.tenant_id,
-                user_id=current_user.sub,
-                conversation_id=body.conversationId,
-                question=body.question,
-                answer=response.answer,
+                question=question_text,
+                session=session,
+                language=body.language,
+                query_context=body.context,
+                use_web_search=web_search_enabled,
+                web_search_query=web_search_query,
+                web_search_freshness=web_search_freshness,
+                web_search_max_results=web_search_max_results,
+                fund_facts_text=fund_facts_text,
+                client_context_text=client_context_text,
+            )
+        latency_ms = (time.perf_counter() - started) * 1000
+
+        normalized_sources = [_normalize_source_item(src) for src in sources]
+        response = RagAnswerResponse(
+            answer=answer,
+            confidence=round(confidence, 2),
+            conversationId=body.conversationId,
+            latencyMs=round(latency_ms, 2),
+            disclaimer="AI-generated answer. Verify with cited sources before acting.",
+            sources=[
+                RagSourceItem(
+                    documentId=str(source.get("documentId") or ""),
+                    title=str(source.get("title") or ""),
+                    page=int(source.get("page") or 1),
+                    snippet=str(source.get("snippet") or ""),
+                    score=source.get("score"),
+                    chunkId=source.get("chunkId"),
+                    sourceType=str(source.get("sourceType") or "document"),
+                    url=source.get("url"),
+                    displayUrl=source.get("displayUrl"),
+                    publishedAt=source.get("publishedAt"),
+                )
+                for source in normalized_sources
+            ],
+        )
+
+        asyncio.create_task(
+            publish_rag_query_completed(
+                fund_id=fund_id,
+                question=question_text,
                 confidence=response.confidence,
-                latency_ms=response.latencyMs,
-                sources=[
-                    {
-                        "documentId": src.documentId,
-                        "title": src.title,
-                        "page": src.page,
-                        "snippet": src.snippet,
-                        "score": src.score,
-                        "chunkId": src.chunkId,
-                        "sourceType": src.sourceType,
-                        "url": src.url,
-                        "displayUrl": src.displayUrl,
-                        "publishedAt": src.publishedAt,
-                    }
-                    for src in response.sources
-                ],
+                source_count=len(response.sources),
                 language=body.language,
             )
-    except Exception as e:
-        logger.warning("Failed to persist RAG query log: %s", e, exc_info=True)
+        )
 
-    return response
+        # Best-effort persistence of Q&A logs for offline evaluation/model optimization.
+        try:
+            async with session_factory() as log_session:
+                log_repo = QueryLogRepository(log_session)
+                await log_repo.create(
+                    fund_id=fund_id,
+                    tenant_id=current_user.tenant_id,
+                    user_id=current_user.sub,
+                    conversation_id=body.conversationId,
+                    question=question_text,
+                    answer=response.answer,
+                    confidence=response.confidence,
+                    latency_ms=response.latencyMs,
+                    sources=[
+                        {
+                            "documentId": src.documentId,
+                            "title": src.title,
+                            "page": src.page,
+                            "snippet": src.snippet,
+                            "score": src.score,
+                            "chunkId": src.chunkId,
+                            "sourceType": src.sourceType,
+                            "url": src.url,
+                            "displayUrl": src.displayUrl,
+                            "publishedAt": src.publishedAt,
+                        }
+                        for src in response.sources
+                    ],
+                    language=body.language,
+                )
+        except Exception as exc:
+            logger.warning("Failed to persist RAG query log: %s", exc, exc_info=True)
+
+        return response
+    except Exception as exc:
+        logger.error("Unhandled exception while processing RAG query: %s", exc, exc_info=True)
+        _debug_log(
+            run_id="diagnose-request-path",
+            hypothesis_id="H13",
+            location="app/api/v1/endpoints/rag.py:post_fund_query:exception",
+            message="Unhandled exception while processing fund query",
+            data={
+                "fund_id": fund_id,
+                "error_type": type(exc).__name__,
+                "error_message": str(exc),
+            },
+        )
+        return RagAnswerResponse(
+            answer=(
+                "An internal error occurred while processing your question. "
+                "The issue has been logged."
+            ),
+            confidence=0.0,
+            conversationId=body.conversationId,
+            sources=[],
+        )
 
 
 @router.delete(
@@ -402,7 +489,8 @@ async def delete_fund_document(
     Delete a document and its chunks from the database and storage.
     Also revokes any in-progress Celery ingestion task for this document.
     """
-    if not settings.DATABASE_URL or AsyncSessionLocal is None:
+    session_factory = get_async_session_local()
+    if not settings.DATABASE_URL or session_factory is None:
         raise HTTPException(
             status_code=503,
             detail="Document storage is not configured. Set DATABASE_URL.",
@@ -443,7 +531,7 @@ async def delete_fund_document(
     except Exception as e:
         logger.warning("Failed to revoke Celery tasks for %s: %s", document_id, e)
 
-    async with AsyncSessionLocal() as session:
+    async with session_factory() as session:
         repo = DocumentRepository(session)
         doc = await repo.get_by_id(document_id, tenant_id=current_user.tenant_id)
         if not doc:

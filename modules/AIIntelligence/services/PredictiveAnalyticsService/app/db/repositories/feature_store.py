@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from typing import List, Optional, Dict, Any
 from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -92,6 +92,27 @@ class FeatureStoreRepository:
         stmt = (
             select(AnalysisReport)
             .where(AnalysisReport.symbol == symbol.upper())
+            .order_by(desc(AnalysisReport.generated_at))
+            .limit(1)
+        )
+        result = await self.session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    async def get_completed_analysis_report_for_date(
+        self,
+        symbol: str,
+        report_date: date,
+    ) -> Optional[AnalysisReport]:
+        """Fetch the latest completed analysis report for a symbol on a given UTC date."""
+        day_start = datetime.combine(report_date, time.min)
+        day_end = day_start + timedelta(days=1)
+
+        stmt = (
+            select(AnalysisReport)
+            .where(AnalysisReport.symbol == symbol.upper())
+            .where(AnalysisReport.status == "completed")
+            .where(AnalysisReport.generated_at >= day_start)
+            .where(AnalysisReport.generated_at < day_end)
             .order_by(desc(AnalysisReport.generated_at))
             .limit(1)
         )

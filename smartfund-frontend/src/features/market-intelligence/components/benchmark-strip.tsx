@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import {
@@ -23,6 +24,11 @@ export function BenchmarkStrip() {
   const { data: session } = useSession();
   const accessToken = session?.accessToken as string | undefined;
 
+  const normalizeSymbol = React.useCallback(
+    (value?: string | null) => value?.trim().toUpperCase() ?? "",
+    [],
+  );
+
   const benchmarksQuery = useQuery({
     queryKey: ["market-data", "benchmarks"],
     queryFn: () => getBenchmarkConfig(accessToken!),
@@ -40,6 +46,14 @@ export function BenchmarkStrip() {
     enabled: Boolean(accessToken) && symbols.length > 0,
     refetchInterval: 15_000,
   });
+
+  const quoteMap = React.useMemo(() => {
+    const entries = (quotesQuery.data ?? []).map((quote) => [
+      normalizeSymbol(quote.symbol),
+      quote,
+    ] as const);
+    return new Map(entries);
+  }, [normalizeSymbol, quotesQuery.data]);
 
   const historyQueries = useQueries({
     queries: (benchmarksQuery.data ?? []).map((b) => ({
@@ -74,7 +88,7 @@ export function BenchmarkStrip() {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
       {benchmarksQuery.data.map((bench, index) => {
-        const quote = quotesQuery.data?.find((q) => q.symbol === bench.symbol);
+        const quote = quoteMap.get(normalizeSymbol(bench.symbol));
         const hist = historyQueries[index]?.data?.points ?? [];
         const pct = quote?.changePercent;
         const pctLabel =

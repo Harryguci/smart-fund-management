@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import json
 
 from app.db.models.price_forecast import PriceForecast
+from app.db.repositories._uuid import normalize_uuid
 from app.schemas.forecast import PriceForecastPoint
 
 
@@ -45,10 +46,11 @@ class ForecastRepository:
         """
         saved_forecasts = []
         forecast_date = datetime.utcnow()
+        tenant_uuid = normalize_uuid(tenant_id)
         
         for prediction in predictions:
             forecast_point = PriceForecast(
-                tenant_id=tenant_id or str(tenant_id),
+                tenant_id=tenant_uuid,
                 symbol=symbol.upper(),
                 forecast_date=datetime.fromisoformat(prediction['date'].replace('Z', '+00:00')),
                 current_price=current_price,
@@ -91,7 +93,7 @@ class ForecastRepository:
         )
         
         if tenant_id:
-            stmt = stmt.where(PriceForecast.tenant_id == tenant_id)
+            stmt = stmt.where(PriceForecast.tenant_id == str(normalize_uuid(tenant_id)))
         
         stmt = stmt.order_by(desc(PriceForecast.forecast_date)).limit(1)
         
@@ -106,28 +108,28 @@ class ForecastRepository:
         
         Returns the most recent forecast sets (grouped by creation time).
         """
-        # First get distinct forecast dates for this symbol
+        # First get distinct forecast run timestamps for this symbol.
         subquery = (
-            select(PriceForecast.forecast_date)
+            select(PriceForecast.created_at)
             .where(PriceForecast.symbol == symbol.upper())
             .distinct()
-            .order_by(desc(PriceForecast.forecast_date))
+            .order_by(desc(PriceForecast.created_at))
             .limit(limit)
             .subquery()
         )
-        
+
         stmt: Select = (
             select(PriceForecast)
             .where(
                 PriceForecast.symbol == symbol.upper(),
-                PriceForecast.forecast_date.in_(select(subquery.c.forecast_date))
+                PriceForecast.created_at.in_(select(subquery.c.created_at))
             )
         )
         
         if tenant_id:
-            stmt = stmt.where(PriceForecast.tenant_id == tenant_id)
+            stmt = stmt.where(PriceForecast.tenant_id == str(normalize_uuid(tenant_id)))
         
-        stmt = stmt.order_by(desc(PriceForecast.forecast_date), PriceForecast.predicted_price)
+        stmt = stmt.order_by(desc(PriceForecast.created_at), PriceForecast.forecast_date)
         
         result = await self._session.execute(stmt)
         return list(result.scalars().all())
@@ -154,7 +156,7 @@ class ForecastRepository:
         )
         
         if tenant_id:
-            stmt = stmt.where(PriceForecast.tenant_id == tenant_id)
+            stmt = stmt.where(PriceForecast.tenant_id == str(normalize_uuid(tenant_id)))
         
         stmt = stmt.order_by(PriceForecast.forecast_date)
         

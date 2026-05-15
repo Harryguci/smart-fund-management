@@ -162,7 +162,7 @@ export default function StockDetailPage() {
             <div className="flex justify-between gap-3">
               <span className="text-[var(--mg-text-muted)]">Provider TS</span>
               <span className="font-semibold text-[var(--mg-text-primary)]">
-                {formatDateTime(quote?.providerTsUtc)}
+                {formatDateTime(quote?.providerTsUtc ?? quote?.tsUtc)}
               </span>
             </div>
             <div className="flex justify-between gap-3">

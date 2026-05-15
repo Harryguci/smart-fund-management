@@ -87,20 +87,33 @@ export default function MarketDataSettingsPage() {
     setLoading(true);
     try {
       const token = session.accessToken;
-      const [symbolsData, settingsData] = await Promise.all([
+      const [symbolsResult, settingsResult] = await Promise.allSettled([
         listMarketSymbols(token),
         getSchedulerSettings(token),
       ]);
-      setSymbols(symbolsData);
-      setSettings(settingsData);
 
-      // Initialize scheduler form
-      schedulerForm.setFieldsValue({
-        pollingIntervalSeconds: settingsData.pollingIntervalSeconds,
-        startTime: dayjs(settingsData.startTimeUtc, "HH:mm:ss"),
-        endTime: dayjs(settingsData.endTimeUtc, "HH:mm:ss"),
-        ignoredDaysOfWeek: settingsData.ignoredDaysOfWeek || [],
-      });
+      if (symbolsResult.status === "fulfilled") {
+        setSymbols(symbolsResult.value);
+      } else {
+        console.error("Failed to load market symbols", symbolsResult.reason);
+        message.error("Failed to load symbol watchlist");
+      }
+
+      if (settingsResult.status === "fulfilled") {
+        const settingsData = settingsResult.value;
+        setSettings(settingsData);
+
+        // Initialize scheduler form
+        schedulerForm.setFieldsValue({
+          pollingIntervalSeconds: settingsData.pollingIntervalSeconds,
+          startTime: dayjs(settingsData.startTimeUtc, "HH:mm:ss"),
+          endTime: dayjs(settingsData.endTimeUtc, "HH:mm:ss"),
+          ignoredDaysOfWeek: settingsData.ignoredDaysOfWeek || [],
+        });
+      } else {
+        console.error("Failed to load scheduler settings", settingsResult.reason);
+        message.error("Failed to load scheduler settings");
+      }
     } catch (error) {
       console.error("Failed to fetch settings", error);
       message.error("Failed to load settings");

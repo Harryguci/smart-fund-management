@@ -14,6 +14,8 @@ BASE_SYSTEM_PROMPT = (
     "(from Fund Balance), use those values for NAV, AUM, investor counts, currency, status, "
     "and as-of dates. Structured ETL snapshots are the primary source of truth for latest "
     "NAV, fund, investor-cohort, and deterministic narrative facts from ETL pipelines. "
+    "System news articles retrieved from NewsCrawler are the primary source for recent "
+    "ticker/company news questions. "
     "Excerpts from uploaded fund documents are the primary long-form narrative source for "
     "qualitative or legal detail from PDFs. Web search results may be included for recent "
     "or external facts. If authoritative metrics and document excerpts disagree on numbers, "

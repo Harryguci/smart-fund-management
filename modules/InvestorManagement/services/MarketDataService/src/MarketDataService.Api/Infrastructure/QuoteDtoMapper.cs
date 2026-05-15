@@ -24,7 +24,7 @@ internal static class QuoteDtoMapper
             Ask = latest?.Ask,
             Volume = latest?.Volume,
             TsUtc = latest?.TsUtc ?? DateTimeOffset.UtcNow,
-            ProviderTsUtc = latest?.ProviderTsUtc,
+            ProviderTsUtc = latest?.ProviderTsUtc ?? latest?.TsUtc,
             Provider = latest?.Provider ?? "Manual",
             Sequence = latest?.Sequence,
             PreviousLastPrice = prev,

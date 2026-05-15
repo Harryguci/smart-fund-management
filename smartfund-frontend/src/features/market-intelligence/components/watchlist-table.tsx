@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { useQueries } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
@@ -33,11 +34,23 @@ function formatAge(tsUtc?: string | null) {
 export function IntelligenceWatchlistTable({ symbols, onRemoveSymbol }: Props) {
   const { data: session } = useSession();
   const accessToken = session?.accessToken as string | undefined;
+  const normalizeSymbol = React.useCallback(
+    (value?: string | null) => value?.trim().toUpperCase() ?? "",
+    [],
+  );
 
   const quotesQuery = useMarketQuotesBatch({
     symbols,
     refetchIntervalMs: 8_000,
   });
+
+  const quoteMap = React.useMemo(() => {
+    const entries = (quotesQuery.data ?? []).map((quote) => [
+      normalizeSymbol(quote.symbol),
+      quote,
+    ] as const);
+    return new Map(entries);
+  }, [normalizeSymbol, quotesQuery.data]);
 
   const historyQueries = useQueries({
     queries: symbols.map((sym) => ({
@@ -83,7 +96,7 @@ export function IntelligenceWatchlistTable({ symbols, onRemoveSymbol }: Props) {
             <tbody className="divide-y divide-[var(--mg-border)]">
               {symbols.map((symbol, idx) => {
                 const normalized = symbol.trim().toUpperCase();
-                const quote = quotesQuery.data?.find((q) => q.symbol === normalized);
+                const quote = quoteMap.get(normalized);
                 const hist = historyQueries[idx]?.data?.points ?? [];
                 const pct = quote?.changePercent;
                 const up = (pct ?? 0) >= 0;
@@ -177,7 +190,7 @@ export function IntelligenceWatchlistTable({ symbols, onRemoveSymbol }: Props) {
                       <div className="flex flex-col items-end">
                         <span>{formatAge(quote?.tsUtc)}</span>
                         <span className="mt-1 text-[10px] text-[var(--mg-text-muted)]">
-                          {quote?.providerTsUtc ? formatAge(quote.providerTsUtc) : "-"}
+                          {quote?.providerTsUtc ?? quote?.tsUtc ? formatAge(quote.providerTsUtc ?? quote.tsUtc) : "-"}
                         </span>
                       </div>
                     </td>

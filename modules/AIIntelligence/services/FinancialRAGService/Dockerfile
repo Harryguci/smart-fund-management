@@ -21,6 +21,8 @@ RUN pip install --no-cache-dir --trusted-host pypi.org --trusted-host files.pyth
 COPY pyproject.toml ./
 RUN poetry install --without dev --no-interaction --no-ansi --no-root
 
+COPY alembic.ini ./
+COPY alembic ./alembic
 COPY app ./app
 
 EXPOSE 8001

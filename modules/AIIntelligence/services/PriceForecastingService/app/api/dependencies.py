@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,9 +14,11 @@ from app.integrations.market_data_client import MarketDataClient
 from app.integrations.rag_client import RAGClient
 from app.ml.ensemble_forecaster import EnsembleForecaster
 from app.services.forecast_service import ForecastService
-from app.services.transformer_service import TransformerForecastService
 from app.services.valuation_service import ValuationService
 from app.core.config import settings
+
+if TYPE_CHECKING:
+    from app.services.transformer_service import TransformerForecastService
 
 _ensemble_forecaster: Optional[EnsembleForecaster] = None
 
@@ -41,6 +43,8 @@ async def get_transformer_service(
     etl_db: AsyncSession = Depends(get_etl_db),
 ) -> TransformerForecastService:
     """Dependency factory for TransformerForecastService."""
+    from app.services.transformer_service import TransformerForecastService
+
     feature_store = FeatureStoreRepository(etl_db)
     forecast_repo = ForecastRepository(db)
     return TransformerForecastService(

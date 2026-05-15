@@ -146,9 +146,9 @@ async def readiness_check():
     # Check database
     if settings.DATABASE_URL:
         try:
-            from app.db.session import AsyncSessionLocal
+            from app.db.session import is_database_configured
 
-            if AsyncSessionLocal is None:
+            if not is_database_configured():
                 issues.append("database:not_configured")
         except Exception:
             issues.append("database:error")

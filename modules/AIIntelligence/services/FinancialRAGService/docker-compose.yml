@@ -29,16 +29,22 @@ services:
     container_name: sfms-financial-rag-service
     ports:
       - "8001:8001"
+    env_file:
+      - .env
     environment:
       - APP_NAME=FinancialRAGService
       - PORT=8001
       - ENVIRONMENT=development
       - LOG_LEVEL=INFO
       # Database
-      - DATABASE_URL=${RAG_DATABASE_URL:-}
+      - DATABASE_URL=${RAG_DATABASE_URL:-postgresql://sfms:changeme_postgres@sfms-postgres:5432/sfms_rag}
+      - ETL_DATABASE_URL=${ETL_DATABASE_URL:-postgresql://sfms:changeme_postgres@sfms-postgres:5432/SmartFund_ETL}
       # Provider selection
       - LLM_PROVIDER=${LLM_PROVIDER:-gemini}
       - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-self_hosted}
+      - FUND_ADMIN_API_BASE_URL=${FUND_ADMIN_API_BASE_URL:-http://sfms-api-gateway:8080}
+      - MARKET_DATA_API_BASE_URL=${MARKET_DATA_API_BASE_URL:-http://sfms-api-gateway:8080}
+      - NEWS_CRAWLER_API_BASE_URL=${NEWS_CRAWLER_API_BASE_URL:-http://sfms-api-gateway:8080}
       # Shared Redis (from InvestorManagement)
       - CELERY_BROKER_URL=redis://:changeme_redis@sfms-redis:6379/0
       - CELERY_RESULT_BACKEND=redis://:changeme_redis@sfms-redis:6379/1
@@ -69,10 +75,16 @@ services:
     image: chuhuy/sfms:rag-worker
     container_name: sfms-rag-worker
     command: celery -A app.tasks worker --concurrency=4 --loglevel=info
+    env_file:
+      - .env
     environment:
-      - DATABASE_URL=${RAG_DATABASE_URL:-}
+      - DATABASE_URL=${RAG_DATABASE_URL:-postgresql://sfms:changeme_postgres@sfms-postgres:5432/sfms_rag}
+      - ETL_DATABASE_URL=${ETL_DATABASE_URL:-postgresql://sfms:changeme_postgres@sfms-postgres:5432/SmartFund_ETL}
       - LLM_PROVIDER=${LLM_PROVIDER:-gemini}
       - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-self_hosted}
+      - FUND_ADMIN_API_BASE_URL=${FUND_ADMIN_API_BASE_URL:-http://sfms-api-gateway:8080}
+      - MARKET_DATA_API_BASE_URL=${MARKET_DATA_API_BASE_URL:-http://sfms-api-gateway:8080}
+      - NEWS_CRAWLER_API_BASE_URL=${NEWS_CRAWLER_API_BASE_URL:-http://sfms-api-gateway:8080}
       # Shared Redis (from InvestorManagement)
       - CELERY_BROKER_URL=redis://:changeme_redis@sfms-redis:6379/0
       - CELERY_RESULT_BACKEND=redis://:changeme_redis@sfms-redis:6379/1
@@ -84,6 +96,12 @@ services:
       - STORAGE_BASE_PATH=/app/data/documents
     volumes:
       - rag-documents:/app/data/documents
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.tasks inspect ping -d celery@$$HOSTNAME >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
     networks:
       - sfms-network
     restart: unless-stopped

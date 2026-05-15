@@ -20,39 +20,40 @@ public class DatabaseMigrator
     {
         _logger.LogInformation("Starting database migration...");
 
-        var connectionStrings = new[]
+        var defaultConnection = _configuration.GetConnectionString("DefaultConnection");
+        if (string.IsNullOrWhiteSpace(defaultConnection))
         {
-            _configuration.GetConnectionString("DefaultConnection"),
-            _configuration.GetConnectionString("MarketDataConnection"),
-            _configuration.GetConnectionString("FundBalanceConnection"),
-            _configuration.GetConnectionString("NewsCrawlerConnection")
+            throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
+        }
+
+        await EnsureDatabaseExistsAsync(defaultConnection, "DefaultConnection");
+
+        var optionalConnectionStrings = new (string Name, string? Value)[]
+        {
+            ("MarketDataConnection", _configuration.GetConnectionString("MarketDataConnection")),
+            ("FundBalanceConnection", _configuration.GetConnectionString("FundBalanceConnection")),
+            ("NewsCrawlerConnection", _configuration.GetConnectionString("NewsCrawlerConnection")),
         };
 
-        foreach (var connString in connectionStrings)
+        foreach (var (name, value) in optionalConnectionStrings)
         {
-            if (string.IsNullOrEmpty(connString)) continue;
-
-            var builder = new NpgsqlConnectionStringBuilder(connString);
-            var targetDb = builder.Database;
-
-            // Connect to 'postgres' first to create the target database if it doesn't exist
-            builder.Database = "postgres";
-            using var conn = new NpgsqlConnection(builder.ToString());
-            await conn.OpenAsync();
-
-            var dbExists = await conn.ExecuteScalarAsync<bool>(
-                "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @dbName)",
-                new { dbName = targetDb });
-
-            if (!dbExists)
+            if (string.IsNullOrWhiteSpace(value))
             {
-                _logger.LogInformation("Creating database {DbName}...", targetDb);
-                await conn.ExecuteAsync($"CREATE DATABASE \"{targetDb}\"");
+                continue;
+            }
+
+            try
+            {
+                await EnsureDatabaseExistsAsync(value, name);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Skipping optional database bootstrap for {ConnectionName}", name);
             }
         }
 
         // Now setup the Feature Store table in the Default database
-        var defaultBuilder = new NpgsqlConnectionStringBuilder(_configuration.GetConnectionString("DefaultConnection"));
+        var defaultBuilder = new NpgsqlConnectionStringBuilder(defaultConnection);
         using var targetConn = new NpgsqlConnection(defaultBuilder.ToString());
         await targetConn.OpenAsync();
 
@@ -302,6 +303,26 @@ public class DatabaseMigrator
         }
 
         _logger.LogInformation("Migration completed successfully.");
+    }
+
+    private async Task EnsureDatabaseExistsAsync(string connectionString, string connectionName)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(connectionString);
+        var targetDb = builder.Database;
+
+        builder.Database = "postgres";
+        using var conn = new NpgsqlConnection(builder.ToString());
+        await conn.OpenAsync();
+
+        var dbExists = await conn.ExecuteScalarAsync<bool>(
+            "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @dbName)",
+            new { dbName = targetDb });
+
+        if (!dbExists)
+        {
+            _logger.LogInformation("Creating database {DbName} for {ConnectionName}...", targetDb, connectionName);
+            await conn.ExecuteAsync($"CREATE DATABASE \"{targetDb}\"");
+        }
     }
 }
 

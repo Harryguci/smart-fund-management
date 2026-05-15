@@ -54,18 +54,104 @@ internal sealed class RestJsonQuoteProvider : IStockQuoteProvider
 
         if (normalizedSymbols.Count == 0) return Array.Empty<ProviderQuote>();
 
-        var uri = BuildQuotesUri(normalizedSymbols);
-        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        if (!string.IsNullOrWhiteSpace(_apiKey))
+        var batchResults = await TryFetchQuotesAsync(normalizedSymbols, ct);
+        if (batchResults.Count == normalizedSymbols.Count)
         {
-            request.Headers.TryAddWithoutValidation(_apiKeyHeaderName, _apiKey);
+            return batchResults;
         }
 
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-        response.EnsureSuccessStatusCode();
+        var resultsBySymbol = new Dictionary<string, ProviderQuote>(StringComparer.OrdinalIgnoreCase);
+        foreach (var quote in batchResults)
+        {
+            resultsBySymbol[quote.Symbol] = quote;
+        }
 
-        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        var missingSymbols = normalizedSymbols
+            .Where(symbol => !resultsBySymbol.ContainsKey(symbol))
+            .ToList();
+
+        if (missingSymbols.Count == 0)
+        {
+            return resultsBySymbol.Values.ToList();
+        }
+
+        _logger.LogWarning(
+            "Batch quote fetch returned {Returned}/{Requested} symbols; retrying missing symbols individually.",
+            batchResults.Count,
+            normalizedSymbols.Count);
+
+        foreach (var symbol in missingSymbols)
+        {
+            try
+            {
+                var singleQuote = await TryFetchSingleQuoteAsync(symbol, ct);
+                if (singleQuote is not null)
+                {
+                    resultsBySymbol[symbol] = singleQuote;
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Single-symbol quote fetch failed for {Symbol}", symbol);
+            }
+        }
+
+        if (resultsBySymbol.Count > 0)
+        {
+            return resultsBySymbol.Values.ToList();
+        }
+
+        _logger.LogWarning("No quotes returned from batch or per-symbol fallback for requested symbols: {Symbols}", string.Join(", ", normalizedSymbols));
+        return Array.Empty<ProviderQuote>();
+    }
+
+    private async Task<IReadOnlyList<ProviderQuote>> TryFetchQuotesAsync(
+        IReadOnlyList<string> symbols,
+        CancellationToken ct)
+    {
+        try
+        {
+            var uri = BuildQuotesUri(symbols);
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            if (!string.IsNullOrWhiteSpace(_apiKey))
+            {
+                request.Headers.TryAddWithoutValidation(_apiKeyHeaderName, _apiKey);
+            }
+
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning(
+                    "Batch quote request failed with status {StatusCode} for {Count} symbols.",
+                    (int)response.StatusCode,
+                    symbols.Count);
+                return Array.Empty<ProviderQuote>();
+            }
+
+            await using var stream = await response.Content.ReadAsStreamAsync(ct);
+            return await ParseQuoteResponseAsync(stream, _symbolField, _priceField, _timestampField, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Batch quote request failed for {Count} symbols.", symbols.Count);
+            return Array.Empty<ProviderQuote>();
+        }
+    }
+
+    private async Task<ProviderQuote?> TryFetchSingleQuoteAsync(string symbol, CancellationToken ct)
+    {
+        var quotes = await TryFetchQuotesAsync([symbol], ct);
+        return quotes.FirstOrDefault(q => q.Symbol.Equals(symbol, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static async Task<List<ProviderQuote>> ParseQuoteResponseAsync(
+        Stream stream,
+        string symbolField,
+        string priceField,
+        string timestampField,
+        CancellationToken ct)
+    {
         using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
 
         var root = doc.RootElement;
@@ -81,11 +167,11 @@ internal sealed class RestJsonQuoteProvider : IStockQuoteProvider
         {
             if (item.ValueKind != JsonValueKind.Object) continue;
 
-            if (!TryGetString(item, _symbolField, out var symbol)) continue;
-            if (!TryGetDecimal(item, _priceField, out var price)) continue;
+            if (!TryGetString(item, symbolField, out var symbol)) continue;
+            if (!TryGetDecimal(item, priceField, out var price)) continue;
 
             DateTimeOffset? providerTsUtc = null;
-            if (TryGetString(item, _timestampField, out var tsString))
+            if (TryGetString(item, timestampField, out var tsString))
             {
                 providerTsUtc = TryParseTimestamp(tsString);
             }

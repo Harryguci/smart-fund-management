@@ -7,7 +7,7 @@ from typing import Any
 
 from sqlalchemy import text
 
-from app.db.etl_session import EtlSessionLocal
+from app.db.etl_session import get_etl_session_local
 
 logger = logging.getLogger(__name__)
 
@@ -242,14 +242,15 @@ async def build_structured_context(
     max_snapshots: int = 3,
 ) -> tuple[list[str], list[dict[str, Any]]]:
     """Fetch structured ETL context for the requested fund."""
-    if EtlSessionLocal is None:
+    session_factory = get_etl_session_local()
+    if session_factory is None:
         return [], []
 
     context_chunks: list[str] = []
     sources: list[dict[str, Any]] = []
 
     try:
-        async with EtlSessionLocal() as session:
+        async with session_factory() as session:
             fund_snapshots = await _fetch_latest_fund_snapshots(session, fund_id, tenant_id, limit=max_snapshots)
             cohort_snapshots = await _fetch_latest_cohort_snapshots(session, fund_id, tenant_id, limit=max_snapshots)
             narrative_documents = await _fetch_latest_narrative_documents(session, fund_id, tenant_id, limit=max_snapshots)

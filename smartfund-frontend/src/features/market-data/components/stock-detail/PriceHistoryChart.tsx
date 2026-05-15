@@ -16,6 +16,9 @@ import {
   Cell,
   Brush,
   Line,
+  Scatter,
+  ReferenceArea,
+  ReferenceLine,
   ComposedChart,
 } from "recharts";
 import {
@@ -390,6 +393,34 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
     }));
   }, [liveForecastQuery.data]);
 
+  const forecastTrailPoints = React.useMemo(() => {
+    const forecast = liveForecastQuery.data as PriceForecastResponse | undefined;
+    if (isIntraday || !forecast?.predictions?.length || actualPoints.length === 0) {
+      return liveForecastPoints;
+    }
+
+    const lastActual = actualPoints[actualPoints.length - 1];
+    const anchorPrice =
+      lastActual?.actualClose ?? forecast.currentPrice ?? null;
+
+    if (anchorPrice == null) {
+      return liveForecastPoints;
+    }
+
+    return [
+      {
+        dateLabel: lastActual.dateLabel,
+        liveForecastPrice: anchorPrice,
+        liveForecastLower: anchorPrice,
+        liveForecastUpper: anchorPrice,
+        liveForecastDate: lastActual.sourceTsUtc ?? forecast.generatedAt,
+        liveForecastModel: forecast.modelVersion,
+        liveForecastConfidence: forecast.confidenceScore,
+      },
+      ...liveForecastPoints,
+    ];
+  }, [actualPoints, isIntraday, liveForecastPoints, liveForecastQuery.data]);
+
   const forecastHistoryPoints = React.useMemo(() => {
     const history = forecastHistoryQuery.data?.history ?? [];
     return mapHistoryToPoints(history, actualByDate);
@@ -399,9 +430,9 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
     return mergePoints([
       ...actualPoints,
       ...(showForecast && !isIntraday ? forecastHistoryPoints : []),
-      ...(showForecast && !isIntraday ? liveForecastPoints : []),
+      ...(showForecast && !isIntraday ? forecastTrailPoints : []),
     ]);
-  }, [actualPoints, forecastHistoryPoints, liveForecastPoints, showForecast, isIntraday]);
+  }, [actualPoints, forecastHistoryPoints, forecastTrailPoints, showForecast, isIntraday]);
 
   const chartData = React.useMemo(() => {
     if (!isIntraday) return combinedData;
@@ -507,6 +538,25 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
       .slice(0, 12);
   }, [forecastHistoryPoints]);
 
+  const forecastPointCount = React.useMemo(() => {
+    const historyCount = forecastHistoryQuery.data?.history?.length ?? 0;
+    const liveCount = liveForecastQuery.data?.predictions?.length ?? 0;
+    return Math.max(historyCount, liveCount);
+  }, [forecastHistoryQuery.data, liveForecastQuery.data]);
+
+  const forecastRegion = React.useMemo(() => {
+    if (!showForecast || isIntraday || forecastTrailPoints.length === 0) return null;
+    const firstForecast = forecastTrailPoints.find((p) => p.liveForecastPrice != null);
+    const lastForecast = [...forecastTrailPoints].reverse().find((p) => p.liveForecastPrice != null);
+    if (!firstForecast || !lastForecast) return null;
+
+    return {
+      start: firstForecast.dateLabel,
+      end: lastForecast.dateLabel,
+      firstPrice: firstForecast.liveForecastPrice ?? null,
+    };
+  }, [forecastTrailPoints, isIntraday, showForecast]);
+
   if (isLoading) {
     return (
       <div className="w-full h-[450px] flex items-center justify-center mg-card">
@@ -536,7 +586,7 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
   const padding = (visibleLowHigh.maxHigh - visibleLowHigh.minLow) * 0.15;
 
   return (
-    <div className="w-full h-[450px] mg-card p-4 flex flex-col gap-4">
+    <div className="w-full mg-card p-4 flex flex-col gap-4">
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1">
           <h3 className="text-sm font-bold text-[var(--mg-text-primary)] uppercase tracking-wider">
@@ -601,7 +651,7 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           <div className="mg-card p-3">
             <p className="text-[10px] uppercase tracking-wider text-[var(--mg-text-muted)]">Forecast points</p>
-            <p className="mt-1 text-lg font-black text-[var(--mg-text-primary)]">{forecastHistoryQuery.data?.history?.length ?? 0}</p>
+            <p className="mt-1 text-lg font-black text-[var(--mg-text-primary)]">{forecastPointCount}</p>
           </div>
           <div className="mg-card p-3">
             <p className="text-[10px] uppercase tracking-wider text-[var(--mg-text-muted)]">MAE</p>
@@ -626,7 +676,13 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
         </div>
       )}
 
-      <div className="flex-1 w-full min-h-0">
+      <div
+        className={`w-full ${
+          isIntraday
+            ? "h-[280px] md:h-[320px]"
+            : "h-[320px] md:h-[380px] lg:h-[420px]"
+        }`}
+      >
         <ResponsiveContainer width="100%" height="100%">
           {isIntraday ? (
             <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
@@ -723,47 +779,26 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
               />
               <Tooltip content={<ForecastTooltip isIntraday={false} />} />
 
-              {showForecast && (
+              {forecastRegion && (
                 <>
-                  <Area
-                    xAxisId="body"
-                    type="monotone"
-                    dataKey="liveForecastUpper"
-                    stroke="none"
-                    fill="url(#forecastGradient)"
-                    connectNulls
-                    isAnimationActive={false}
+                  <ReferenceArea
+                    x1={forecastRegion.start}
+                    x2={forecastRegion.end}
+                    fill="var(--mg-info)"
+                    fillOpacity={0.06}
+                    strokeOpacity={0}
                   />
-                  <Area
-                    xAxisId="body"
-                    type="monotone"
-                    dataKey="liveForecastLower"
-                    stroke="none"
-                    fill="rgba(0,0,0,0.55)"
-                    connectNulls
-                    isAnimationActive={false}
-                  />
-                  <Line
-                    xAxisId="body"
-                    type="monotone"
-                    dataKey="historicalForecastPrice"
-                    stroke="var(--mg-text-muted)"
-                    strokeWidth={2}
-                    dot={false}
-                    strokeDasharray="3 4"
-                    connectNulls
-                    isAnimationActive={false}
-                  />
-                  <Line
-                    xAxisId="body"
-                    type="monotone"
-                    dataKey="liveForecastPrice"
+                  <ReferenceLine
+                    x={forecastRegion.start}
                     stroke="var(--mg-info)"
-                    strokeWidth={2}
-                    dot={false}
-                    strokeDasharray="6 5"
-                    connectNulls
-                    isAnimationActive={false}
+                    strokeDasharray="4 4"
+                    strokeOpacity={0.7}
+                    label={{
+                      value: "Forecast starts",
+                      fill: "var(--mg-info)",
+                      fontSize: 10,
+                      position: "top",
+                    }}
                   />
                 </>
               )}
@@ -795,6 +830,67 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                   />
                 ))}
               </Bar>
+
+              {showForecast && (
+                <>
+                  <Area
+                    xAxisId="body"
+                    data={forecastTrailPoints}
+                    type="monotone"
+                    dataKey="liveForecastUpper"
+                    stroke="none"
+                    fill="url(#forecastGradient)"
+                    connectNulls
+                    isAnimationActive={false}
+                  />
+                  <Area
+                    xAxisId="body"
+                    data={forecastTrailPoints}
+                    type="monotone"
+                    dataKey="liveForecastLower"
+                    stroke="none"
+                    fill="rgba(0,0,0,0.55)"
+                    connectNulls
+                    isAnimationActive={false}
+                  />
+                  <Line
+                    xAxisId="body"
+                    data={forecastHistoryPoints}
+                    type="linear"
+                    dataKey="historicalForecastPrice"
+                    stroke="var(--mg-text-muted)"
+                    strokeWidth={2}
+                    dot={false}
+                    strokeDasharray="3 4"
+                    connectNulls
+                    isAnimationActive={false}
+                  />
+                  <Line
+                    xAxisId="body"
+                    data={forecastTrailPoints}
+                    type="linear"
+                    dataKey="liveForecastPrice"
+                    stroke="#ffffff"
+                    strokeWidth={4}
+                    strokeOpacity={1}
+                    dot={{ r: 3, fill: "#ffffff", stroke: "var(--mg-info)", strokeWidth: 1 }}
+                    strokeDasharray="6 4"
+                    connectNulls
+                    isAnimationActive={false}
+                  />
+                  <Scatter
+                    xAxisId="body"
+                    data={forecastTrailPoints}
+                    dataKey="liveForecastPrice"
+                    fill="var(--mg-info)"
+                    stroke="#0A0E14"
+                    strokeWidth={1}
+                    shape="circle"
+                    r={6}
+                    isAnimationActive={false}
+                  />
+                </>
+              )}
 
               <Brush
                 dataKey="dateLabel"
@@ -829,7 +925,7 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-lg border border-[var(--mg-border)]">
+          <div className="max-h-[280px] overflow-auto rounded-lg border border-[var(--mg-border)]">
             <table className="min-w-full text-xs">
               <thead className="bg-[var(--mg-border-ghost)]/25">
                 <tr className="text-[10px] uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">

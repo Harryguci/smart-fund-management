@@ -2,6 +2,7 @@
 
 from typing import Literal, Optional
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings
 
 
@@ -23,7 +24,10 @@ class Settings(BaseSettings):
     WORKERS: int = 4
 
     # Database
-    DATABASE_URL: Optional[str] = None
+    DATABASE_URL: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("DATABASE_URL", "RAG_DATABASE_URL"),
+    )
     ETL_DATABASE_URL: Optional[str] = None
 
     # Blob storage (local path for PDF files)
@@ -107,6 +111,10 @@ class Settings(BaseSettings):
     # so live NAV/AUM/investor counts can augment answers alongside PDF chunks.
     FUND_ADMIN_API_BASE_URL: Optional[str] = None
     FUND_ADMIN_API_TIMEOUT_SECONDS: float = 10.0
+    MARKET_DATA_API_BASE_URL: Optional[str] = None
+    MARKET_DATA_API_TIMEOUT_SECONDS: float = 10.0
+    NEWS_CRAWLER_API_BASE_URL: Optional[str] = None
+    NEWS_CRAWLER_API_TIMEOUT_SECONDS: float = 10.0
 
     # Multi-tenancy settings
     TENANT_HEADER_NAME: str = "X-Tenant-Id"

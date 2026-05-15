@@ -866,6 +866,8 @@
     "backToMarket": "Quay lại thị trường",
     "realTimeQuote": "Báo giá thời gian thực",
     "noData": "Không có dữ liệu",
+    "intradayTitle": "Hiệu suất trong ngày",
+    "priceHistoryTitle": "Lịch sử giá",
     "lastPrice": "Giá gần nhất",
     "change": "Thay đổi",
     "volume": "Khối lượng",

@@ -10,6 +10,7 @@ from app.api.dependencies import get_ensemble_forecaster
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.db.session import Base, engine, get_db, get_etl_db
+from app.db import models as _models  # noqa: F401
 from app.schemas.forecast import HealthResponse
 
 # Configure logging

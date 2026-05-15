@@ -29,6 +29,9 @@ import {
   type Recommendation,
   type StressTestResponse,
 } from "@/lib/api/price-forecasting";
+import {
+  getPriceForecast as getPredictivePriceForecast,
+} from "@/lib/api/predictive-analytics";
 
 export function usePriceForecast(request: PriceForecastRequest, enabled = true) {
   const { data: session } = useSession();
@@ -210,17 +213,74 @@ export function useRealTimeForecast(symbol: string, horizon = 30) {
 
   return useQuery({
     queryKey: ["ai-intelligence", "real-time-forecast", symbol, horizon],
-    queryFn: () =>
-      getPriceForecast(
-        {
-          symbol,
-          horizon,
-          includeTechnicals: true,
-          includeSentiment: true,
-          useEnsemble: true,
-        },
-        accessToken!,
-      ),
+    queryFn: async () => {
+      const forecast = await getPredictivePriceForecast(symbol, accessToken!, {
+        horizon_days: horizon,
+        include_confidence: true,
+      });
+
+      const rawPoints =
+        forecast.points ??
+        (forecast as unknown as { predictions?: Array<Record<string, unknown>> }).predictions ??
+        [];
+
+      const mapped: PriceForecastResponse = {
+        symbol: forecast.symbol,
+        currentPrice:
+          forecast.current_price ??
+          (forecast as unknown as { currentPrice?: number }).currentPrice ??
+          0,
+        predictions: rawPoints.map((point) => {
+          const timestamp =
+            (point as { timestamp?: string }).timestamp ??
+            (point as { date?: string }).date ??
+            "";
+          const predictedPrice =
+            (point as { predicted_price?: number }).predicted_price ??
+            (point as { predictedPrice?: number }).predictedPrice ??
+            0;
+          const confidenceLower =
+            (point as { confidence_lower?: number | null }).confidence_lower ??
+            (point as { confidenceLower?: number | null }).confidenceLower ??
+            predictedPrice * 0.95;
+          const confidenceUpper =
+            (point as { confidence_upper?: number | null }).confidence_upper ??
+            (point as { confidenceUpper?: number | null }).confidenceUpper ??
+            predictedPrice * 1.05;
+          const actualPrice =
+            (point as { actual_price?: number | null }).actual_price ??
+            (point as { actualPrice?: number | null }).actualPrice ??
+            undefined;
+
+          return {
+            date: timestamp,
+            predictedPrice,
+            confidenceLower,
+            confidenceUpper,
+            actualPrice: actualPrice ?? undefined,
+          };
+        }),
+        modelVersion:
+          forecast.model_version ??
+          (forecast as unknown as { modelVersion?: string }).modelVersion ??
+          "unknown",
+        generatedAt:
+          forecast.generated_at ??
+          (forecast as unknown as { generatedAt?: string }).generatedAt ??
+          new Date().toISOString(),
+        confidenceScore:
+          forecast.confidence_level ??
+          (forecast as unknown as { confidenceScore?: number }).confidenceScore ??
+          0,
+        modelsUsed: [],
+        modelWeights: {},
+        chart_data: forecast.chart_data,
+        chart_path: forecast.chart_path,
+        chart_paths: forecast.chart_paths,
+      };
+
+      return mapped;
+    },
     enabled: Boolean(accessToken) && Boolean(symbol),
     refetchInterval: 60 * 1000, // 1 minute
     refetchIntervalInBackground: true,

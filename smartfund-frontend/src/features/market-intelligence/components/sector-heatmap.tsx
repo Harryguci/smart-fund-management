@@ -25,7 +25,9 @@ function computeSectorChange(
   const symbols = SECTOR_SYMBOLS[sectorId];
   if (!symbols || symbols.length === 0) return null;
 
-  const matching = quotes.filter((q) => symbols.includes(q.symbol));
+  const matching = quotes.filter((q) =>
+    symbols.includes(q.symbol.trim().toUpperCase()),
+  );
   if (matching.length === 0) return null;
 
   const valid = matching.filter((q) => q.changePercent != null);

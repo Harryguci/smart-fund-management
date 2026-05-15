@@ -20,7 +20,7 @@ export function KeyMetricsPanel({ symbol }: KeyMetricsPanelProps) {
     { label: t("currency", { defaultValue: "Currency" }), value: quote?.currency || "N/A" },
     { label: t("provider", { defaultValue: "Provider" }), value: quote?.provider || "N/A" },
     { label: t("sequence", { defaultValue: "Sequence" }), value: quote?.sequence != null ? String(quote.sequence) : "N/A" },
-    { label: t("providerTsUtc", { defaultValue: "Provider TS" }), value: quote?.providerTsUtc ? new Date(quote.providerTsUtc).toLocaleString() : "N/A" },
+    { label: t("providerTsUtc", { defaultValue: "Provider TS" }), value: quote?.providerTsUtc ?? quote?.tsUtc ? new Date(quote.providerTsUtc ?? quote.tsUtc).toLocaleString() : "N/A" },
     { label: t("override", { defaultValue: "Override" }), value: quote?.isPriceOverridden ? "Yes" : "No" },
   ];
 

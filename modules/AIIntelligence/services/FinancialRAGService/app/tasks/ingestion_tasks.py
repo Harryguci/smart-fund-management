@@ -12,7 +12,7 @@ from pathlib import Path
 from app.core.config import settings
 from app.db.repositories.chunk_repository import ChunkRepository
 from app.db.repositories.document_repository import DocumentRepository
-from app.db.session import AsyncSessionLocal
+from app.db.session import get_async_session_local
 from app.services.chunker import extract_and_chunk_pdf
 from app.services.embedding_service import embed_texts
 from app.tasks import celery_app
@@ -74,7 +74,8 @@ async def _ingest_document_async(
         title,
     )
 
-    if AsyncSessionLocal is None:
+    session_factory = get_async_session_local()
+    if session_factory is None:
         error_msg = "Database not configured"
         logger.error(error_msg)
         return {"success": False, "error": error_msg}
@@ -90,7 +91,7 @@ async def _ingest_document_async(
     if not chunks_with_pages:
         logger.warning("No text extracted from %s", full_path)
         # Document recorded but no chunks - still mark as ready
-        async with AsyncSessionLocal() as session:
+        async with session_factory() as session:
             repo = DocumentRepository(session)
             await repo.mark_ready(doc_id)
         return {"success": True, "chunks_count": 0, "note": "No text extracted"}
@@ -105,7 +106,7 @@ async def _ingest_document_async(
         # Also write to a known scratch file for easy inspection
         with open("e:/Finace/SmartFund/modules/AIIntelligence/services/FinancialRAGService/ingestion_error.log", "w", encoding="utf-8") as f:
             f.write(error_msg)
-        async with AsyncSessionLocal() as session:
+        async with session_factory() as session:
             repo = DocumentRepository(session)
             await repo.mark_failed(doc_id, error_msg[:1000]) # Truncate for DB
         return {"success": False, "error": error_msg}
@@ -113,12 +114,12 @@ async def _ingest_document_async(
     if not embeddings:
         error_msg = "Embedding service returned no results"
         logger.error(error_msg)
-        async with AsyncSessionLocal() as session:
+        async with session_factory() as session:
             repo = DocumentRepository(session)
             await repo.mark_failed(doc_id, error_msg)
         return {"success": False, "error": error_msg}
 
-    async with AsyncSessionLocal() as session:
+    async with session_factory() as session:
         chunk_data = [
             (page, content, emb)
             for (page, content), emb in zip(chunks_with_pages, embeddings)

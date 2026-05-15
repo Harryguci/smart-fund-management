@@ -7,9 +7,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { usePermissions } from "@/lib/auth/permissions";
 import {
+  getBenchmarkConfig,
   listMarketSymbols,
   upsertMarketSymbol,
+  type BenchmarkConfig,
   type MarketQuote,
+  type MarketSymbolConfig,
 } from "@/lib/api/market-data";
 import { useWatchlist } from "@/features/market-data/watchlist/use-watchlist";
 import { BenchmarkStrip } from "@/features/market-intelligence/components/benchmark-strip";
@@ -186,6 +189,10 @@ export default function AdminMarketIntelligencePage() {
   const accessToken = session?.accessToken as string | undefined;
   const canMarket = hasPermission("SmartFund.Portfolio.Market");
   const canOverride = hasPermission("SmartFund.Portfolio.Market.PriceOverride");
+  const normalizeSymbol = React.useCallback(
+    (value?: string | null) => value?.trim().toUpperCase() ?? "",
+    [],
+  );
 
   const { symbols, addSymbol, removeSymbol } = useWatchlist([
     "FPT",
@@ -204,22 +211,36 @@ export default function AdminMarketIntelligencePage() {
     staleTime: 60_000,
   });
 
-  const inventorySymbols = React.useMemo(
-    () =>
-      (symbolsInventoryQuery.data ?? [])
-        .map((s) => s.symbol.trim().toUpperCase())
-        .filter(Boolean),
-    [symbolsInventoryQuery.data],
-  );
+  const benchmarkInventoryQuery = useQuery<BenchmarkConfig[]>({
+    queryKey: ["market-data", "benchmarks", "inventory"],
+    queryFn: () => getBenchmarkConfig(accessToken!),
+    enabled: Boolean(accessToken) && canMarket,
+    staleTime: 60_000,
+  });
+
+  const inventorySymbols = React.useMemo(() => {
+    const registrySymbols = (symbolsInventoryQuery.data ?? [])
+      .map((s) => s.symbol.trim().toUpperCase())
+      .filter(Boolean);
+
+    if (registrySymbols.length > 0) return registrySymbols;
+
+    return (benchmarkInventoryQuery.data ?? [])
+      .map((b) => b.symbol.trim().toUpperCase())
+      .filter(Boolean);
+  }, [benchmarkInventoryQuery.data, symbolsInventoryQuery.data]);
   const inventoryQuotesQuery = useMarketQuotesBatch({
     symbols: inventorySymbols,
     refetchIntervalMs: 12_000,
   });
 
   const inventoryQuoteMap = React.useMemo(() => {
-    const entries = (inventoryQuotesQuery.data ?? []).map((q) => [q.symbol, q] as const);
+    const entries = (inventoryQuotesQuery.data ?? []).map((q) => [
+      normalizeSymbol(q.symbol),
+      q,
+    ] as const);
     return new Map(entries);
-  }, [inventoryQuotesQuery.data]);
+  }, [inventoryQuotesQuery.data, normalizeSymbol]);
 
   const [addOpen, setAddOpen] = React.useState(false);
   const [addInput, setAddInput] = React.useState("");
@@ -243,16 +264,48 @@ export default function AdminMarketIntelligencePage() {
     new Map(),
   );
 
-  const activeAssets =
-    symbolsInventoryQuery.data?.filter((s) => s.isActive).length ??
-    symbols.length;
-  const inventoryCount = symbolsInventoryQuery.data?.length ?? 0;
+  const inventorySourceRows = React.useMemo<MarketSymbolConfig[]>(() => {
+    const registryRows = symbolsInventoryQuery.data ?? [];
+    if (registryRows.length > 0) return registryRows;
+
+    const fallbackRows = new Map<string, MarketSymbolConfig>();
+    const createdAt = new Date().toISOString();
+
+    for (const benchmark of benchmarkInventoryQuery.data ?? []) {
+      const symbol = benchmark.symbol.trim().toUpperCase();
+      if (!symbol || fallbackRows.has(symbol)) continue;
+      fallbackRows.set(symbol, {
+        symbol,
+        isActive: true,
+        pollingTier: "benchmark",
+        providerName: "fallback",
+        createdAt,
+      });
+    }
+
+    for (const symbol of symbols) {
+      const normalized = symbol.trim().toUpperCase();
+      if (!normalized || fallbackRows.has(normalized)) continue;
+      fallbackRows.set(normalized, {
+        symbol: normalized,
+        isActive: true,
+        pollingTier: "watchlist",
+        providerName: "fallback",
+        createdAt,
+      });
+    }
+
+    return Array.from(fallbackRows.values());
+  }, [benchmarkInventoryQuery.data, symbols, symbolsInventoryQuery.data]);
+
+  const activeAssets = inventorySourceRows.filter((s) => s.isActive).length;
+  const inventoryCount = inventorySourceRows.length;
   const quoteCoverage = inventoryQuotesQuery.data?.length ?? 0;
   const overriddenQuotes =
     inventoryQuotesQuery.data?.filter((q) => q.isPriceOverridden).length ?? 0;
 
   const inventoryRows = React.useMemo<InventoryRow[]>(() => {
-    return [...(symbolsInventoryQuery.data ?? [])]
+    return [...inventorySourceRows]
       .sort((a, b) => {
         if (a.isActive !== b.isActive) return a.isActive ? -1 : 1;
         return a.symbol.localeCompare(b.symbol);
@@ -265,7 +318,7 @@ export default function AdminMarketIntelligencePage() {
           quote: inventoryQuoteMap.get(symbol),
         };
       });
-  }, [inventoryQuoteMap, symbolsInventoryQuery.data]);
+  }, [inventoryQuoteMap, inventorySourceRows]);
 
   const filteredInventoryRows = React.useMemo(() => {
     const query = boardSearch.trim().toUpperCase();
@@ -427,7 +480,7 @@ export default function AdminMarketIntelligencePage() {
   const exportCsv = () => {
     const rows = symbols.map((s) => ({
       symbol: s,
-      quote: quotesQuery.data?.find((q) => q.symbol === s),
+      quote: quotesQuery.data?.find((q) => normalizeSymbol(q.symbol) === normalizeSymbol(s)),
     }));
     downloadWatchlistCsv(rows);
   };
@@ -738,13 +791,15 @@ export default function AdminMarketIntelligencePage() {
                 </div>
               </div>
             </div>
-            {symbolsInventoryQuery.isLoading ? (
+            {symbolsInventoryQuery.isLoading || benchmarkInventoryQuery.isLoading ? (
               <div className="px-5 py-8 text-sm text-[var(--mg-text-muted)]">
                 Loading symbol inventory...
               </div>
             ) : filteredInventoryRows.length === 0 ? (
               <div className="px-5 py-8 text-sm text-[var(--mg-text-muted)]">
-                No symbols match the current filter.
+                {symbolsInventoryQuery.isError || benchmarkInventoryQuery.isError
+                  ? "Symbol inventory could not be loaded from MarketDataService."
+                  : "No symbols match the current filter."}
               </div>
             ) : boardMode === "table" ? (
               <div className="overflow-x-auto">
@@ -873,9 +928,9 @@ export default function AdminMarketIntelligencePage() {
                                 {quote?.provider ?? item.providerName ?? "-"}
                               </span>
                               <span className="mt-1 text-[10px] text-[var(--mg-text-muted)]">
-                                {quote?.providerTsUtc
-                                  ? new Date(quote.providerTsUtc).toLocaleTimeString()
-                                  : "No provider TS"}
+                                {quote?.providerTsUtc ?? quote?.tsUtc
+                                  ? new Date(quote.providerTsUtc ?? quote.tsUtc).toLocaleTimeString()
+                                  : "-"}
                               </span>
                             </div>
                           </td>
