@@ -33,6 +33,7 @@ from app.services.fund_facts_client import (
 )
 from app.services.market_context_client import fetch_market_context_texts
 from app.services.news_context_client import fetch_news_context_texts
+from app.services.portfolio_context_client import fetch_portfolio_context_text
 from app.services.rag_service import query_fund
 
 logger = logging.getLogger(__name__)
@@ -302,6 +303,21 @@ async def post_fund_query(
         extra_context_sections: list[str] = []
         question_text = body.question or ""
         question_date = extract_date_from_question(question_text)
+
+        try:
+            portfolio_context_text = await fetch_portfolio_context_text(
+                question_text,
+                fund_id,
+                authorization,
+                query_context=body.context,
+            )
+        except Exception as exc:
+            logger.warning("Failed to fetch portfolio context for %s: %s", fund_id, exc, exc_info=True)
+            portfolio_context_text = None
+        if portfolio_context_text:
+            extra_context_sections.append(
+                "### Live portfolio profit/loss context from Trading Service\n" + portfolio_context_text
+            )
 
         if question_date and "nav" in question_text.lower():
             try:

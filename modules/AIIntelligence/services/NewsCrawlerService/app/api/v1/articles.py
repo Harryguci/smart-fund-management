@@ -49,6 +49,8 @@ def _article_to_dict(article) -> Dict[str, Any]:
 @router.get("", response_model=ArticleListResponse, summary="List articles with filters")
 async def list_articles(
     ticker: Optional[str] = Query(None, description="Filter by stock ticker (e.g. HPG)"),
+    entity: Optional[str] = Query(None, description="Filter by normalized entity key (e.g. gold, bitcoin, federal-reserve)"),
+    theme: Optional[str] = Query(None, description="Filter by normalized theme (e.g. monetary-policy)"),
     source: Optional[str] = Query(None, description="Filter by source (e.g. cafef)"),
     from_date: Optional[datetime] = Query(None, description="Start datetime (ISO 8601)"),
     to_date: Optional[datetime] = Query(None, description="End datetime (ISO 8601)"),
@@ -64,6 +66,8 @@ async def list_articles(
     """
     items = await repo.list_articles(
         ticker=ticker,
+        entity=entity,
+        theme=theme,
         source=source,
         from_date=from_date,
         to_date=to_date,
@@ -72,7 +76,13 @@ async def list_articles(
         offset=offset,
     )
     total = await repo.count_articles(
-        ticker=ticker, source=source, from_date=from_date, to_date=to_date
+        ticker=ticker,
+        entity=entity,
+        theme=theme,
+        source=source,
+        from_date=from_date,
+        to_date=to_date,
+        keyword=keyword,
     )
     return ArticleListResponse(
         total=total,

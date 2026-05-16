@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/api/http";
+import { getClientEnv } from "@/lib/env/client";
 
 // ─────────────────────────────────────────────
 //  Price Forecast
@@ -153,6 +154,33 @@ export async function getAIAnalysisReport(
  */
 export function getAnalysisReportDocxUrl(symbol: string): string {
   return `/api/predictive/api/v1/analysis/${encodeURIComponent(symbol)}?format=docx`;
+}
+
+/**
+ * Download the DOCX analysis report as a blob using authenticated fetch.
+ */
+export async function downloadAnalysisReportDocx(
+  symbol: string,
+  accessToken: string,
+): Promise<Blob> {
+  const env = getClientEnv();
+  const correlationId = globalThis.crypto?.randomUUID?.() ?? `cid-${Date.now()}`;
+  const path = `/api/predictive/api/v1/analysis/${encodeURIComponent(symbol)}?format=docx`;
+  const response = await fetch(`${env.NEXT_PUBLIC_API_URL}${path}`, {
+    method: "GET",
+    headers: {
+      "X-Correlation-Id": correlationId,
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    const message = await response.text().catch(() => "");
+    throw new Error(message || `Failed to download analysis report (${response.status})`);
+  }
+
+  return response.blob();
 }
 
 /**

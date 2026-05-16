@@ -5,8 +5,8 @@ import { useTranslations } from "next-intl";
 import { Switch, Tooltip as AntTooltip } from "antd";
 import { RobotOutlined } from "@ant-design/icons";
 import {
-  AreaChart,
   Area,
+  AreaChart,
   Bar,
   XAxis,
   YAxis,
@@ -16,9 +16,6 @@ import {
   Cell,
   Brush,
   Line,
-  Scatter,
-  ReferenceArea,
-  ReferenceLine,
   ComposedChart,
 } from "recharts";
 import {
@@ -31,6 +28,7 @@ import {
   useForecastHistory,
   useRealTimeForecast,
 } from "@/features/ai-intelligence/queries/use-price-forecast";
+import { PriceForecastChart } from "@/features/ai-intelligence/components/price-forecast-chart";
 import type {
   ForecastHistoryRecord,
   PriceForecastResponse,
@@ -747,12 +745,6 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
             </AreaChart>
           ) : (
             <ComposedChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-              <defs>
-                <linearGradient id="forecastGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="var(--mg-info)" stopOpacity={0.18} />
-                  <stop offset="95%" stopColor="var(--mg-info)" stopOpacity={0.01} />
-                </linearGradient>
-              </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--mg-border)" vertical={false} />
               <XAxis xAxisId="wick" dataKey="dateLabel" hide />
               <XAxis
@@ -778,30 +770,6 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                 tickMargin={8}
               />
               <Tooltip content={<ForecastTooltip isIntraday={false} />} />
-
-              {forecastRegion && (
-                <>
-                  <ReferenceArea
-                    x1={forecastRegion.start}
-                    x2={forecastRegion.end}
-                    fill="var(--mg-info)"
-                    fillOpacity={0.06}
-                    strokeOpacity={0}
-                  />
-                  <ReferenceLine
-                    x={forecastRegion.start}
-                    stroke="var(--mg-info)"
-                    strokeDasharray="4 4"
-                    strokeOpacity={0.7}
-                    label={{
-                      value: "Forecast starts",
-                      fill: "var(--mg-info)",
-                      fontSize: 10,
-                      position: "top",
-                    }}
-                  />
-                </>
-              )}
 
               <Bar
                 xAxisId="wick"
@@ -833,26 +801,6 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
 
               {showForecast && (
                 <>
-                  <Area
-                    xAxisId="body"
-                    data={forecastTrailPoints}
-                    type="monotone"
-                    dataKey="liveForecastUpper"
-                    stroke="none"
-                    fill="url(#forecastGradient)"
-                    connectNulls
-                    isAnimationActive={false}
-                  />
-                  <Area
-                    xAxisId="body"
-                    data={forecastTrailPoints}
-                    type="monotone"
-                    dataKey="liveForecastLower"
-                    stroke="none"
-                    fill="rgba(0,0,0,0.55)"
-                    connectNulls
-                    isAnimationActive={false}
-                  />
                   <Line
                     xAxisId="body"
                     data={forecastHistoryPoints}
@@ -863,30 +811,6 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                     dot={false}
                     strokeDasharray="3 4"
                     connectNulls
-                    isAnimationActive={false}
-                  />
-                  <Line
-                    xAxisId="body"
-                    data={forecastTrailPoints}
-                    type="linear"
-                    dataKey="liveForecastPrice"
-                    stroke="#ffffff"
-                    strokeWidth={4}
-                    strokeOpacity={1}
-                    dot={{ r: 3, fill: "#ffffff", stroke: "var(--mg-info)", strokeWidth: 1 }}
-                    strokeDasharray="6 4"
-                    connectNulls
-                    isAnimationActive={false}
-                  />
-                  <Scatter
-                    xAxisId="body"
-                    data={forecastTrailPoints}
-                    dataKey="liveForecastPrice"
-                    fill="var(--mg-info)"
-                    stroke="#0A0E14"
-                    strokeWidth={1}
-                    shape="circle"
-                    r={6}
                     isAnimationActive={false}
                   />
                 </>
@@ -908,6 +832,33 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
           )}
         </ResponsiveContainer>
       </div>
+
+      {!isIntraday && showForecast && liveForecastQuery.data && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--mg-text-muted)]">
+                Forecast outlook
+              </p>
+              <p className="text-[11px] text-[var(--mg-text-secondary)]">
+                Live prediction is shown in a separate chart for readability.
+              </p>
+            </div>
+            {forecastRegion && (
+              <div className="text-[10px] text-[var(--mg-text-muted)]">
+                Forecast window: {forecastRegion.start} to {forecastRegion.end}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)]/20 p-3">
+            <PriceForecastChart
+              data={liveForecastQuery.data as PriceForecastResponse}
+              height={280}
+            />
+          </div>
+        </div>
+      )}
 
       {!isIntraday && (
         <div className="space-y-2">

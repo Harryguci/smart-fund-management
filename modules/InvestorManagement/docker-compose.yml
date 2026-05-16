@@ -1,10 +1,16 @@
 name: sfms-investor-management
 
+# Infra (postgres, redis, rabbitmq) start by default:
+#   docker compose up -d
+# Full application stack:
+#   docker compose --profile apps up -d
+
 services:
   # PostgreSQL Database (pgvector image for RAG/embeddings support)
   postgres:
     image: pgvector/pgvector:pg14
     container_name: sfms-postgres
+    restart: unless-stopped
     environment:
       POSTGRES_USER: sfms
       POSTGRES_PASSWORD: changeme_postgres
@@ -12,13 +18,14 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - C:\Users\87xua\sfms_volume_backup:/var/lib/postgresql/data
       - ./infrastructure/scripts/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sfms"]
-      interval: 10s
+      test: ["CMD-SHELL", "pg_isready -U sfms -d postgres"]
+      interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 30
+      start_period: 120s
     networks:
       - sfms-network
 
@@ -26,13 +33,14 @@ services:
   redis:
     image: redis:7-alpine
     container_name: sfms-redis
+    restart: unless-stopped
     ports:
       - "6379:6379"
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes --requirepass changeme_redis
     healthcheck:
-      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      test: ["CMD", "redis-cli", "-a", "changeme_redis", "ping"]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -43,6 +51,7 @@ services:
   rabbitmq:
     image: rabbitmq:3.12-management-alpine
     container_name: sfms-rabbitmq
+    restart: unless-stopped
     environment:
       RABBITMQ_DEFAULT_USER: sfms
       RABBITMQ_DEFAULT_PASS: changeme_rabbit
@@ -63,6 +72,7 @@ services:
 
   # IDENTITY DB MIGRATOR
   identity-db-migrator:
+    profiles: ["apps"]
     build:
       context: ./services/IdentityService
       dockerfile: ./src/IdentityService.DbMigrator/Dockerfile
@@ -77,14 +87,18 @@ services:
       RabbitMQ__Connections__Default__Password: changeme_rabbit
       RabbitMQ__Connections__Default__VirtualHost: sfms
     depends_on:
-      - postgres
-      - redis
-      - rabbitmq
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     networks:
       - sfms-network
 
   # INVESTOR PROFILE DB MIGRATOR
   investor-profile-db-migrator:
+    profiles: ["apps"]
     build:
       context: ./services/InvestorProfileService
       dockerfile: ./src/InvestorProfileService.DbMigrator/Dockerfile
@@ -99,9 +113,12 @@ services:
       RabbitMQ__Connections__Default__Password: changeme_rabbit
       RabbitMQ__Connections__Default__VirtualHost: sfms
     depends_on:
-      - postgres
-      - redis
-      - rabbitmq
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     networks:
       - sfms-network
 
@@ -129,6 +146,7 @@ services:
 
   # IdentityService - Authentication & Authorization
   identity-service:
+    profiles: ["apps"]
     build:
       context: ./services/IdentityService
       dockerfile: Dockerfile
@@ -165,6 +183,7 @@ services:
 
   # InvestorProfileService - Investor Profile Management
   investor-profile-service:
+    profiles: ["apps"]
     build:
       context: ./services/InvestorProfileService
       dockerfile: Dockerfile
@@ -218,6 +237,7 @@ services:
 
   # ComplianceService - AML/PEP Screening
   compliance-service:
+    profiles: ["apps"]
     build:
       context: ./services/ComplianceService
       dockerfile: Dockerfile
@@ -245,6 +265,7 @@ services:
 
   # AuditService - Audit & Logging
   audit-service:
+    profiles: ["apps"]
     build:
       context: ./services/AuditService
       dockerfile: Dockerfile
@@ -272,6 +293,7 @@ services:
 
   # FundBalanceService - High-Performance Balance Queries
   fund-balance-service:
+    profiles: ["apps"]
     build:
       context: ./services/FundBalanceService
       dockerfile: Dockerfile
@@ -305,6 +327,7 @@ services:
 
   # PaymentService - Payment Processing
   payment-service:
+    profiles: ["apps"]
     build:
       context: ./services/PaymentService
       dockerfile: Dockerfile
@@ -334,6 +357,7 @@ services:
 
   # NotificationService - Multi-Channel Notifications
   notification-service:
+    profiles: ["apps"]
     build:
       context: ./services/NotificationService
       dockerfile: Dockerfile
@@ -361,6 +385,7 @@ services:
 
   # TradingService - OMS-lite
   trading-service:
+    profiles: ["apps"]
     build:
       context: ./services/TradingService
       dockerfile: Dockerfile
@@ -392,6 +417,7 @@ services:
 
   # MarketDataService - Real-time Quotes
   market-data-service:
+    profiles: ["apps"]
     build:
       context: ./services/MarketDataService
       dockerfile: Dockerfile
@@ -421,6 +447,7 @@ services:
 
   # ETL Pipeline Service - Data Processing & Embedding
   etl-pipeline-service:
+    profiles: ["apps"]
     build:
       context: ../AIIntelligence/services/ETLPipelineService
       dockerfile: Dockerfile
@@ -446,6 +473,7 @@ services:
 
   # ETL Pipeline DB Migrator
   etl-pipeline-db-migrator:
+    profiles: ["apps"]
     build:
       context: ../AIIntelligence/services/ETLPipelineService
       dockerfile: Dockerfile
@@ -465,6 +493,7 @@ services:
 
   # VnStock Microservice - Python
   vnstock-service:
+    profiles: ["apps"]
     build:
       context: ./services/VnStockService
       dockerfile: Dockerfile

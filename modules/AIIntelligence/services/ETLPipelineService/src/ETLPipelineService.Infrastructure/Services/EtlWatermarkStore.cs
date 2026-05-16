@@ -26,20 +26,13 @@ public sealed class EtlWatermarkStore : IPipelineCheckpointStore
         string watermarkType = "snapshot_date",
         CancellationToken ct = default)
     {
-        const string sql = """
-            select watermark_value
-            from ai.etl_watermarks
-            where pipeline_name = @pipelineName
-              and provider_name = @providerName
-              and tenant_id is not distinct from @tenantId
-              and fund_id is not distinct from @fundId
-              and watermark_type = @watermarkType
-            limit 1;
-            """;
-
-        await using var connection = new NpgsqlConnection(_connectionString);
-        var value = await connection.QueryFirstOrDefaultAsync<string>(
-            new CommandDefinition(sql, new { pipelineName, providerName, tenantId, fundId, watermarkType }, cancellationToken: ct));
+        var value = await GetWatermarkAsync(
+            pipelineName,
+            providerName,
+            tenantId,
+            fundId,
+            watermarkType,
+            ct);
 
         if (DateOnly.TryParse(value, out var parsed))
         {
@@ -53,6 +46,60 @@ public sealed class EtlWatermarkStore : IPipelineCheckpointStore
         string pipelineName,
         string providerName,
         DateOnly snapshotDate,
+        string? tenantId = null,
+        string? fundId = null,
+        string watermarkType = "snapshot_date",
+        CancellationToken ct = default)
+    {
+        await UpsertWatermarkAsync(
+            pipelineName,
+            providerName,
+            snapshotDate.ToString("yyyy-MM-dd"),
+            tenantId,
+            fundId,
+            watermarkType,
+            ct);
+
+        _logger.LogInformation(
+            "Updated watermark pipeline={Pipeline} provider={Provider} tenant={Tenant} fund={Fund} date={Date}",
+            pipelineName, providerName, tenantId ?? "*", fundId ?? "*", snapshotDate);
+    }
+
+    public async Task<string?> GetWatermarkAsync(
+        string pipelineName,
+        string providerName,
+        string? tenantId = null,
+        string? fundId = null,
+        string watermarkType = "snapshot_date",
+        CancellationToken ct = default)
+    {
+        const string sql = """
+            select watermark_value
+            from ai.etl_watermarks
+            where pipeline_name = @pipelineName
+              and provider_name = @providerName
+              and tenant_id is not distinct from @tenantId
+              and fund_id is not distinct from @fundId
+              and watermark_type = @watermarkType
+            limit 1;
+            """;
+
+        await using var connection = new NpgsqlConnection(_connectionString);
+        return await connection.QueryFirstOrDefaultAsync<string>(
+            new CommandDefinition(sql, new
+            {
+                pipelineName,
+                providerName,
+                tenantId,
+                fundId,
+                watermarkType
+            }, cancellationToken: ct));
+    }
+
+    public async Task UpsertWatermarkAsync(
+        string pipelineName,
+        string providerName,
+        string watermarkValue,
         string? tenantId = null,
         string? fundId = null,
         string watermarkType = "snapshot_date",
@@ -79,11 +126,11 @@ public sealed class EtlWatermarkStore : IPipelineCheckpointStore
                 tenantId,
                 fundId,
                 watermarkType,
-                watermarkValue = snapshotDate.ToString("yyyy-MM-dd")
+                watermarkValue
             }, cancellationToken: ct));
 
         _logger.LogInformation(
-            "Updated watermark pipeline={Pipeline} provider={Provider} tenant={Tenant} fund={Fund} date={Date}",
-            pipelineName, providerName, tenantId ?? "*", fundId ?? "*", snapshotDate);
+            "Updated watermark pipeline={Pipeline} provider={Provider} tenant={Tenant} fund={Fund} type={Type} value={Value}",
+            pipelineName, providerName, tenantId ?? "*", fundId ?? "*", watermarkType, watermarkValue);
     }
 }

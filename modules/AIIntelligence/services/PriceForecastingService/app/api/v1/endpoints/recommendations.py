@@ -29,6 +29,45 @@ from app.schemas.forecast import (
 router = APIRouter()
 
 
+def _map_settings_frontend(data: dict) -> RecommendationSettingsFrontend:
+    return RecommendationSettingsFrontend(
+        isEnabled=data["is_enabled"],
+        schedulerEnabled=data["scheduler_enabled"],
+        schedulerCron=data["scheduler_cron"],
+        schedulerTimezone=data["scheduler_timezone"],
+        universeSymbols=data.get("universe_symbols", []),
+        forecastHorizonDays=data["forecast_horizon_days"],
+        sentimentLookbackDays=data["sentiment_lookback_days"],
+        minConfidenceThreshold=data["min_confidence_threshold"],
+        buyUpsideThresholdPct=data["buy_upside_threshold_pct"],
+        sellDownsideThresholdPct=data["sell_downside_threshold_pct"],
+        strongBuyUpsideThresholdPct=data["strong_buy_upside_threshold_pct"],
+        strongSellDownsideThresholdPct=data["strong_sell_downside_threshold_pct"],
+        positiveForecastThresholdPct=data["positive_forecast_threshold_pct"],
+        negativeForecastThresholdPct=data["negative_forecast_threshold_pct"],
+        stopLossPct=data["stop_loss_pct"],
+        takeProfitPct=data["take_profit_pct"],
+        recommendationExpiryDays=data["recommendation_expiry_days"],
+        maxPortfolioWeightForBuy=data["max_portfolio_weight_for_buy"],
+        allowHoldRecommendations=data["allow_hold_recommendations"],
+    )
+
+
+def _map_run_frontend(data: dict) -> RecommendationRunResponseFrontend:
+    return RecommendationRunResponseFrontend(
+        id=data["id"],
+        tenantId=data["tenant_id"],
+        triggerType=data["trigger_type"],
+        status=data["status"],
+        symbols=data.get("symbols", []),
+        generatedCount=data.get("generated_count", 0),
+        errorText=data.get("error_text"),
+        createdAt=data.get("created_at"),
+        startedAt=data.get("started_at"),
+        completedAt=data.get("completed_at"),
+    )
+
+
 async def get_recommendation_service(
     forecast_service: ForecastService = Depends(get_forecast_service),
     valuation_service: ValuationService = Depends(get_valuation_service),
@@ -55,7 +94,7 @@ async def get_recommendation_settings(
 ):
     repository = RecommendationSettingsRepository(db)
     settings_obj = await repository.get_settings(tenant_id=tenant_id)
-    return RecommendationSettingsFrontend(**repository.to_dict(settings_obj))
+    return _map_settings_frontend(repository.to_dict(settings_obj))
 
 
 @router.put("/admin/settings", response_model=RecommendationSettingsFrontend)
@@ -89,7 +128,7 @@ async def update_recommendation_settings(
         },
         tenant_id=tenant_id,
     )
-    return RecommendationSettingsFrontend(**repository.to_dict(settings_obj))
+    return _map_settings_frontend(repository.to_dict(settings_obj))
 
 
 @router.post("/admin/runs/execute")
@@ -106,7 +145,7 @@ async def execute_recommendation_run(
             trigger_type=payload.triggerType,
         )
         return {
-            "run": RecommendationRunResponseFrontend(**result["run"]),
+            "run": _map_run_frontend(result["run"]),
             "recommendations": [
                 RecommendationFrontend(
                     symbol=item["symbol"],
@@ -171,7 +210,7 @@ async def list_recommendation_runs(
 ):
     repository = RecommendationRunRepository(db)
     runs = await repository.list_runs(tenant_id=tenant_id, limit=limit)
-    return {"runs": [RecommendationRunResponseFrontend(**repository.to_dict(run)) for run in runs]}
+    return {"runs": [_map_run_frontend(repository.to_dict(run)) for run in runs]}
 
 
 @router.get("/active")

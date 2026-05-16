@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Linq;
 using System.Threading.Tasks.Dataflow;
+using ETLPipelineService.Core.Contracts.Providers;
 using ETLPipelineService.Core.Interfaces;
 using ETLPipelineService.Core.Models;
 using Microsoft.Extensions.Logging;
@@ -9,9 +10,14 @@ namespace ETLPipelineService.Core.Pipeline;
 
 public class NewsDataPipeline
 {
+    private const string PipelineName = "news-data";
+    private const string ProviderName = "db";
+    private const string WatermarkType = "article_cursor";
+
     private readonly IExtractor<RawArticle> _extractor;
     private readonly ITransformer<RawArticle, TickerFeature> _transformer;
     private readonly ILoader<TickerFeature> _loader;
+    private readonly IPipelineCheckpointStore _checkpointStore;
     private readonly IMessageBus _messageBus;
     private readonly ILogger<NewsDataPipeline> _logger;
 
@@ -19,12 +25,14 @@ public class NewsDataPipeline
         IExtractor<RawArticle> extractor,
         ITransformer<RawArticle, TickerFeature> transformer,
         ILoader<TickerFeature> loader,
+        IPipelineCheckpointStore checkpointStore,
         IMessageBus messageBus,
         ILogger<NewsDataPipeline> logger)
     {
         _extractor = extractor;
         _transformer = transformer;
         _loader = loader;
+        _checkpointStore = checkpointStore;
         _messageBus = messageBus;
         _logger = logger;
     }
@@ -75,9 +83,19 @@ public class NewsDataPipeline
         _logger.LogInformation("Streaming news articles from extractor into pipeline");
 
         int extractedCount = 0;
+        DateTime? maxCrawledAt = null;
+        Guid maxArticleId = Guid.Empty;
         await foreach (var item in _extractor.ExtractAsync(ct))
         {
             extractedCount++;
+            if (maxCrawledAt is null
+                || item.CrawledAt > maxCrawledAt.Value
+                || (item.CrawledAt == maxCrawledAt.Value && item.Id.CompareTo(maxArticleId) > 0))
+            {
+                maxCrawledAt = item.CrawledAt;
+                maxArticleId = item.Id;
+            }
+
             if (!await transformBlock.SendAsync(item, ct))
             {
                 break;
@@ -101,6 +119,17 @@ public class NewsDataPipeline
             };
 
             await _messageBus.PublishAsync(request, "news.enriched.request", ct);
+        }
+
+        if (maxCrawledAt is not null)
+        {
+            var cursor = $"{maxCrawledAt.Value.ToUniversalTime():O}|{maxArticleId:D}";
+            await _checkpointStore.UpsertWatermarkAsync(
+                PipelineName,
+                ProviderName,
+                cursor,
+                watermarkType: WatermarkType,
+                ct: ct);
         }
 
         _logger.LogInformation("News Data Pipeline completed successfully. Total Features Loaded: {LoadedCount}", loadedCount);

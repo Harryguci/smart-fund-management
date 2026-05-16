@@ -14,6 +14,7 @@ from app.crawler.ticker_extractor import (
     extract_tickers_from_url,
     merge_tickers,
 )
+from app.processing.entity_extractor import extract_entities_and_themes
 from app.processing.llm_classifier import LLMClassifier
 
 logger = logging.getLogger(__name__)
@@ -68,6 +69,13 @@ class NewsProcessor:
         # 1. Rule-based refinement
         self._refine_tickers_rules(detail)
         rule_sectors = self._classify_sectors_rules(detail)
+        rule_entity_data = extract_entities_and_themes(
+            title=detail.title,
+            summary=detail.summary,
+            content=detail.content,
+            tags=detail.tags,
+            tickers=detail.tickers,
+        )
 
         # 2. LLM-based refinement (if enabled)
         llm_data = await self.llm.classify(detail)
@@ -83,11 +91,19 @@ class NewsProcessor:
             if sector not in detail.tags:
                 detail.tags.append(sector)
         
-        # 4. Store sentiment in metadata if available
+        metadata = dict(getattr(detail, "metadata", {}) or {})
         if llm_data.get("sentiment"):
-            if not hasattr(detail, "metadata"):
-                detail.metadata = {}
-            detail.metadata["llm_sentiment"] = llm_data["sentiment"]
+            metadata["llm_sentiment"] = llm_data["sentiment"]
+        metadata["entities"] = rule_entity_data["entities"]
+        metadata["entity_keys"] = rule_entity_data["entity_keys"]
+        metadata["themes"] = rule_entity_data["themes"]
+        metadata["primary_entity"] = rule_entity_data["primary_entity"]
+        metadata["primary_theme"] = rule_entity_data["primary_theme"]
+        if llm_data.get("entities"):
+            metadata["llm_entities"] = llm_data["entities"]
+        if llm_data.get("themes"):
+            metadata["llm_themes"] = llm_data["themes"]
+        detail.metadata = metadata
 
         return detail
 

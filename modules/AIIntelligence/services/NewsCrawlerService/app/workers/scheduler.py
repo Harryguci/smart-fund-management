@@ -87,12 +87,14 @@ async def _persist_articles(
                         "crawl_job_id": str(job_id),
                         "source": source,
                     }
+                    detail_metadata = dict(getattr(detail, "metadata", {}) or {})
                     if hasattr(detail, "category_id") and detail.category_id is not None:
                         meta["category_id"] = detail.category_id
                     if hasattr(detail, "category_name") and detail.category_name:
                         meta["category_name"] = detail.category_name
                     if hasattr(detail, "source") and detail.source:
                         meta["source_detail"] = detail.source
+                    meta.update(detail_metadata)
 
                     article = CrawledArticle(
                         id=uuid.uuid4(),
@@ -128,6 +130,7 @@ async def _persist_articles(
                                 "source": source,
                                 "category_id": meta.get("category_id"),
                                 "category_name": meta.get("category_name"),
+                                "metadata": meta,
                             })
                             article.file_path = file_path
                         except Exception as fe:
@@ -168,6 +171,7 @@ async def _persist_articles(
                     "source": source,
                     "category_id": getattr(detail, "category_id", None),
                     "category_name": getattr(detail, "category_name", None),
+                    "metadata": dict(getattr(detail, "metadata", {}) or {}),
                 })
                 articles_persisted += 1
             except Exception as fe:

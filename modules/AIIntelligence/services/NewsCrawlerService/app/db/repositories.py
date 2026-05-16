@@ -70,6 +70,8 @@ class ArticleRepository:
     async def list_articles(
         self,
         ticker: Optional[str] = None,
+        entity: Optional[str] = None,
+        theme: Optional[str] = None,
         source: Optional[str] = None,
         from_date: Optional[datetime] = None,
         to_date: Optional[datetime] = None,
@@ -82,6 +84,10 @@ class ArticleRepository:
 
         if ticker:
             stmt = stmt.where(CrawledArticle.tickers.any(ticker.upper()))
+        if entity:
+            stmt = stmt.where(CrawledArticle.metadata_["entity_keys"].contains([entity.strip().lower()]))
+        if theme:
+            stmt = stmt.where(CrawledArticle.metadata_["themes"].contains([theme.strip().lower()]))
         if source:
             stmt = stmt.where(CrawledArticle.source == source)
         if from_date:
@@ -101,19 +107,31 @@ class ArticleRepository:
     async def count_articles(
         self,
         ticker: Optional[str] = None,
+        entity: Optional[str] = None,
+        theme: Optional[str] = None,
         source: Optional[str] = None,
         from_date: Optional[datetime] = None,
         to_date: Optional[datetime] = None,
+        keyword: Optional[str] = None,
     ) -> int:
         stmt = select(func.count()).select_from(CrawledArticle)
         if ticker:
             stmt = stmt.where(CrawledArticle.tickers.any(ticker.upper()))
+        if entity:
+            stmt = stmt.where(CrawledArticle.metadata_["entity_keys"].contains([entity.strip().lower()]))
+        if theme:
+            stmt = stmt.where(CrawledArticle.metadata_["themes"].contains([theme.strip().lower()]))
         if source:
             stmt = stmt.where(CrawledArticle.source == source)
         if from_date:
             stmt = stmt.where(CrawledArticle.published_at >= from_date)
         if to_date:
             stmt = stmt.where(CrawledArticle.published_at <= to_date)
+        if keyword:
+            kw = f"%{keyword}%"
+            stmt = stmt.where(
+                CrawledArticle.title.ilike(kw) | CrawledArticle.content.ilike(kw)
+            )
         result = await self._session.execute(stmt)
         return result.scalar() or 0
 

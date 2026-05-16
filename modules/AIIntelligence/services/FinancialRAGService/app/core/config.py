@@ -111,6 +111,8 @@ class Settings(BaseSettings):
     # so live NAV/AUM/investor counts can augment answers alongside PDF chunks.
     FUND_ADMIN_API_BASE_URL: Optional[str] = None
     FUND_ADMIN_API_TIMEOUT_SECONDS: float = 10.0
+    TRADING_API_BASE_URL: Optional[str] = None
+    TRADING_API_TIMEOUT_SECONDS: float = 10.0
     MARKET_DATA_API_BASE_URL: Optional[str] = None
     MARKET_DATA_API_TIMEOUT_SECONDS: float = 10.0
     NEWS_CRAWLER_API_BASE_URL: Optional[str] = None

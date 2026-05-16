@@ -56,7 +56,10 @@ builder.Services.AddScoped<IExtractor<RawMarketData>>(sp =>
     new MarketDataExtractor(builder.Configuration.GetConnectionString("MarketDataConnection") ?? "", sp.GetRequiredService<ILogger<MarketDataExtractor>>()));
 
 builder.Services.AddScoped<IExtractor<RawArticle>>(sp => 
-    new NewsExtractor(builder.Configuration.GetConnectionString("NewsCrawlerConnection") ?? "", sp.GetRequiredService<ILogger<NewsExtractor>>()));
+    new NewsExtractor(
+        builder.Configuration.GetConnectionString("NewsCrawlerConnection") ?? "",
+        sp.GetRequiredService<ETLPipelineService.Core.Contracts.Providers.IPipelineCheckpointStore>(),
+        sp.GetRequiredService<ILogger<NewsExtractor>>()));
 
 // Register Loaders
 builder.Services.AddScoped<ILoader<TickerFeature>, FeatureStoreLoader>(sp => 

@@ -28,6 +28,19 @@ def _format_percent(value: float | None) -> str:
     return f"{value:.2f}%"
 
 
+def _derive_profit_loss_indicator(snapshot: dict[str, Any]) -> float | None:
+    unrealized = snapshot.get("unrealized_pnl")
+    if unrealized is not None:
+        return float(unrealized)
+
+    aum = snapshot.get("aum")
+    daily_return = snapshot.get("daily_return")
+    if aum is None or daily_return is None:
+        return None
+
+    return float(aum) * float(daily_return)
+
+
 async def _fetch_latest_fund_snapshots(session, fund_id: str, tenant_id: str, limit: int = 3) -> list[dict[str, Any]]:
     sql = text(
         """
@@ -43,6 +56,8 @@ async def _fetch_latest_fund_snapshots(session, fund_id: str, tenant_id: str, li
             subscription_amount,
             redemption_amount,
             cash_ratio,
+            unrealized_pnl,
+            realized_pnl,
             risk_flags,
             source_metadata
         from ai.fund_snapshots
@@ -114,6 +129,9 @@ def _build_fund_snapshot_context(snapshot: dict[str, Any], index: int) -> tuple[
     risk_flags = snapshot.get("risk_flags") or []
     if isinstance(risk_flags, str):
         risk_flags = [risk_flags]
+    unrealized_pnl = float(snapshot.get("unrealized_pnl")) if snapshot.get("unrealized_pnl") is not None else None
+    realized_pnl = float(snapshot.get("realized_pnl")) if snapshot.get("realized_pnl") is not None else None
+    derived_profit_loss = _derive_profit_loss_indicator(snapshot)
 
     context = "\n".join(
         [
@@ -130,7 +148,11 @@ def _build_fund_snapshot_context(snapshot: dict[str, Any], index: int) -> tuple[
             f"Subscriptions: {_format_currency(float(snapshot.get('subscription_amount')) if snapshot.get('subscription_amount') is not None else None)}",
             f"Redemptions: {_format_currency(float(snapshot.get('redemption_amount')) if snapshot.get('redemption_amount') is not None else None)}",
             f"Cash ratio: {_format_percent(float(snapshot.get('cash_ratio')) if snapshot.get('cash_ratio') is not None else None)}",
+            f"Unrealized profit/loss: {_format_currency(unrealized_pnl)}",
+            f"Realized profit/loss: {_format_currency(realized_pnl)}",
+            f"Estimated current profit/loss indicator: {_format_currency(derived_profit_loss)}",
             f"Risk flags: {', '.join(risk_flags) if risk_flags else 'none'}",
+            "If realized/unrealized P/L is n/a, use the estimated current profit/loss indicator as a daily performance proxy only.",
         ]
     )
 
@@ -144,7 +166,7 @@ def _build_fund_snapshot_context(snapshot: dict[str, Any], index: int) -> tuple[
         "title": f"Fund snapshot {snapshot.get('fund_id')} {snapshot.get('snapshot_date')}",
         "page": index,
         "snippet": _safe_preview(
-            f"NAV={snapshot.get('nav')} AUM={snapshot.get('aum')} NetFlow={snapshot.get('net_fund_flow')} Risks={risk_flags}"
+            f"NAV={snapshot.get('nav')} AUM={snapshot.get('aum')} UnrealizedPnL={snapshot.get('unrealized_pnl')} RealizedPnL={snapshot.get('realized_pnl')} NetFlow={snapshot.get('net_fund_flow')} Risks={risk_flags}"
         ),
         "score": 1.0 - (index - 1) * 0.05,
         "chunkId": None,

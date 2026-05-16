@@ -7,6 +7,7 @@ services:
   postgres:
     image: pgvector/pgvector:pg14
     container_name: sfms-postgres
+    restart: unless-stopped
     environment:
       POSTGRES_USER: sfms
       POSTGRES_PASSWORD: changeme_postgres
@@ -17,10 +18,11 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./infrastructure/scripts/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sfms"]
-      interval: 10s
+      test: ["CMD-SHELL", "pg_isready -U sfms -d postgres"]
+      interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 30
+      start_period: 120s
     networks:
       - sfms-network
 
@@ -28,13 +30,14 @@ services:
   redis:
     image: redis:7-alpine
     container_name: sfms-redis
+    restart: unless-stopped
     ports:
       - "6379:6379"
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes --requirepass changeme_redis
     healthcheck:
-      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      test: ["CMD", "redis-cli", "-a", "changeme_redis", "ping"]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -45,6 +48,7 @@ services:
   rabbitmq:
     image: rabbitmq:3.12-management-alpine
     container_name: sfms-rabbitmq
+    restart: unless-stopped
     environment:
       RABBITMQ_DEFAULT_USER: sfms
       RABBITMQ_DEFAULT_PASS: changeme_rabbit

@@ -1,0 +1,35 @@
+# Python / test artifacts
+.pytest_cache
+__pycache__
+**/__pycache__
+*.py[cod]
+*.egg-info
+.venv
+venv
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+.hypothesis
+
+# Local config (runtime via env_file)
+.env
+.env.*
+
+# Dev / CI only
+tests/
+test_*.py
+.git
+.gitignore
+.vscode
+.idea
+
+# Docker / docs (not needed in image)
+docker-compose*.yml
+Dockerfile
+.dockerignore
+README.md
+*.md
+
+# Data written at runtime
+data/

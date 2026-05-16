@@ -150,6 +150,41 @@ def test_query_returns_answer_and_sources_when_query_succeeds(client: TestClient
     assert body["sources"][0]["page"] == 3
 
 
+def test_query_includes_live_portfolio_context_when_available(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(settings, "DATABASE_URL", "postgresql://test/test")
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "self_hosted")
+    monkeypatch.setattr(settings, "EMBEDDING_PROVIDER", "voyage")
+    monkeypatch.setattr(settings, "VOYAGE_API_KEY", "voyage-test-key")
+    monkeypatch.setattr(settings, "SELF_HOSTED_LLM_BASE_URL", "http://localhost:8003/v1")
+    monkeypatch.setattr(settings, "RAG_LLM_MODEL", "mistralai/Mistral-7B-Instruct-v0.3")
+    monkeypatch.setattr(rag, "get_async_session_local", lambda: _FakeSessionFactory())
+
+    async def _fake_query_fund(*, client_context_text: str | None = None, **kwargs):
+        assert client_context_text is not None
+        assert "Live portfolio profit/loss context from Trading Service" in client_context_text
+        assert "Current unrealized profit/loss" in client_context_text
+        return ("Portfolio is profitable.", 0.91, [])
+
+    async def _fake_publish_rag_query_completed(**kwargs):
+        return None
+
+    async def _fake_fetch_portfolio_context_text(*args, **kwargs):
+        return "[Live portfolio context]\nCurrent unrealized profit/loss (priced positions): 123.45"
+
+    monkeypatch.setattr(rag, "query_fund", _fake_query_fund)
+    monkeypatch.setattr(rag, "publish_rag_query_completed", _fake_publish_rag_query_completed)
+    monkeypatch.setattr(rag, "fetch_portfolio_context_text", _fake_fetch_portfolio_context_text)
+
+    response = client.post(
+        "/api/v1/funds/fund-a/query",
+        headers=_auth_headers(),
+        json={"question": "What is the current profit/loss?", "context": {"portfolioId": "portfolio-1"}},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["answer"] == "Portfolio is profitable."
+
+
 def test_query_returns_config_message_when_gemini_missing_api_key(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ):

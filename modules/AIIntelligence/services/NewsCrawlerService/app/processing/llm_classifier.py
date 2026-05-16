@@ -40,10 +40,10 @@ class LLMClassifier:
     async def classify(self, detail: ArticleDetail) -> Dict[str, Any]:
         """
         Classify an article using LLM.
-        Returns a dictionary with 'tickers', 'sectors', and 'sentiment'.
+        Returns a dictionary with tickers, sectors, entities, themes, and sentiment.
         """
         if self.provider == "none" or not self._client:
-            return {"tickers": [], "sectors": [], "sentiment": "neutral"}
+            return {"tickers": [], "sectors": [], "entities": [], "themes": [], "sentiment": "neutral"}
 
         prompt = self._build_prompt(detail)
         
@@ -67,7 +67,7 @@ class LLMClassifier:
             return self._parse_json(raw_json)
         except Exception as e:
             logger.error("LLM classification error: %s", e)
-            return {"tickers": [], "sectors": [], "sentiment": "neutral"}
+            return {"tickers": [], "sectors": [], "entities": [], "themes": [], "sentiment": "neutral"}
 
     def _build_prompt(self, detail: ArticleDetail) -> str:
         return f"""
@@ -80,12 +80,16 @@ Content: {(detail.content or "")[:2000]}
 Return a JSON object with exactly these fields:
 1. "tickers": A list of stock symbols (3 letters, e.g., ["HPG", "VCB"]) mentioned as the primary subjects of the news.
 2. "sectors": A list of relevant financial sectors (e.g., ["Banking", "Real Estate", "Steel", "Retail", "Technology"]).
-3. "sentiment": One of ["positive", "negative", "neutral"].
+3. "entities": A list of important market entities like Gold, Bitcoin, Fed, OPEC, Iran, CPI, or tariff decisions.
+4. "themes": A list of market themes like ["gold-market", "monetary-policy", "geopolitical-instability", "major-corporate-event"].
+5. "sentiment": One of ["positive", "negative", "neutral"].
 
 Example Output:
 {{
   "tickers": ["HPG"],
   "sectors": ["Steel"],
+  "entities": ["steel", "china"],
+  "themes": ["earnings"],
   "sentiment": "positive"
 }}
 
@@ -100,8 +104,10 @@ JSON Output:
             return {
                 "tickers": [t.upper() for t in data.get("tickers", []) if isinstance(t, str)],
                 "sectors": data.get("sectors", []),
+                "entities": [value for value in data.get("entities", []) if isinstance(value, str)],
+                "themes": [value for value in data.get("themes", []) if isinstance(value, str)],
                 "sentiment": data.get("sentiment", "neutral").lower()
             }
         except Exception as e:
             logger.warning("Failed to parse LLM JSON: %s. Raw: %s", e, raw_json)
-            return {"tickers": [], "sectors": [], "sentiment": "neutral"}
+            return {"tickers": [], "sectors": [], "entities": [], "themes": [], "sentiment": "neutral"}

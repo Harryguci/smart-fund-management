@@ -7,9 +7,10 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useAnalysisReport } from "../../queries/use-analysis-report";
 import {
-  getAnalysisReportDocxUrl,
+  downloadAnalysisReportDocx,
   triggerAnalysisReport,
 } from "@/lib/api/predictive-analytics";
+import { downloadBlob } from "@/lib/export-utils";
 import {
   RobotOutlined,
   ThunderboltOutlined,
@@ -32,6 +33,7 @@ export function AIAnalysisReport({
   const { data: session } = useSession();
   const { data, isLoading, error, refetch } = useAnalysisReport(symbol);
   const [regenerating, setRegenerating] = React.useState(false);
+  const [downloading, setDownloading] = React.useState(false);
 
   const handleRegenerate = async () => {
     if (!session?.accessToken) return;
@@ -53,6 +55,25 @@ export function AIAnalysisReport({
       message.error("Failed to trigger report generation");
     } finally {
       setRegenerating(false);
+    }
+  };
+
+  const handleDownloadDocx = async () => {
+    if (!session?.accessToken || !data) {
+      message.error("Authentication required to download the report");
+      return;
+    }
+    const report = data;
+    const filename = `${symbol}_PhanTichAI_${new Date(report.generated_at).toISOString().slice(0, 10)}.docx`;
+
+    setDownloading(true);
+    try {
+      const blob = await downloadAnalysisReportDocx(symbol, session.accessToken);
+      await downloadBlob(blob, filename);
+    } catch {
+      message.error("Failed to download DOCX report");
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -183,17 +204,17 @@ export function AIAnalysisReport({
           </div>
         )}
         {data.file_path && (
-          <a
-            href={getAnalysisReportDocxUrl(symbol)}
+          <button
+            type="button"
+            onClick={handleDownloadDocx}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--mg-bg-subtle)] rounded-lg border border-[var(--mg-border)] hover:border-[var(--mg-accent-start)] transition-colors ml-auto"
-            target="_blank"
-            rel="noopener noreferrer"
+            disabled={downloading}
           >
             <DownloadOutlined className="text-[var(--mg-accent-start)] text-xs" />
             <span className="text-[10px] font-bold text-[var(--mg-text-secondary)] uppercase">
-              Download DOCX
+              {downloading ? "Downloading..." : "Download DOCX"}
             </span>
-          </a>
+          </button>
         )}
       </div>
     </div>

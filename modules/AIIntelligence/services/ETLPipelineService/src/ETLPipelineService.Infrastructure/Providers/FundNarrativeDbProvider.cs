@@ -22,6 +22,8 @@ public sealed class FundNarrativeDbProvider : INarrativeDocumentProvider
         decimal? SubscriptionAmount,
         decimal? RedemptionAmount,
         decimal? CashRatio,
+        decimal? UnrealizedPnl,
+        decimal? RealizedPnl,
         string[]? RiskFlags);
 
     private sealed record CohortRow(
@@ -72,6 +74,8 @@ public sealed class FundNarrativeDbProvider : INarrativeDocumentProvider
                 subscription_amount as SubscriptionAmount,
                 redemption_amount as RedemptionAmount,
                 cash_ratio as CashRatio,
+                unrealized_pnl as UnrealizedPnl,
+                realized_pnl as RealizedPnl,
                 risk_flags as RiskFlags
             from ai.fund_snapshots
             where (@tenantId is null or tenant_id = @tenantId)
@@ -131,13 +135,16 @@ public sealed class FundNarrativeDbProvider : INarrativeDocumentProvider
     private static NarrativeDocument BuildFundNarrative(SnapshotRow row)
     {
         var riskFlags = row.RiskFlags is { Length: > 0 } ? string.Join(", ", row.RiskFlags) : "none";
+        var derivedProfitLoss = row.UnrealizedPnl
+            ?? (row.Aum.HasValue && row.DailyReturn.HasValue ? row.Aum.Value * row.DailyReturn.Value : null);
         var title = $"Daily fund commentary - {row.FundId} - {row.SnapshotDate:yyyy-MM-dd}";
         var body = string.Join("\n", new[]
         {
             $"Fund {row.FundId} closed {row.SnapshotDate:yyyy-MM-dd} with NAV {row.Nav:0.######} and AUM {row.Aum:0.######}.",
             $"Daily return was {row.DailyReturn:0.######}, week-to-date return was {row.WeekToDateReturn:0.######}, and month-to-date return was {row.MonthToDateReturn:0.######}.",
             $"Net fund flow was {row.NetFundFlow:0.######}, supported by subscriptions of {row.SubscriptionAmount:0.######} and redemptions of {row.RedemptionAmount:0.######}.",
-            $"Cash ratio was {row.CashRatio:0.######}. Risk flags: {riskFlags}."
+            $"Cash ratio was {row.CashRatio:0.######}. Risk flags: {riskFlags}.",
+            $"Unrealized profit/loss was {(row.UnrealizedPnl.HasValue ? row.UnrealizedPnl.Value.ToString("0.######") : "n/a")}, realized profit/loss was {(row.RealizedPnl.HasValue ? row.RealizedPnl.Value.ToString("0.######") : "n/a")}, and the current profit/loss indicator was {(derivedProfitLoss.HasValue ? derivedProfitLoss.Value.ToString("0.######") : "n/a")}."
         });
 
         var documentKey = $"{row.TenantId}:{row.FundId}:daily-fund-commentary:{row.SnapshotDate:yyyy-MM-dd}";
