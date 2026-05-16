@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
+import { PageHeader } from "@/components/layout/page-header";
 import { useComplianceAction, useComplianceBreaches } from "@/features/compliance-lite/hooks";
 import { useFundRagQuery } from "@/features/admin-ops/queries/use-fund-rag";
 import { MarketSentimentPulse } from "@/features/admin-ops/components/market-sentiment-pulse";
@@ -24,19 +25,16 @@ export default function AdminRiskPage() {
 
   return (
     <section className="space-y-8">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold text-white tracking-tight">{t("title")}</h2>
-        <p className="text-sm text-[var(--mg-text-secondary)]">{t("subtitle")}</p>
-      </div>
+      <PageHeader title={t("title")} description={t("subtitle")} />
 
-      <div className="flex flex-wrap items-center gap-6 bg-white/5 p-5 rounded-2xl border border-white/5">
+      <div className="flex flex-wrap items-center gap-6 bg-[var(--mg-bg-subtle)] p-5 rounded-2xl border border-[var(--mg-border-ghost)]">
         <div className="flex items-center gap-4 flex-1 min-w-[300px]">
            <div className="flex flex-col gap-1.5 flex-1">
             <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest pl-1">
               {t("breachStatus")}
             </label>
             <select
-              className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all appearance-none"
+              className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all appearance-none"
               value={status ?? ""}
               onChange={(e) => setStatus(e.target.value || undefined)}
             >
@@ -53,7 +51,7 @@ export default function AdminRiskPage() {
               {t("severity")}
             </label>
             <select
-              className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all appearance-none"
+              className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all appearance-none"
               value={severity ?? ""}
               onChange={(e) => setSeverity(e.target.value || undefined)}
             >
@@ -69,8 +67,8 @@ export default function AdminRiskPage() {
 
       <div className="mg-card p-0 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-white/5">
-            <thead className="bg-white/[0.02]">
+          <table className="min-w-full divide-y divide-[var(--mg-border-ghost)]">
+            <thead className="bg-[var(--mg-bg-subtle)]">
               <tr>
                 <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">{t("colPortfolio")}</th>
                 <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">{t("colRule")}</th>
@@ -80,7 +78,7 @@ export default function AdminRiskPage() {
                 <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">{t("colOpened")}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5 bg-transparent">
+            <tbody className="divide-y divide-[var(--mg-border-ghost)] bg-transparent">
               {breachesQuery.isLoading ? (
                 <tr>
                   <td colSpan={6} className="px-6 py-20 text-center">
@@ -100,19 +98,19 @@ export default function AdminRiskPage() {
                     <tr
                       key={breach.id}
                       className={`transition-all duration-200 cursor-pointer group ${
-                        isSelected ? "bg-[var(--mg-accent-start)]/10" : "hover:bg-white/[0.03]"
+                        isSelected ? "bg-[var(--mg-accent-start)]/10" : "hover:bg-[var(--mg-surface-hover)]"
                       }`}
                       onClick={() => setSelectedBreachId(breach.id)}
                     >
                       <td className="px-6 py-5 whitespace-nowrap">
                         <div className="flex flex-col">
-                          <span className={`text-sm font-bold transition-colors ${isSelected ? 'text-[var(--mg-accent-start)]' : 'text-white'}`}>{breach.fundName}</span>
+                          <span className={`text-sm font-bold transition-colors ${isSelected ? 'text-[var(--mg-accent-start)]' : 'text-[var(--mg-text-primary)]'}`}>{breach.fundName}</span>
                           <span className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase mt-0.5">{breach.fundId}</span>
                         </div>
                       </td>
                       <td className="px-6 py-5">
                         <div className="flex flex-col max-w-[240px]">
-                          <span className="text-sm font-bold text-white/90">{breach.ruleCode}</span>
+                          <span className="text-sm font-bold text-[var(--mg-text-secondary)]">{breach.ruleCode}</span>
                           <span className="text-[10px] font-medium text-[var(--mg-text-secondary)] mt-0.5 truncate italic">
                             {breach.ruleDescription}
                           </span>
@@ -124,7 +122,7 @@ export default function AdminRiskPage() {
                         </span>
                       </td>
                       <td className="px-6 py-5 whitespace-nowrap">
-                         <span className={`mg-badge ${breach.status === 'open' ? 'mg-badge-accent font-bold' : 'bg-white/5 text-[var(--mg-text-muted)] border border-white/10'}`}>
+                         <span className={`mg-badge ${breach.status === 'open' ? 'mg-badge-accent font-bold' : 'bg-[var(--mg-bg-subtle)] text-[var(--mg-text-muted)] border border-[var(--mg-border)]'}`}>
                             {breach.status}
                          </span>
                       </td>
@@ -158,7 +156,7 @@ export default function AdminRiskPage() {
                 <AlertCircle className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-white tracking-tight leading-none">{t("breachResolution")}</h3>
+                <h3 className="text-lg font-bold text-[var(--mg-text-primary)] tracking-tight leading-none">{t("breachResolution")}</h3>
                 <p className="text-xs text-[var(--mg-text-muted)] mt-1.5 font-bold uppercase tracking-wider">{t("incidentDoc")}</p>
               </div>
             </div>
@@ -169,29 +167,29 @@ export default function AdminRiskPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div className="space-y-6">
-               <div className="bg-black/20 p-5 rounded-2xl border border-white/5 relative overflow-hidden">
+               <div className="bg-[var(--mg-bg-subtle)] p-5 rounded-2xl border border-[var(--mg-border-ghost)] relative overflow-hidden">
                   <div className="absolute top-0 right-0 p-3 opacity-10">
                     <ShieldAlert className="w-12 h-12" />
                   </div>
                   <p className="text-[10px] font-black text-[var(--mg-text-muted)] uppercase tracking-widest mb-3">{t("ruleDefinition")}</p>
-                  <p className="text-base font-bold text-white mb-2">{selectedBreach.ruleCode}</p>
+                  <p className="text-base font-bold text-[var(--mg-text-primary)] mb-2">{selectedBreach.ruleCode}</p>
                   <p className="text-sm text-[var(--mg-text-secondary)] leading-relaxed">{selectedBreach.ruleDescription}</p>
                </div>
 
                <div className="space-y-4 pt-2">
                 <p className="text-[10px] font-black text-[var(--mg-text-muted)] uppercase tracking-widest pl-1">{t("operationalMetrics")}</p>
                 <div className="grid grid-cols-3 gap-3">
-                  <div className="bg-white/5 p-3 rounded-xl border border-white/5">
+                  <div className="bg-[var(--mg-bg-subtle)] p-3 rounded-xl border border-[var(--mg-border-ghost)]">
                     <p className="text-[9px] font-bold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">{t("observed")}</p>
                     <p className="text-sm font-bold text-rose-400 mg-data leading-none">{selectedBreach.metricValue.toLocaleString()}</p>
                   </div>
-                  <div className="bg-white/5 p-3 rounded-xl border border-white/5">
+                  <div className="bg-[var(--mg-bg-subtle)] p-3 rounded-xl border border-[var(--mg-border-ghost)]">
                      <p className="text-[9px] font-bold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">{t("threshold")}</p>
-                     <p className="text-sm font-bold text-white mg-data leading-none">{selectedBreach.limitValue.toLocaleString()}</p>
+                     <p className="text-sm font-bold text-[var(--mg-text-primary)] mg-data leading-none">{selectedBreach.limitValue.toLocaleString()}</p>
                   </div>
-                  <div className="bg-white/5 p-3 rounded-xl border border-white/5">
+                  <div className="bg-[var(--mg-bg-subtle)] p-3 rounded-xl border border-[var(--mg-border-ghost)]">
                      <p className="text-[9px] font-bold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">{t("asset")}</p>
-                     <p className="text-sm font-bold text-white/80 leading-none">{selectedBreach.currency ?? t("unitsFallback")}</p>
+                     <p className="text-sm font-bold text-[var(--mg-text-secondary)] leading-none">{selectedBreach.currency ?? t("unitsFallback")}</p>
                   </div>
                 </div>
                </div>
@@ -202,7 +200,7 @@ export default function AdminRiskPage() {
                 <div className="flex flex-col gap-2">
                   <label className="text-[10px] font-black text-[var(--mg-text-muted)] uppercase tracking-widest pl-1">{t("resolutionComment")}</label>
                   <textarea
-                    className="w-full h-32 rounded-2xl border border-white/10 bg-black/30 p-4 text-sm text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all resize-none"
+                    className="w-full h-32 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] p-4 text-sm text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all resize-none"
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
                     placeholder={t("commentPlaceholder")}
@@ -213,14 +211,14 @@ export default function AdminRiskPage() {
                   <button
                     onClick={() => actionMutation.mutate({ breachId: selectedBreach.id, payload: { action: "approve", comment } })}
                     disabled={actionMutation.isPending || !comment.trim()}
-                    className="flex-1 min-w-[120px] bg-[var(--mg-success)]/10 text-[var(--mg-success)] hover:bg-[var(--mg-success)] hover:text-white border border-[var(--mg-success)]/20 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest transition-all disabled:opacity-30 flex items-center justify-center gap-2"
+                    className="flex-1 min-w-[120px] bg-[var(--mg-success)]/10 text-[var(--mg-success)] hover:bg-[var(--mg-success)] hover:text-[var(--mg-text-primary)] border border-[var(--mg-success)]/20 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest transition-all disabled:opacity-30 flex items-center justify-center gap-2"
                   >
                     <CheckCircle className="w-3.5 h-3.5" /> {t("approve")}
                   </button>
                   <button
                     onClick={() => actionMutation.mutate({ breachId: selectedBreach.id, payload: { action: "reject", comment } })}
                     disabled={actionMutation.isPending || !comment.trim()}
-                    className="flex-1 min-w-[120px] bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white border border-red-500/20 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest transition-all disabled:opacity-30 flex items-center justify-center gap-2"
+                    className="flex-1 min-w-[120px] bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-[var(--mg-text-primary)] border border-red-500/20 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest transition-all disabled:opacity-30 flex items-center justify-center gap-2"
                   >
                     <XCircle className="w-3.5 h-3.5" /> {t("reject")}
                   </button>
@@ -229,7 +227,7 @@ export default function AdminRiskPage() {
                 <button
                    onClick={() => actionMutation.mutate({ breachId: selectedBreach.id, payload: { action: "investigating", comment } })}
                    disabled={actionMutation.isPending || !comment.trim()}
-                   className="w-full bg-[var(--mg-accent-start)]/10 text-[var(--mg-accent-start)] hover:bg-[var(--mg-accent-start)] hover:text-white border border-[var(--mg-accent-start)]/20 px-4 py-2.5 rounded-xl text-[10px] font-bold uppercase tracking-[0.15em] transition-all disabled:opacity-30"
+                   className="w-full bg-[var(--mg-accent-start)]/10 text-[var(--mg-accent-start)] hover:bg-[var(--mg-accent-start)] hover:text-[var(--mg-text-primary)] border border-[var(--mg-accent-start)]/20 px-4 py-2.5 rounded-xl text-[10px] font-bold uppercase tracking-[0.15em] transition-all disabled:opacity-30"
                 >
                   {t("markInvestigating")}
                 </button>
@@ -239,7 +237,7 @@ export default function AdminRiskPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-8 pt-6 border-t border-white/5">
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-8 pt-6 border-t border-[var(--mg-border-ghost)]">
              <div className="space-y-4">
                 <div className="flex items-center justify-between pl-1">
                   <div className="flex items-center gap-2">
@@ -261,11 +259,11 @@ export default function AdminRiskPage() {
                   </button>
                 </div>
                 
-                <div className="bg-black/20 rounded-2xl border border-white/5 p-5 min-h-[140px] relative overflow-hidden">
+                <div className="bg-[var(--mg-bg-subtle)] rounded-2xl border border-[var(--mg-border-ghost)] p-5 min-h-[140px] relative overflow-hidden">
                    {ragMutation.isPending && (
                      <div className="flex flex-col gap-4">
-                        <div className="h-4 w-3/4 bg-white/5 rounded-md animate-pulse" />
-                        <div className="h-4 w-5/6 bg-white/5 rounded-md animate-pulse" />
+                        <div className="h-4 w-3/4 bg-[var(--mg-bg-subtle)] rounded-md animate-pulse" />
+                        <div className="h-4 w-5/6 bg-[var(--mg-bg-subtle)] rounded-md animate-pulse" />
                      </div>
                    )}
                    {ragMutation.data && (

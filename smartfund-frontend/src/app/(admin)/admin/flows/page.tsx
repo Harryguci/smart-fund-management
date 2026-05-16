@@ -23,11 +23,11 @@ export default function AdminFlowsPage() {
   return (
     <section className="space-y-8">
       <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold text-white tracking-tight">{t("title")}</h2>
+        <h2 className="mg-heading-lg tracking-tight">{t("title")}</h2>
         <p className="text-sm text-[var(--mg-text-secondary)]">{t("subtitle")}</p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-6 bg-white/5 p-5 rounded-2xl border border-white/5">
+      <div className="flex flex-wrap items-center gap-6 bg-[var(--mg-bg-subtle)] p-5 rounded-2xl border border-[var(--mg-border-ghost)]">
         <div className="flex items-center gap-4 flex-1 min-w-[300px]">
           <div className="flex flex-col gap-1.5 flex-1">
             <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5 pl-1">
@@ -36,14 +36,14 @@ export default function AdminFlowsPage() {
             <div className="flex items-center gap-2">
               <input
                 type="date"
-                className="h-10 flex-1 bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 flex-1 bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={fromDate ?? ""}
                 onChange={(e) => setFromDate(e.target.value || undefined)}
               />
               <span className="text-[var(--mg-text-muted)]">—</span>
               <input
                 type="date"
-                className="h-10 flex-1 bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 flex-1 bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={toDate ?? ""}
                 onChange={(e) => setToDate(e.target.value || undefined)}
               />
@@ -56,7 +56,7 @@ export default function AdminFlowsPage() {
             <input
               type="text"
               placeholder={t("fundIdOptional")}
-              className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={fundId ?? ""}
               onChange={(e) => setFundId(e.target.value || undefined)}
             />
@@ -66,12 +66,12 @@ export default function AdminFlowsPage() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_400px]">
         <div className="mg-card p-0 overflow-hidden flex flex-col h-fit">
-          <div className="bg-white/[0.02] px-6 py-3 border-b border-white/5 flex items-center justify-between">
+          <div className="bg-[var(--mg-bg-subtle)] px-6 py-3 border-b border-[var(--mg-border-ghost)] flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--mg-text-muted)]">{t("txHistory")}</span>
           </div>
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-white/5">
-              <thead className="bg-white/[0.01]">
+            <table className="min-w-full divide-y divide-[var(--mg-border-ghost)]">
+              <thead className="bg-[var(--mg-bg-subtle)]">
                 <tr>
                   <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">{t("colDate")}</th>
                   <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">{t("colPortfolio")}</th>
@@ -79,7 +79,7 @@ export default function AdminFlowsPage() {
                   <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">{t("colNetAmount")}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5 bg-transparent">
+              <tbody className="divide-y divide-[var(--mg-border-ghost)] bg-transparent">
                 {flowsQuery.isLoading ? (
                   <tr>
                     <td colSpan={4} className="px-6 py-20 text-center">
@@ -95,13 +95,13 @@ export default function AdminFlowsPage() {
                   </tr>
                 ) : (
                   flowsQuery.data?.map((flow) => (
-                    <tr key={flow.id} className="hover:bg-white/[0.03] transition-colors group">
+                    <tr key={flow.id} className="hover:bg-[var(--mg-surface-hover)] transition-colors group">
                       <td className="px-6 py-5 whitespace-nowrap text-xs font-bold text-[var(--mg-text-secondary)] mg-data">
                         {new Date(flow.createdAt).toLocaleDateString()}
                       </td>
                       <td className="px-6 py-5 whitespace-nowrap">
                         <div className="flex flex-col">
-                          <span className="text-sm font-bold text-white group-hover:text-[var(--mg-accent-start)] transition-colors">{flow.fundName}</span>
+                          <span className="text-sm font-bold text-[var(--mg-text-primary)] group-hover:text-[var(--mg-accent-start)] transition-colors">{flow.fundName}</span>
                           <span className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase mt-0.5">{flow.fundId}</span>
                         </div>
                       </td>
@@ -145,15 +145,15 @@ export default function AdminFlowsPage() {
                 <div className="w-9 h-9 rounded-xl bg-[var(--mg-accent-start)]/10 flex items-center justify-center text-[var(--mg-accent-start)]">
                   <TrendingUp className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-bold text-white tracking-tight">{t("aiForecast")}</h3>
+                <h3 className="text-base font-bold text-[var(--mg-text-primary)] tracking-tight">{t("aiForecast")}</h3>
               </div>
               <AiLabel />
             </div>
             <div className="min-h-[220px]">
               {!fundId && <p className="text-center py-20 text-xs text-[var(--mg-text-muted)] font-medium">{t("selectFundForecast")}</p>}
-              {fundId && forecastQuery.isLoading && <div className="h-[200px] w-full animate-pulse rounded-2xl bg-white/5" />}
+              {fundId && forecastQuery.isLoading && <div className="h-[200px] w-full animate-pulse rounded-2xl bg-[var(--mg-bg-subtle)]" />}
               {fundId && forecastQuery.data && (
-                <div className="bg-black/20 p-2 rounded-2xl border border-white/5">
+                <div className="bg-[var(--mg-bg-subtle)] p-2 rounded-2xl border border-[var(--mg-border-ghost)]">
                   <FlowsForecastChart data={forecastQuery.data} height={200} />
                 </div>
               )}
@@ -166,22 +166,22 @@ export default function AdminFlowsPage() {
                 <div className="w-9 h-9 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-500">
                   <AlertTriangle className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-bold text-white tracking-tight">{t("intelligenceAlerts")}</h3>
+                <h3 className="text-base font-bold text-[var(--mg-text-primary)] tracking-tight">{t("intelligenceAlerts")}</h3>
               </div>
               <AiLabel />
             </div>
             <div className="space-y-4">
               {!fundId && <p className="text-center py-10 text-xs text-[var(--mg-text-muted)] font-medium italic">{t("liquidityInactive")}</p>}
               {fundId && alertsQuery.data?.alerts.length === 0 && (
-                <p className="text-center py-6 text-xs text-[var(--mg-success)] font-medium bg-[var(--mg-success)]/5 rounded-xl border border-white/5">
+                <p className="text-center py-6 text-xs text-[var(--mg-success)] font-medium bg-[var(--mg-success)]/5 rounded-xl border border-[var(--mg-border-ghost)]">
                   {t("noLiquidityThreats")}
                 </p>
               )}
               {fundId &&
                 alertsQuery.data?.alerts.map((alert) => (
-                  <div key={alert.id} className="p-4 rounded-xl bg-white/5 border border-white/10 hover:border-amber-500/30 transition-colors cursor-default">
+                  <div key={alert.id} className="p-4 rounded-xl bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] hover:border-amber-500/30 transition-colors cursor-default">
                     <p className="text-[9px] font-black uppercase tracking-[0.2em] text-amber-500 mb-1.5">{alert.level}</p>
-                    <p className="text-sm font-bold text-white mb-1.5">{alert.title}</p>
+                    <p className="text-sm font-bold text-[var(--mg-text-primary)] mb-1.5">{alert.title}</p>
                     <p className="text-xs text-[var(--mg-text-secondary)] leading-relaxed">{alert.description}</p>
                   </div>
                 ))}

@@ -44,6 +44,10 @@ namespace PaymentService.Api.Data.Migrations
                         .HasColumnType("character varying(3)")
                         .HasDefaultValue("VND");
 
+                    b.Property<string>("DepositFlow")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("EvidenceReference")
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
@@ -65,7 +69,20 @@ namespace PaymentService.Api.Data.Migrations
                     b.Property<int>("Method")
                         .HasColumnType("integer");
 
+                    b.Property<long?>("PayOsOrderCode")
+                        .HasColumnType("bigint");
+
                     b.Property<int>("Provider")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ProviderRawStatus")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("RequiresManualReview")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("RetryCount")
                         .HasColumnType("integer");
 
                     b.Property<string>("ReviewNote")
@@ -78,14 +95,18 @@ namespace PaymentService.Api.Data.Migrations
                     b.Property<Guid?>("ReviewedBy")
                         .HasColumnType("uuid");
 
-                    b.Property<int>("RetryCount")
-                        .HasColumnType("integer");
-
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
+                    b.Property<string>("TransferReference")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<int>("Type")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("WebhookReceivedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.HasKey("TransactionId");
 
@@ -93,6 +114,10 @@ namespace PaymentService.Api.Data.Migrations
                         .IsUnique();
 
                     b.HasIndex("InvestorId");
+
+                    b.HasIndex("PayOsOrderCode")
+                        .IsUnique()
+                        .HasFilter("\"PayOsOrderCode\" IS NOT NULL");
 
                     b.ToTable("PaymentTransactions");
                 });

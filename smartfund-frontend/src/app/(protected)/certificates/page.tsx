@@ -77,7 +77,7 @@ export default function CertificatesPage() {
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-2xl font-bold text-white tracking-tight">{t("title")}</h2>
+            <h2 className="mg-heading-lg tracking-tight">{t("title")}</h2>
             <p className="text-sm text-[var(--mg-text-secondary)] mt-1">{t("subtitle")}</p>
           </div>
           <div className="flex items-center gap-3">
@@ -101,7 +101,7 @@ export default function CertificatesPage() {
             </div>
             <div>
               <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("totalValue")}</p>
-              <p className="mt-1 text-2xl font-bold text-white">
+              <p className="mt-1 mg-heading-lg">
                 {new Intl.NumberFormat("vi-VN", {
                   style: "currency",
                   currency: "VND",
@@ -120,7 +120,7 @@ export default function CertificatesPage() {
             </div>
             <div>
               <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("totalUnits")}</p>
-              <p className="mt-1 text-2xl font-bold text-white">
+              <p className="mt-1 mg-heading-lg">
                 {portfolioSummary.totalUnits.toLocaleString("en-US")}
               </p>
             </div>
@@ -135,7 +135,7 @@ export default function CertificatesPage() {
             </div>
             <div>
               <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("numberOfFunds")}</p>
-              <p className="mt-1 text-2xl font-bold text-white">{portfolioSummary.numberOfFunds}</p>
+              <p className="mt-1 mg-heading-lg">{portfolioSummary.numberOfFunds}</p>
             </div>
           </div>
           <p className="text-xs text-[var(--mg-text-secondary)] mt-3">{t("numberOfFundsDesc")}</p>
@@ -148,7 +148,7 @@ export default function CertificatesPage() {
             </div>
             <div>
               <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("avgOwnership")}</p>
-              <p className="mt-1 text-2xl font-bold text-white">
+              <p className="mt-1 mg-heading-lg">
                 {portfolioSummary.averageOwnership.toFixed(2)}%
               </p>
             </div>
@@ -163,11 +163,11 @@ export default function CertificatesPage() {
         <div className="space-y-6 lg:col-span-1">
           {/* Fund Selector */}
           <div className="mg-card">
-            <h3 className="text-sm font-semibold text-white mb-4">{t("selectFund")}</h3>
+            <h3 className="text-sm font-semibold text-[var(--mg-text-primary)] mb-4">{t("selectFund")}</h3>
             <select
               value={selectedFundId}
               onChange={(e) => setSelectedFundId(e.target.value)}
-              className="w-full h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
+              className="w-full h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
             >
               {fundOptions.map((fund) => (
                 <option key={fund.id} value={fund.id}>
@@ -180,12 +180,12 @@ export default function CertificatesPage() {
 
           {/* Quick Request */}
           <div className="mg-card">
-            <h3 className="text-sm font-semibold text-white mb-4">{t("quickRequest")}</h3>
+            <h3 className="text-sm font-semibold text-[var(--mg-text-primary)] mb-4">{t("quickRequest")}</h3>
             <div className="space-y-3">
               <select
                 value={quickRequestType}
                 onChange={(e) => setQuickRequestType(e.target.value as CertificateMovementType)}
-                className="w-full h-9 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
+                className="w-full h-9 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
               >
                 <option value="Issuance">{t("issuance")}</option>
                 <option value="Redemption">{t("redemption")}</option>
@@ -197,7 +197,7 @@ export default function CertificatesPage() {
                 min="0"
                 step="0.000001"
                 placeholder={t("units")}
-                className="w-full h-9 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
+                className="w-full h-9 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
               />
               <input
                 value={quickAmount}
@@ -206,7 +206,7 @@ export default function CertificatesPage() {
                 min="0"
                 step="1"
                 placeholder={t("amount")}
-                className="w-full h-9 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
+                className="w-full h-9 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
               />
               <button
                 type="button"
@@ -236,25 +236,25 @@ export default function CertificatesPage() {
 
           {/* Quick Links */}
           <div className="mg-card">
-            <h3 className="text-sm font-semibold text-white mb-4">{t("quickLinks")}</h3>
+            <h3 className="text-sm font-semibold text-[var(--mg-text-primary)] mb-4">{t("quickLinks")}</h3>
             <div className="space-y-2">
               <Link
                 href={"/certificates/positions" as Route}
-                className="flex items-center gap-3 p-3 rounded-lg border border-white/10 hover:border-white/20 transition-colors"
+                className="flex items-center gap-3 p-3 rounded-lg border border-[var(--mg-border)] hover:border-[var(--mg-border-strong)] transition-colors"
               >
                 <PieChart className="w-4 h-4" />
                 <span className="text-sm">{t("viewPositions")}</span>
               </Link>
               <Link
                 href={"/certificates/documents" as Route}
-                className="flex items-center gap-3 p-3 rounded-lg border border-white/10 hover:border-white/20 transition-colors"
+                className="flex items-center gap-3 p-3 rounded-lg border border-[var(--mg-border)] hover:border-[var(--mg-border-strong)] transition-colors"
               >
                 <FileText className="w-4 h-4" />
                 <span className="text-sm">{t("viewDocuments")}</span>
               </Link>
               <Link
                 href="/balances"
-                className="flex items-center gap-3 p-3 rounded-lg border border-white/10 hover:border-white/20 transition-colors"
+                className="flex items-center gap-3 p-3 rounded-lg border border-[var(--mg-border)] hover:border-[var(--mg-border-strong)] transition-colors"
               >
                 <Briefcase className="w-4 h-4" />
                 <span className="text-sm">{t("viewBalances")}</span>
@@ -268,7 +268,7 @@ export default function CertificatesPage() {
           {/* Recent Certificate Movements */}
           <div className="mg-card">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-semibold text-white">{t("recentActivity")}</h3>
+              <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">{t("recentActivity")}</h3>
               <Link href="/balances" className="text-xs text-[var(--mg-accent-start)] hover:underline">
                 {t("viewAll")}
               </Link>
@@ -276,7 +276,7 @@ export default function CertificatesPage() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[600px] text-sm">
                 <thead>
-                  <tr className="text-left text-[var(--mg-text-muted)] border-b border-white/10">
+                  <tr className="text-left text-[var(--mg-text-muted)] border-b border-[var(--mg-border)]">
                     <th className="py-2 pr-4">{t("type")}</th>
                     <th className="py-2 pr-4">{t("fund")}</th>
                     <th className="py-2 pr-4">{t("units")}</th>
@@ -309,7 +309,7 @@ export default function CertificatesPage() {
                       </tr>
                     )}
                   {recentMovementsQuery.data?.map((movement) => (
-                    <tr key={movement.movementId} className="border-b border-white/5">
+                    <tr key={movement.movementId} className="border-b border-[var(--mg-border-ghost)]">
                       <td className="py-3 pr-4">
                         <span
                           className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold ${
@@ -321,13 +321,13 @@ export default function CertificatesPage() {
                           {movement.type === "Issuance" ? t("issuance") : t("redemption")}
                         </span>
                       </td>
-                      <td className="py-3 pr-4 text-white font-mono text-xs">
+                      <td className="py-3 pr-4 text-[var(--mg-text-primary)] font-mono text-xs">
                         {movement.fundId}
                       </td>
-                      <td className="py-3 pr-4 text-white">
+                      <td className="py-3 pr-4 text-[var(--mg-text-primary)]">
                         {movement.units.toLocaleString("en-US")}
                       </td>
-                      <td className="py-3 pr-4 text-white">
+                      <td className="py-3 pr-4 text-[var(--mg-text-primary)]">
                         {new Intl.NumberFormat("vi-VN", {
                           style: "currency",
                           currency: movement.currency,
@@ -346,7 +346,7 @@ export default function CertificatesPage() {
           {/* Fund Positions Summary */}
           <div className="mg-card">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-semibold text-white">{t("fundPositions")}</h3>
+              <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">{t("fundPositions")}</h3>
               <Link href={"/certificates/positions" as Route} className="text-xs text-[var(--mg-accent-start)] hover:underline">
                 {t("viewDetails")}
               </Link>
@@ -366,16 +366,16 @@ export default function CertificatesPage() {
               {positionsAllQuery.data?.slice(0, 3).map((position) => (
                 <div
                   key={position.fundId}
-                  className="flex items-center justify-between p-3 rounded-lg border border-white/10 hover:border-white/20 transition-colors"
+                  className="flex items-center justify-between p-3 rounded-lg border border-[var(--mg-border)] hover:border-[var(--mg-border-strong)] transition-colors"
                 >
                   <div>
-                    <p className="text-sm font-semibold text-white">{position.fundId}</p>
+                    <p className="text-sm font-semibold text-[var(--mg-text-primary)]">{position.fundId}</p>
                     <p className="text-xs text-[var(--mg-text-secondary)] mt-1">
                       {t("unitsOwned")}: {position.unitsBalance.toLocaleString("en-US")}
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="text-sm font-semibold text-white">
+                    <p className="text-sm font-semibold text-[var(--mg-text-primary)]">
                       {position.ownershipPercentage.toFixed(2)}%
                     </p>
                     <p className="text-xs text-[var(--mg-text-secondary)] mt-1">
@@ -390,10 +390,10 @@ export default function CertificatesPage() {
           {/* Pending Requests (Placeholder - will be implemented in Phase 3) */}
           <div className="mg-card">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-semibold text-white">{t("pendingRequests")}</h3>
+              <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">{t("pendingRequests")}</h3>
               <span className="text-xs text-[var(--mg-text-muted)]">{t("comingSoon")}</span>
             </div>
-            <div className="p-6 text-center border border-dashed border-white/10 rounded-lg">
+            <div className="p-6 text-center border border-dashed border-[var(--mg-border)] rounded-lg">
               <Clock className="w-8 h-8 text-[var(--mg-text-muted)] mx-auto mb-2" />
               <p className="text-sm text-[var(--mg-text-secondary)]">
                 {t("requestTrackingDesc")}

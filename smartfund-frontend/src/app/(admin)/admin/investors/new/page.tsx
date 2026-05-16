@@ -172,7 +172,7 @@ export default function AdminCreateInvestorPage() {
             <UserPlus className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-sm font-bold text-white">Select user</div>
+            <div className="text-sm font-bold text-[var(--mg-text-primary)]">Select user</div>
             <div className="text-xs text-[var(--mg-text-muted)] font-medium">
               Search by email/username and pick one user.
             </div>
@@ -187,13 +187,13 @@ export default function AdminCreateInvestorPage() {
             type="text"
             value={userSearchInput}
             onChange={(e) => setUserSearchInput(e.target.value)}
-            className="block w-full rounded-xl border border-white/10 bg-black/20 py-2.5 pl-11 pr-4 text-sm text-white placeholder-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)] transition-all"
+            className="block w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] py-2.5 pl-11 pr-4 text-sm text-[var(--mg-text-primary)] placeholder-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)] transition-all"
             placeholder="Search Identity users (email/username)..."
           />
         </div>
 
         {userSearch.length >= 2 && (
-          <div className="mt-4 border border-white/5 rounded-xl overflow-hidden bg-white/[0.02]">
+          <div className="mt-4 border border-[var(--mg-border-ghost)] rounded-xl overflow-hidden bg-[var(--mg-bg-subtle)]">
             {isLoadingUsers ? (
               <div className="px-4 py-3 text-sm text-[var(--mg-text-muted)]">Searching...</div>
             ) : users.length === 0 ? (
@@ -204,7 +204,7 @@ export default function AdminCreateInvestorPage() {
                   <div className="flex items-start gap-3">
                     <AlertTriangle className="w-5 h-5 text-amber-400 mt-0.5" />
                     <div className="space-y-1">
-                      <div className="text-sm font-bold text-white">Create new account</div>
+                      <div className="text-sm font-bold text-[var(--mg-text-primary)]">Create new account</div>
                       <div className="text-xs text-[var(--mg-text-secondary)]">
                         Create a new Identity account with a temporary password. The user will be forced to change password on first login.
                       </div>
@@ -277,15 +277,15 @@ export default function AdminCreateInvestorPage() {
                 </div>
               </div>
             ) : (
-              <div className="divide-y divide-white/5">
+              <div className="divide-y divide-[var(--mg-border-ghost)]">
                 {users.slice(0, 6).map((u) => (
                   <button
                     key={u.id}
                     type="button"
                     onClick={() => selectUser(u)}
-                    className="w-full text-left px-4 py-3 hover:bg-white/[0.03] transition-colors"
+                    className="w-full text-left px-4 py-3 hover:bg-[var(--mg-surface-hover)] transition-colors"
                   >
-                    <div className="text-sm font-bold text-white">{u.userName}</div>
+                    <div className="text-sm font-bold text-[var(--mg-text-primary)]">{u.userName}</div>
                     <div className="text-xs text-[var(--mg-text-secondary)]">{u.email}</div>
                   </button>
                 ))}
@@ -296,7 +296,7 @@ export default function AdminCreateInvestorPage() {
 
         {selectedUser && (
           <div className="mt-4 text-xs text-[var(--mg-text-secondary)]">
-            Selected: <span className="text-white font-semibold">{selectedUser.userName}</span>{" "}
+            Selected: <span className="text-[var(--mg-text-primary)] font-semibold">{selectedUser.userName}</span>{" "}
             <span className="mg-data">({selectedUser.id})</span>
           </div>
         )}
@@ -311,8 +311,8 @@ export default function AdminCreateInvestorPage() {
           <Field label="Phone" name="phone" value={form.phone} onChange={onChange} required className="md:col-span-2" />
         </div>
 
-        <div className="pt-6 border-t border-white/5">
-          <div className="text-xs font-bold text-white uppercase tracking-widest mb-4">
+        <div className="pt-6 border-t border-[var(--mg-border-ghost)]">
+          <div className="text-xs font-bold text-[var(--mg-text-primary)] uppercase tracking-widest mb-4">
             Address
           </div>
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -372,7 +372,7 @@ function Field(props: {
         value={props.value}
         required={props.required}
         onChange={props.onChange}
-        className="mt-2 h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+        className="mt-2 h-11 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
       />
     </div>
   );

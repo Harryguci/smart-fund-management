@@ -87,12 +87,12 @@ export default function CertificateRequestPage() {
         <div className="flex items-center gap-3">
           <Link
             href={"/certificates" as Route}
-            className="p-2 rounded-lg border border-white/10 hover:border-white/20 transition-colors"
+            className="p-2 rounded-lg border border-[var(--mg-border)] hover:border-[var(--mg-border-strong)] transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <div>
-            <h2 className="text-2xl font-bold text-white tracking-tight">{t("newInvestment")}</h2>
+            <h2 className="mg-heading-lg tracking-tight">{t("newInvestment")}</h2>
             <p className="text-sm text-[var(--mg-text-secondary)] mt-1">{t("requestSubtitle")}</p>
           </div>
         </div>
@@ -101,9 +101,9 @@ export default function CertificateRequestPage() {
       {/* Progress Steps */}
       <div className="mg-card">
         <div className="flex items-center justify-between mb-8">
-          <div className={`flex items-center gap-3 ${step >= 1 ? "text-white" : "text-[var(--mg-text-muted)]"}`}>
+          <div className={`flex items-center gap-3 ${step >= 1 ? "text-[var(--mg-text-primary)]" : "text-[var(--mg-text-muted)]"}`}>
             <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-              step >= 1 ? "bg-[var(--mg-accent-start)] text-white" : "bg-[var(--mg-border-ghost)]"
+              step >= 1 ? "bg-[var(--mg-accent-start)] text-[var(--mg-text-primary)]" : "bg-[var(--mg-border-ghost)]"
             }`}>
               1
             </div>
@@ -112,9 +112,9 @@ export default function CertificateRequestPage() {
           <div className={`h-1 flex-1 mx-4 ${
             step >= 2 ? "bg-[var(--mg-accent-start)]" : "bg-[var(--mg-border-ghost)]"
           }`} />
-          <div className={`flex items-center gap-3 ${step >= 2 ? "text-white" : "text-[var(--mg-text-muted)]"}`}>
+          <div className={`flex items-center gap-3 ${step >= 2 ? "text-[var(--mg-text-primary)]" : "text-[var(--mg-text-muted)]"}`}>
             <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-              step >= 2 ? "bg-[var(--mg-accent-start)] text-white" : "bg-[var(--mg-border-ghost)]"
+              step >= 2 ? "bg-[var(--mg-accent-start)] text-[var(--mg-text-primary)]" : "bg-[var(--mg-border-ghost)]"
             }`}>
               2
             </div>
@@ -123,9 +123,9 @@ export default function CertificateRequestPage() {
           <div className={`h-1 flex-1 mx-4 ${
             step >= 3 ? "bg-[var(--mg-accent-start)]" : "bg-[var(--mg-border-ghost)]"
           }`} />
-          <div className={`flex items-center gap-3 ${step >= 3 ? "text-white" : "text-[var(--mg-text-muted)]"}`}>
+          <div className={`flex items-center gap-3 ${step >= 3 ? "text-[var(--mg-text-primary)]" : "text-[var(--mg-text-muted)]"}`}>
             <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-              step >= 3 ? "bg-[var(--mg-accent-start)] text-white" : "bg-[var(--mg-border-ghost)]"
+              step >= 3 ? "bg-[var(--mg-accent-start)] text-[var(--mg-text-primary)]" : "bg-[var(--mg-border-ghost)]"
             }`}>
               3
             </div>
@@ -136,7 +136,7 @@ export default function CertificateRequestPage() {
         {/* Step 1: Request Details */}
         {step === 1 && (
           <div className="space-y-6">
-            <h3 className="text-lg font-semibold text-white">{t("requestDetails")}</h3>
+            <h3 className="mg-heading">{t("requestDetails")}</h3>
             <div className="grid gap-4 md:grid-cols-2">
               <div>
                 <label className="block text-sm text-[var(--mg-text-secondary)] mb-2">
@@ -145,7 +145,7 @@ export default function CertificateRequestPage() {
                 <select
                   value={requestType}
                   onChange={(e) => setRequestType(e.target.value as CertificateMovementType)}
-                  className="w-full h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
+                  className="w-full h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
                 >
                   <option value="Issuance">{t("issuance")}</option>
                   <option value="Redemption">{t("redemption")}</option>
@@ -190,7 +190,7 @@ export default function CertificateRequestPage() {
                   type="number"
                   min="0"
                   step="0.000001"
-                  className="w-full h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
+                  className="w-full h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
                   placeholder="100"
                 />
               </div>
@@ -204,7 +204,7 @@ export default function CertificateRequestPage() {
                   type="number"
                   min="0"
                   step="1"
-                  className="w-full h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
+                  className="w-full h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
                   placeholder="1000000"
                 />
               </div>
@@ -215,7 +215,7 @@ export default function CertificateRequestPage() {
                 <input
                   value={referenceId}
                   onChange={(e) => setReferenceId(e.target.value)}
-                  className="w-full h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
+                  className="w-full h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
                   placeholder={t("optional")}
                 />
               </div>
@@ -227,7 +227,7 @@ export default function CertificateRequestPage() {
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   rows={3}
-                  className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white resize-none"
+                  className="w-full rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 py-2 text-sm text-[var(--mg-text-primary)] resize-none"
                   placeholder={t("optional")}
                 />
               </div>
@@ -246,28 +246,28 @@ export default function CertificateRequestPage() {
         {/* Step 2: Review & Confirm */}
         {step === 2 && (
           <div className="space-y-6">
-            <h3 className="text-lg font-semibold text-white">{t("reviewConfirm")}</h3>
-            <div className="mg-card bg-black/20">
+            <h3 className="mg-heading">{t("reviewConfirm")}</h3>
+            <div className="mg-card bg-[var(--mg-bg-subtle)]">
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-[var(--mg-text-secondary)]">{t("requestType")}:</span>
-                  <span className="text-sm font-semibold text-white">
+                  <span className="text-sm font-semibold text-[var(--mg-text-primary)]">
                     {requestType === "Issuance" ? t("issuance") : t("redemption")}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-[var(--mg-text-secondary)]">{t("fund")}:</span>
-                  <span className="text-sm font-semibold text-white">{fundId}</span>
+                  <span className="text-sm font-semibold text-[var(--mg-text-primary)]">{fundId}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-[var(--mg-text-secondary)]">{t("units")}:</span>
-                  <span className="text-sm font-semibold text-white">
+                  <span className="text-sm font-semibold text-[var(--mg-text-primary)]">
                     {units ? Number(units).toLocaleString("en-US") : "0"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-[var(--mg-text-secondary)]">{t("amount")}:</span>
-                  <span className="text-sm font-semibold text-white">
+                  <span className="text-sm font-semibold text-[var(--mg-text-primary)]">
                     {amount ? new Intl.NumberFormat("vi-VN", {
                       style: "currency",
                       currency: "VND",
@@ -277,13 +277,13 @@ export default function CertificateRequestPage() {
                 {referenceId && (
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-[var(--mg-text-secondary)]">{t("referenceId")}:</span>
-                    <span className="text-sm font-semibold text-white">{referenceId}</span>
+                    <span className="text-sm font-semibold text-[var(--mg-text-primary)]">{referenceId}</span>
                   </div>
                 )}
                 {note && (
                   <div className="flex items-start justify-between">
                     <span className="text-sm text-[var(--mg-text-secondary)]">{t("note")}:</span>
-                    <span className="text-sm font-semibold text-white text-right max-w-xs">{note}</span>
+                    <span className="text-sm font-semibold text-[var(--mg-text-primary)] text-right max-w-xs">{note}</span>
                   </div>
                 )}
               </div>
@@ -312,7 +312,7 @@ export default function CertificateRequestPage() {
         {/* Step 3: Submission */}
         {step === 3 && (
           <div className="space-y-6">
-            <h3 className="text-lg font-semibold text-white">{t("submission")}</h3>
+            <h3 className="mg-heading">{t("submission")}</h3>
             {submitRequestMutation.isPending ? (
               <div className="py-12 text-center">
                 <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-[var(--mg-accent-start)] border-t-transparent"></div>
@@ -323,7 +323,7 @@ export default function CertificateRequestPage() {
                 <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-emerald-500/20 mb-4">
                   <CheckCircle className="w-8 h-8 text-emerald-400" />
                 </div>
-                <h4 className="text-lg font-semibold text-white mb-2">{t("successTitle")}</h4>
+                <h4 className="mg-heading mb-2">{t("successTitle")}</h4>
                 <p className="text-sm text-[var(--mg-text-secondary)] mb-6">
                   {t("successMessage")}
                 </p>
@@ -353,7 +353,7 @@ export default function CertificateRequestPage() {
                 <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-rose-500/20 mb-4">
                   <FileText className="w-8 h-8 text-rose-400" />
                 </div>
-                <h4 className="text-lg font-semibold text-white mb-2">{t("errorTitle")}</h4>
+                <h4 className="mg-heading mb-2">{t("errorTitle")}</h4>
                 <p className="text-sm text-[var(--mg-text-secondary)] mb-6">
                   {t("errorMessage")}
                 </p>
@@ -377,7 +377,7 @@ export default function CertificateRequestPage() {
                 <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-blue-500/20 mb-4">
                   <CirclePlus className="w-8 h-8 text-blue-400" />
                 </div>
-                <h4 className="text-lg font-semibold text-white mb-2">{t("readyToSubmit")}</h4>
+                <h4 className="mg-heading mb-2">{t("readyToSubmit")}</h4>
                 <p className="text-sm text-[var(--mg-text-secondary)] mb-6">
                   {t("submitDescription")}
                 </p>
@@ -403,21 +403,21 @@ export default function CertificateRequestPage() {
 
       {/* Help Section */}
       <div className="mg-card">
-        <h3 className="text-sm font-semibold text-white mb-4">{t("needHelp")}</h3>
+        <h3 className="text-sm font-semibold text-[var(--mg-text-primary)] mb-4">{t("needHelp")}</h3>
         <div className="grid gap-4 md:grid-cols-3">
-          <div className="p-4 rounded-lg border border-white/10">
+          <div className="p-4 rounded-lg border border-[var(--mg-border)]">
             <Briefcase className="w-5 h-5 text-[var(--mg-accent-start)] mb-2" />
-            <p className="text-sm font-medium text-white mb-1">{t("help1Title")}</p>
+            <p className="text-sm font-medium text-[var(--mg-text-primary)] mb-1">{t("help1Title")}</p>
             <p className="text-xs text-[var(--mg-text-secondary)]">{t("help1Desc")}</p>
           </div>
-          <div className="p-4 rounded-lg border border-white/10">
+          <div className="p-4 rounded-lg border border-[var(--mg-border)]">
             <FileText className="w-5 h-5 text-[var(--mg-accent-start)] mb-2" />
-            <p className="text-sm font-medium text-white mb-1">{t("help2Title")}</p>
+            <p className="text-sm font-medium text-[var(--mg-text-primary)] mb-1">{t("help2Title")}</p>
             <p className="text-xs text-[var(--mg-text-secondary)]">{t("help2Desc")}</p>
           </div>
-          <div className="p-4 rounded-lg border border-white/10">
+          <div className="p-4 rounded-lg border border-[var(--mg-border)]">
             <CheckCircle className="w-5 h-5 text-[var(--mg-accent-start)] mb-2" />
-            <p className="text-sm font-medium text-white mb-1">{t("help3Title")}</p>
+            <p className="text-sm font-medium text-[var(--mg-text-primary)] mb-1">{t("help3Title")}</p>
             <p className="text-xs text-[var(--mg-text-secondary)]">{t("help3Desc")}</p>
           </div>
         </div>

@@ -247,14 +247,14 @@ export default async function AdminDashboardPage() {
         </div>
 
         <div className="space-y-4">
-          <aside className="rounded-2xl bg-black text-white p-5 shadow-[var(--mg-shadow-float)]">
-            <div className="flex items-center gap-2 text-xs uppercase tracking-[0.14em] text-white/80 font-semibold">
+          <aside className="rounded-2xl mg-callout p-5 shadow-[var(--mg-shadow-float)]">
+            <div className="flex items-center gap-2 text-xs uppercase tracking-[0.14em] text-[var(--mg-text-secondary)] font-semibold">
               <AlertTriangle size={13} className="text-rose-300" />
               {t("urgentAlerts")}
             </div>
             <div className="mt-4 space-y-3">
               {alerts.length === 0 ? (
-                <p className="text-xs text-white/50">
+                <p className="text-xs text-[var(--mg-text-muted)]">
                   {t("noAlerts", {
                     defaultValue: "No urgent alerts at this time.",
                   })}
@@ -263,23 +263,23 @@ export default async function AdminDashboardPage() {
                 alerts.map((item) => (
                   <article
                     key={item.id}
-                    className="rounded-xl bg-white/8 border border-white/10 p-4"
+                    className="rounded-xl bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] p-4"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-white/90">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--mg-text-secondary)]">
                         {item.symbol} {item.condition}
                       </p>
-                      <span className="text-[10px] text-white/50 whitespace-nowrap">
+                      <span className="text-[10px] text-[var(--mg-text-muted)] whitespace-nowrap">
                         {formatRelativeTime(t, item.triggeredAt)}
                       </span>
                     </div>
-                    <p className="mt-2 text-xs text-white/80 leading-relaxed">
+                    <p className="mt-2 text-xs text-[var(--mg-text-secondary)] leading-relaxed">
                       Threshold: {item.threshold}, Trigger Price:{" "}
                       {item.triggerPrice}
                     </p>
                     <button
                       type="button"
-                      className="mt-3 text-[10px] uppercase tracking-[0.12em] font-semibold text-white/90 underline underline-offset-2"
+                      className="mt-3 text-[10px] uppercase tracking-[0.12em] font-semibold text-[var(--mg-text-secondary)] underline underline-offset-2"
                     >
                       {t("viewDetails")}
                     </button>

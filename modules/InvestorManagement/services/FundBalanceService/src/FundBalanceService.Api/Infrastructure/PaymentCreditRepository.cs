@@ -73,9 +73,11 @@ internal sealed class PaymentCreditRepository
                 fund_id, fund_name, type, amount, currency, investor_name, channel, created_at
             )
             SELECT
-                'WALLET', 'Wallet Deposits', 'subscription', @Amount, @Currency, @InvestorId::text, 'ManualDeposit', NOW()
+                'WALLET', 'Wallet Deposits', 'subscription', @Amount, @Currency, @InvestorId::text, @Channel, NOW()
             FROM upsert_balance;
             """;
+
+        var channel = ResolveFundFlowChannel(evt);
 
         await using var connection = _connectionFactory();
         await connection.ExecuteAsync(new CommandDefinition(
@@ -88,7 +90,8 @@ internal sealed class PaymentCreditRepository
                 evt.Currency,
                 Provider = evt.Provider.ToString(),
                 Method = evt.Method.ToString(),
-                evt.OccurredAtUtc
+                evt.OccurredAtUtc,
+                Channel = channel
             },
             cancellationToken: ct));
 
@@ -98,5 +101,22 @@ internal sealed class PaymentCreditRepository
             evt.InvestorId,
             evt.Purpose,
             evt.FundId);
+    }
+
+    private static string ResolveFundFlowChannel(PaymentConfirmedEvent evt)
+    {
+        if (evt.Provider == PaymentProviderType.PayOS)
+        {
+            return string.Equals(evt.DepositFlow, "checkout", StringComparison.OrdinalIgnoreCase)
+                ? "PayOS_Checkout"
+                : "PayOS_VietQR";
+        }
+
+        if (evt.Provider == PaymentProviderType.ManualBankTransfer)
+        {
+            return "ManualDeposit";
+        }
+
+        return evt.Provider.ToString();
     }
 }

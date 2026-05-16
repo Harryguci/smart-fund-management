@@ -351,6 +351,11 @@
     "cancelledDesc": "The transaction was cancelled.",
     "processingTitle": "Processing Deposit",
     "processingDesc": "We are waiting for confirmation from the provider.",
+    "waitingTitle": "Đang chờ thanh toán",
+    "waitingDesc": "Hoàn tất thanh toán qua VietQR hoặc PayOS. Trang này tự động cập nhật.",
+    "confirmingTitle": "Đang xác nhận thanh toán",
+    "confirmingDesc": "Thanh toán đã nhận và đang được xác minh.",
+    "viewBalances": "Xem số dư",
     "transactionId": "Transaction ID",
     "amount": "Amount",
     "method": "Method",
@@ -739,16 +744,29 @@
     "noUsersFound": "No users found.",
     "add": "Add"
   },
+  "DepositReturn": {
+    "title": "Đã nhận thanh toán",
+    "body": "Thanh toán đang được xác nhận. Theo dõi trạng thái để biết khi nào tiền được cộng vào ví.",
+    "track": "Theo dõi trạng thái",
+    "back": "Quay lại nạp tiền"
+  },
+  "DepositCancel": {
+    "title": "Đã hủy thanh toán",
+    "body": "Bạn đã hủy thanh toán. Có thể nạp tiền mới bất cứ lúc nào.",
+    "retry": "Thử lại"
+  },
   "AdminPayments": {
-    "title": "Deposit Approvals",
-    "subtitle": "Review manual transfer deposits and confirm investor wallet top-ups.",
-    "loading": "Loading pending manual deposits...",
-    "failed": "Failed to load pending deposits.",
-    "empty": "No manual deposits awaiting review.",
-    "investor": "Investor:",
-    "transaction": "Transaction:",
-    "amount": "Amount:",
-    "created": "Created:",
+    "title": "Nạp tiền cần duyệt",
+    "subtitle": "Hàng đợi ngoại lệ cho giao dịch không khớp hoặc chuyển khoản thủ công cần chuyên viên xác nhận.",
+    "loading": "Đang tải giao dịch chờ duyệt...",
+    "failed": "Không tải được danh sách chờ duyệt.",
+    "empty": "Không có giao dịch nào chờ duyệt.",
+    "investor": "Nhà đầu tư:",
+    "transaction": "Giao dịch:",
+    "amount": "Số tiền:",
+    "provider": "Cổng thanh toán",
+    "transferRef": "Nội dung CK",
+    "created": "Tạo lúc:",
     "reviewNote": "Review note (optional)",
     "evidenceRef": "Evidence reference (bank txn id/screenshot link)",
     "confirmSuccess": "Confirm Success",
@@ -875,7 +893,11 @@
     "currency": "Tiền tệ",
     "keyMetricsTitle": "Chỉ số chính",
     "companyNewsTitle": "Tin tức công ty",
-    "noNewsFound": "Không tìm thấy tin tức nào"
+    "noNewsFound": "Không tìm thấy tin tức nào",
+    "benchmarkStrip": {
+      "vietnamSection": "Thị trường Việt Nam",
+      "globalSection": "Thị trường quốc tế"
+    }
   },
   "AdminOrders": {
     "title": "Quản lý lệnh",

@@ -98,7 +98,7 @@ function formatTifBadge(tif?: string | null) {
     case "FOK":
       return "bg-rose-500/10 text-rose-400 border border-rose-500/20";
     default:
-      return "bg-white/5 text-[var(--mg-text-muted)] border border-white/10";
+      return "bg-[var(--mg-bg-subtle)] text-[var(--mg-text-muted)] border border-[var(--mg-border)]";
   }
 }
 
@@ -327,7 +327,7 @@ export default function AdminOrdersPage() {
       <div className="flex flex-col gap-1">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-white tracking-tight">
+            <h2 className="mg-heading-lg tracking-tight">
               {t("title")}
             </h2>
             <p className="text-sm text-[var(--mg-text-secondary)]">
@@ -397,7 +397,7 @@ export default function AdminOrdersPage() {
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <Wallet className="w-4 h-4 text-[var(--mg-text-muted)]" />
-              <h3 className="text-sm font-bold text-white tracking-tight">
+              <h3 className="text-sm font-bold text-[var(--mg-text-primary)] tracking-tight">
                 {t("settlementBatches") ?? "Settlement Batches"}
               </h3>
             </div>
@@ -420,8 +420,8 @@ export default function AdminOrdersPage() {
           {settlementBatchesQuery.data &&
             settlementBatchesQuery.data.length > 0 && (
               <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-white/5">
-                  <thead className="bg-white/[0.01]">
+                <table className="min-w-full divide-y divide-[var(--mg-border-ghost)]">
+                  <thead className="bg-[var(--mg-bg-subtle)]">
                     <tr>
                       <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
                         Batch ID
@@ -446,15 +446,15 @@ export default function AdminOrdersPage() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/5 bg-transparent">
+                  <tbody className="divide-y divide-[var(--mg-border-ghost)] bg-transparent">
                     {settlementBatchesQuery.data
                       .slice(0, 10)
                       .map((batch: SettlementBatchDto) => (
                         <tr
                           key={batch.batchId}
-                          className="hover:bg-white/[0.03] transition-colors"
+                          className="hover:bg-[var(--mg-surface-hover)] transition-colors"
                         >
-                          <td className="px-4 py-3 text-xs font-bold text-white">
+                          <td className="px-4 py-3 text-xs font-bold text-[var(--mg-text-primary)]">
                             {batch.batchId.slice(0, 8)}
                           </td>
                           <td className="px-4 py-3 text-xs text-[var(--mg-text-secondary)]">
@@ -465,7 +465,7 @@ export default function AdminOrdersPage() {
                               batch.settlementDate,
                             ).toLocaleDateString()}
                           </td>
-                          <td className="px-4 py-3 text-right text-xs font-bold text-white mg-data">
+                          <td className="px-4 py-3 text-right text-xs font-bold text-[var(--mg-text-primary)] mg-data">
                             {batch.totalSettlementAmount.toLocaleString(
                               undefined,
                               { minimumFractionDigits: 2 },
@@ -507,12 +507,12 @@ export default function AdminOrdersPage() {
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-400" />
-              <h3 className="text-sm font-bold text-white tracking-tight">
+              <h3 className="text-sm font-bold text-[var(--mg-text-primary)] tracking-tight">
                 {t("unsettledOrders") ?? "Unsettled Orders"}
               </h3>
             </div>
             <button
-              className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)] hover:text-white transition-colors"
+              className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] transition-colors"
               onClick={() => setShowUnsettled(false)}
             >
               {tc("close")}
@@ -535,8 +535,8 @@ export default function AdminOrdersPage() {
           {unsettledOrdersQuery.data &&
             unsettledOrdersQuery.data.length > 0 && (
               <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-white/5">
-                  <thead className="bg-white/[0.01]">
+                <table className="min-w-full divide-y divide-[var(--mg-border-ghost)]">
+                  <thead className="bg-[var(--mg-bg-subtle)]">
                     <tr>
                       <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
                         Order
@@ -555,24 +555,24 @@ export default function AdminOrdersPage() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/5 bg-transparent">
+                  <tbody className="divide-y divide-[var(--mg-border-ghost)] bg-transparent">
                     {unsettledOrdersQuery.data.map((order: TradingOrder) => (
                       <tr
                         key={order.orderId}
-                        className="hover:bg-white/[0.03] transition-colors cursor-pointer"
+                        className="hover:bg-[var(--mg-surface-hover)] transition-colors cursor-pointer"
                         onClick={() => {
                           setSelectedOrder(order);
                           setShowUnsettled(false);
                         }}
                       >
-                        <td className="px-4 py-3 text-xs font-bold text-white">
+                        <td className="px-4 py-3 text-xs font-bold text-[var(--mg-text-primary)]">
                           {order.symbol}
                           <div className="text-[10px] text-[var(--mg-text-muted)]">
                             {order.orderId.slice(0, 8)}
                           </div>
                         </td>
                         <td className="px-4 py-3 text-right">{order.side}</td>
-                        <td className="px-4 py-3 text-right text-xs font-bold text-white mg-data">
+                        <td className="px-4 py-3 text-right text-xs font-bold text-[var(--mg-text-primary)] mg-data">
                           {order.quantity.toLocaleString()}
                         </td>
                         <td className="px-4 py-3 text-right">
@@ -601,7 +601,7 @@ export default function AdminOrdersPage() {
       {canView && (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_480px]">
           <div className="mg-card p-0 overflow-hidden">
-            <div className="bg-white/[0.02] px-6 py-3 border-b border-white/5 flex items-center justify-between">
+            <div className="bg-[var(--mg-bg-subtle)] px-6 py-3 border-b border-[var(--mg-border-ghost)] flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--mg-text-muted)]">
                 {t("orders")}
               </span>
@@ -611,8 +611,8 @@ export default function AdminOrdersPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-white/5">
-                <thead className="bg-white/[0.01]">
+              <table className="min-w-full divide-y divide-[var(--mg-border-ghost)]">
+                <thead className="bg-[var(--mg-bg-subtle)]">
                   <tr>
                     <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
                       {t("colOrder")}
@@ -637,7 +637,7 @@ export default function AdminOrdersPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5 bg-transparent">
+                <tbody className="divide-y divide-[var(--mg-border-ghost)] bg-transparent">
                   {ordersQuery.isLoading && (
                     <tr>
                       <td colSpan={7} className="px-6 py-20 text-center">
@@ -676,13 +676,13 @@ export default function AdminOrdersPage() {
                         className={`transition-all duration-200 cursor-pointer group ${
                           isSelected
                             ? "bg-[var(--mg-accent-start)]/10"
-                            : "hover:bg-white/[0.03]"
+                            : "hover:bg-[var(--mg-surface-hover)]"
                         }`}
                         onClick={() => setSelectedOrder(order)}
                       >
                         <td className="px-6 py-5 align-middle">
                           <div className="flex flex-col">
-                            <span className="flex items-center gap-1.5 text-sm font-bold text-white group-hover:text-[var(--mg-accent-start)] transition-colors">
+                            <span className="flex items-center gap-1.5 text-sm font-bold text-[var(--mg-text-primary)] group-hover:text-[var(--mg-accent-start)] transition-colors">
                               {getAssetClassIcon(order.assetClass)}
                               {order.symbol}
                             </span>
@@ -696,14 +696,14 @@ export default function AdminOrdersPage() {
                           <span
                             className={`mg-badge ${
                               order.side === "Buy"
-                                ? "bg-[var(--mg-success)]/10 text-[var(--mg-success)] border border-white/10"
+                                ? "bg-[var(--mg-success)]/10 text-[var(--mg-success)] border border-[var(--mg-border)]"
                                 : "bg-orange-500/10 text-orange-400 border border-orange-500/20"
                             }`}
                           >
                             {order.side}
                           </span>
                         </td>
-                        <td className="px-6 py-5 text-right align-middle text-sm font-bold text-white mg-data">
+                        <td className="px-6 py-5 text-right align-middle text-sm font-bold text-[var(--mg-text-primary)] mg-data">
                           {order.quantity.toLocaleString()}
                         </td>
                         <td className="px-6 py-5 text-right align-middle text-sm font-bold text-[var(--mg-text-secondary)] mg-data">
@@ -758,7 +758,7 @@ export default function AdminOrdersPage() {
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
                   <History className="w-4 h-4 text-[var(--mg-text-muted)]" />
-                  <h3 className="text-sm font-bold text-white tracking-tight">
+                  <h3 className="text-sm font-bold text-[var(--mg-text-primary)] tracking-tight">
                     {selectedOrder
                       ? (t("orderDetail") ?? "Order Detail")
                       : t("orderHistory")}
@@ -773,7 +773,7 @@ export default function AdminOrdersPage() {
 
               {/* Tab Bar for Detail Panel */}
               {selectedOrder && (
-                <div className="flex gap-1 mb-4 border-b border-white/5 pb-2">
+                <div className="flex gap-1 mb-4 border-b border-[var(--mg-border-ghost)] pb-2">
                   {(["details", "amendments", "commissions"] as const).map(
                     (tab) => (
                       <button
@@ -782,7 +782,7 @@ export default function AdminOrdersPage() {
                         className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest rounded-lg transition-all ${
                           detailTab === tab
                             ? "bg-[var(--mg-accent-start)]/20 text-[var(--mg-accent-start)]"
-                            : "text-[var(--mg-text-muted)] hover:text-white"
+                            : "text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)]"
                         }`}
                       >
                         {tab === "details"
@@ -798,13 +798,13 @@ export default function AdminOrdersPage() {
 
               {/* ── DETAILS TAB ── */}
               {selectedOrder && detailTab === "details" && (
-                <div className="mb-4 p-4 rounded-2xl bg-white/5 border border-white/10 space-y-3">
+                <div className="mb-4 p-4 rounded-2xl bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] space-y-3">
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                         {t("portfolio")}
                       </p>
-                      <p className="mt-1 text-xs text-white/90 mg-data break-all">
+                      <p className="mt-1 text-xs text-[var(--mg-text-secondary)] mg-data break-all">
                         {selectedOrder.portfolioId}
                       </p>
                     </div>
@@ -812,7 +812,7 @@ export default function AdminOrdersPage() {
                       <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                         {t("created")}
                       </p>
-                      <p className="mt-1 text-xs text-white/90 mg-data">
+                      <p className="mt-1 text-xs text-[var(--mg-text-secondary)] mg-data">
                         {new Date(selectedOrder.createdAt).toLocaleString()}
                       </p>
                       <p className="text-[10px] text-[var(--mg-text-muted)] mt-1">
@@ -821,12 +821,12 @@ export default function AdminOrdersPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-white/10">
+                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[var(--mg-border)]">
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                         {t("order")}
                       </p>
-                      <p className="mt-1 text-xs text-white/90">
+                      <p className="mt-1 text-xs text-[var(--mg-text-secondary)]">
                         <span className="font-bold">{selectedOrder.side}</span>{" "}
                         <span className="mg-data">
                           {selectedOrder.quantity.toLocaleString()}
@@ -856,7 +856,7 @@ export default function AdminOrdersPage() {
                       <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                         {t("executed")}
                       </p>
-                      <p className="mt-1 text-xs text-white/90 mg-data">
+                      <p className="mt-1 text-xs text-[var(--mg-text-secondary)] mg-data">
                         {selectedOrder.executedQuantity.toLocaleString()}
                       </p>
                       <p className="text-[10px] text-[var(--mg-text-muted)] mt-1 mg-data">
@@ -867,7 +867,7 @@ export default function AdminOrdersPage() {
                   </div>
 
                   {/* Phase 4: TIF, Settlement, Stop info */}
-                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-white/10">
+                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[var(--mg-border)]">
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                         {t("timeInForce") ?? "Time in Force"}
@@ -884,7 +884,7 @@ export default function AdminOrdersPage() {
                       <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                         {t("settlementDate") ?? "Settlement Date"}
                       </p>
-                      <p className="mt-1 text-xs text-white/90">
+                      <p className="mt-1 text-xs text-[var(--mg-text-secondary)]">
                         {selectedOrder.settlementDate
                           ? new Date(
                               selectedOrder.settlementDate,
@@ -897,12 +897,12 @@ export default function AdminOrdersPage() {
                   {(selectedOrder.orderType === "Stop" ||
                     selectedOrder.orderType === "StopLimit" ||
                     selectedOrder.orderType === "TrailingStop") && (
-                    <div className="grid grid-cols-2 gap-3 pt-2 border-t border-white/10">
+                    <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[var(--mg-border)]">
                       <div>
                         <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                           {t("stopStatus") ?? "Stop Status"}
                         </p>
-                        <p className="mt-1 text-xs text-white/90">
+                        <p className="mt-1 text-xs text-[var(--mg-text-secondary)]">
                           {selectedOrder.stopTriggered ? (
                             <span className="text-[var(--mg-success)] font-bold">
                               {t("triggered") ?? "Triggered"}
@@ -921,7 +921,7 @@ export default function AdminOrdersPage() {
                         <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                           {t("commission") ?? "Commission"}
                         </p>
-                        <p className="mt-1 text-xs text-white/90 mg-data">
+                        <p className="mt-1 text-xs text-[var(--mg-text-secondary)] mg-data">
                           {selectedOrder.commissionAmount != null
                             ? `${selectedOrder.commissionAmount.toLocaleString()} ${selectedOrder.commissionCurrency ?? ""}`
                             : "—"}
@@ -931,7 +931,7 @@ export default function AdminOrdersPage() {
                   )}
 
                   {selectedOrder.notes && (
-                    <div className="pt-2 border-t border-white/10">
+                    <div className="pt-2 border-t border-[var(--mg-border)]">
                       <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)] mb-1">
                         {t("notes")}
                       </p>
@@ -941,7 +941,7 @@ export default function AdminOrdersPage() {
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between pt-2 border-t border-white/10">
+                  <div className="flex items-center justify-between pt-2 border-t border-[var(--mg-border)]">
                     <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                       {t("actions")}
                     </span>
@@ -1004,7 +1004,7 @@ export default function AdminOrdersPage() {
                     </button>
 
                     <button
-                      className="mg-button h-10 px-4 text-xs font-bold text-rose-300 hover:text-rose-200 hover:bg-rose-500/10 disabled:opacity-50"
+                      className="mg-button h-10 px-4 text-xs font-bold text-rose-300 hover:text-[var(--mg-danger)] hover:bg-rose-500/10 disabled:opacity-50"
                       disabled={
                         transitionMutation.isPending ||
                         !(
@@ -1067,7 +1067,7 @@ export default function AdminOrdersPage() {
               {selectedOrder && detailTab === "amendments" && (
                 <div className="mb-4 space-y-3">
                   {amendmentsQuery.isLoading && (
-                    <div className="h-16 w-full animate-pulse rounded-xl bg-white/5" />
+                    <div className="h-16 w-full animate-pulse rounded-xl bg-[var(--mg-bg-subtle)]" />
                   )}
                   {amendmentsQuery.error && (
                     <p className="text-xs text-rose-400">
@@ -1085,7 +1085,7 @@ export default function AdminOrdersPage() {
                       {amendmentsQuery.data.map((amendment: AmendmentDto) => (
                         <div
                           key={amendment.amendmentId}
-                          className="p-3 rounded-xl bg-white/5 border border-white/10"
+                          className="p-3 rounded-xl bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)]"
                         >
                           <div className="flex items-center justify-between">
                             <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
@@ -1186,7 +1186,7 @@ export default function AdminOrdersPage() {
                   </div>
 
                   {commissionsQuery.isLoading && (
-                    <div className="h-16 w-full animate-pulse rounded-xl bg-white/5" />
+                    <div className="h-16 w-full animate-pulse rounded-xl bg-[var(--mg-bg-subtle)]" />
                   )}
                   {commissionsQuery.error && (
                     <p className="text-xs text-rose-400">
@@ -1206,13 +1206,13 @@ export default function AdminOrdersPage() {
                           (commission: OrderCommissionDto) => (
                             <div
                               key={commission.commissionId}
-                              className="p-3 rounded-xl bg-white/5 border border-white/10"
+                              className="p-3 rounded-xl bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)]"
                             >
                               <div className="flex items-center justify-between">
                                 <span className="mg-badge mg-badge-accent text-[10px]">
                                   {commission.commissionType}
                                 </span>
-                                <span className="text-xs font-bold text-white mg-data">
+                                <span className="text-xs font-bold text-[var(--mg-text-primary)] mg-data">
                                   {commission.amount.toLocaleString(undefined, {
                                     minimumFractionDigits: 2,
                                   })}
@@ -1313,7 +1313,7 @@ export default function AdminOrdersPage() {
                   </div>
 
                   {executionsQuery.isLoading && (
-                    <div className="h-16 w-full animate-pulse rounded-xl bg-white/5" />
+                    <div className="h-16 w-full animate-pulse rounded-xl bg-[var(--mg-bg-subtle)]" />
                   )}
                   {executionsQuery.error && (
                     <p className="text-xs text-rose-400">
@@ -1331,10 +1331,10 @@ export default function AdminOrdersPage() {
                       {executionsQuery.data.map((ex) => (
                         <div
                           key={ex.executionId}
-                          className="p-3 rounded-xl bg-white/5 border border-white/10"
+                          className="p-3 rounded-xl bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)]"
                         >
                           <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-white mg-data">
+                            <span className="text-xs font-bold text-[var(--mg-text-primary)] mg-data">
                               {ex.executedQty.toLocaleString()} @{" "}
                               {ex.executedPrice.toLocaleString()}
                             </span>
@@ -1380,7 +1380,7 @@ export default function AdminOrdersPage() {
                   </div>
 
                   {valuationMutation.data && (
-                    <div className="mb-3 p-3 rounded-xl bg-white/5 border border-white/10">
+                    <div className="mb-3 p-3 rounded-xl bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)]">
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                           {t("totalValueAsOf", {
@@ -1389,7 +1389,7 @@ export default function AdminOrdersPage() {
                             ).toLocaleTimeString(),
                           })}
                         </span>
-                        <span className="text-sm font-bold text-white mg-data">
+                        <span className="text-sm font-bold text-[var(--mg-text-primary)] mg-data">
                           {valuationMutation.data.totalValue.toLocaleString(
                             undefined,
                             {
@@ -1416,7 +1416,7 @@ export default function AdminOrdersPage() {
                   )}
 
                   {positionsQuery.isLoading && (
-                    <div className="h-20 w-full animate-pulse rounded-xl bg-white/5" />
+                    <div className="h-20 w-full animate-pulse rounded-xl bg-[var(--mg-bg-subtle)]" />
                   )}
                   {positionsQuery.error && (
                     <p className="text-xs text-rose-400">
@@ -1429,9 +1429,9 @@ export default function AdminOrdersPage() {
                     </p>
                   )}
                   {positionsQuery.data && positionsQuery.data.length > 0 && (
-                    <div className="overflow-hidden rounded-xl border border-white/10">
-                      <table className="min-w-full divide-y divide-white/10">
-                        <thead className="bg-white/[0.03]">
+                    <div className="overflow-hidden rounded-xl border border-[var(--mg-border)]">
+                      <table className="min-w-full divide-y divide-[var(--mg-border-ghost)]">
+                        <thead className="bg-[var(--mg-surface-hover)]">
                           <tr>
                             <th className="px-4 py-2 text-left text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
                               {t("colSymbol")}
@@ -1444,19 +1444,19 @@ export default function AdminOrdersPage() {
                             </th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-white/10 bg-transparent">
+                        <tbody className="divide-y divide-[var(--mg-border-ghost)] bg-transparent">
                           {positionsQuery.data.map((pos) => (
                             <tr
                               key={pos.symbol}
-                              className="hover:bg-white/[0.03] transition-colors"
+                              className="hover:bg-[var(--mg-surface-hover)] transition-colors"
                             >
-                              <td className="px-4 py-3 text-xs font-bold text-white">
+                              <td className="px-4 py-3 text-xs font-bold text-[var(--mg-text-primary)]">
                                 <div className="flex items-center gap-1.5">
                                   {getAssetClassIcon(pos.assetClass)}
                                   {pos.symbol}
                                 </div>
                               </td>
-                              <td className="px-4 py-3 text-right text-xs font-bold text-white mg-data">
+                              <td className="px-4 py-3 text-right text-xs font-bold text-[var(--mg-text-primary)] mg-data">
                                 {pos.quantity.toLocaleString()}
                               </td>
                               <td className="px-4 py-3 text-right text-xs font-bold text-[var(--mg-text-secondary)] mg-data">
@@ -1474,7 +1474,7 @@ export default function AdminOrdersPage() {
               )}
 
               {selectedOrder && historyQuery.isLoading && (
-                <div className="h-24 w-full animate-pulse rounded-xl bg-white/5" />
+                <div className="h-24 w-full animate-pulse rounded-xl bg-[var(--mg-bg-subtle)]" />
               )}
 
               {selectedOrder && historyQuery.error && (
@@ -1486,7 +1486,7 @@ export default function AdminOrdersPage() {
                   {historyQuery.data.map((h) => (
                     <div
                       key={h.id}
-                      className="p-3 rounded-xl bg-white/5 border border-white/10"
+                      className="p-3 rounded-xl bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)]"
                     >
                       <div className="flex items-center justify-between gap-3">
                         <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
@@ -1497,7 +1497,7 @@ export default function AdminOrdersPage() {
                         </span>
                       </div>
                       <div className="mt-2 text-xs text-[var(--mg-text-secondary)]">
-                        <span className="font-semibold text-white/90">
+                        <span className="font-semibold text-[var(--mg-text-secondary)]">
                           {h.changedBy}
                         </span>
                         {h.note ? (
@@ -1640,11 +1640,11 @@ function CreateOrderModal(props: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60" onClick={props.onClose} />
-      <div className="relative w-full max-w-xl mg-card border border-white/10 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div className="absolute inset-0 mg-overlay-scrim" onClick={props.onClose} />
+      <div className="relative w-full max-w-xl mg-card border border-[var(--mg-border)] shadow-2xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
-            <h3 className="text-lg font-bold text-white tracking-tight">
+            <h3 className="text-lg font-bold text-[var(--mg-text-primary)] tracking-tight">
               {t("modalTitle")}
             </h3>
             <p className="text-xs text-[var(--mg-text-secondary)] mt-1">
@@ -1652,7 +1652,7 @@ function CreateOrderModal(props: {
             </p>
           </div>
           <button
-            className="text-[var(--mg-text-muted)] hover:text-white transition-colors text-sm font-bold"
+            className="text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] transition-colors text-sm font-bold"
             onClick={props.onClose}
           >
             {tc("close")}
@@ -1692,12 +1692,12 @@ function CreateOrderModal(props: {
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
                 {t("labelPortfolio")}
               </label>
-              <div className="h-10 flex items-center gap-2 w-full min-w-0 bg-black/20 border border-white/10 rounded-xl px-4">
+              <div className="h-10 flex items-center gap-2 w-full min-w-0 bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4">
                 {fundId && portfoliosQuery.isLoading ? (
-                  <div className="w-4 h-4 rounded-full border-2 border-white/20 border-t-white animate-spin" />
+                  <div className="w-4 h-4 rounded-full border-2 border-[var(--mg-border-strong)] border-t-white animate-spin" />
                 ) : selectedPortfolioId ? (
                   <>
-                    <span className="text-xs text-white font-bold shrink-0">
+                    <span className="text-xs text-[var(--mg-text-primary)] font-bold shrink-0">
                       {selectedPortfolioId.slice(0, 8)}
                     </span>
                     <span className="text-[10px] text-[var(--mg-text-muted)] truncate">
@@ -1726,7 +1726,7 @@ function CreateOrderModal(props: {
                 {t("labelSymbol")}
               </label>
               <input
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={symbol}
                 onChange={(e) => setSymbol(e.target.value)}
                 placeholder={t("symbolPlaceholder")}
@@ -1738,7 +1738,7 @@ function CreateOrderModal(props: {
                 {t("assetClass") ?? "Asset Class"}
               </label>
               <select
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={assetClass}
                 onChange={(e) => setAssetClass(e.target.value as AssetClass)}
               >
@@ -1758,7 +1758,7 @@ function CreateOrderModal(props: {
                 {t("labelSide")}
               </label>
               <select
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={side}
                 onChange={(e) => setSide(e.target.value as "Buy" | "Sell")}
               >
@@ -1772,7 +1772,7 @@ function CreateOrderModal(props: {
                 {t("labelOrderType")}
               </label>
               <select
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={orderType}
                 onChange={(e) =>
                   setOrderType(
@@ -1803,7 +1803,7 @@ function CreateOrderModal(props: {
               </label>
               <input
                 type="number"
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={Number.isFinite(quantity) ? String(quantity) : ""}
                 onChange={(e) => setQuantity(Number(e.target.value))}
                 min={0}
@@ -1823,7 +1823,7 @@ function CreateOrderModal(props: {
                 </label>
                 <input
                   type="number"
-                  className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                  className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                   value={limitPrice === "" ? "" : String(limitPrice)}
                   onChange={(e) =>
                     setLimitPrice(
@@ -1842,7 +1842,7 @@ function CreateOrderModal(props: {
                 </label>
                 <input
                   type="number"
-                  className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                  className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                   value={stopPrice === "" ? "" : String(stopPrice)}
                   onChange={(e) =>
                     setStopPrice(
@@ -1861,7 +1861,7 @@ function CreateOrderModal(props: {
                 </label>
                 <input
                   type="number"
-                  className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                  className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                   value={
                     trailingStopPercent === ""
                       ? ""
@@ -1887,7 +1887,7 @@ function CreateOrderModal(props: {
                 {t("labelTimeInForce") ?? "Time in Force"}
               </label>
               <select
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={timeInForce}
                 onChange={(e) => setTimeInForce(e.target.value)}
               >
@@ -1904,7 +1904,7 @@ function CreateOrderModal(props: {
               </label>
               <input
                 type="date"
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={settlementDate}
                 onChange={(e) => setSettlementDate(e.target.value)}
               />
@@ -1916,7 +1916,7 @@ function CreateOrderModal(props: {
               {t("notes")}
             </label>
             <textarea
-              className="min-h-20 w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all resize-none"
+              className="min-h-20 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 py-3 text-xs text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all resize-none"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder={t("notesPlaceholder")}
@@ -2055,11 +2055,11 @@ function AmendOrderModal(props: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60" onClick={props.onClose} />
-      <div className="relative w-full max-w-lg mg-card border border-white/10 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div className="absolute inset-0 mg-overlay-scrim" onClick={props.onClose} />
+      <div className="relative w-full max-w-lg mg-card border border-[var(--mg-border)] shadow-2xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
-            <h3 className="text-lg font-bold text-white tracking-tight">
+            <h3 className="text-lg font-bold text-[var(--mg-text-primary)] tracking-tight">
               {t("amendOrderTitle") ?? "Amend Order"}
             </h3>
             <p className="text-xs text-[var(--mg-text-secondary)] mt-1">
@@ -2067,7 +2067,7 @@ function AmendOrderModal(props: {
             </p>
           </div>
           <button
-            className="text-[var(--mg-text-muted)] hover:text-white transition-colors text-sm font-bold"
+            className="text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] transition-colors text-sm font-bold"
             onClick={props.onClose}
           >
             {tc("close")}
@@ -2081,7 +2081,7 @@ function AmendOrderModal(props: {
             </label>
             <input
               type="number"
-              className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={newQuantity === "" ? "" : String(newQuantity)}
               onChange={(e) =>
                 setNewQuantity(
@@ -2103,7 +2103,7 @@ function AmendOrderModal(props: {
               </label>
               <input
                 type="number"
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={newLimitPrice === "" ? "" : String(newLimitPrice)}
                 onChange={(e) =>
                   setNewLimitPrice(
@@ -2129,7 +2129,7 @@ function AmendOrderModal(props: {
               </label>
               <input
                 type="number"
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={newStopPrice === "" ? "" : String(newStopPrice)}
                 onChange={(e) =>
                   setNewStopPrice(
@@ -2155,7 +2155,7 @@ function AmendOrderModal(props: {
               </label>
               <input
                 type="number"
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={
                   newTrailingStopPercent === ""
                     ? ""
@@ -2183,7 +2183,7 @@ function AmendOrderModal(props: {
               {t("labelTimeInForce") ?? "Time in Force"}
             </label>
             <select
-              className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={newTimeInForce}
               onChange={(e) => setNewTimeInForce(e.target.value)}
             >
@@ -2199,7 +2199,7 @@ function AmendOrderModal(props: {
               {t("reason") ?? "Reason"} <span className="text-rose-400">*</span>
             </label>
             <textarea
-              className="min-h-16 w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all resize-none"
+              className="min-h-16 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 py-3 text-xs text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all resize-none"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder={
@@ -2267,11 +2267,11 @@ function AddCommissionModal(props: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60" onClick={props.onClose} />
-      <div className="relative w-full max-w-md mg-card border border-white/10 shadow-2xl">
+      <div className="absolute inset-0 mg-overlay-scrim" onClick={props.onClose} />
+      <div className="relative w-full max-w-md mg-card border border-[var(--mg-border)] shadow-2xl">
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
-            <h3 className="text-lg font-bold text-white tracking-tight">
+            <h3 className="text-lg font-bold text-[var(--mg-text-primary)] tracking-tight">
               {t("addCommissionTitle") ?? "Add Commission"}
             </h3>
             <p className="text-xs text-[var(--mg-text-secondary)] mt-1">
@@ -2280,7 +2280,7 @@ function AddCommissionModal(props: {
             </p>
           </div>
           <button
-            className="text-[var(--mg-text-muted)] hover:text-white transition-colors text-sm font-bold"
+            className="text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] transition-colors text-sm font-bold"
             onClick={props.onClose}
           >
             {tc("close")}
@@ -2294,7 +2294,7 @@ function AddCommissionModal(props: {
                 {t("commissionType") ?? "Type"}
               </label>
               <select
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={commissionType}
                 onChange={(e) => setCommissionType(e.target.value)}
               >
@@ -2315,7 +2315,7 @@ function AddCommissionModal(props: {
               </label>
               <input
                 type="text"
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
               />
@@ -2328,7 +2328,7 @@ function AddCommissionModal(props: {
             </label>
             <input
               type="number"
-              className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={amount || ""}
               onChange={(e) => setAmount(Number(e.target.value))}
               min={0}
@@ -2342,7 +2342,7 @@ function AddCommissionModal(props: {
             </label>
             <input
               type="text"
-              className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder={

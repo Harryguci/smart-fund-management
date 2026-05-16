@@ -27,7 +27,7 @@ export default function AdminAiForecastPage() {
   return (
     <section className="space-y-8">
       <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold text-white tracking-tight">
+        <h2 className="mg-heading-lg tracking-tight">
           {t("title") || "Flow Forecast"}
         </h2>
         <p className="text-sm text-[var(--mg-text-secondary)]">
@@ -78,7 +78,7 @@ export default function AdminAiForecastPage() {
               <div className="w-9 h-9 rounded-xl bg-[var(--mg-accent-start)]/10 flex items-center justify-center text-[var(--mg-accent-start)]">
                 <TrendingUp className="w-5 h-5" />
               </div>
-              <h3 className="text-base font-bold text-white tracking-tight">
+              <h3 className="text-base font-bold text-[var(--mg-text-primary)] tracking-tight">
                 {t("aiForecast") || "AI Cash Flow Forecast"}
               </h3>
             </div>
@@ -91,10 +91,10 @@ export default function AdminAiForecastPage() {
               </p>
             )}
             {fundId && forecastQuery.isLoading && (
-              <div className="h-[200px] w-full animate-pulse rounded-2xl bg-white/5" />
+              <div className="h-[200px] w-full animate-pulse rounded-2xl bg-[var(--mg-bg-subtle)]" />
             )}
             {fundId && forecastQuery.data && (
-              <div className="bg-black/20 p-2 rounded-2xl border border-white/5">
+              <div className="bg-[var(--mg-bg-subtle)] p-2 rounded-2xl border border-[var(--mg-border-ghost)]">
                 <FlowsForecastChart data={forecastQuery.data} height={220} />
               </div>
             )}
@@ -113,7 +113,7 @@ export default function AdminAiForecastPage() {
                 <div className="w-9 h-9 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-500">
                   <AlertTriangle className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-bold text-white tracking-tight">
+                <h3 className="text-base font-bold text-[var(--mg-text-primary)] tracking-tight">
                   {t("intelligenceAlerts") || "Liquidity Intelligence"}
                 </h3>
               </div>
@@ -126,10 +126,10 @@ export default function AdminAiForecastPage() {
                 </p>
               )}
               {fundId && alertsQuery.isLoading && (
-                <div className="h-24 w-full animate-pulse rounded-xl bg-white/5" />
+                <div className="h-24 w-full animate-pulse rounded-xl bg-[var(--mg-bg-subtle)]" />
               )}
               {fundId && alertsQuery.data?.alerts.length === 0 && (
-                <p className="text-center py-6 text-xs text-[var(--mg-success)] font-medium bg-[var(--mg-success)]/5 rounded-xl border border-white/5">
+                <p className="text-center py-6 text-xs text-[var(--mg-success)] font-medium bg-[var(--mg-success)]/5 rounded-xl border border-[var(--mg-border-ghost)]">
                   {t("noLiquidityThreats") || "No liquidity threats detected"}
                 </p>
               )}
@@ -142,12 +142,12 @@ export default function AdminAiForecastPage() {
                 alertsQuery.data?.alerts.map((alert) => (
                   <div
                     key={alert.id}
-                    className="p-4 rounded-xl bg-white/5 border border-white/10 hover:border-amber-500/30 transition-colors cursor-default"
+                    className="p-4 rounded-xl bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] hover:border-amber-500/30 transition-colors cursor-default"
                   >
                     <p className="text-[9px] font-black uppercase tracking-[0.2em] text-amber-500 mb-1.5">
                       {alert.level}
                     </p>
-                    <p className="text-sm font-bold text-white mb-1.5">{alert.title}</p>
+                    <p className="text-sm font-bold text-[var(--mg-text-primary)] mb-1.5">{alert.title}</p>
                     <p className="text-xs text-[var(--mg-text-secondary)] leading-relaxed">
                       {alert.description}
                     </p>
@@ -162,7 +162,7 @@ export default function AdminAiForecastPage() {
                 <BrainCircuit className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white tracking-tight">
+                <h3 className="text-sm font-bold text-[var(--mg-text-primary)] tracking-tight">
                   {t("modelInfo") || "Forecast Model"}
                 </h3>
                 <p className="text-[10px] text-[var(--mg-text-muted)]">

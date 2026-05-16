@@ -53,7 +53,7 @@ export function AddBankAccountModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto mg-overlay-scrim p-4">
       <div className="relative w-full max-w-md rounded-xl bg-white shadow-lg">
         <div className="flex items-center justify-between border-b px-6 py-4">
           <h2 className="text-lg font-semibold text-slate-800">Add Bank Account</h2>
@@ -131,7 +131,7 @@ export function AddBankAccountModal({
             <button
               type="submit"
               disabled={addMutation.isPending}
-              className="inline-flex justify-center rounded-md border border-transparent bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50"
+              className="inline-flex justify-center rounded-md border border-transparent bg-blue-600 px-4 py-2 text-sm font-medium text-[var(--mg-text-primary)] shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50"
             >
               {addMutation.isPending ? "Adding..." : "Add Account"}
             </button>

@@ -64,13 +64,13 @@ export function RagChatSidebar({
   }, [conversations]);
 
   return (
-    <aside className="w-72 shrink-0 border-r border-white/10 bg-black/20 flex flex-col h-full">
+    <aside className="w-72 shrink-0 border-r border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] flex flex-col h-full">
       {/* New Chat Button */}
-      <div className="p-3 border-b border-white/5">
+      <div className="p-3 border-b border-[var(--mg-border-ghost)]">
         <button
           type="button"
           onClick={onNewConversation}
-          className="w-full flex items-center justify-center gap-2 py-2 rounded-lg border border-dashed border-white/15 text-[10px] font-black uppercase tracking-widest text-[var(--mg-text-muted)] hover:text-white hover:border-[var(--mg-accent-start)]/50 hover:bg-[var(--mg-accent-start)]/5 transition-all"
+          className="w-full flex items-center justify-center gap-2 py-2 rounded-lg border border-dashed border-[var(--mg-border-strong)] text-[10px] font-black uppercase tracking-widest text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] hover:border-[var(--mg-accent-start)]/50 hover:bg-[var(--mg-accent-start)]/5 transition-all"
         >
           <Plus className="w-3 h-3" />
           New Chat
@@ -80,11 +80,11 @@ export function RagChatSidebar({
       {/* Scrollable content */}
       <div className="flex-1 overflow-y-auto">
         {/* Conversation History */}
-        <div className="border-b border-white/5">
+        <div className="border-b border-[var(--mg-border-ghost)]">
           <button
             type="button"
             onClick={() => setHistoryOpen(!historyOpen)}
-            className="w-full flex items-center justify-between px-3 py-2.5 text-[9px] font-black uppercase tracking-widest text-[var(--mg-text-muted)] hover:text-white transition-colors"
+            className="w-full flex items-center justify-between px-3 py-2.5 text-[9px] font-black uppercase tracking-widest text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] transition-colors"
           >
             <div className="flex items-center gap-1.5">
               <History className="w-3 h-3" />
@@ -112,8 +112,8 @@ export function RagChatSidebar({
                         onClick={() => onSelectConversation(conv.id)}
                         className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-left text-[11px] transition-all group ${
                           conv.id === activeConversationId
-                            ? "bg-[var(--mg-accent-start)]/10 border border-[var(--mg-accent-start)]/20 text-white"
-                            : "text-[var(--mg-text-secondary)] hover:bg-white/5 hover:text-white border border-transparent"
+                            ? "bg-[var(--mg-accent-start)]/10 border border-[var(--mg-accent-start)]/20 text-[var(--mg-text-primary)]"
+                            : "text-[var(--mg-text-secondary)] hover:bg-[var(--mg-surface-hover)] hover:text-[var(--mg-text-primary)] border border-transparent"
                         }`}
                       >
                         <MessageSquare className="w-3 h-3 shrink-0 opacity-50" />
@@ -144,7 +144,7 @@ export function RagChatSidebar({
             <button
               type="button"
               onClick={() => setDocsOpen(!docsOpen)}
-              className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-[var(--mg-text-muted)] hover:text-white transition-colors"
+              className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] transition-colors"
             >
               {docsOpen ? (
                 <ChevronDown className="w-3 h-3" />
@@ -158,7 +158,7 @@ export function RagChatSidebar({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={isUploadPending}
-              className="text-[9px] font-black text-[var(--mg-accent-start)] hover:text-white transition-colors flex items-center gap-1"
+              className="text-[9px] font-black text-[var(--mg-accent-start)] hover:text-[var(--mg-text-primary)] transition-colors flex items-center gap-1"
             >
               <Upload className="w-3 h-3" /> UPLOAD
             </button>
@@ -175,9 +175,9 @@ export function RagChatSidebar({
           {docsOpen && (
             <div className="px-2 pb-3">
               {isUploadPending && (
-                <div className="flex items-center gap-2 py-2 mb-2 px-2 animate-pulse bg-white/5 rounded-lg border border-white/5">
+                <div className="flex items-center gap-2 py-2 mb-2 px-2 animate-pulse bg-[var(--mg-bg-subtle)] rounded-lg border border-[var(--mg-border-ghost)]">
                   <div className="w-1.5 h-1.5 rounded-full bg-[var(--mg-accent-start)]" />
-                  <span className="text-[9px] font-bold text-white uppercase tracking-widest">
+                  <span className="text-[9px] font-bold text-[var(--mg-text-primary)] uppercase tracking-widest">
                     Uploading PDF...
                   </span>
                 </div>
@@ -195,7 +195,7 @@ export function RagChatSidebar({
                   {documents.slice(0, 10).map((doc) => (
                     <li
                       key={doc.documentId}
-                      className="flex items-start gap-2 group px-1.5 py-1.5 rounded-lg hover:bg-white/[0.02] transition-colors"
+                      className="flex items-start gap-2 group px-1.5 py-1.5 rounded-lg hover:bg-[var(--mg-bg-subtle)] transition-colors"
                     >
                       {doc.status === "failed" ? (
                         <AlertTriangle className="w-3 h-3 text-rose-400 shrink-0 mt-0.5" />

@@ -14,6 +14,7 @@ import { useMyDeposits } from "@/features/payment/queries/use-payment-queries";
 import type { CertificateMovementType } from "@/lib/api/investor-balances-types";
 import { PaymentStatus } from "@/lib/api/payment-types";
 import Link from "next/link";
+import { PageHeader } from "@/components/layout/page-header";
 
 const DEFAULT_PAGE_SIZE = 10;
 
@@ -67,15 +68,12 @@ export default function BalancesPage() {
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold text-white tracking-tight">{t("title")}</h2>
-        <p className="text-sm text-[var(--mg-text-secondary)]">{t("subtitle")}</p>
-      </div>
+      <PageHeader title={t("title")} description={t("subtitle")} />
 
       <div className="grid gap-4 md:grid-cols-3">
         <div className="mg-card">
           <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("totalBalance")}</p>
-          <p className="mt-2 text-2xl font-bold text-white">
+          <p className="mt-2 mg-heading-lg">
             {summaryQuery.data
               ? new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(
                   summaryQuery.data.totalBalance
@@ -86,7 +84,7 @@ export default function BalancesPage() {
 
         <div className="mg-card">
           <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("totalCredited")}</p>
-          <p className="mt-2 text-2xl font-bold text-white">
+          <p className="mt-2 mg-heading-lg">
             {summaryQuery.data
               ? new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(
                   summaryQuery.data.totalCredited
@@ -97,7 +95,7 @@ export default function BalancesPage() {
 
         <div className="mg-card">
           <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("lastCredit")}</p>
-          <p className="mt-2 text-sm font-semibold text-white">
+          <p className="mt-2 text-sm font-semibold text-[var(--mg-text-primary)]">
             {summaryQuery.data?.lastTransactionAtUtc
               ? new Date(summaryQuery.data.lastTransactionAtUtc).toLocaleString()
               : t("noTransactionsYet")}
@@ -116,7 +114,7 @@ export default function BalancesPage() {
             <select
               value={certificateFundId}
               onChange={(e) => setCertificateFundId(e.target.value)}
-              className="h-10 min-w-[200px] rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
+              className="h-10 min-w-[200px] rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
             >
               {fundOptions.map((id) => (
                 <option key={id} value={id}>
@@ -130,13 +128,13 @@ export default function BalancesPage() {
         <div className="mt-6 grid gap-4 sm:grid-cols-3">
           <div>
             <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("yourUnits")}</p>
-            <p className="mt-1 text-xl font-bold text-white">
+            <p className="mt-1 text-xl font-bold text-[var(--mg-text-primary)]">
               {certificatePositionQuery.data ? certificatePositionQuery.data.unitsBalance.toLocaleString("en-US") : "--"}
             </p>
           </div>
           <div>
             <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("totalFundUnits")}</p>
-            <p className="mt-1 text-xl font-bold text-white">
+            <p className="mt-1 text-xl font-bold text-[var(--mg-text-primary)]">
               {certificatePositionQuery.data
                 ? certificatePositionQuery.data.totalFundUnitsOutstanding.toLocaleString("en-US")
                 : "--"}
@@ -144,7 +142,7 @@ export default function BalancesPage() {
           </div>
           <div>
             <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("yourOwnership")}</p>
-            <p className="mt-1 text-xl font-bold text-white">
+            <p className="mt-1 text-xl font-bold text-[var(--mg-text-primary)]">
               {certificatePositionQuery.data
                 ? `${certificatePositionQuery.data.ownershipPercentage.toLocaleString("en-US", { maximumFractionDigits: 4 })}%`
                 : "--"}
@@ -152,14 +150,14 @@ export default function BalancesPage() {
           </div>
         </div>
 
-        <div className="mt-6 border-t border-white/10 pt-6">
+        <div className="mt-6 border-t border-[var(--mg-border)] pt-6">
           <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("requestSection")}</p>
           <p className="mt-1 text-sm text-[var(--mg-text-secondary)]">{t("requestHelp")}</p>
           <div className="mt-4 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
             <select
               value={requestType}
               onChange={(e) => setRequestType(e.target.value as CertificateMovementType)}
-              className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
+              className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
             >
               <option value="Issuance">{t("optIssuance")}</option>
               <option value="Redemption">{t("optRedemption")}</option>
@@ -171,7 +169,7 @@ export default function BalancesPage() {
               min="0"
               step="0.000001"
               placeholder={t("placeholderUnits")}
-              className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
+              className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
             />
             <input
               value={certificateAmount}
@@ -180,19 +178,19 @@ export default function BalancesPage() {
               min="0"
               step="1"
               placeholder={t("placeholderAmount")}
-              className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
+              className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
             />
             <input
               value={referenceId}
               onChange={(e) => setReferenceId(e.target.value)}
               placeholder={t("placeholderRef")}
-              className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white md:col-span-2"
+              className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)] md:col-span-2"
             />
             <input
               value={requestNote}
               onChange={(e) => setRequestNote(e.target.value)}
               placeholder={t("placeholderNote")}
-              className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white md:col-span-2"
+              className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)] md:col-span-2"
             />
             <button
               type="button"
@@ -225,7 +223,7 @@ export default function BalancesPage() {
         <div className="mt-6 overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
             <thead>
-              <tr className="text-left text-[var(--mg-text-muted)] border-b border-white/10">
+              <tr className="text-left text-[var(--mg-text-muted)] border-b border-[var(--mg-border)]">
                 <th className="py-2 pr-4">{t("colType")}</th>
                 <th className="py-2 pr-4">{t("colUnits")}</th>
                 <th className="py-2 pr-4">{t("colAmount")}</th>
@@ -258,10 +256,10 @@ export default function BalancesPage() {
                   </tr>
                 )}
               {certificateMovementsQuery.data?.map((item) => (
-                <tr key={item.movementId} className="border-b border-white/5">
-                  <td className="py-3 pr-4 text-white">{item.type}</td>
-                  <td className="py-3 pr-4 text-white">{item.units.toLocaleString("en-US")}</td>
-                  <td className="py-3 pr-4 text-white">
+                <tr key={item.movementId} className="border-b border-[var(--mg-border-ghost)]">
+                  <td className="py-3 pr-4 text-[var(--mg-text-primary)]">{item.type}</td>
+                  <td className="py-3 pr-4 text-[var(--mg-text-primary)]">{item.units.toLocaleString("en-US")}</td>
+                  <td className="py-3 pr-4 text-[var(--mg-text-primary)]">
                     {new Intl.NumberFormat("vi-VN", { style: "currency", currency: item.currency }).format(item.amount)}
                   </td>
                   <td className="py-3 pr-4 text-[var(--mg-text-secondary)]">{item.currency}</td>
@@ -284,7 +282,7 @@ export default function BalancesPage() {
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
             <thead>
-              <tr className="text-left text-[var(--mg-text-muted)] border-b border-white/10">
+              <tr className="text-left text-[var(--mg-text-muted)] border-b border-[var(--mg-border)]">
                 <th className="py-2 pr-4">{t("colTransaction")}</th>
                 <th className="py-2 pr-4">{t("colAmount")}</th>
                 <th className="py-2 pr-4">{t("colProvider")}</th>
@@ -316,9 +314,9 @@ export default function BalancesPage() {
                 </tr>
               )}
               {depositsQuery.data?.map((item) => (
-                <tr key={item.transactionId} className="border-b border-white/5">
-                  <td className="py-3 pr-4 font-mono text-xs text-white">{item.transactionId}</td>
-                  <td className="py-3 pr-4 text-white font-semibold">
+                <tr key={item.transactionId} className="border-b border-[var(--mg-border-ghost)]">
+                  <td className="py-3 pr-4 font-mono text-xs text-[var(--mg-text-primary)]">{item.transactionId}</td>
+                  <td className="py-3 pr-4 text-[var(--mg-text-primary)] font-semibold">
                     {new Intl.NumberFormat("vi-VN", { style: "currency", currency: item.currency }).format(item.amount)}
                   </td>
                   <td className="py-3 pr-4 text-[var(--mg-text-secondary)]">{item.provider}</td>
@@ -349,7 +347,7 @@ export default function BalancesPage() {
               setPage(1);
             }}
             placeholder={t("placeholderCurrency")}
-            className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
+            className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
           />
           <input
             type="date"
@@ -358,7 +356,7 @@ export default function BalancesPage() {
               setFromDate(e.target.value);
               setPage(1);
             }}
-            className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
+            className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
           />
           <input
             type="date"
@@ -367,7 +365,7 @@ export default function BalancesPage() {
               setToDate(e.target.value);
               setPage(1);
             }}
-            className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white"
+            className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
           />
           <button
             onClick={() => {
@@ -385,7 +383,7 @@ export default function BalancesPage() {
         <div className="mt-6 overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
             <thead>
-              <tr className="text-left text-[var(--mg-text-muted)] border-b border-white/10">
+              <tr className="text-left text-[var(--mg-text-muted)] border-b border-[var(--mg-border)]">
                 <th className="py-2 pr-4">{t("colTransaction")}</th>
                 <th className="py-2 pr-4">{t("colAmount")}</th>
                 <th className="py-2 pr-4">{t("colProvider")}</th>
@@ -417,9 +415,9 @@ export default function BalancesPage() {
                 </tr>
               )}
               {transactionsQuery.data?.items.map((item) => (
-                <tr key={item.transactionId} className="border-b border-white/5">
-                  <td className="py-3 pr-4 font-mono text-xs text-white">{item.transactionId}</td>
-                  <td className="py-3 pr-4 text-white font-semibold">
+                <tr key={item.transactionId} className="border-b border-[var(--mg-border-ghost)]">
+                  <td className="py-3 pr-4 font-mono text-xs text-[var(--mg-text-primary)]">{item.transactionId}</td>
+                  <td className="py-3 pr-4 text-[var(--mg-text-primary)] font-semibold">
                     {new Intl.NumberFormat("vi-VN", { style: "currency", currency: item.currency }).format(item.amount)}
                   </td>
                   <td className="py-3 pr-4 text-[var(--mg-text-secondary)]">{item.provider}</td>

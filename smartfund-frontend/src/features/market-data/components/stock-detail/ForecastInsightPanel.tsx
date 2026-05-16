@@ -296,7 +296,7 @@ export function ForecastInsightPanel({ symbol }: ForecastInsightPanelProps) {
             <img
               src={forecast.chart_path}
               alt={`${symbol} forecast chart`}
-              className="w-full h-auto rounded-lg border border-[var(--mg-border)] bg-black/20"
+              className="w-full h-auto rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)]"
             />
           ) : (
             <PriceForecastChart data={forecast} height={280} />

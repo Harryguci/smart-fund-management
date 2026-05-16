@@ -31,6 +31,33 @@ GLOBAL_SYMBOL_MAP = {
     "NDX": "^NDX",       # NASDAQ 100
 }
 
+# Canonical API symbols -> vnstock Quote symbol (when they differ)
+VN_INDEX_API_SYMBOLS = frozenset({"VNINDEX", "VN30", "VN30F1M", "HNXINDEX", "HNX-INDEX"})
+VN_INDEX_VNSTOCK_SYMBOL = {
+    "VNINDEX": "VNINDEX",
+    "VN30": "VN30",
+    "VN30F1M": "VN30F1M",
+    "HNXINDEX": "HNXIndex",
+    "HNX-INDEX": "HNXIndex",
+}
+
+
+def normalize_vn_index_symbol(symbol: str) -> str:
+    upper = symbol.strip().upper()
+    if upper in ("HNXINDEX", "HNX-INDEX"):
+        return "HNXINDEX"
+    return upper
+
+
+def vnstock_index_symbol(api_symbol: str) -> str:
+    normalized = normalize_vn_index_symbol(api_symbol)
+    return VN_INDEX_VNSTOCK_SYMBOL.get(normalized, normalized)
+
+
+def is_vn_index_symbol(symbol: str) -> bool:
+    return normalize_vn_index_symbol(symbol) in {"VNINDEX", "VN30", "VN30F1M", "HNXINDEX"}
+
+
 GLOBAL_FALLBACK_PRICES = {
     "DJI": 39250.0,
     "IXIC": 18400.0,
@@ -269,14 +296,14 @@ async def get_quotes(symbols: str = Query(..., description="Comma-separated list
     # Separate Vietnamese stocks vs global indices
     vn_symbols = []
     global_symbols = []
-    vn_index_symbols = []  # VNINDEX, VN30
+    vn_index_symbols = []
 
     for sym in symbol_list:
         # Check if it's a known global index or ETF
         if sym in GLOBAL_SYMBOL_MAP or sym in ("SPY", "QQQ", "IEF", "GLD", "DIA"):
             global_symbols.append(sym)
-        elif sym in ("VNINDEX", "VN30", "VN30F1M"):
-            vn_index_symbols.append(sym)
+        elif is_vn_index_symbol(sym):
+            vn_index_symbols.append(normalize_vn_index_symbol(sym))
         else:
             vn_symbols.append(sym)
 
@@ -291,9 +318,9 @@ async def get_quotes(symbols: str = Query(..., description="Comma-separated list
         logger.info(f"Fetching VN indices: {vn_index_symbols}")
         for sym in vn_index_symbols:
             try:
-                # VN-Index uses special symbol in vnstock
-                logger.info(f"Fetching VN index for {sym}")
-                quote = Quote(source="vci", symbol=sym)
+                vnstock_sym = vnstock_index_symbol(sym)
+                logger.info(f"Fetching VN index for {sym} (vnstock symbol={vnstock_sym})")
+                quote = Quote(source="vci", symbol=vnstock_sym)
                 end_date = datetime.now()
                 start_date = end_date - timedelta(days=30)
                 df = quote.history(start=start_date.strftime("%Y-%m-%d"), end=end_date.strftime("%Y-%m-%d"), interval="1D")
@@ -400,14 +427,16 @@ async def get_history(
         return await fetch_yfinance_history(sym, start_str, end_str)
 
     # Check if it's a VN index
-    if sym in ("VNINDEX", "VN30", "VN30F1M"):
+    if is_vn_index_symbol(sym):
+        api_sym = normalize_vn_index_symbol(sym)
+        vnstock_sym = vnstock_index_symbol(api_sym)
         try:
             sources = ["vci", "kbs"]
             df = None
             for src in sources:
                 try:
-                    logger.info(f"Trying source: {src} for VN index {sym}")
-                    quote = Quote(source=src, symbol=sym)
+                    logger.info(f"Trying source: {src} for VN index {api_sym} (vnstock symbol={vnstock_sym})")
+                    quote = Quote(source=src, symbol=vnstock_sym)
                     df = quote.history(start=start_str, end=end_str, interval="1D")
                     if df is not None and not df.empty:
                         logger.info(f"Successfully fetched data from {src}")

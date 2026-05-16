@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Dapper;
 using Npgsql;
 using PaymentService.Api.Models;
+using PaymentService.Api.Models.Enums;
 
 namespace PaymentService.Api.Repositories;
 
@@ -12,10 +13,12 @@ public interface IPaymentTransactionRepository
     Task<PaymentTransaction?> GetByIdAsync(Guid transactionId);
     Task<PaymentTransaction?> GetByIdempotencyKeyAsync(string idempotencyKey);
     Task<PaymentTransaction?> GetByExternalTransactionIdAsync(string externalTransactionId);
+    Task<PaymentTransaction?> GetByPayOsOrderCodeAsync(long payOsOrderCode);
     Task<IReadOnlyList<PaymentTransaction>> GetPendingManualDepositsAsync(int limit);
+    Task<IReadOnlyList<PaymentTransaction>> GetPendingReviewDepositsAsync(int limit);
     Task<IReadOnlyList<PaymentTransaction>> GetInvestorDepositsAsync(
         Guid investorId,
-        Models.Enums.PaymentStatus? status,
+        PaymentStatus? status,
         DateTime? fromUtc,
         DateTime? toUtc,
         int page,
@@ -66,13 +69,30 @@ public class PaymentTransactionRepository : IPaymentTransactionRepository
         return await connection.QueryFirstOrDefaultAsync<PaymentTransaction>(sql, new { ExternalTransactionId = externalTransactionId });
     }
 
-    public async Task<IReadOnlyList<PaymentTransaction>> GetPendingManualDepositsAsync(int limit)
+    public async Task<PaymentTransaction?> GetByPayOsOrderCodeAsync(long payOsOrderCode)
+    {
+        const string sql = @"
+            SELECT * FROM ""PaymentTransactions""
+            WHERE ""PayOsOrderCode"" = @PayOsOrderCode;
+        ";
+
+        await using var connection = _connectionFactory();
+        return await connection.QueryFirstOrDefaultAsync<PaymentTransaction>(sql, new { PayOsOrderCode = payOsOrderCode });
+    }
+
+    public Task<IReadOnlyList<PaymentTransaction>> GetPendingManualDepositsAsync(int limit) =>
+        GetPendingReviewDepositsAsync(limit);
+
+    public async Task<IReadOnlyList<PaymentTransaction>> GetPendingReviewDepositsAsync(int limit)
     {
         const string sql = @"
             SELECT * FROM ""PaymentTransactions""
             WHERE ""Type"" = @Type
-              AND ""Provider"" = @Provider
               AND ""Status"" = @Status
+              AND (
+                    ""Provider"" = @ManualProvider
+                 OR ""RequiresManualReview"" = TRUE
+              )
             ORDER BY ""InitiatedAt"" ASC
             LIMIT @Limit;
         ";
@@ -80,9 +100,9 @@ public class PaymentTransactionRepository : IPaymentTransactionRepository
         await using var connection = _connectionFactory();
         var rows = await connection.QueryAsync<PaymentTransaction>(sql, new
         {
-            Type = Models.Enums.TransactionType.Deposit,
-            Provider = Models.Enums.PaymentProviderType.ManualBankTransfer,
-            Status = Models.Enums.PaymentStatus.Pending,
+            Type = TransactionType.Deposit,
+            Status = PaymentStatus.Pending,
+            ManualProvider = PaymentProviderType.ManualBankTransfer,
             Limit = Math.Max(1, limit)
         });
         return rows.AsList();
@@ -90,7 +110,7 @@ public class PaymentTransactionRepository : IPaymentTransactionRepository
 
     public async Task<IReadOnlyList<PaymentTransaction>> GetInvestorDepositsAsync(
         Guid investorId,
-        Models.Enums.PaymentStatus? status,
+        PaymentStatus? status,
         DateTime? fromUtc,
         DateTime? toUtc,
         int page,
@@ -116,7 +136,7 @@ public class PaymentTransactionRepository : IPaymentTransactionRepository
         var rows = await connection.QueryAsync<PaymentTransaction>(sql, new
         {
             InvestorId = investorId,
-            Type = Models.Enums.TransactionType.Deposit,
+            Type = TransactionType.Deposit,
             Status = status,
             FromUtc = fromUtc,
             ToUtc = toUtc,
@@ -132,11 +152,15 @@ public class PaymentTransactionRepository : IPaymentTransactionRepository
             INSERT INTO ""PaymentTransactions"" (
                 ""TransactionId"", ""InvestorId"", ""BankAccountId"", ""Type"", ""Amount"", ""Currency"",
                 ""Status"", ""Method"", ""Provider"", ""IdempotencyKey"", ""InitiatedAt"", ""CompletedAt"",
-                ""RetryCount"", ""ExternalTransactionId"", ""ReviewedBy"", ""ReviewedAt"", ""ReviewNote"", ""EvidenceReference""
+                ""RetryCount"", ""ExternalTransactionId"", ""ReviewedBy"", ""ReviewedAt"", ""ReviewNote"", ""EvidenceReference"",
+                ""PayOsOrderCode"", ""TransferReference"", ""DepositFlow"", ""RequiresManualReview"",
+                ""WebhookReceivedAt"", ""ProviderRawStatus""
             ) VALUES (
                 @TransactionId, @InvestorId, @BankAccountId, @Type, @Amount, @Currency,
                 @Status, @Method, @Provider, @IdempotencyKey, @InitiatedAt, @CompletedAt,
-                @RetryCount, @ExternalTransactionId, @ReviewedBy, @ReviewedAt, @ReviewNote, @EvidenceReference
+                @RetryCount, @ExternalTransactionId, @ReviewedBy, @ReviewedAt, @ReviewNote, @EvidenceReference,
+                @PayOsOrderCode, @TransferReference, @DepositFlow, @RequiresManualReview,
+                @WebhookReceivedAt, @ProviderRawStatus
             );
         ";
 
@@ -155,7 +179,13 @@ public class PaymentTransactionRepository : IPaymentTransactionRepository
                 ""ReviewedBy"" = @ReviewedBy,
                 ""ReviewedAt"" = @ReviewedAt,
                 ""ReviewNote"" = @ReviewNote,
-                ""EvidenceReference"" = @EvidenceReference
+                ""EvidenceReference"" = @EvidenceReference,
+                ""PayOsOrderCode"" = @PayOsOrderCode,
+                ""TransferReference"" = @TransferReference,
+                ""DepositFlow"" = @DepositFlow,
+                ""RequiresManualReview"" = @RequiresManualReview,
+                ""WebhookReceivedAt"" = @WebhookReceivedAt,
+                ""ProviderRawStatus"" = @ProviderRawStatus
             WHERE ""TransactionId"" = @TransactionId;
         ";
 

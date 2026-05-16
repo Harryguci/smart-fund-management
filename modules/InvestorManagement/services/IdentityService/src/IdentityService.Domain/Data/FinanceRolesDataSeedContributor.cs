@@ -94,6 +94,10 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
     {
         var permissions = new[]
         {
+            IdentityServicePermissions.Investors.Default,
+            IdentityServicePermissions.Portfolio.Default,
+            IdentityServicePermissions.Portfolio.PositionsView,
+            IdentityServicePermissions.Portfolio.Market,
             IdentityServicePermissions.Notifications.Default,
             IdentityServicePermissions.Notifications.View,
             IdentityServicePermissions.News.View

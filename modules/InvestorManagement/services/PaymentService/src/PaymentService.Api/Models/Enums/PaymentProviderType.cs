@@ -5,5 +5,6 @@ public enum PaymentProviderType
     Stripe,
     VNPay,
     ManualBankTransfer,
-    Momo
+    Momo,
+    PayOS
 }

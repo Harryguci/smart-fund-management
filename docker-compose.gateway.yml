@@ -9,8 +9,7 @@ services:
     container_name: sfms-api-gateway
     environment:
       ASPNETCORE_ENVIRONMENT: Production
-      # Note: Service addresses are now in appsettings.json
-      # Overrides can be added here if needed
+      Cors__AllowedOrigins: "http://localhost:3000,https://localhost:3000,http://localhost:3001,https://localhost:3001,http://152.42.254.211:3000,https://152.42.254.211:3000,http://localhost:5000,https://localhost:5000"
     ports:
       - "5000:8080"
     networks:

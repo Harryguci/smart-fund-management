@@ -43,7 +43,7 @@ export function FairValueAnalysis({ data, height = 200 }: Props) {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-semibold text-white">
+          <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">
             Fair Value Analysis
           </h3>
           <p className="text-xs text-[var(--mg-text-muted)]">
@@ -54,7 +54,7 @@ export function FairValueAnalysis({ data, height = 200 }: Props) {
           <div className="text-xs text-[var(--mg-text-muted)]">
             Current Price
           </div>
-          <div className="text-sm font-semibold text-white">
+          <div className="text-sm font-semibold text-[var(--mg-text-primary)]">
             {formatCurrency(data.currentPrice)}
           </div>
         </div>
@@ -105,7 +105,7 @@ export function FairValueAnalysis({ data, height = 200 }: Props) {
             x="50%"
             y="65%"
             textAnchor="middle"
-            className="text-lg font-bold text-white"
+            className="text-lg font-bold text-[var(--mg-text-primary)]"
           >
             {formatPercent(data.upside)}
           </text>
@@ -121,13 +121,13 @@ export function FairValueAnalysis({ data, height = 200 }: Props) {
       </div>
 
       <div className="grid grid-cols-2 gap-4 text-center">
-        <div className="bg-white/[0.02] p-3 rounded-lg">
+        <div className="bg-[var(--mg-bg-subtle)] p-3 rounded-lg">
           <div className="text-xs text-[var(--mg-text-muted)]">Fair Value</div>
           <div className="text-sm font-semibold text-emerald-400">
             {formatCurrency(data.fairValue)}
           </div>
         </div>
-        <div className="bg-white/[0.02] p-3 rounded-lg">
+        <div className="bg-[var(--mg-bg-subtle)] p-3 rounded-lg">
           <div className="text-xs text-[var(--mg-text-muted)]">
             Recommendation
           </div>
@@ -188,7 +188,7 @@ export function CompactFairValue({ data }: { data: FairValueResponse }) {
       </div>
       <div className="flex justify-between items-center">
         <span className="text-xs text-[var(--mg-text-muted)]">Upside</span>
-        <span className="text-sm font-semibold text-white">
+        <span className="text-sm font-semibold text-[var(--mg-text-primary)]">
           {formatPercent(data.upside)}
         </span>
       </div>

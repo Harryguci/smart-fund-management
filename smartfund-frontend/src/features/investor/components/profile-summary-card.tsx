@@ -60,7 +60,7 @@ export function ProfileSummaryCard() {
         ? mapApiError((error as { status: number }).status)
         : "Failed to load profile.";
     return (
-      <div className="mg-card border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-200">
+      <div className="mg-card border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-[var(--mg-danger)]">
         {message}
       </div>
     );

@@ -3,6 +3,7 @@ export enum PaymentProviderType {
   VNPay = "VNPay",
   ManualBankTransfer = "ManualBankTransfer",
   Momo = "Momo",
+  PayOS = "PayOS",
 }
 
 export enum PaymentMethod {
@@ -24,6 +25,8 @@ export enum TransactionType {
   Withdrawal = "Withdrawal",
 }
 
+export type DepositFlow = "vietqr" | "checkout";
+
 export type PaymentRequestDto = {
   investorId: string;
   amount: number;
@@ -31,6 +34,7 @@ export type PaymentRequestDto = {
   method: PaymentMethod;
   provider: PaymentProviderType;
   idempotencyKey?: string;
+  depositFlow?: DepositFlow;
 };
 
 export type PaymentInitializationResponse = {
@@ -42,12 +46,15 @@ export type PaymentInitializationResponse = {
   providerData?: unknown | null;
 };
 
-export type BankTransferProviderData = {
-  bankId: string;
-  bankName: string;
-  accountName: string;
-  accountNumber: string;
+export type PayOsProviderData = {
+  orderCode: number;
   transferContent: string;
+  qrCode?: string | null;
+  checkoutUrl?: string | null;
+  bankId?: string | null;
+  bankName?: string | null;
+  accountNumber?: string | null;
+  accountName?: string | null;
   amount: number;
   currency: string;
 };
@@ -71,6 +78,10 @@ export type PaymentTransaction = {
   reviewedAt?: string | null;
   reviewNote?: string | null;
   evidenceReference?: string | null;
+  payOsOrderCode?: number | null;
+  transferReference?: string | null;
+  depositFlow?: string | null;
+  requiresManualReview?: boolean;
 };
 
 export type ManualDepositReviewRequest = {

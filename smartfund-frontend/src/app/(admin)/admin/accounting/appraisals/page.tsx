@@ -109,7 +109,7 @@ export default function AssetAppraisalsPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold text-white tracking-tight">
+        <h1 className="mg-heading-lg tracking-tight">
           {t("title")}
         </h1>
         <p className="text-sm text-[var(--mg-text-secondary)]">
@@ -137,7 +137,7 @@ export default function AssetAppraisalsPage() {
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-xl border border-white/5 bg-black/10">
+        <div className="overflow-hidden rounded-xl border border-[var(--mg-border-ghost)] bg-[var(--mg-bg-subtle)]">
           <Table
             dataSource={illiquidPositions}
             loading={positionsQuery.isLoading}
@@ -151,7 +151,7 @@ export default function AssetAppraisalsPage() {
                 key: "symbol",
                 render: (symbol: string, record: TradingPosition) => (
                   <div className="flex items-center gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/5">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--mg-bg-subtle)]">
                       {record.assetClass === "RealEstate" ? (
                         <Building className="w-4 h-4 text-purple-400" />
                       ) : (
@@ -159,7 +159,7 @@ export default function AssetAppraisalsPage() {
                       )}
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-white uppercase tracking-wider">
+                      <div className="text-xs font-bold text-[var(--mg-text-primary)] uppercase tracking-wider">
                         {symbol}
                       </div>
                       <div className="text-[10px] text-[var(--mg-text-muted)]">
@@ -175,7 +175,7 @@ export default function AssetAppraisalsPage() {
                 key: "quantity",
                 align: "right",
                 render: (qty: number) => (
-                  <span className="text-xs font-bold text-white mg-data">
+                  <span className="text-xs font-bold text-[var(--mg-text-primary)] mg-data">
                     {qty.toLocaleString()}
                   </span>
                 ),
@@ -198,7 +198,7 @@ export default function AssetAppraisalsPage() {
                 render: (_: any, record: TradingPosition) => (
                   <Button
                     type="text"
-                    className="text-[var(--mg-accent-start)] hover:text-white hover:bg-[var(--mg-accent-start)]/20 text-[10px] font-bold uppercase tracking-widest"
+                    className="text-[var(--mg-accent-start)] hover:text-[var(--mg-text-primary)] hover:bg-[var(--mg-accent-start)]/20 text-[10px] font-bold uppercase tracking-widest"
                     onClick={() => handleOpenAppraisal(record)}
                   >
                     {t("updatePrice")}
@@ -209,10 +209,10 @@ export default function AssetAppraisalsPage() {
             locale={{
               emptyText: (
                 <div className="py-12 flex flex-col items-center justify-center text-center">
-                  <div className="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mb-4">
+                  <div className="w-16 h-16 rounded-2xl bg-[var(--mg-bg-subtle)] flex items-center justify-center mb-4">
                     <Building className="w-8 h-8 text-[var(--mg-text-muted)] opacity-20" />
                   </div>
-                  <h3 className="text-sm font-bold text-white mb-1">
+                  <h3 className="text-sm font-bold text-[var(--mg-text-primary)] mb-1">
                     {portfolioId
                       ? t("noIlliquidAssets")
                       : t("selectPortfolioFirst")}
@@ -259,7 +259,7 @@ export default function AssetAppraisalsPage() {
         className="mg-modal"
       >
         <div className="space-y-4 py-4">
-          <div className="p-3 rounded-lg bg-white/5 border border-white/10 flex items-start gap-3">
+          <div className="p-3 rounded-lg bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] flex items-start gap-3">
             <Info className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
             <div className="text-xs text-[var(--mg-text-secondary)]">
               {t("appraisalNotice")}
@@ -270,7 +270,7 @@ export default function AssetAppraisalsPage() {
             <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
               {t("asset")}
             </label>
-            <div className="h-10 flex items-center px-4 bg-white/5 rounded-xl border border-white/10 text-sm font-bold text-white">
+            <div className="h-10 flex items-center px-4 bg-[var(--mg-bg-subtle)] rounded-xl border border-[var(--mg-border)] text-sm font-bold text-[var(--mg-text-primary)]">
               {selectedPosition?.symbol} ({selectedPosition?.assetClass})
             </div>
           </div>
@@ -280,7 +280,7 @@ export default function AssetAppraisalsPage() {
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
                 {t("currentAvgCost")}
               </label>
-              <div className="h-10 flex items-center px-4 bg-white/5 rounded-xl border border-white/10 text-sm text-[var(--mg-text-muted)] mg-data">
+              <div className="h-10 flex items-center px-4 bg-[var(--mg-bg-subtle)] rounded-xl border border-[var(--mg-border)] text-sm text-[var(--mg-text-muted)] mg-data">
                 {selectedPosition?.avgCost.toLocaleString()}
               </div>
             </div>

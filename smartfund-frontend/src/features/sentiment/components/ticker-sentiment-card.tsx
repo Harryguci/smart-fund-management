@@ -20,7 +20,7 @@ export function TickerSentimentCard({ data }: Props) {
       glow: "drop-shadow-[0_0_8px_rgba(248,113,113,0.4)]",
     },
     neutral: {
-      badge: "bg-white/5 text-[var(--mg-text-muted)] border border-white/10",
+      badge: "bg-[var(--mg-bg-subtle)] text-[var(--mg-text-muted)] border border-[var(--mg-border)]",
       text: "text-[var(--mg-text-secondary)]",
       glow: "",
     },
@@ -41,7 +41,7 @@ export function TickerSentimentCard({ data }: Props) {
           <p className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest mb-1">
             Ticker
           </p>
-          <p className="text-2xl font-black tracking-tighter text-white leading-none break-all">{data.ticker}</p>
+          <p className="text-2xl font-black tracking-tighter text-[var(--mg-text-primary)] leading-none break-all">{data.ticker}</p>
         </div>
         <div className={`mg-badge ${style.badge} scale-110`}>
           <span className="mr-1.5 opacity-70">SENTIMENT</span>
@@ -49,7 +49,7 @@ export function TickerSentimentCard({ data }: Props) {
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-3 bg-black/20 p-3 rounded-2xl border border-white/5">
+      <div className="grid grid-cols-3 gap-3 bg-[var(--mg-bg-subtle)] p-3 rounded-2xl border border-[var(--mg-border-ghost)]">
         <div className="space-y-1">
           <p className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-wider">Bullish</p>
           <p className={`text-lg font-bold mg-data leading-none ${sentimentStyles.bullish.text} ${sentimentStyles.bullish.glow}`}>
@@ -73,7 +73,7 @@ export function TickerSentimentCard({ data }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
         <div className="flex items-center gap-1.5">
           <span className="text-[11px] font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider">Articles:</span>
-          <span className="text-[11px] font-bold text-white mg-data opacity-90">{data.article_count}</span>
+          <span className="text-[11px] font-bold text-[var(--mg-text-primary)] mg-data opacity-90">{data.article_count}</span>
         </div>
         <div className="flex items-center gap-1.5">
           <span className="text-[11px] font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider">Provider:</span>

@@ -135,14 +135,14 @@ export default function AdminFundCertificatesPage() {
   return (
     <section className="space-y-6">
       <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold text-white tracking-tight">{t("title")}</h2>
+        <h2 className="mg-heading-lg tracking-tight">{t("title")}</h2>
         <p className="text-sm text-[var(--mg-text-secondary)]">{t("subtitle")}</p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-5">
         <div className="mg-card">
           <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("statTotal")}</p>
-          <p className="mt-2 text-2xl font-bold text-white">{stats.total}</p>
+          <p className="mt-2 mg-heading-lg">{stats.total}</p>
         </div>
         <div className="mg-card">
           <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("statSubmitted")}</p>
@@ -164,7 +164,7 @@ export default function AdminFundCertificatesPage() {
 
       <div className="grid gap-4 lg:grid-cols-5">
         <div className="mg-card space-y-4 lg:col-span-3">
-          <h3 className="text-sm font-semibold text-white">{t("requestOps")}</h3>
+          <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">{t("requestOps")}</h3>
           <p className="text-sm text-[var(--mg-text-secondary)]">{t("requestOpsHelp")}</p>
           <div className="flex items-center gap-3">
             <button
@@ -180,21 +180,21 @@ export default function AdminFundCertificatesPage() {
         </div>
 
         <div className="mg-card lg:col-span-2 space-y-3">
-          <h3 className="text-sm font-semibold text-white">{t("investorPosition")}</h3>
+          <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">{t("investorPosition")}</h3>
           <p className="text-xs text-[var(--mg-text-muted)]">
             {selectedInvestorId ? t("investorLabel", { id: selectedInvestorId }) : t("selectInvestorHint")}
           </p>
-          <p className="text-3xl font-bold text-white">
+          <p className="text-3xl font-bold text-[var(--mg-text-primary)]">
             {positionQuery.data ? positionQuery.data.unitsBalance.toLocaleString("en-US") : "--"}
           </p>
           {positionQuery.data && (
             <div className="grid grid-cols-2 gap-2 text-xs text-[var(--mg-text-secondary)]">
               <span>{t("totalFundUnits")}</span>
-              <span className="text-right text-white font-semibold">
+              <span className="text-right text-[var(--mg-text-primary)] font-semibold">
                 {positionQuery.data.totalFundUnitsOutstanding.toLocaleString("en-US")}
               </span>
               <span>{t("ownership")}</span>
-              <span className="text-right text-white font-semibold">
+              <span className="text-right text-[var(--mg-text-primary)] font-semibold">
                 {positionQuery.data.ownershipPercentage.toLocaleString("en-US", { maximumFractionDigits: 4 })}%
               </span>
             </div>
@@ -211,7 +211,7 @@ export default function AdminFundCertificatesPage() {
       <div className="mg-card space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-semibold text-white">{t("capTable")}</h3>
+            <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">{t("capTable")}</h3>
             <p className="text-xs text-[var(--mg-text-muted)]">{t("capTableHelp", { fundId: effectiveFundId })}</p>
           </div>
           <button
@@ -229,7 +229,7 @@ export default function AdminFundCertificatesPage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
-                <tr className="text-left text-[var(--mg-text-muted)] border-b border-white/10">
+                <tr className="text-left text-[var(--mg-text-muted)] border-b border-[var(--mg-border)]">
                   <th className="py-2 pr-4">{t("colInvestor")}</th>
                   <th className="py-2 pr-4">{t("colUnits")}</th>
                   <th className="py-2 pr-4">{t("colTotalFund")}</th>
@@ -246,11 +246,11 @@ export default function AdminFundCertificatesPage() {
                   </tr>
                 )}
                 {capTableQuery.data.items.map((row) => (
-                  <tr key={row.investorId} className="border-b border-white/5">
-                    <td className="py-2 pr-4 font-mono text-xs text-white">{row.investorId}</td>
-                    <td className="py-2 pr-4 text-white">{row.unitsBalance.toLocaleString("en-US")}</td>
-                    <td className="py-2 pr-4 text-white">{row.totalFundUnitsOutstanding.toLocaleString("en-US")}</td>
-                    <td className="py-2 pr-4 text-white">
+                  <tr key={row.investorId} className="border-b border-[var(--mg-border-ghost)]">
+                    <td className="py-2 pr-4 font-mono text-xs text-[var(--mg-text-primary)]">{row.investorId}</td>
+                    <td className="py-2 pr-4 text-[var(--mg-text-primary)]">{row.unitsBalance.toLocaleString("en-US")}</td>
+                    <td className="py-2 pr-4 text-[var(--mg-text-primary)]">{row.totalFundUnitsOutstanding.toLocaleString("en-US")}</td>
+                    <td className="py-2 pr-4 text-[var(--mg-text-primary)]">
                       {row.ownershipPercentage.toLocaleString("en-US", { maximumFractionDigits: 4 })}%
                     </td>
                     <td className="py-2 pr-4 text-[var(--mg-text-secondary)]">{new Date(row.updatedAtUtc).toLocaleString()}</td>
@@ -263,7 +263,7 @@ export default function AdminFundCertificatesPage() {
       </div>
 
       <div className="mg-card space-y-3">
-        <h3 className="text-sm font-semibold text-white">{t("ledgerTitle")}</h3>
+        <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">{t("ledgerTitle")}</h3>
         <p className="text-xs text-[var(--mg-text-muted)]">{t("ledgerHelp")}</p>
         {ledgerReconciliationQuery.isLoading && <p className="text-sm text-[var(--mg-text-muted)]">{t("loadingShort")}</p>}
         {ledgerReconciliationQuery.error && (
@@ -273,7 +273,7 @@ export default function AdminFundCertificatesPage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] text-sm">
               <thead>
-                <tr className="text-left text-[var(--mg-text-muted)] border-b border-white/10">
+                <tr className="text-left text-[var(--mg-text-muted)] border-b border-[var(--mg-border)]">
                   <th className="py-2 pr-4">{t("colFund")}</th>
                   <th className="py-2 pr-4">{t("colPositionsSum")}</th>
                   <th className="py-2 pr-4">{t("colMovementsNet")}</th>
@@ -282,10 +282,10 @@ export default function AdminFundCertificatesPage() {
               </thead>
               <tbody>
                 {ledgerReconciliationQuery.data.map((row) => (
-                  <tr key={row.fundId} className="border-b border-white/5">
-                    <td className="py-2 pr-4 font-mono text-xs text-white">{row.fundId}</td>
-                    <td className="py-2 pr-4 text-white">{row.positionsSumUnits.toLocaleString("en-US")}</td>
-                    <td className="py-2 pr-4 text-white">{row.movementsNetUnits.toLocaleString("en-US")}</td>
+                  <tr key={row.fundId} className="border-b border-[var(--mg-border-ghost)]">
+                    <td className="py-2 pr-4 font-mono text-xs text-[var(--mg-text-primary)]">{row.fundId}</td>
+                    <td className="py-2 pr-4 text-[var(--mg-text-primary)]">{row.positionsSumUnits.toLocaleString("en-US")}</td>
+                    <td className="py-2 pr-4 text-[var(--mg-text-primary)]">{row.movementsNetUnits.toLocaleString("en-US")}</td>
                     <td className="py-2 pr-4">
                       <span
                         className={
@@ -306,12 +306,12 @@ export default function AdminFundCertificatesPage() {
       </div>
 
       <div className="mg-card space-y-4">
-        <h3 className="text-sm font-semibold text-white">{t("queueTitle")}</h3>
+        <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">{t("queueTitle")}</h3>
         <div className="grid gap-3 md:grid-cols-4">
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as AdminCertificateRequestStatus | "")}
-            className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
+            className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
           >
             <option value="">{t("filterAllStatuses")}</option>
             <option value="Submitted">Submitted</option>
@@ -323,7 +323,7 @@ export default function AdminFundCertificatesPage() {
             value={selectedInvestorId}
             onChange={(e) => setSelectedInvestorId(e.target.value)}
             placeholder={t("filterInvestorPlaceholder")}
-            className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
+            className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
           />
         </div>
 
@@ -335,7 +335,7 @@ export default function AdminFundCertificatesPage() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1200px] text-sm">
             <thead>
-              <tr className="text-left text-[var(--mg-text-muted)] border-b border-white/10">
+              <tr className="text-left text-[var(--mg-text-muted)] border-b border-[var(--mg-border)]">
                 <th className="py-2 pr-4">{t("colRequest")}</th>
                 <th className="py-2 pr-4">{t("colInvestor")}</th>
                 <th className="py-2 pr-4">{t("colType")}</th>
@@ -375,14 +375,14 @@ export default function AdminFundCertificatesPage() {
               {requestsQuery.data?.map((r) => (
                 <tr
                   key={r.requestId}
-                  className={`border-b border-white/5 ${selectedRequestId === r.requestId ? "bg-white/5" : ""}`}
+                  className={`border-b border-[var(--mg-border-ghost)] ${selectedRequestId === r.requestId ? "bg-[var(--mg-bg-subtle)]" : ""}`}
                   onClick={() => setSelectedRequestId(r.requestId)}
                 >
-                  <td className="py-3 pr-4 font-mono text-xs text-white">{r.requestId}</td>
-                  <td className="py-3 pr-4 font-mono text-xs text-white">{r.investorId}</td>
-                  <td className="py-3 pr-4 text-white">{r.type}</td>
-                  <td className="py-3 pr-4 text-white">{r.units.toLocaleString("en-US")}</td>
-                  <td className="py-3 pr-4 text-white">
+                  <td className="py-3 pr-4 font-mono text-xs text-[var(--mg-text-primary)]">{r.requestId}</td>
+                  <td className="py-3 pr-4 font-mono text-xs text-[var(--mg-text-primary)]">{r.investorId}</td>
+                  <td className="py-3 pr-4 text-[var(--mg-text-primary)]">{r.type}</td>
+                  <td className="py-3 pr-4 text-[var(--mg-text-primary)]">{r.units.toLocaleString("en-US")}</td>
+                  <td className="py-3 pr-4 text-[var(--mg-text-primary)]">
                     {new Intl.NumberFormat("vi-VN", { style: "currency", currency: r.currency }).format(r.amount)}
                   </td>
                   <td className="py-3 pr-4 font-mono text-xs text-[var(--mg-text-secondary)]">{r.referenceId || "-"}</td>
@@ -410,7 +410,7 @@ export default function AdminFundCertificatesPage() {
                         }
                         onClick={(e) => e.stopPropagation()}
                         placeholder={r.status === "Approved" ? t("placeholderExecNote") : t("placeholderDecisionReason")}
-                        className="h-9 w-full min-w-[220px] rounded-lg border border-white/10 bg-black/30 px-3 text-xs text-white"
+                        className="h-9 w-full min-w-[220px] rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-xs text-[var(--mg-text-primary)]"
                       />
                     ) : (
                       <span className="text-xs text-[var(--mg-text-secondary)]">{r.note || "-"}</span>
@@ -503,24 +503,24 @@ export default function AdminFundCertificatesPage() {
       </div>
 
       <div className="mg-card">
-        <h3 className="text-sm font-semibold text-white">{t("detailsTitle")}</h3>
+        <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">{t("detailsTitle")}</h3>
         {!selectedRequest && (
           <p className="mt-3 text-sm text-[var(--mg-text-muted)]">{t("selectRowHint")}</p>
         )}
         {selectedRequest && (
           <div className="mt-3 grid gap-3 md:grid-cols-2 text-xs">
-            <p className="text-[var(--mg-text-secondary)]">{t("labelRequest")} <span className="text-white font-mono">{selectedRequest.requestId}</span></p>
-            <p className="text-[var(--mg-text-secondary)]">{t("labelInvestor")} <span className="text-white font-mono">{selectedRequest.investorId}</span></p>
-            <p className="text-[var(--mg-text-secondary)]">{t("labelSubmittedBy")} <span className="text-white font-mono">{selectedRequest.submittedBy}</span></p>
-            <p className="text-[var(--mg-text-secondary)]">{t("labelReviewedBy")} <span className="text-white font-mono">{selectedRequest.reviewedBy || "-"}</span></p>
-            <p className="text-[var(--mg-text-secondary)]">{t("labelExecutedMovement")} <span className="text-white font-mono">{selectedRequest.executedMovementId || "-"}</span></p>
-            <p className="text-[var(--mg-text-secondary)]">{t("labelNote")} <span className="text-white">{selectedRequest.note || "-"}</span></p>
+            <p className="text-[var(--mg-text-secondary)]">{t("labelRequest")} <span className="text-[var(--mg-text-primary)] font-mono">{selectedRequest.requestId}</span></p>
+            <p className="text-[var(--mg-text-secondary)]">{t("labelInvestor")} <span className="text-[var(--mg-text-primary)] font-mono">{selectedRequest.investorId}</span></p>
+            <p className="text-[var(--mg-text-secondary)]">{t("labelSubmittedBy")} <span className="text-[var(--mg-text-primary)] font-mono">{selectedRequest.submittedBy}</span></p>
+            <p className="text-[var(--mg-text-secondary)]">{t("labelReviewedBy")} <span className="text-[var(--mg-text-primary)] font-mono">{selectedRequest.reviewedBy || "-"}</span></p>
+            <p className="text-[var(--mg-text-secondary)]">{t("labelExecutedMovement")} <span className="text-[var(--mg-text-primary)] font-mono">{selectedRequest.executedMovementId || "-"}</span></p>
+            <p className="text-[var(--mg-text-secondary)]">{t("labelNote")} <span className="text-[var(--mg-text-primary)]">{selectedRequest.note || "-"}</span></p>
           </div>
         )}
       </div>
 
       <div className="mg-card">
-        <h3 className="text-sm font-semibold text-white">{t("movementTitle")}</h3>
+        <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">{t("movementTitle")}</h3>
         {!selectedInvestorId && (
           <p className="mt-3 text-sm text-[var(--mg-text-muted)]">{t("setInvestorFilter")}</p>
         )}
@@ -531,7 +531,7 @@ export default function AdminFundCertificatesPage() {
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[900px] text-sm">
               <thead>
-                <tr className="text-left text-[var(--mg-text-muted)] border-b border-white/10">
+                <tr className="text-left text-[var(--mg-text-muted)] border-b border-[var(--mg-border)]">
                   <th className="py-2 pr-4">{t("colMovement")}</th>
                   <th className="py-2 pr-4">{t("colType")}</th>
                   <th className="py-2 pr-4">{t("colUnits")}</th>
@@ -552,11 +552,11 @@ export default function AdminFundCertificatesPage() {
                   </tr>
                 )}
                 {movementsQuery.data?.map((m) => (
-                  <tr key={m.movementId} className="border-b border-white/5">
-                    <td className="py-3 pr-4 font-mono text-xs text-white">{m.movementId}</td>
-                    <td className="py-3 pr-4 text-white">{m.type}</td>
-                    <td className="py-3 pr-4 text-white">{m.units.toLocaleString("en-US")}</td>
-                    <td className="py-3 pr-4 text-white">
+                  <tr key={m.movementId} className="border-b border-[var(--mg-border-ghost)]">
+                    <td className="py-3 pr-4 font-mono text-xs text-[var(--mg-text-primary)]">{m.movementId}</td>
+                    <td className="py-3 pr-4 text-[var(--mg-text-primary)]">{m.type}</td>
+                    <td className="py-3 pr-4 text-[var(--mg-text-primary)]">{m.units.toLocaleString("en-US")}</td>
+                    <td className="py-3 pr-4 text-[var(--mg-text-primary)]">
                       {new Intl.NumberFormat("vi-VN", { style: "currency", currency: m.currency }).format(m.amount)}
                     </td>
                     <td className="py-3 pr-4 text-[var(--mg-text-secondary)]">{m.referenceId || "-"}</td>
@@ -570,10 +570,10 @@ export default function AdminFundCertificatesPage() {
       </div>
 
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setIsCreateModalOpen(false)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center mg-overlay-scrim p-4" onClick={() => setIsCreateModalOpen(false)}>
           <div className="mg-card w-full max-w-3xl space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between gap-3">
-              <h3 className="text-sm font-semibold text-white">{t("modalCreateTitle")}</h3>
+              <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">{t("modalCreateTitle")}</h3>
               <button className="mg-btn-secondary px-3 py-1.5 text-xs" onClick={() => setIsCreateModalOpen(false)}>
                 {tc("close")}
               </button>
@@ -585,7 +585,7 @@ export default function AdminFundCertificatesPage() {
                   value={investorId}
                   onChange={(e) => setInvestorId(e.target.value)}
                   onBlur={() => setFormTouched(true)}
-                  className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
+                  className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
                 >
                   <option value="">
                     {investorsQuery.isLoading ? t("loadingInvestors") : t("selectInvestor")}
@@ -604,7 +604,7 @@ export default function AdminFundCertificatesPage() {
                   onChange={(e) => setFundId(e.target.value)}
                   onBlur={() => setFormTouched(true)}
                   disabled={fundsSummaryQuery.isLoading || availableFunds.length === 0}
-                  className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
+                  className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
                 >
                   {availableFunds.length === 0 ? (
                     <option value="">{fundsSummaryQuery.isLoading ? t("loadingFunds") : t("noFundsAvailable")}</option>
@@ -625,7 +625,7 @@ export default function AdminFundCertificatesPage() {
                 <select
                   value={type}
                   onChange={(e) => setType(e.target.value as "Issuance" | "Redemption")}
-                  className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
+                  className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
                 >
                   <option value="Issuance">{t("issuance")}</option>
                   <option value="Redemption">{t("redemption")}</option>
@@ -641,7 +641,7 @@ export default function AdminFundCertificatesPage() {
                   min="0"
                   step="0.000001"
                   placeholder="0"
-                  className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
+                  className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
                 />
               </label>
               <label className="flex flex-col gap-1">
@@ -654,7 +654,7 @@ export default function AdminFundCertificatesPage() {
                   min="0"
                   step="1"
                   placeholder="0"
-                  className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
+                  className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
                 />
               </label>
               <label className="flex flex-col gap-1">
@@ -663,7 +663,7 @@ export default function AdminFundCertificatesPage() {
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder={t("placeholderOptionalNote")}
-                  className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
+                  className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
                 />
               </label>
               <label className="flex flex-col gap-1 md:col-span-2">
@@ -672,7 +672,7 @@ export default function AdminFundCertificatesPage() {
                   value={createReferenceId}
                   onChange={(e) => setCreateReferenceId(e.target.value)}
                   placeholder={t("placeholderOptionalRef")}
-                  className="h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"
+                  className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
                 />
               </label>
             </div>

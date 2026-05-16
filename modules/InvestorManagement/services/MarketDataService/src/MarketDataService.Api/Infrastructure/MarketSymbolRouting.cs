@@ -22,6 +22,8 @@ internal static class MarketSymbolRouting
         "VNINDEX",
         "VN30",
         "VN30F1M",
+        "HNXINDEX",
+        "HNX-INDEX",
     };
 
     internal static string ResolvePrimaryProvider(string symbol, string? configuredProvider = null)

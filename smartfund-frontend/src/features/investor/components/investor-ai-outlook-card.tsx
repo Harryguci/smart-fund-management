@@ -61,7 +61,7 @@ export function InvestorAiOutlookCard() {
         {(symbolsQuery.isLoading || recommendationsQuery.isLoading) && (
           <div className="space-y-2">
             {[0, 1, 2].map((idx) => (
-              <div key={idx} className="h-16 animate-pulse rounded-2xl bg-white/5" />
+              <div key={idx} className="h-16 animate-pulse rounded-2xl bg-[var(--mg-bg-subtle)]" />
             ))}
           </div>
         )}
@@ -79,7 +79,7 @@ export function InvestorAiOutlookCard() {
           (recommendationsQuery.data ?? []).map((item) => (
             <div
               key={item.symbol}
-              className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"
+              className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-surface-hover)] px-4 py-3"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>

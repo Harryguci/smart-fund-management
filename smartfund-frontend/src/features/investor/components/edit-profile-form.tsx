@@ -81,12 +81,12 @@ export function EditProfileForm() {
   if (isLoading || !profile) {
     return (
       <div className="mg-card animate-pulse space-y-4">
-        <div className="h-6 w-48 bg-white/5 rounded-md" />
+        <div className="h-6 w-48 bg-[var(--mg-bg-subtle)] rounded-md" />
         <div className="space-y-3">
-          <div className="h-10 w-full bg-white/5 rounded-md" />
+          <div className="h-10 w-full bg-[var(--mg-bg-subtle)] rounded-md" />
           <div className="grid grid-cols-2 gap-4">
-            <div className="h-10 w-full bg-white/5 rounded-md" />
-            <div className="h-10 w-full bg-white/5 rounded-md" />
+            <div className="h-10 w-full bg-[var(--mg-bg-subtle)] rounded-md" />
+            <div className="h-10 w-full bg-[var(--mg-bg-subtle)] rounded-md" />
           </div>
         </div>
       </div>
@@ -100,7 +100,7 @@ export function EditProfileForm() {
           <MapPin className="w-5 h-5" />
         </div>
         <div>
-          <h3 className="text-xl font-bold text-white tracking-tight leading-none">
+          <h3 className="text-xl font-bold text-[var(--mg-text-primary)] tracking-tight leading-none">
             Contact Information
           </h3>
           <p className="text-xs text-[var(--mg-text-muted)] mt-1.5 font-bold uppercase tracking-wider">
@@ -133,7 +133,7 @@ export function EditProfileForm() {
           <input
             {...form.register("phone")}
             placeholder="+1 (555) 000-0000"
-            className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white placeholder-white/10 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all shadow-inner"
+            className="h-11 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-sm text-[var(--mg-text-primary)] placeholder-white/10 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all shadow-inner"
           />
           {form.formState.errors.phone && (
             <p className="mt-1.5 text-[10px] font-bold text-rose-400 pl-1">
@@ -150,7 +150,7 @@ export function EditProfileForm() {
             <input
               {...form.register("address.street")}
               placeholder="123 Financial Way"
-              className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white placeholder-white/10 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all shadow-inner"
+              className="h-11 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-sm text-[var(--mg-text-primary)] placeholder-white/10 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all shadow-inner"
             />
           </div>
 
@@ -161,7 +161,7 @@ export function EditProfileForm() {
             <input
               {...form.register("address.city")}
               placeholder="New York"
-              className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white placeholder-white/10 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all shadow-inner"
+              className="h-11 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-sm text-[var(--mg-text-primary)] placeholder-white/10 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all shadow-inner"
             />
           </div>
 
@@ -172,7 +172,7 @@ export function EditProfileForm() {
             <input
               {...form.register("address.province")}
               placeholder="NY"
-              className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white placeholder-white/10 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all shadow-inner"
+              className="h-11 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-sm text-[var(--mg-text-primary)] placeholder-white/10 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all shadow-inner"
             />
           </div>
 
@@ -183,19 +183,19 @@ export function EditProfileForm() {
             <input
               {...form.register("address.postalCode")}
               placeholder="10001"
-              className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white placeholder-white/10 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all shadow-inner"
+              className="h-11 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-sm text-[var(--mg-text-primary)] placeholder-white/10 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all shadow-inner"
             />
           </div>
 
           <div className="space-y-2">
-            <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5 pl-1 text-white">
+            <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5 pl-1 text-[var(--mg-text-primary)]">
               <Globe className="w-3 h-3 text-[var(--mg-accent-start)]" />{" "}
               Country
             </label>
             <input
               {...form.register("address.country")}
               placeholder="United States"
-              className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white placeholder-white/10 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all shadow-inner font-bold"
+              className="h-11 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-sm text-[var(--mg-text-primary)] placeholder-white/10 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all shadow-inner font-bold"
             />
           </div>
         </div>

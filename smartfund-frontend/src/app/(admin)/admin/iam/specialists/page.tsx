@@ -66,7 +66,7 @@ export default function AdminSpecialistRegistrationsPage() {
           title="Specialist applications"
           description="Approve or reject pending specialist (FinanceSpecialist) registration requests."
         />
-        <div className="mg-card p-6 rounded-2xl border border-white/10 text-sm text-[var(--mg-text-secondary)]">
+        <div className="mg-card p-6 rounded-2xl border border-[var(--mg-border)] text-sm text-[var(--mg-text-secondary)]">
           You do not have permission to manage specialist registrations (
           <code className="text-xs opacity-80">{STAFFING_PERMISSION}</code>).
         </div>
@@ -90,12 +90,12 @@ export default function AdminSpecialistRegistrationsPage() {
       />
 
       {actionError && (
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-[var(--mg-danger)]">
           {actionError}
         </div>
       )}
 
-      <div className="mg-card p-0 overflow-hidden rounded-2xl border border-white/10">
+      <div className="mg-card p-0 overflow-hidden rounded-2xl border border-[var(--mg-border)]">
         {pendingQuery.isLoading ? (
           <div className="p-8 text-sm text-[var(--mg-text-muted)]">Loading pending applications…</div>
         ) : pendingQuery.isError ? (
@@ -104,8 +104,8 @@ export default function AdminSpecialistRegistrationsPage() {
           <div className="p-8 text-sm text-[var(--mg-text-secondary)]">No pending specialist applications.</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-white/5">
-              <thead className="bg-white/[0.02]">
+            <table className="min-w-full divide-y divide-[var(--mg-border-ghost)]">
+              <thead className="bg-[var(--mg-bg-subtle)]">
                 <tr>
                   <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
                     User
@@ -124,9 +124,9 @@ export default function AdminSpecialistRegistrationsPage() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-[var(--mg-border-ghost)]">
                 {rows.map((r) => (
-                  <tr key={r.id} className="hover:bg-white/[0.02]">
+                  <tr key={r.id} className="hover:bg-[var(--mg-bg-subtle)]">
                     <td className="px-6 py-4 text-sm">
                       <div className="font-medium text-[var(--mg-text-primary)]">{r.userName ?? "—"}</div>
                       <div className="text-xs text-[var(--mg-text-muted)]">{r.email ?? r.userId}</div>
@@ -155,7 +155,7 @@ export default function AdminSpecialistRegistrationsPage() {
                             rejectMutation.mutate(r.id);
                           }
                         }}
-                        className="rounded-lg border border-white/15 px-3 py-1.5 text-xs text-[var(--mg-text-secondary)] hover:bg-white/5 disabled:opacity-50"
+                        className="rounded-lg border border-[var(--mg-border-strong)] px-3 py-1.5 text-xs text-[var(--mg-text-secondary)] hover:bg-[var(--mg-surface-hover)] disabled:opacity-50"
                       >
                         {busyId === r.id && rejectMutation.isPending ? "Rejecting…" : "Reject"}
                       </button>

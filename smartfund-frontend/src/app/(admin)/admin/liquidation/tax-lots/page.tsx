@@ -126,7 +126,7 @@ export default function AdminTaxLotsPage() {
       <div className="flex flex-col gap-1">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-white tracking-tight">
+            <h2 className="mg-heading-lg tracking-tight">
               Tax Lots
             </h2>
             <p className="text-sm text-[var(--mg-text-secondary)]">
@@ -157,7 +157,7 @@ export default function AdminTaxLotsPage() {
 
       {/* Filters */}
       {canView && (
-        <div className="flex flex-wrap items-center gap-4 bg-white/5 p-5 rounded-2xl border border-white/5">
+        <div className="flex flex-wrap items-center gap-4 bg-[var(--mg-bg-subtle)] p-5 rounded-2xl border border-[var(--mg-border-ghost)]">
           <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--mg-text-muted)]">
             <Filter className="w-3 h-3" />
             Filters
@@ -166,7 +166,7 @@ export default function AdminTaxLotsPage() {
             <input
               type="text"
               placeholder="Portfolio ID *"
-              className="h-10 w-[280px] bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              className="h-10 w-[280px] bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={portfolioId}
               onChange={(e) => setPortfolioId(e.target.value)}
             />
@@ -175,7 +175,7 @@ export default function AdminTaxLotsPage() {
               <input
                 type="text"
                 placeholder="Symbol filter"
-                className="h-10 w-[160px] bg-black/20 border border-white/10 rounded-xl pl-9 pr-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-[160px] bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl pl-9 pr-4 text-xs text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={symbolFilter}
                 onChange={(e) => setSymbolFilter(e.target.value)}
               />
@@ -183,7 +183,7 @@ export default function AdminTaxLotsPage() {
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
-                className="w-4 h-4 rounded border-white/10 bg-black/20 accent-[var(--mg-accent-start)]"
+                className="w-4 h-4 rounded border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] accent-[var(--mg-accent-start)]"
                 checked={showInactive}
                 onChange={(e) => setShowInactive(e.target.checked)}
               />
@@ -215,7 +215,7 @@ export default function AdminTaxLotsPage() {
                 Total Lots
               </span>
             </div>
-            <p className="text-2xl font-bold text-white">
+            <p className="mg-heading-lg">
               {filteredLots.length}
             </p>
           </div>
@@ -226,7 +226,7 @@ export default function AdminTaxLotsPage() {
                 Available Qty
               </span>
             </div>
-            <p className="text-2xl font-bold text-white">
+            <p className="mg-heading-lg">
               {totalAvailableQuantity.toLocaleString()}
             </p>
           </div>
@@ -237,7 +237,7 @@ export default function AdminTaxLotsPage() {
                 Total Cost Basis
               </span>
             </div>
-            <p className="text-2xl font-bold text-white">
+            <p className="mg-heading-lg">
               {formatCurrency(totalCostBasis)}
             </p>
           </div>
@@ -247,7 +247,7 @@ export default function AdminTaxLotsPage() {
       {/* Main Content */}
       {canView && (
         <div className="mg-card p-0 overflow-hidden">
-          <div className="bg-white/[0.02] px-6 py-3 border-b border-white/5 flex items-center justify-between">
+          <div className="bg-[var(--mg-bg-subtle)] px-6 py-3 border-b border-[var(--mg-border-ghost)] flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--mg-text-muted)]">
               Tax Lots
             </span>
@@ -257,8 +257,8 @@ export default function AdminTaxLotsPage() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-white/5">
-              <thead className="bg-white/[0.01]">
+            <table className="min-w-full divide-y divide-[var(--mg-border-ghost)]">
+              <thead className="bg-[var(--mg-bg-subtle)]">
                 <tr>
                   <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
                     Symbol
@@ -289,7 +289,7 @@ export default function AdminTaxLotsPage() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5 bg-transparent">
+              <tbody className="divide-y divide-[var(--mg-border-ghost)] bg-transparent">
                 {isLoading && (
                   <tr>
                     <td colSpan={9} className="px-6 py-20 text-center">
@@ -336,11 +336,11 @@ export default function AdminTaxLotsPage() {
                 {filteredLots.map((lot) => (
                   <tr
                     key={lot.lotId}
-                    className="hover:bg-white/[0.03] transition-colors group"
+                    className="hover:bg-[var(--mg-surface-hover)] transition-colors group"
                   >
                     <td className="px-6 py-4 align-middle">
                       <div className="flex flex-col">
-                        <span className="text-sm font-bold text-white">
+                        <span className="text-sm font-bold text-[var(--mg-text-primary)]">
                           {lot.symbol}
                         </span>
                         <span className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-wider mt-0.5">
@@ -348,7 +348,7 @@ export default function AdminTaxLotsPage() {
                         </span>
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-right align-middle text-sm font-bold text-white mg-data">
+                    <td className="px-6 py-4 text-right align-middle text-sm font-bold text-[var(--mg-text-primary)] mg-data">
                       {lot.quantity.toLocaleString()}
                     </td>
                     <td className="px-6 py-4 text-right align-middle text-sm font-bold text-emerald-400 mg-data">
@@ -368,7 +368,7 @@ export default function AdminTaxLotsPage() {
                     <td className="px-6 py-4 text-right align-middle">
                       <div className="flex items-center justify-end gap-1.5">
                         <Calendar className="w-3 h-3 text-[var(--mg-text-muted)]" />
-                        <span className="text-sm font-bold text-white mg-data">
+                        <span className="text-sm font-bold text-[var(--mg-text-primary)] mg-data">
                           {lot.holdingDays}
                         </span>
                       </div>
@@ -386,7 +386,7 @@ export default function AdminTaxLotsPage() {
                     </td>
                     <td className="px-6 py-4 text-right align-middle">
                       <button
-                        className="p-1.5 rounded-lg hover:bg-white/10 transition-colors opacity-0 group-hover:opacity-100"
+                        className="p-1.5 rounded-lg hover:bg-[var(--mg-surface-hover)] transition-colors opacity-0 group-hover:opacity-100"
                         title="Edit tax lot"
                         onClick={() => setEditingLot(lot)}
                       >
@@ -418,7 +418,7 @@ export default function AdminTaxLotsPage() {
         <div className="mg-card">
           <div className="flex items-center gap-2 mb-3">
             <Layers className="w-4 h-4 text-[var(--mg-text-muted)]" />
-            <h3 className="text-sm font-bold text-white tracking-tight">
+            <h3 className="text-sm font-bold text-[var(--mg-text-primary)] tracking-tight">
               Tax Lot Strategies
             </h3>
           </div>
@@ -426,10 +426,10 @@ export default function AdminTaxLotsPage() {
             {strategiesQuery.data.map((s) => (
               <div
                 key={s.strategy}
-                className="p-3 rounded-xl bg-white/5 border border-white/10"
+                className="p-3 rounded-xl bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)]"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-white">
+                  <span className="text-xs font-bold text-[var(--mg-text-primary)]">
                     {s.displayName}
                   </span>
                   <span className="text-[10px] mg-badge mg-badge-accent">
@@ -529,11 +529,11 @@ function CreateTaxLotModal(props: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60" onClick={props.onClose} />
-      <div className="relative w-full max-w-lg mg-card border border-white/10 shadow-2xl">
+      <div className="absolute inset-0 mg-overlay-scrim" onClick={props.onClose} />
+      <div className="relative w-full max-w-lg mg-card border border-[var(--mg-border)] shadow-2xl">
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
-            <h3 className="text-lg font-bold text-white tracking-tight">
+            <h3 className="text-lg font-bold text-[var(--mg-text-primary)] tracking-tight">
               New tax lot
             </h3>
             <p className="text-xs text-[var(--mg-text-secondary)] mt-1">
@@ -541,7 +541,7 @@ function CreateTaxLotModal(props: {
             </p>
           </div>
           <button
-            className="text-[var(--mg-text-muted)] hover:text-white transition-colors text-sm font-bold"
+            className="text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] transition-colors text-sm font-bold"
             onClick={props.onClose}
           >
             Close
@@ -555,7 +555,7 @@ function CreateTaxLotModal(props: {
                 Symbol *
               </label>
               <input
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={symbol}
                 onChange={(e) => setSymbol(e.target.value.toUpperCase())}
                 placeholder="AAPL"
@@ -567,7 +567,7 @@ function CreateTaxLotModal(props: {
               </label>
               <input
                 type="number"
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={quantity === "" ? "" : String(quantity)}
                 onChange={(e) =>
                   setQuantity(
@@ -587,7 +587,7 @@ function CreateTaxLotModal(props: {
               </label>
               <input
                 type="number"
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={costBasis === "" ? "" : String(costBasis)}
                 onChange={(e) =>
                   setCostBasis(
@@ -604,7 +604,7 @@ function CreateTaxLotModal(props: {
               </label>
               <input
                 type="number"
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={costPerUnit === "" ? "" : String(costPerUnit)}
                 onChange={(e) =>
                   setCostPerUnit(
@@ -624,7 +624,7 @@ function CreateTaxLotModal(props: {
               </label>
               <input
                 type="date"
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={purchaseDate}
                 onChange={(e) => setPurchaseDate(e.target.value)}
               />
@@ -635,7 +635,7 @@ function CreateTaxLotModal(props: {
               </label>
               <input
                 type="date"
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={settlementDate}
                 onChange={(e) => setSettlementDate(e.target.value)}
               />
@@ -647,7 +647,7 @@ function CreateTaxLotModal(props: {
               Notes (optional)
             </label>
             <textarea
-              className="min-h-16 w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all resize-none"
+              className="min-h-16 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 py-3 text-xs text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all resize-none"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Source execution ID, special notes, etc."
@@ -733,11 +733,11 @@ function EditTaxLotModal(props: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60" onClick={props.onClose} />
-      <div className="relative w-full max-w-lg mg-card border border-white/10 shadow-2xl">
+      <div className="absolute inset-0 mg-overlay-scrim" onClick={props.onClose} />
+      <div className="relative w-full max-w-lg mg-card border border-[var(--mg-border)] shadow-2xl">
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
-            <h3 className="text-lg font-bold text-white tracking-tight">
+            <h3 className="text-lg font-bold text-[var(--mg-text-primary)] tracking-tight">
               Edit tax lot
             </h3>
             <p className="text-xs text-[var(--mg-text-secondary)] mt-1">
@@ -745,7 +745,7 @@ function EditTaxLotModal(props: {
             </p>
           </div>
           <button
-            className="text-[var(--mg-text-muted)] hover:text-white transition-colors text-sm font-bold"
+            className="text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] transition-colors text-sm font-bold"
             onClick={props.onClose}
           >
             Close
@@ -760,7 +760,7 @@ function EditTaxLotModal(props: {
               </label>
               <input
                 type="number"
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={quantity === "" ? "" : String(quantity)}
                 onChange={(e) =>
                   setQuantity(
@@ -776,7 +776,7 @@ function EditTaxLotModal(props: {
               </label>
               <input
                 type="number"
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={
                   availableQuantity === "" ? "" : String(availableQuantity)
                 }
@@ -797,7 +797,7 @@ function EditTaxLotModal(props: {
               </label>
               <input
                 type="number"
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={costBasis === "" ? "" : String(costBasis)}
                 onChange={(e) =>
                   setCostBasis(
@@ -814,7 +814,7 @@ function EditTaxLotModal(props: {
               </label>
               <input
                 type="number"
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={costPerUnit === "" ? "" : String(costPerUnit)}
                 onChange={(e) =>
                   setCostPerUnit(
@@ -833,7 +833,7 @@ function EditTaxLotModal(props: {
             </label>
             <input
               type="date"
-              className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={purchaseDate}
               onChange={(e) => setPurchaseDate(e.target.value)}
             />
@@ -843,7 +843,7 @@ function EditTaxLotModal(props: {
             <input
               type="checkbox"
               id="editIsActive"
-              className="w-4 h-4 rounded border-white/10 bg-black/20 accent-[var(--mg-accent-start)]"
+              className="w-4 h-4 rounded border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] accent-[var(--mg-accent-start)]"
               checked={isActive}
               onChange={(e) => setIsActive(e.target.checked)}
             />
@@ -860,7 +860,7 @@ function EditTaxLotModal(props: {
               Notes
             </label>
             <textarea
-              className="min-h-16 w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all resize-none"
+              className="min-h-16 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 py-3 text-xs text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all resize-none"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />

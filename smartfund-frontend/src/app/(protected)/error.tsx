@@ -14,7 +14,7 @@ export default function ProtectedError({
       <button
         type="button"
         onClick={() => reset()}
-        className="mt-3 rounded bg-rose-900 px-3 py-1 text-sm text-white"
+        className="mt-3 rounded bg-rose-900 px-3 py-1 text-sm text-[var(--mg-text-primary)]"
       >
         Try again
       </button>

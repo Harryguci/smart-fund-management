@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
+using PaymentService.Api.Providers.PayOS;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -51,12 +52,22 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Json.JsonOptions>(options =
     options.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
 });
 
+builder.Services.Configure<PayOsOptions>(configuration.GetSection(PayOsOptions.SectionName));
+
+var useMocks = configuration.GetValue<bool>("PaymentProviders:UseMocks");
+
 // Payment Services DI
 builder.Services.AddScoped<PaymentService.Api.Repositories.IPaymentTransactionRepository, PaymentService.Api.Repositories.PaymentTransactionRepository>();
 builder.Services.AddScoped<PaymentService.Api.Interfaces.IPaymentGateway, PaymentService.Api.Providers.Stripe.StripePaymentGateway>();
 builder.Services.AddScoped<PaymentService.Api.Interfaces.IPaymentGateway, PaymentService.Api.Providers.BankTransfer.BankTransferGateway>();
-builder.Services.AddScoped<PaymentService.Api.Interfaces.IPaymentGateway, PaymentService.Api.Providers.VNPay.VNPayGateway>(); // Mock Add
-builder.Services.AddScoped<PaymentService.Api.Interfaces.IPaymentGateway, PaymentService.Api.Providers.Momo.MomoGateway>(); // Mock Add
+builder.Services.AddScoped<PaymentService.Api.Interfaces.IPaymentGateway, PaymentService.Api.Providers.PayOS.PayOsGateway>();
+
+if (useMocks)
+{
+    builder.Services.AddScoped<PaymentService.Api.Interfaces.IPaymentGateway, PaymentService.Api.Providers.VNPay.VNPayGateway>();
+    builder.Services.AddScoped<PaymentService.Api.Interfaces.IPaymentGateway, PaymentService.Api.Providers.Momo.MomoGateway>();
+}
+
 builder.Services.AddScoped<PaymentService.Api.Interfaces.IPaymentGatewayFactory, PaymentService.Api.Providers.PaymentGatewayFactory>();
 builder.Services.AddScoped<PaymentService.Api.Services.IPaymentIntegrationService, PaymentService.Api.Services.PaymentIntegrationService>();
 builder.Services.AddSingleton<PaymentService.Api.Infrastructure.RabbitMqPublisher>();
@@ -70,8 +81,7 @@ using (var scope = app.Services.CreateScope())
     await dbContext.Database.MigrateAsync();
 }
 
-// Backward-compatible schema patch for newly introduced review columns.
-// This prevents runtime 500s on insert/update when local DB was created before these fields.
+// Backward-compatible schema patch for columns introduced outside EF snapshots.
 await using (var connection = new NpgsqlConnection(connectionString))
 {
     await connection.OpenAsync();
@@ -88,6 +98,28 @@ await using (var connection = new NpgsqlConnection(connectionString))
 
         ALTER TABLE IF EXISTS "PaymentTransactions"
         ADD COLUMN IF NOT EXISTS "EvidenceReference" character varying(255) NULL;
+
+        ALTER TABLE IF EXISTS "PaymentTransactions"
+        ADD COLUMN IF NOT EXISTS "PayOsOrderCode" bigint NULL;
+
+        ALTER TABLE IF EXISTS "PaymentTransactions"
+        ADD COLUMN IF NOT EXISTS "TransferReference" character varying(50) NULL;
+
+        ALTER TABLE IF EXISTS "PaymentTransactions"
+        ADD COLUMN IF NOT EXISTS "DepositFlow" character varying(20) NULL;
+
+        ALTER TABLE IF EXISTS "PaymentTransactions"
+        ADD COLUMN IF NOT EXISTS "RequiresManualReview" boolean NOT NULL DEFAULT FALSE;
+
+        ALTER TABLE IF EXISTS "PaymentTransactions"
+        ADD COLUMN IF NOT EXISTS "WebhookReceivedAt" timestamp with time zone NULL;
+
+        ALTER TABLE IF EXISTS "PaymentTransactions"
+        ADD COLUMN IF NOT EXISTS "ProviderRawStatus" character varying(100) NULL;
+
+        CREATE UNIQUE INDEX IF NOT EXISTS "IX_PaymentTransactions_PayOsOrderCode"
+        ON "PaymentTransactions" ("PayOsOrderCode")
+        WHERE "PayOsOrderCode" IS NOT NULL;
         """;
     await command.ExecuteNonQueryAsync();
 }

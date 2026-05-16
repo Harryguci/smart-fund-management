@@ -38,7 +38,7 @@ export default function AdminAiSentimentPage() {
   return (
     <section className="space-y-8">
       <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold text-white tracking-tight">
+        <h2 className="mg-heading-lg tracking-tight">
           {t("title") || "Market Sentiment"}
         </h2>
         <p className="text-sm text-[var(--mg-text-secondary)]">
@@ -59,7 +59,7 @@ export default function AdminAiSentimentPage() {
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                className="h-10 w-40 rounded-xl border border-white/10 bg-black/20 px-4 text-sm text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)] transition-all font-bold tracking-wider"
+                className="h-10 w-40 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-4 text-sm text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)] transition-all font-bold tracking-wider"
                 placeholder="AAPL"
               />
               <button
@@ -86,7 +86,7 @@ export default function AdminAiSentimentPage() {
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
                   ticker === sym
                     ? "bg-[var(--mg-accent-start)]/20 text-[var(--mg-accent-start)] border border-[var(--mg-accent-start)]/30"
-                    : "bg-white/5 text-[var(--mg-text-muted)] border border-white/10 hover:bg-white/10"
+                    : "bg-[var(--mg-bg-subtle)] text-[var(--mg-text-muted)] border border-[var(--mg-border)] hover:bg-[var(--mg-surface-hover)]"
                 }`}
               >
                 {sym}
@@ -107,7 +107,7 @@ export default function AdminAiSentimentPage() {
             </p>
           </div>
           {sentimentQuery.isLoading && (
-            <div className="h-48 w-full animate-pulse rounded-2xl bg-white/5" />
+            <div className="h-48 w-full animate-pulse rounded-2xl bg-[var(--mg-bg-subtle)]" />
           )}
           {sentimentQuery.error && (
             <p className="text-xs text-rose-400">
@@ -128,7 +128,7 @@ export default function AdminAiSentimentPage() {
             </p>
           </div>
           {historyQuery.isLoading && (
-            <div className="h-64 w-full animate-pulse rounded-2xl bg-white/5" />
+            <div className="h-64 w-full animate-pulse rounded-2xl bg-[var(--mg-bg-subtle)]" />
           )}
           {historyQuery.error && (
             <p className="text-xs text-rose-400">
@@ -137,7 +137,7 @@ export default function AdminAiSentimentPage() {
             </p>
           )}
           {historyQuery.data && (
-            <div className="bg-black/20 p-4 rounded-2xl border border-white/5">
+            <div className="bg-[var(--mg-bg-subtle)] p-4 rounded-2xl border border-[var(--mg-border-ghost)]">
               <TickerSentimentHistoryChart data={historyQuery.data} />
             </div>
           )}

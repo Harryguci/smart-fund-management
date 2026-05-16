@@ -54,7 +54,7 @@ export function StressTestVisualization({ data, height = 300 }: Props) {
   }) => {
     if (active && payload && payload.length) {
       return (
-        <div className="bg-[#0A0E14] border border-white/10 p-3 rounded-lg shadow-xl">
+        <div className="bg-[#0A0E14] border border-[var(--mg-border)] p-3 rounded-lg shadow-xl">
           <p className="text-[10px] text-[var(--mg-text-muted)] mb-2">
             {label}
           </p>
@@ -67,7 +67,7 @@ export function StressTestVisualization({ data, height = 300 }: Props) {
               {entry.dataKey === "loss" && "Portfolio Loss: "}
               {entry.dataKey === "var95" && "VaR 95%: "}
               {entry.dataKey === "worstCase" && "Worst Case: "}
-              <span className="font-semibold text-white">
+              <span className="font-semibold text-[var(--mg-text-primary)]">
                 {formatPercent(entry.value)}
               </span>
             </p>
@@ -82,7 +82,7 @@ export function StressTestVisualization({ data, height = 300 }: Props) {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-semibold text-white">
+          <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">
             Stress Test Results
           </h3>
           <p className="text-xs text-[var(--mg-text-muted)]">
@@ -135,9 +135,9 @@ export function StressTestVisualization({ data, height = 300 }: Props) {
 
       <div className="grid grid-cols-2 gap-4">
         {data.scenarios.map((scenario, idx) => (
-          <div key={idx} className="bg-white/[0.02] p-3 rounded-lg">
+          <div key={idx} className="bg-[var(--mg-bg-subtle)] p-3 rounded-lg">
             <div className="flex items-center justify-between mb-2">
-              <h4 className="text-sm font-semibold text-white">
+              <h4 className="text-sm font-semibold text-[var(--mg-text-primary)]">
                 {scenario.scenarioName}
               </h4>
               <span className="text-xs text-rose-400 font-semibold">

@@ -313,7 +313,7 @@ export default function AdminLiquidationPage() {
       <div className="flex flex-col gap-1">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-white tracking-tight">
+            <h2 className="mg-heading-lg tracking-tight">
               Liquidation Plans
             </h2>
             <p className="text-sm text-[var(--mg-text-secondary)]">
@@ -344,14 +344,14 @@ export default function AdminLiquidationPage() {
 
       {/* Filters */}
       {canView && (
-        <div className="flex flex-wrap items-center gap-4 bg-white/5 p-5 rounded-2xl border border-white/5">
+        <div className="flex flex-wrap items-center gap-4 bg-[var(--mg-bg-subtle)] p-5 rounded-2xl border border-[var(--mg-border-ghost)]">
           <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--mg-text-muted)]">
             <Filter className="w-3 h-3" />
             Filters
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <select
-              className="h-10 bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              className="h-10 bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={status}
               onChange={(e) =>
                 setStatus((e.target.value as LiquidationPlanStatus) || "")
@@ -366,7 +366,7 @@ export default function AdminLiquidationPage() {
             </select>
 
             <select
-              className="h-10 bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              className="h-10 bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={liquidationType}
               onChange={(e) =>
                 setLiquidationType((e.target.value as LiquidationType) || "")
@@ -383,7 +383,7 @@ export default function AdminLiquidationPage() {
             <input
               type="text"
               placeholder="Portfolio ID (optional)"
-              className="h-10 w-[260px] bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              className="h-10 w-[260px] bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={portfolioId}
               onChange={(e) => setPortfolioId(e.target.value)}
             />
@@ -396,7 +396,7 @@ export default function AdminLiquidationPage() {
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_480px]">
           {/* Plans List */}
           <div className="mg-card p-0 overflow-hidden">
-            <div className="bg-white/[0.02] px-6 py-3 border-b border-white/5 flex items-center justify-between">
+            <div className="bg-[var(--mg-bg-subtle)] px-6 py-3 border-b border-[var(--mg-border-ghost)] flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--mg-text-muted)]">
                 Plans
               </span>
@@ -406,8 +406,8 @@ export default function AdminLiquidationPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-white/5">
-                <thead className="bg-white/[0.01]">
+              <table className="min-w-full divide-y divide-[var(--mg-border-ghost)]">
+                <thead className="bg-[var(--mg-bg-subtle)]">
                   <tr>
                     <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">
                       Plan
@@ -429,7 +429,7 @@ export default function AdminLiquidationPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5 bg-transparent">
+                <tbody className="divide-y divide-[var(--mg-border-ghost)] bg-transparent">
                   {plansQuery.isLoading && (
                     <tr>
                       <td colSpan={6} className="px-6 py-20 text-center">
@@ -468,13 +468,13 @@ export default function AdminLiquidationPage() {
                         className={`transition-all duration-200 cursor-pointer group ${
                           isSelected
                             ? "bg-[var(--mg-accent-start)]/10"
-                            : "hover:bg-white/[0.03]"
+                            : "hover:bg-[var(--mg-surface-hover)]"
                         }`}
                         onClick={() => setSelectedPlan(plan)}
                       >
                         <td className="px-6 py-5 align-middle">
                           <div className="flex flex-col">
-                            <span className="text-sm font-bold text-white group-hover:text-[var(--mg-accent-start)] transition-colors">
+                            <span className="text-sm font-bold text-[var(--mg-text-primary)] group-hover:text-[var(--mg-accent-start)] transition-colors">
                               {plan.name}
                             </span>
                             <span className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-wider mt-0.5">
@@ -484,16 +484,16 @@ export default function AdminLiquidationPage() {
                           </div>
                         </td>
                         <td className="px-6 py-5 align-middle">
-                          <span className="mg-badge bg-white/5 text-white/80 border border-white/10">
+                          <span className="mg-badge bg-[var(--mg-bg-subtle)] text-[var(--mg-text-secondary)] border border-[var(--mg-border)]">
                             {formatLiquidationType(plan.liquidationType)}
                           </span>
                         </td>
-                        <td className="px-6 py-5 text-right align-middle text-sm font-bold text-white mg-data">
+                        <td className="px-6 py-5 text-right align-middle text-sm font-bold text-[var(--mg-text-primary)] mg-data">
                           {plan.completedTasks}/{plan.totalTasks}
                         </td>
                         <td className="px-6 py-5 text-right align-middle">
                           <div className="flex items-center justify-end gap-2">
-                            <div className="w-16 h-1.5 bg-white/10 rounded-full overflow-hidden">
+                            <div className="w-16 h-1.5 bg-[var(--mg-border)] rounded-full overflow-hidden">
                               <div
                                 className="h-full bg-gradient-to-r from-[var(--mg-accent-start)] to-[var(--mg-accent-end)] rounded-full transition-all"
                                 style={{ width: `${plan.progressPercentage}%` }}
@@ -532,7 +532,7 @@ export default function AdminLiquidationPage() {
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
                   <BarChart3 className="w-4 h-4 text-[var(--mg-text-muted)]" />
-                  <h3 className="text-sm font-bold text-white tracking-tight">
+                  <h3 className="text-sm font-bold text-[var(--mg-text-primary)] tracking-tight">
                     Plan details
                   </h3>
                 </div>
@@ -544,14 +544,14 @@ export default function AdminLiquidationPage() {
               </div>
 
               {selectedPlan && plan && (
-                <div className="mb-4 p-4 rounded-2xl bg-white/5 border border-white/10 space-y-3">
+                <div className="mb-4 p-4 rounded-2xl bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] space-y-3">
                   {/* Summary */}
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                         Portfolio
                       </p>
-                      <p className="mt-1 text-xs text-white/90 mg-data break-all">
+                      <p className="mt-1 text-xs text-[var(--mg-text-secondary)] mg-data break-all">
                         {plan.portfolioName ?? plan.portfolioId}
                       </p>
                     </div>
@@ -559,7 +559,7 @@ export default function AdminLiquidationPage() {
                       <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                         Created
                       </p>
-                      <p className="mt-1 text-xs text-white/90 mg-data">
+                      <p className="mt-1 text-xs text-[var(--mg-text-secondary)] mg-data">
                         {new Date(plan.createdAt).toLocaleString()}
                       </p>
                       <p className="text-[10px] text-[var(--mg-text-muted)] mt-1">
@@ -568,16 +568,16 @@ export default function AdminLiquidationPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-white/10">
+                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[var(--mg-border)]">
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                         Type / Strategy
                       </p>
-                      <p className="mt-1 text-xs text-white/90">
-                        <span className="mg-badge bg-white/5 text-white/80 border border-white/10 text-[10px]">
+                      <p className="mt-1 text-xs text-[var(--mg-text-secondary)]">
+                        <span className="mg-badge bg-[var(--mg-bg-subtle)] text-[var(--mg-text-secondary)] border border-[var(--mg-border)] text-[10px]">
                           {formatLiquidationType(plan.liquidationType)}
                         </span>
-                        <span className="ml-1.5 mg-badge bg-white/5 text-white/80 border border-white/10 text-[10px]">
+                        <span className="ml-1.5 mg-badge bg-[var(--mg-bg-subtle)] text-[var(--mg-text-secondary)] border border-[var(--mg-border)] text-[10px]">
                           {formatStrategy(plan.taxLotStrategy)}
                         </span>
                       </p>
@@ -586,7 +586,7 @@ export default function AdminLiquidationPage() {
                       <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                         Target
                       </p>
-                      <p className="mt-1 text-xs text-white/90 mg-data">
+                      <p className="mt-1 text-xs text-[var(--mg-text-secondary)] mg-data">
                         {plan.targetPercentage != null
                           ? `${plan.targetPercentage}%`
                           : plan.targetAmount != null
@@ -601,7 +601,7 @@ export default function AdminLiquidationPage() {
                   </div>
 
                   {plan.description && (
-                    <div className="pt-2 border-t border-white/10">
+                    <div className="pt-2 border-t border-[var(--mg-border)]">
                       <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)] mb-1">
                         Description
                       </p>
@@ -613,16 +613,16 @@ export default function AdminLiquidationPage() {
 
                   {/* Progress */}
                   {progressQuery.data && (
-                    <div className="pt-2 border-t border-white/10">
+                    <div className="pt-2 border-t border-[var(--mg-border)]">
                       <div className="flex items-center justify-between mb-1.5">
                         <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                           Progress
                         </p>
-                        <span className="text-xs font-bold text-white mg-data">
+                        <span className="text-xs font-bold text-[var(--mg-text-primary)] mg-data">
                           {progressQuery.data.progressPercentage}%
                         </span>
                       </div>
-                      <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                      <div className="w-full h-2 bg-[var(--mg-border)] rounded-full overflow-hidden">
                         <div
                           className="h-full bg-gradient-to-r from-[var(--mg-accent-start)] to-[var(--mg-accent-end)] rounded-full transition-all"
                           style={{
@@ -641,7 +641,7 @@ export default function AdminLiquidationPage() {
                   )}
 
                   {/* Action Buttons */}
-                  <div className="flex items-center justify-between pt-2 border-t border-white/10">
+                  <div className="flex items-center justify-between pt-2 border-t border-[var(--mg-border)]">
                     <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                       Actions
                     </span>
@@ -721,7 +721,7 @@ export default function AdminLiquidationPage() {
                     </button>
 
                     <button
-                      className="mg-button h-10 px-4 text-xs font-bold text-rose-300 hover:text-rose-200 hover:bg-rose-500/10 disabled:opacity-50 col-span-2"
+                      className="mg-button h-10 px-4 text-xs font-bold text-rose-300 hover:text-[var(--mg-danger)] hover:bg-rose-500/10 disabled:opacity-50 col-span-2"
                       disabled={
                         transitionMutation.isPending ||
                         !(
@@ -753,7 +753,7 @@ export default function AdminLiquidationPage() {
 
                   {/* Notes */}
                   {plan.notes && (
-                    <div className="pt-2 border-t border-white/10">
+                    <div className="pt-2 border-t border-[var(--mg-border)]">
                       <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)] mb-1">
                         Notes
                       </p>
@@ -778,7 +778,7 @@ export default function AdminLiquidationPage() {
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2">
                     <Layers className="w-4 h-4 text-[var(--mg-text-muted)]" />
-                    <h3 className="text-sm font-bold text-white tracking-tight">
+                    <h3 className="text-sm font-bold text-[var(--mg-text-primary)] tracking-tight">
                       Tasks
                     </h3>
                   </div>
@@ -819,7 +819,7 @@ export default function AdminLiquidationPage() {
                 </div>
 
                 {tasksQuery.isLoading && (
-                  <div className="h-16 w-full animate-pulse rounded-xl bg-white/5" />
+                  <div className="h-16 w-full animate-pulse rounded-xl bg-[var(--mg-bg-subtle)]" />
                 )}
                 {tasksQuery.error && (
                   <p className="text-xs text-rose-400">Failed to load tasks.</p>
@@ -830,9 +830,9 @@ export default function AdminLiquidationPage() {
                   </p>
                 )}
                 {tasksQuery.data && tasksQuery.data.length > 0 && (
-                  <div className="overflow-hidden rounded-xl border border-white/10">
-                    <table className="min-w-full divide-y divide-white/10">
-                      <thead className="bg-white/[0.03]">
+                  <div className="overflow-hidden rounded-xl border border-[var(--mg-border)]">
+                    <table className="min-w-full divide-y divide-[var(--mg-border-ghost)]">
+                      <thead className="bg-[var(--mg-surface-hover)]">
                         <tr>
                           <th className="px-4 py-2 text-left text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
                             Symbol
@@ -851,13 +851,13 @@ export default function AdminLiquidationPage() {
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-white/10 bg-transparent">
+                      <tbody className="divide-y divide-[var(--mg-border-ghost)] bg-transparent">
                         {tasksQuery.data.map((task) => (
                           <React.Fragment key={task.taskId}>
                             <tr
-                              className={`hover:bg-white/[0.03] transition-colors cursor-pointer ${
+                              className={`hover:bg-[var(--mg-surface-hover)] transition-colors cursor-pointer ${
                                 expandedTask === task.taskId
-                                  ? "bg-white/[0.05]"
+                                  ? "bg-[var(--mg-surface-hover)]"
                                   : ""
                               }`}
                               onClick={() =>
@@ -868,10 +868,10 @@ export default function AdminLiquidationPage() {
                                 )
                               }
                             >
-                              <td className="px-4 py-3 text-xs font-bold text-white">
+                              <td className="px-4 py-3 text-xs font-bold text-[var(--mg-text-primary)]">
                                 {task.symbol}
                               </td>
-                              <td className="px-4 py-3 text-right text-xs font-bold text-white mg-data">
+                              <td className="px-4 py-3 text-right text-xs font-bold text-[var(--mg-text-primary)] mg-data">
                                 {task.targetQuantity.toLocaleString()}
                                 {task.targetPrice != null && (
                                   <div className="text-[10px] text-[var(--mg-text-muted)]">
@@ -893,7 +893,7 @@ export default function AdminLiquidationPage() {
                                 <div className="flex items-center justify-end gap-1">
                                   {task.status === "Failed" && (
                                     <button
-                                      className="p-1.5 rounded-lg hover:bg-white/10 transition-colors disabled:opacity-30"
+                                      className="p-1.5 rounded-lg hover:bg-[var(--mg-surface-hover)] transition-colors disabled:opacity-30"
                                       disabled={retryTaskMutation.isPending}
                                       title="Retry task"
                                       onClick={(e) => {
@@ -911,7 +911,7 @@ export default function AdminLiquidationPage() {
                                     "Executing",
                                   ].includes(task.status) && (
                                     <button
-                                      className="p-1.5 rounded-lg hover:bg-white/10 transition-colors disabled:opacity-30"
+                                      className="p-1.5 rounded-lg hover:bg-[var(--mg-surface-hover)] transition-colors disabled:opacity-30"
                                       title="Cancel task"
                                       onClick={(e) => {
                                         e.stopPropagation();
@@ -934,14 +934,14 @@ export default function AdminLiquidationPage() {
                               <tr>
                                 <td
                                   colSpan={5}
-                                  className="px-4 py-3 bg-white/[0.02]"
+                                  className="px-4 py-3 bg-[var(--mg-bg-subtle)]"
                                 >
                                   <div className="grid grid-cols-3 gap-4 text-[10px]">
                                     <div>
                                       <span className="text-[var(--mg-text-muted)]">
                                         Orders:{" "}
                                       </span>
-                                      <span className="text-white font-bold">
+                                      <span className="text-[var(--mg-text-primary)] font-bold">
                                         {task.completedOrderCount}/
                                         {task.generatedOrderCount}
                                       </span>
@@ -950,7 +950,7 @@ export default function AdminLiquidationPage() {
                                       <span className="text-[var(--mg-text-muted)]">
                                         Avg price:{" "}
                                       </span>
-                                      <span className="text-white font-bold">
+                                      <span className="text-[var(--mg-text-primary)] font-bold">
                                         {task.averageExecutionPrice?.toLocaleString() ??
                                           "—"}
                                       </span>
@@ -959,7 +959,7 @@ export default function AdminLiquidationPage() {
                                       <span className="text-[var(--mg-text-muted)]">
                                         Retries:{" "}
                                       </span>
-                                      <span className="text-white font-bold">
+                                      <span className="text-[var(--mg-text-primary)] font-bold">
                                         {task.retryCount}
                                       </span>
                                     </div>
@@ -985,7 +985,7 @@ export default function AdminLiquidationPage() {
                                         <span className="text-[var(--mg-text-muted)]">
                                           Completed:{" "}
                                         </span>
-                                        <span className="text-white">
+                                        <span className="text-[var(--mg-text-primary)]">
                                           {new Date(
                                             task.completedAt,
                                           ).toLocaleString()}
@@ -1012,13 +1012,13 @@ export default function AdminLiquidationPage() {
                 <div className="mg-card">
                   <div className="flex items-center gap-2 mb-4">
                     <History className="w-4 h-4 text-[var(--mg-text-muted)]" />
-                    <h3 className="text-sm font-bold text-white tracking-tight">
+                    <h3 className="text-sm font-bold text-[var(--mg-text-primary)] tracking-tight">
                       Tax Lots ({taxLotsQuery.data.length})
                     </h3>
                   </div>
-                  <div className="overflow-hidden rounded-xl border border-white/10 max-h-64 overflow-y-auto">
-                    <table className="min-w-full divide-y divide-white/10">
-                      <thead className="bg-white/[0.03] sticky top-0">
+                  <div className="overflow-hidden rounded-xl border border-[var(--mg-border)] max-h-64 overflow-y-auto">
+                    <table className="min-w-full divide-y divide-[var(--mg-border-ghost)]">
+                      <thead className="bg-[var(--mg-surface-hover)] sticky top-0">
                         <tr>
                           <th className="px-3 py-2 text-left text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
                             Symbol
@@ -1034,16 +1034,16 @@ export default function AdminLiquidationPage() {
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-white/10 bg-transparent">
+                      <tbody className="divide-y divide-[var(--mg-border-ghost)] bg-transparent">
                         {taxLotsQuery.data.map((lot) => (
                           <tr
                             key={lot.lotId}
-                            className="hover:bg-white/[0.03] transition-colors"
+                            className="hover:bg-[var(--mg-surface-hover)] transition-colors"
                           >
-                            <td className="px-3 py-2.5 text-xs font-bold text-white">
+                            <td className="px-3 py-2.5 text-xs font-bold text-[var(--mg-text-primary)]">
                               {lot.symbol}
                             </td>
-                            <td className="px-3 py-2.5 text-right text-xs font-bold text-white mg-data">
+                            <td className="px-3 py-2.5 text-right text-xs font-bold text-[var(--mg-text-primary)] mg-data">
                               {lot.availableQuantity.toLocaleString()}
                             </td>
                             <td className="px-3 py-2.5 text-right text-xs font-bold text-[var(--mg-text-secondary)] mg-data">
@@ -1067,7 +1067,7 @@ export default function AdminLiquidationPage() {
               <div className="mg-card">
                 <div className="flex items-center gap-2 mb-3">
                   <BarChart3 className="w-4 h-4 text-[var(--mg-text-muted)]" />
-                  <h3 className="text-sm font-bold text-white tracking-tight">
+                  <h3 className="text-sm font-bold text-[var(--mg-text-primary)] tracking-tight">
                     Tax Lot Strategies
                   </h3>
                 </div>
@@ -1075,10 +1075,10 @@ export default function AdminLiquidationPage() {
                   {strategiesQuery.data.map((s) => (
                     <div
                       key={s.strategy}
-                      className="p-2.5 rounded-xl bg-white/5 border border-white/10"
+                      className="p-2.5 rounded-xl bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)]"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-white">
+                        <span className="text-xs font-bold text-[var(--mg-text-primary)]">
                           {s.displayName}
                         </span>
                         <span className="text-[10px] mg-badge mg-badge-accent">
@@ -1111,13 +1111,13 @@ export default function AdminLiquidationPage() {
       {isAssignTaxLotsOpen && selectedPlan && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="absolute inset-0 bg-black/60"
+            className="absolute inset-0 mg-overlay-scrim"
             onClick={() => setIsAssignTaxLotsOpen(false)}
           />
-          <div className="relative w-full max-w-md mg-card border border-white/10 shadow-2xl">
+          <div className="relative w-full max-w-md mg-card border border-[var(--mg-border)] shadow-2xl">
             <div className="flex items-start justify-between gap-4 mb-5">
               <div>
-                <h3 className="text-lg font-bold text-white tracking-tight">
+                <h3 className="text-lg font-bold text-[var(--mg-text-primary)] tracking-tight">
                   Assign Tax Lots
                 </h3>
                 <p className="text-xs text-[var(--mg-text-secondary)] mt-1">
@@ -1125,7 +1125,7 @@ export default function AdminLiquidationPage() {
                 </p>
               </div>
               <button
-                className="text-[var(--mg-text-muted)] hover:text-white transition-colors text-sm font-bold"
+                className="text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] transition-colors text-sm font-bold"
                 onClick={() => setIsAssignTaxLotsOpen(false)}
               >
                 Close
@@ -1138,7 +1138,7 @@ export default function AdminLiquidationPage() {
                   Symbol
                 </label>
                 <input
-                  className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                  className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                   value={assignSymbol}
                   onChange={(e) => setAssignSymbol(e.target.value)}
                   placeholder="AAPL"
@@ -1151,7 +1151,7 @@ export default function AdminLiquidationPage() {
                 </label>
                 <input
                   type="number"
-                  className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                  className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                   value={assignQuantity || ""}
                   onChange={(e) => setAssignQuantity(Number(e.target.value))}
                   min={0}
@@ -1163,7 +1163,7 @@ export default function AdminLiquidationPage() {
                   Strategy (optional)
                 </label>
                 <select
-                  className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                  className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                   value={assignStrategy}
                   onChange={(e) =>
                     setAssignStrategy(
@@ -1274,11 +1274,11 @@ function CreateLiquidationPlanModal(props: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60" onClick={props.onClose} />
-      <div className="relative w-full max-w-lg mg-card border border-white/10 shadow-2xl">
+      <div className="absolute inset-0 mg-overlay-scrim" onClick={props.onClose} />
+      <div className="relative w-full max-w-lg mg-card border border-[var(--mg-border)] shadow-2xl">
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
-            <h3 className="text-lg font-bold text-white tracking-tight">
+            <h3 className="text-lg font-bold text-[var(--mg-text-primary)] tracking-tight">
               New liquidation plan
             </h3>
             <p className="text-xs text-[var(--mg-text-secondary)] mt-1">
@@ -1287,7 +1287,7 @@ function CreateLiquidationPlanModal(props: {
             </p>
           </div>
           <button
-            className="text-[var(--mg-text-muted)] hover:text-white transition-colors text-sm font-bold"
+            className="text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] transition-colors text-sm font-bold"
             onClick={props.onClose}
           >
             Close
@@ -1300,7 +1300,7 @@ function CreateLiquidationPlanModal(props: {
               Portfolio ID *
             </label>
             <input
-              className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={portfolioId}
               onChange={(e) => setPortfolioId(e.target.value)}
               placeholder="portfolio-guid"
@@ -1312,7 +1312,7 @@ function CreateLiquidationPlanModal(props: {
               Plan name *
             </label>
             <input
-              className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Q2 Tech Rebalancing"
@@ -1325,7 +1325,7 @@ function CreateLiquidationPlanModal(props: {
                 Liquidation type
               </label>
               <select
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={liquidationType}
                 onChange={(e) =>
                   setLiquidationType(e.target.value as LiquidationType)
@@ -1344,7 +1344,7 @@ function CreateLiquidationPlanModal(props: {
                 Tax lot strategy
               </label>
               <select
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={taxLotStrategy}
                 onChange={(e) =>
                   setTaxLotStrategy(e.target.value as TaxLotSelectionStrategy)
@@ -1365,7 +1365,7 @@ function CreateLiquidationPlanModal(props: {
                 Target type
               </label>
               <select
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={targetType}
                 onChange={(e) =>
                   setTargetType(e.target.value as "percentage" | "amount")
@@ -1382,7 +1382,7 @@ function CreateLiquidationPlanModal(props: {
               </label>
               <input
                 type="number"
-                className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
                 value={
                   targetType === "percentage"
                     ? targetPercentage === ""
@@ -1409,7 +1409,7 @@ function CreateLiquidationPlanModal(props: {
             </label>
             <input
               type="date"
-              className="h-10 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={targetCompletionDate}
               onChange={(e) => setTargetCompletionDate(e.target.value)}
             />
@@ -1419,7 +1419,7 @@ function CreateLiquidationPlanModal(props: {
             <input
               type="checkbox"
               id="allowPartial"
-              className="w-4 h-4 rounded border-white/10 bg-black/20 accent-[var(--mg-accent-start)]"
+              className="w-4 h-4 rounded border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] accent-[var(--mg-accent-start)]"
               checked={allowPartialExecution}
               onChange={(e) => setAllowPartialExecution(e.target.checked)}
             />
@@ -1436,7 +1436,7 @@ function CreateLiquidationPlanModal(props: {
               Notes (optional)
             </label>
             <textarea
-              className="min-h-20 w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all resize-none"
+              className="min-h-20 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 py-3 text-xs text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all resize-none"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Reason for liquidation, special instructions, etc."
@@ -1528,11 +1528,11 @@ function CreateBulkOrdersModal(props: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60" onClick={props.onClose} />
-      <div className="relative w-full max-w-md mg-card border border-white/10 shadow-2xl">
+      <div className="absolute inset-0 mg-overlay-scrim" onClick={props.onClose} />
+      <div className="relative w-full max-w-md mg-card border border-[var(--mg-border)] shadow-2xl">
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
-            <h3 className="text-lg font-bold text-white tracking-tight">
+            <h3 className="text-lg font-bold text-[var(--mg-text-primary)] tracking-tight">
               Create bulk orders
             </h3>
             <p className="text-xs text-[var(--mg-text-secondary)] mt-1">
@@ -1540,7 +1540,7 @@ function CreateBulkOrdersModal(props: {
             </p>
           </div>
           <button
-            className="text-[var(--mg-text-muted)] hover:text-white transition-colors text-sm font-bold"
+            className="text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] transition-colors text-sm font-bold"
             onClick={props.onClose}
           >
             Close
@@ -1560,13 +1560,13 @@ function CreateBulkOrdersModal(props: {
                 <input
                   type="checkbox"
                   id="selectAll"
-                  className="w-4 h-4 rounded border-white/10 bg-black/20 accent-[var(--mg-accent-start)]"
+                  className="w-4 h-4 rounded border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] accent-[var(--mg-accent-start)]"
                   checked={selectedTaskIds.length === pendingTasks.length}
                   onChange={selectAll}
                 />
                 <label
                   htmlFor="selectAll"
-                  className="text-xs font-bold text-white"
+                  className="text-xs font-bold text-[var(--mg-text-primary)]"
                 >
                   Select all ({pendingTasks.length} tasks)
                 </label>
@@ -1576,17 +1576,17 @@ function CreateBulkOrdersModal(props: {
                 {pendingTasks.map((task) => (
                   <label
                     key={task.taskId}
-                    className="flex items-center gap-3 p-3 rounded-xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/[0.07] transition-colors"
+                    className="flex items-center gap-3 p-3 rounded-xl bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] cursor-pointer hover:bg-[var(--mg-surface-hover)] transition-colors"
                   >
                     <input
                       type="checkbox"
-                      className="w-4 h-4 rounded border-white/10 bg-black/20 accent-[var(--mg-accent-start)]"
+                      className="w-4 h-4 rounded border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] accent-[var(--mg-accent-start)]"
                       checked={selectedTaskIds.includes(task.taskId)}
                       onChange={() => toggleTask(task.taskId)}
                     />
                     <div className="flex-1 flex items-center justify-between">
                       <div>
-                        <span className="text-xs font-bold text-white">
+                        <span className="text-xs font-bold text-[var(--mg-text-primary)]">
                           {task.symbol}
                         </span>
                         <span className="text-[10px] text-[var(--mg-text-muted)] ml-2">

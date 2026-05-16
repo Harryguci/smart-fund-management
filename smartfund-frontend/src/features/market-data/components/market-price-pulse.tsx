@@ -36,7 +36,7 @@ export function MarketPricePulse({ symbols, refetchIntervalMs = 2000 }: MarketPr
           </p>
         </div>
         <div className="text-right">
-          <p className="text-sm font-bold text-white tracking-tight">{primary}</p>
+          <p className="text-sm font-bold text-[var(--mg-text-primary)] tracking-tight">{primary}</p>
           {quoteQuery.data && (
             <p className="text-[10px] text-[var(--mg-text-muted)] tracking-wider uppercase font-semibold">
               age {formatAgeSeconds(quoteQuery.data.tsUtc)}
@@ -46,7 +46,7 @@ export function MarketPricePulse({ symbols, refetchIntervalMs = 2000 }: MarketPr
       </div>
 
       {quoteQuery.isLoading && (
-        <div className="h-16 w-full animate-pulse rounded-2xl bg-white/5" />
+        <div className="h-16 w-full animate-pulse rounded-2xl bg-[var(--mg-bg-subtle)]" />
       )}
       {quoteQuery.error && (
         <p className="text-xs text-rose-400">
@@ -58,7 +58,7 @@ export function MarketPricePulse({ symbols, refetchIntervalMs = 2000 }: MarketPr
           <div className="space-y-1">
             <p className="text-[11px] font-medium text-[var(--mg-text-muted)] uppercase tracking-wider leading-none">Last</p>
             <div className="flex items-baseline gap-1.5">
-              <span className="text-2xl font-bold text-white mg-data leading-none drop-shadow-[0_0_12px_rgba(255,255,255,0.2)]">
+              <span className="mg-heading-lg mg-data leading-none drop-shadow-[0_0_12px_rgba(255,255,255,0.2)]">
                 {quoteQuery.data.lastPrice.toLocaleString(undefined, {
                   minimumFractionDigits: 2,
                   maximumFractionDigits: 4,
@@ -76,7 +76,7 @@ export function MarketPricePulse({ symbols, refetchIntervalMs = 2000 }: MarketPr
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 4,
               })}
-              <span className="mx-1.5 text-white/20">/</span>
+              <span className="mx-1.5 text-[var(--mg-text-muted)]">/</span>
               {(quoteQuery.data.ask ?? quoteQuery.data.lastPrice).toLocaleString(undefined, {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 4,
@@ -87,12 +87,12 @@ export function MarketPricePulse({ symbols, refetchIntervalMs = 2000 }: MarketPr
       )}
 
       {historyQuery.data && (
-        <div className="bg-black/20 rounded-2xl p-3 border border-white/5">
+        <div className="bg-[var(--mg-bg-subtle)] rounded-2xl p-3 border border-[var(--mg-border-ghost)]">
           <PriceHistorySparkline data={historyQuery.data} />
         </div>
       )}
       {historyQuery.isLoading && (
-        <div className="h-20 w-full animate-pulse rounded-2xl bg-white/5" />
+        <div className="h-20 w-full animate-pulse rounded-2xl bg-[var(--mg-bg-subtle)]" />
       )}
     </div>
   );

@@ -173,37 +173,37 @@ function ForecastTooltip({
   const point = payload[0]!.payload;
 
   return (
-    <div className="bg-[#0A0E14] border border-white/10 p-3 rounded-lg shadow-xl min-w-[240px]">
+    <div className="bg-[#0A0E14] border border-[var(--mg-border)] p-3 rounded-lg shadow-xl min-w-[240px]">
       <p className="text-[10px] text-[var(--mg-text-muted)] mb-2">{label}</p>
 
       {isIntraday ? (
         <div className="space-y-1 text-xs">
           <div className="flex justify-between gap-4">
             <span className="text-[var(--mg-text-muted)]">Close</span>
-            <span className="font-semibold text-white">
+            <span className="font-semibold text-[var(--mg-text-primary)]">
               {formatMoney(point.actualClose)}
             </span>
           </div>
           <div className="flex justify-between gap-4">
             <span className="text-[var(--mg-text-muted)]">Volume</span>
-            <span className="text-white">
+            <span className="text-[var(--mg-text-primary)]">
               {point.actualVolume?.toLocaleString() ?? "-"}
             </span>
           </div>
           <div className="flex justify-between gap-4">
             <span className="text-[var(--mg-text-muted)]">Provider</span>
-            <span className="text-white">{point.actualProvider ?? "-"}</span>
+            <span className="text-[var(--mg-text-primary)]">{point.actualProvider ?? "-"}</span>
           </div>
           <div className="flex justify-between gap-4">
             <span className="text-[var(--mg-text-muted)]">Source TS</span>
-            <span className="text-white">{formatDate(point.sourceTsUtc)}</span>
+            <span className="text-[var(--mg-text-primary)]">{formatDate(point.sourceTsUtc)}</span>
           </div>
         </div>
       ) : (
         <div className="space-y-1 text-xs">
           <div className="flex justify-between gap-4">
             <span className="text-[var(--mg-text-muted)]">Actual</span>
-            <span className="font-semibold text-white">
+            <span className="font-semibold text-[var(--mg-text-primary)]">
               {formatMoney(point.actualClose)}
             </span>
           </div>
@@ -229,19 +229,19 @@ function ForecastTooltip({
               </div>
               <div className="flex justify-between gap-4">
                 <span className="text-[var(--mg-text-muted)]">Error %</span>
-                <span className="text-white">
+                <span className="text-[var(--mg-text-primary)]">
                   {formatPercent(point.historicalForecastErrorPct)}
                 </span>
               </div>
               <div className="flex justify-between gap-4">
                 <span className="text-[var(--mg-text-muted)]">Model</span>
-                <span className="text-white">
+                <span className="text-[var(--mg-text-primary)]">
                   {point.historicalForecastModel ?? "-"}
                 </span>
               </div>
               <div className="flex justify-between gap-4">
                 <span className="text-[var(--mg-text-muted)]">Confidence</span>
-                <span className="text-white">
+                <span className="text-[var(--mg-text-primary)]">
                   {point.historicalForecastConfidence != null
                     ? `${Math.round(point.historicalForecastConfidence * 100)}%`
                     : "-"}
@@ -259,17 +259,17 @@ function ForecastTooltip({
               </div>
               <div className="flex justify-between gap-4">
                 <span className="text-[var(--mg-text-muted)]">Band</span>
-                <span className="text-white">
+                <span className="text-[var(--mg-text-primary)]">
                   {formatMoney(point.liveForecastLower)} / {formatMoney(point.liveForecastUpper)}
                 </span>
               </div>
               <div className="flex justify-between gap-4">
                 <span className="text-[var(--mg-text-muted)]">Forecast model</span>
-                <span className="text-white">{point.liveForecastModel ?? "-"}</span>
+                <span className="text-[var(--mg-text-primary)]">{point.liveForecastModel ?? "-"}</span>
               </div>
               <div className="flex justify-between gap-4">
                 <span className="text-[var(--mg-text-muted)]">Forecast confidence</span>
-                <span className="text-white">
+                <span className="text-[var(--mg-text-primary)]">
                   {point.liveForecastConfidence != null
                     ? `${Math.round(point.liveForecastConfidence * 100)}%`
                     : "-"}
@@ -634,7 +634,7 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                 onClick={() => setSelectedRange(r)}
                 className={`px-3 py-1 text-[10px] font-bold rounded-md transition-all ${
                   selectedRange.label === r.label
-                    ? "bg-[var(--mg-accent-start)] text-white shadow-lg"
+                    ? "bg-[var(--mg-accent-start)] text-[var(--mg-text-primary)] shadow-lg"
                     : "text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] hover:bg-[var(--mg-bg-primary)]"
                 }`}
               >

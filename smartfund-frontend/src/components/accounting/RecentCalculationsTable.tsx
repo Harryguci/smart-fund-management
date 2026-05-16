@@ -32,7 +32,7 @@ export default function RecentCalculationsTable({
         <div className="w-full sm:w-72">
           <label className="block text-sm font-medium mb-1">Filter by fund</label>
           <select
-            className="w-full px-3 py-2 border border-white/20 rounded-md bg-black/30 text-white"
+            className="w-full px-3 py-2 border border-[var(--mg-border-strong)] rounded-md bg-[var(--mg-bg-subtle)] text-[var(--mg-text-primary)]"
             value={historyFilterFundCode}
             onChange={(e) => onHistoryFilterFundCodeChange(e.target.value)}
             disabled={fundsLoading}
@@ -49,7 +49,7 @@ export default function RecentCalculationsTable({
       </div>
 
       {totalCount != null && items.length > 0 && (
-        <p className="text-sm text-white/50 mb-3">
+        <p className="text-sm text-[var(--mg-text-muted)] mb-3">
           Showing {items.length}
           {totalCount > items.length ? ` of ${totalCount} matching rows` : ` row${items.length === 1 ? '' : 's'}`}
           {historyFilterFundCode.trim() ? ` (fund: ${historyFilterFundCode})` : ''}
@@ -59,12 +59,12 @@ export default function RecentCalculationsTable({
       {isLoading ? (
         <p>Loading...</p>
       ) : items.length === 0 ? (
-        <p className="text-white/60">No calculations yet.</p>
+        <p className="text-[var(--mg-text-muted)]">No calculations yet.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse">
             <thead>
-              <tr className="border-b border-white/20">
+              <tr className="border-b border-[var(--mg-border-strong)]">
                 <th className="text-left py-2">Fund</th>
                 <th className="text-left py-2">Date</th>
                 <th className="text-left py-2">Status</th>
@@ -73,10 +73,10 @@ export default function RecentCalculationsTable({
             </thead>
             <tbody>
               {items.map((calc) => (
-                <tr key={calc.id} className="border-b border-white/10 hover:bg-white/5">
+                <tr key={calc.id} className="border-b border-[var(--mg-border)] hover:bg-[var(--mg-surface-hover)]">
                   <td className="py-2">
                     <div className="font-medium">{calc.fundCode || 'N/A'}</div>
-                    <div className="text-xs text-white/60">{calc.fundId}</div>
+                    <div className="text-xs text-[var(--mg-text-muted)]">{calc.fundId}</div>
                   </td>
                   <td className="py-2">{new Date(calc.calculationDate).toLocaleDateString()}</td>
                   <td className="py-2">

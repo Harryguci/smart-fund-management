@@ -168,7 +168,7 @@ function AdminEditInvestorInner(props: {
     <div className="space-y-8">
       <Link
         href={(("/admin/investors/" + props.investor.id) as unknown) as Route}
-        className="inline-flex items-center text-xs font-bold text-[var(--mg-text-muted)] uppercase tracking-widest hover:text-white transition-colors group"
+        className="inline-flex items-center text-xs font-bold text-[var(--mg-text-muted)] uppercase tracking-widest hover:text-[var(--mg-text-primary)] transition-colors group"
       >
         <ArrowLeft className="mr-2 h-3.5 w-3.5 group-hover:-translate-x-1 transition-transform" />
         Back to Details
@@ -180,9 +180,9 @@ function AdminEditInvestorInner(props: {
       />
 
       <div className="mg-card">
-        <div className="text-xs font-bold text-white uppercase tracking-widest">Linked account</div>
+        <div className="text-xs font-bold text-[var(--mg-text-primary)] uppercase tracking-widest">Linked account</div>
         <div className="mt-3 text-sm text-[var(--mg-text-secondary)]">
-          UserId: <span className="text-white mg-data">{props.investor.userId}</span>
+          UserId: <span className="text-[var(--mg-text-primary)] mg-data">{props.investor.userId}</span>
         </div>
 
         {!props.accessToken ? (
@@ -195,7 +195,7 @@ function AdminEditInvestorInner(props: {
           </div>
         ) : linkedIdentityUser ? (
           <div className="mt-2 text-xs text-[var(--mg-text-secondary)]">
-            Linked user: <span className="text-white font-semibold">{linkedIdentityUser.userName}</span>{" "}
+            Linked user: <span className="text-[var(--mg-text-primary)] font-semibold">{linkedIdentityUser.userName}</span>{" "}
             <span className="text-[var(--mg-text-muted)]">({linkedIdentityUser.email})</span>
           </div>
         ) : (
@@ -203,7 +203,7 @@ function AdminEditInvestorInner(props: {
             <div className="flex items-start gap-3">
               <AlertTriangle className="w-5 h-5 text-amber-400 mt-0.5" />
               <div className="space-y-1">
-                <div className="text-sm font-bold text-white">Missing Identity account</div>
+                <div className="text-sm font-bold text-[var(--mg-text-primary)]">Missing Identity account</div>
                 <div className="text-xs text-[var(--mg-text-secondary)]">
                   Create a new account and re-link this investor profile to the new userId.
                 </div>
@@ -334,15 +334,15 @@ function AdminEditInvestorInner(props: {
             <input
               value={props.investor.identityNumber ?? ""}
               disabled
-              className="mt-2 h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white/60"
+              className="mt-2 h-11 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-sm text-[var(--mg-text-primary)]/60"
             />
           </div>
 
           <Field label="Phone" name="phone" value={form.phone} onChange={onChange} required className="md:col-span-2" />
         </div>
 
-        <div className="pt-6 border-t border-white/5">
-          <div className="text-xs font-bold text-white uppercase tracking-widest mb-4">Address</div>
+        <div className="pt-6 border-t border-[var(--mg-border-ghost)]">
+          <div className="text-xs font-bold text-[var(--mg-text-primary)] uppercase tracking-widest mb-4">Address</div>
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <Field label="Street" name="address.street" value={form.address.street ?? ""} onChange={onChange} className="md:col-span-2" />
             <Field label="City" name="address.city" value={form.address.city ?? ""} onChange={onChange} />
@@ -402,7 +402,7 @@ function Field(props: {
         value={props.value}
         required={props.required}
         onChange={props.onChange}
-        className="mt-2 h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+        className="mt-2 h-11 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
       />
     </div>
   );

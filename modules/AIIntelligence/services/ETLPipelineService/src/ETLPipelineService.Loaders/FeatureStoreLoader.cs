@@ -8,20 +8,24 @@ namespace ETLPipelineService.Loaders;
 
 public class FeatureStoreLoader : ILoader<TickerFeature>
 {
-    private readonly string _connectionString;
+    private const int MaxRetries = 3;
+
+    private readonly NpgsqlDataSource _dataSource;
     private readonly ILogger<FeatureStoreLoader> _logger;
 
-    public FeatureStoreLoader(string connectionString, ILogger<FeatureStoreLoader> logger)
+    public FeatureStoreLoader(NpgsqlDataSource dataSource, ILogger<FeatureStoreLoader> logger)
     {
-        _connectionString = connectionString;
+        _dataSource = dataSource;
         _logger = logger;
+    }
+
+    public FeatureStoreLoader(string connectionString, ILogger<FeatureStoreLoader> logger)
+        : this(NpgsqlDataSource.Create(connectionString), logger)
+    {
     }
 
     public async Task LoadAsync(TickerFeature data, CancellationToken ct = default)
     {
-        using var connection = new NpgsqlConnection(_connectionString);
-        await connection.OpenAsync(ct);
-
         const string sql = @"
             INSERT INTO ticker_features (
                 ticker, 
@@ -47,7 +51,6 @@ public class FeatureStoreLoader : ILoader<TickerFeature>
                 embedding = EXCLUDED.embedding,
                 processed_at = EXCLUDED.processed_at";
 
-
         var parameters = new
         {
             Ticker = data.Key.Ticker,
@@ -59,11 +62,33 @@ public class FeatureStoreLoader : ILoader<TickerFeature>
             ProcessedAt = data.ProcessedAt
         };
 
-        var affected = await connection.ExecuteAsync(sql, parameters);
-        if (affected > 0)
+        for (var attempt = 1; attempt <= MaxRetries; attempt++)
         {
-            _logger.LogDebug("Saved features for {Ticker} on {Date}", data.Key.Ticker, data.Key.Date);
+            try
+            {
+                await using var connection = await _dataSource.OpenConnectionAsync(ct);
+                var affected = await connection.ExecuteAsync(new CommandDefinition(sql, parameters, cancellationToken: ct));
+                if (affected > 0)
+                {
+                    _logger.LogDebug("Saved features for {Ticker} on {Date}", data.Key.Ticker, data.Key.Date);
+                }
+
+                return;
+            }
+            catch (Exception ex) when (IsTransient(ex) && attempt < MaxRetries)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Transient DB error saving {Ticker}/{Date}, retry {Attempt}/{MaxRetries}",
+                    data.Key.Ticker,
+                    data.Key.Date,
+                    attempt,
+                    MaxRetries);
+                await Task.Delay(TimeSpan.FromSeconds(attempt * 2), ct);
+            }
         }
     }
-}
 
+    private static bool IsTransient(Exception ex) =>
+        ex is NpgsqlException or IOException or EndOfStreamException;
+}

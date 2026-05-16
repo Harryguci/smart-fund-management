@@ -22,7 +22,7 @@ public class QuoteDtoMapperTests
         var latest = Q("AAPL", 110m, t2);
         var prior = Q("AAPL", 100m, t1);
 
-        var dto = QuoteDtoMapper.Map(latest, prior, overridePrice: null);
+        var dto = QuoteDtoMapper.Map("AAPL", latest, prior, overridePrice: null);
 
         Assert.Equal(110m, dto.LastPrice);
         Assert.Equal(100m, dto.PreviousLastPrice);
@@ -39,7 +39,7 @@ public class QuoteDtoMapperTests
         var latest = Q("BTC", 100m, t2);
         var prior = Q("BTC", 100m, t1);
 
-        var dto = QuoteDtoMapper.Map(latest, prior, 102m);
+        var dto = QuoteDtoMapper.Map("BTC", latest, prior, 102m);
 
         Assert.Equal(102m, dto.LastPrice);
         Assert.Equal(2m, dto.Change);
@@ -51,7 +51,7 @@ public class QuoteDtoMapperTests
     public void Map_NoPrior_LeavesChangeNull()
     {
         var latest = Q("X", 50m, DateTimeOffset.UtcNow);
-        var dto = QuoteDtoMapper.Map(latest, prior: null, overridePrice: null);
+        var dto = QuoteDtoMapper.Map("X", latest, prior: null, overridePrice: null);
 
         Assert.Null(dto.PreviousLastPrice);
         Assert.Null(dto.Change);
@@ -66,7 +66,7 @@ public class QuoteDtoMapperTests
         var latest = Q("Z", 1m, t2);
         var prior = Q("Z", 0m, t1);
 
-        var dto = QuoteDtoMapper.Map(latest, prior, null);
+        var dto = QuoteDtoMapper.Map("Z", latest, prior, null);
 
         Assert.NotNull(dto.Change);
         Assert.Null(dto.ChangePercent);

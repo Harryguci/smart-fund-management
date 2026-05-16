@@ -119,6 +119,13 @@ body {
 }
 ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.22); }
 
+:root[data-theme="light"] ::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.18);
+}
+:root[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.28);
+}
+
 /* ── Admin Guideline Utilities ────────────────────────────────────────────── */
 
 /* Glass card */
@@ -407,6 +414,145 @@ body {
   color: var(--mg-danger);
 }
 
+/* Theme-aware typography */
+.mg-heading-lg {
+  color: var(--mg-text-primary);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.mg-heading {
+  color: var(--mg-text-primary);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+/* Form fields */
+.mg-input {
+  width: 100%;
+  height: 2.5rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--mg-border);
+  background: color-mix(in srgb, var(--mg-bg-subtle) 80%, transparent);
+  padding: 0 0.75rem;
+  font-size: 0.875rem;
+  color: var(--mg-text-primary);
+  transition: border-color 200ms, box-shadow 200ms;
+}
+
+.mg-input::placeholder {
+  color: var(--mg-text-muted);
+}
+
+.mg-input:focus {
+  outline: none;
+  border-color: var(--mg-accent-start);
+  box-shadow: var(--mg-focus-ring);
+}
+
+.mg-input:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+textarea.mg-input {
+  height: auto;
+  min-height: 5rem;
+  padding: 0.75rem;
+  resize: vertical;
+}
+
+/* Table surfaces */
+.mg-table-header {
+  background: var(--mg-bg-subtle);
+  border-bottom: 1px solid var(--mg-border-ghost);
+}
+
+.mg-table-thead {
+  background: color-mix(in srgb, var(--mg-bg-subtle) 60%, transparent);
+}
+
+.mg-table-divider {
+  border-color: var(--mg-border-ghost);
+}
+
+.mg-table-row-hover:hover {
+  background: var(--mg-surface-hover);
+}
+
+/* Alerts */
+.mg-alert-success {
+  border: 1px solid color-mix(in srgb, var(--mg-success) 40%, transparent);
+  background: color-mix(in srgb, var(--mg-success) 10%, transparent);
+  color: var(--mg-success);
+}
+
+.mg-alert-error {
+  border: 1px solid color-mix(in srgb, var(--mg-danger) 40%, transparent);
+  background: color-mix(in srgb, var(--mg-danger) 10%, transparent);
+  color: var(--mg-danger);
+}
+
+/* Table / inline action buttons */
+.mg-btn-ghost {
+  border-radius: 0.375rem;
+  border: 1px solid var(--mg-border-strong);
+  padding: 0.375rem 0.625rem;
+  font-size: 0.75rem;
+  color: var(--mg-text-primary);
+  background: transparent;
+  cursor: pointer;
+  transition: background 200ms, border-color 200ms, color 200ms;
+}
+
+.mg-btn-ghost:hover {
+  background: var(--mg-surface-hover);
+  border-color: var(--mg-accent-start);
+}
+
+.mg-btn-danger-ghost {
+  border-radius: 0.375rem;
+  border: 1px solid color-mix(in srgb, var(--mg-danger) 40%, transparent);
+  padding: 0.375rem 0.625rem;
+  font-size: 0.75rem;
+  color: var(--mg-danger);
+  background: color-mix(in srgb, var(--mg-danger) 8%, transparent);
+  cursor: pointer;
+  transition: background 200ms, color 200ms;
+}
+
+.mg-btn-danger-ghost:hover {
+  background: color-mix(in srgb, var(--mg-danger) 18%, transparent);
+}
+
+/* Modal overlay */
+.mg-overlay-scrim {
+  background: var(--mg-overlay);
+}
+
+/* Elevated callout panel (replaces bg-black panels) */
+.mg-callout {
+  background: var(--mg-bg-elevated);
+  border: 1px solid var(--mg-border-ghost);
+  color: var(--mg-text-primary);
+  box-shadow: var(--mg-shadow-float);
+}
+
+.mg-callout-muted {
+  color: var(--mg-text-secondary);
+}
+
+/* Neutral badge on surfaces */
+.mg-badge-neutral {
+  background: var(--mg-bg-subtle);
+  color: var(--mg-text-secondary);
+  border: 1px solid var(--mg-border-ghost);
+}
+
 /* ── Ant Design (scoped) ──────────────────────────────────────────────────── */
 .sf-antd-table .ant-table,
 .sf-antd-table .ant-table-container,
@@ -415,8 +561,8 @@ body {
 }
 
 .sf-antd-select .ant-select-selector {
-  background: rgba(0, 0, 0, 0.2) !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background: color-mix(in srgb, var(--mg-bg-subtle) 85%, transparent) !important;
+  border: 1px solid var(--mg-border) !important;
   border-radius: 12px !important;
   color: var(--mg-text-primary) !important;
   height: 40px !important;
@@ -424,7 +570,7 @@ body {
 }
 
 .sf-antd-select .ant-select-selection-placeholder {
-  color: rgba(255, 255, 255, 0.2) !important;
+  color: var(--mg-text-muted) !important;
 }
 
 .sf-antd-select .ant-select-selection-item {
@@ -439,12 +585,12 @@ body {
 
 .sf-antd-select .ant-select-focused .ant-select-selector {
   border-color: var(--mg-accent-start) !important;
-  box-shadow: 0 0 0 2px rgba(61, 139, 255, 0.15) !important;
+  box-shadow: var(--mg-focus-ring) !important;
 }
 
 .sf-antd-select .ant-select-dropdown {
-  background: rgba(15, 23, 42, 0.98) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: var(--mg-bg-elevated) !important;
+  border: 1px solid var(--mg-border) !important;
 }
 
 .sf-antd-select .ant-select-item {
@@ -452,15 +598,15 @@ body {
 }
 
 .sf-antd-select .ant-select-item-option-active:not(.ant-select-item-option-disabled) {
-  background: rgba(255, 255, 255, 0.05) !important;
+  background: var(--mg-surface-hover) !important;
 }
 
 .sf-antd-select .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
-  background: rgba(61, 139, 255, 0.18) !important;
+  background: color-mix(in srgb, var(--mg-accent-start) 18%, transparent) !important;
 }
 
 .sf-antd-table .ant-table-thead > tr > th {
-  background: rgba(255, 255, 255, 0.03) !important;
+  background: var(--mg-bg-subtle) !important;
   color: var(--mg-text-secondary) !important;
   font-size: 12px;
   font-weight: 700;
@@ -475,19 +621,11 @@ body {
 }
 
 .sf-antd-table .ant-table-tbody > tr.ant-table-row:hover > td {
-  background: rgba(255, 255, 255, 0.04) !important;
-}
-
-:root[data-theme="light"] .sf-antd-table .ant-table-tbody > tr.ant-table-row:hover > td {
-  background: rgba(15, 23, 42, 0.03) !important;
+  background: var(--mg-surface-hover) !important;
 }
 
 .sf-antd-table .ant-table-cell::before {
-  background-color: rgba(255, 255, 255, 0.06) !important;
-}
-
-:root[data-theme="light"] .sf-antd-table .ant-table-cell::before {
-  background-color: rgba(15, 23, 42, 0.06) !important;
+  background-color: var(--mg-border-ghost) !important;
 }
 
 /* Collapse (scoped) */

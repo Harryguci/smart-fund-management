@@ -22,7 +22,7 @@ export function RecommendationsPanel({ data, compact = false }: Props) {
         return {
           bg: "bg-emerald-500/15",
           border: "border-emerald-400/40",
-          badge: "bg-emerald-400/25 text-emerald-200",
+          badge: "bg-emerald-400/25 text-[var(--mg-success)]",
         };
       case "BUY":
         return {
@@ -34,7 +34,7 @@ export function RecommendationsPanel({ data, compact = false }: Props) {
         return {
           bg: "bg-rose-500/15",
           border: "border-rose-400/40",
-          badge: "bg-rose-400/25 text-rose-200",
+          badge: "bg-rose-400/25 text-[var(--mg-danger)]",
         };
       case "SELL":
         return {
@@ -65,23 +65,23 @@ export function RecommendationsPanel({ data, compact = false }: Props) {
         <div className="grid grid-cols-2 gap-2 text-xs">
           <div>
             <span className="text-[var(--mg-text-muted)]">Target: </span>
-            <span className="font-semibold text-white">{formatCurrency(data.targetPrice)}</span>
+            <span className="font-semibold text-[var(--mg-text-primary)]">{formatCurrency(data.targetPrice)}</span>
           </div>
           <div>
             <span className="text-[var(--mg-text-muted)]">Take Profit: </span>
-            <span className="font-semibold text-white">
+            <span className="font-semibold text-[var(--mg-text-primary)]">
               {data.takeProfit ? formatCurrency(data.takeProfit) : "—"}
             </span>
           </div>
           <div>
             <span className="text-[var(--mg-text-muted)]">Confidence: </span>
-            <span className="font-semibold text-white">
+            <span className="font-semibold text-[var(--mg-text-primary)]">
               {Math.round(data.confidence * 100)}%
             </span>
           </div>
           <div>
             <span className="text-[var(--mg-text-muted)]">Horizon: </span>
-            <span className="font-semibold text-white">{data.timeHorizon}d</span>
+            <span className="font-semibold text-[var(--mg-text-primary)]">{data.timeHorizon}d</span>
           </div>
         </div>
       </div>
@@ -92,7 +92,7 @@ export function RecommendationsPanel({ data, compact = false }: Props) {
     <div className={`space-y-4 rounded-lg border p-5 ${style.bg} ${style.border}`}>
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-semibold text-white">AI Recommendation</h3>
+          <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">AI Recommendation</h3>
           <p className="text-xs text-[var(--mg-text-muted)]">{data.symbol}</p>
         </div>
         <span className={`rounded px-3 py-1 text-lg font-black ${style.badge}`}>
@@ -151,29 +151,29 @@ export function RecommendationsPanel({ data, compact = false }: Props) {
 
 function MetricCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg bg-white/[0.02] p-3 text-center">
+    <div className="rounded-lg bg-[var(--mg-bg-subtle)] p-3 text-center">
       <div className="text-xs text-[var(--mg-text-muted)]">{label}</div>
-      <div className="text-sm font-semibold text-white">{value}</div>
+      <div className="text-sm font-semibold text-[var(--mg-text-primary)]">{value}</div>
     </div>
   );
 }
 
 export function BatchRecommendations({ data }: { data: Recommendation[] }) {
   return (
-    <div className="overflow-hidden rounded-lg border border-white/10 bg-[#0A0E14]">
-      <div className="border-b border-white/5 bg-white/[0.02] px-5 py-3">
+    <div className="overflow-hidden rounded-lg border border-[var(--mg-border)] bg-[#0A0E14]">
+      <div className="border-b border-[var(--mg-border-ghost)] bg-[var(--mg-bg-subtle)] px-5 py-3">
         <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--mg-text-muted)]">
           AI Recommendations
         </span>
       </div>
-      <div className="divide-y divide-white/5">
+      <div className="divide-y divide-[var(--mg-border-ghost)]">
         {data.map((rec) => (
           <div
             key={rec.symbol}
             className="flex items-center justify-between px-5 py-3"
           >
             <div>
-              <div className="text-sm font-semibold text-white">{rec.symbol}</div>
+              <div className="text-sm font-semibold text-[var(--mg-text-primary)]">{rec.symbol}</div>
               <div className="text-xs text-[var(--mg-text-muted)]">
                 Target: ${rec.targetPrice.toFixed(2)}
               </div>

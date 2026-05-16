@@ -13,6 +13,7 @@ using ETLPipelineService.Loaders;
 using ETLPipelineService.Core.Interfaces;
 using ETLPipelineService.Core.Models;
 using Dapper;
+using Npgsql;
 
 
 
@@ -55,15 +56,39 @@ builder.Services.AddScoped<ITransformer<RawArticle, TickerFeature>, FeatureEngin
 builder.Services.AddScoped<IExtractor<RawMarketData>>(sp => 
     new MarketDataExtractor(builder.Configuration.GetConnectionString("MarketDataConnection") ?? "", sp.GetRequiredService<ILogger<MarketDataExtractor>>()));
 
-builder.Services.AddScoped<IExtractor<RawArticle>>(sp => 
-    new NewsExtractor(
+builder.Services.AddHttpClient("NewsCrawler", client =>
+{
+    client.Timeout = TimeSpan.FromMinutes(5);
+});
+
+builder.Services.AddScoped<IExtractor<RawArticle>>(sp =>
+{
+    var apiBaseUrl = builder.Configuration["NewsCrawler:ApiBaseUrl"];
+    var checkpointStore = sp.GetRequiredService<ETLPipelineService.Core.Contracts.Providers.IPipelineCheckpointStore>();
+
+    if (!string.IsNullOrWhiteSpace(apiBaseUrl))
+    {
+        var httpClient = sp.GetRequiredService<IHttpClientFactory>().CreateClient("NewsCrawler");
+        return new NewsApiExtractor(
+            apiBaseUrl,
+            httpClient,
+            checkpointStore,
+            sp.GetRequiredService<ILogger<NewsApiExtractor>>());
+    }
+
+    return new NewsExtractor(
         builder.Configuration.GetConnectionString("NewsCrawlerConnection") ?? "",
-        sp.GetRequiredService<ETLPipelineService.Core.Contracts.Providers.IPipelineCheckpointStore>(),
-        sp.GetRequiredService<ILogger<NewsExtractor>>()));
+        checkpointStore,
+        sp.GetRequiredService<ILogger<NewsExtractor>>());
+});
 
 // Register Loaders
-builder.Services.AddScoped<ILoader<TickerFeature>, FeatureStoreLoader>(sp => 
-    new FeatureStoreLoader(builder.Configuration.GetConnectionString("DefaultConnection") ?? "", sp.GetRequiredService<ILogger<FeatureStoreLoader>>()));
+builder.Services.AddSingleton(sp =>
+{
+    var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? "";
+    return NpgsqlDataSource.Create(connectionString);
+});
+builder.Services.AddScoped<ILoader<TickerFeature>, FeatureStoreLoader>();
 builder.Services.AddScoped<ILoader<EtlRejectionRecord>, EtlRejectionLoader>(sp =>
     new EtlRejectionLoader(builder.Configuration, sp.GetRequiredService<ILogger<EtlRejectionLoader>>()));
 builder.Services.AddScoped<ILoader<FundSnapshot>, FundSnapshotLoader>(sp =>

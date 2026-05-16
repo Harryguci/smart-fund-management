@@ -356,6 +356,11 @@
     "cancelledDesc": "The transaction was cancelled.",
     "processingTitle": "Processing Deposit",
     "processingDesc": "We are waiting for confirmation from the provider.",
+    "waitingTitle": "Waiting for Payment",
+    "waitingDesc": "Complete payment via VietQR or PayOS. This page updates automatically.",
+    "confirmingTitle": "Confirming Payment",
+    "confirmingDesc": "Your payment was received and is being verified.",
+    "viewBalances": "View Balances",
     "transactionId": "Transaction ID",
     "amount": "Amount",
     "method": "Method",
@@ -744,15 +749,28 @@
     "noUsersFound": "No users found.",
     "add": "Add"
   },
+  "DepositReturn": {
+    "title": "Payment Received",
+    "body": "Your payment is being confirmed. Track status to see when funds are credited.",
+    "track": "Track Deposit Status",
+    "back": "Back to Deposit"
+  },
+  "DepositCancel": {
+    "title": "Payment Cancelled",
+    "body": "You cancelled the payment. You can start a new deposit anytime.",
+    "retry": "Try Again"
+  },
   "AdminPayments": {
-    "title": "Deposit Approvals",
-    "subtitle": "Review manual transfer deposits and confirm investor wallet top-ups.",
-    "loading": "Loading pending manual deposits...",
+    "title": "Deposits Requiring Review",
+    "subtitle": "Exception queue for unmatched or legacy transfers that need specialist confirmation.",
+    "loading": "Loading deposits requiring review...",
     "failed": "Failed to load pending deposits.",
-    "empty": "No manual deposits awaiting review.",
+    "empty": "No deposits awaiting review.",
     "investor": "Investor:",
     "transaction": "Transaction:",
     "amount": "Amount:",
+    "provider": "Provider",
+    "transferRef": "Transfer reference",
     "created": "Created:",
     "reviewNote": "Review note (optional)",
     "evidenceRef": "Evidence reference (bank txn id/screenshot link)",
@@ -880,7 +898,11 @@
     "currency": "Currency",
     "keyMetricsTitle": "Key Metrics",
     "companyNewsTitle": "Company News",
-    "noNewsFound": "No news found"
+    "noNewsFound": "No news found",
+    "benchmarkStrip": {
+      "vietnamSection": "Vietnam markets",
+      "globalSection": "Global markets"
+    }
   },
   "AdminOrders": {
     "title": "Order Management",

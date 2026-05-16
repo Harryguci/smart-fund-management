@@ -27,11 +27,32 @@ class LLMClassifier:
         
         self._client: Any = None
         if self.provider == "gemini":
-            import google.generativeai as genai
+            if not self.api_key:
+                logger.warning("LLM_PROVIDER=gemini but LLM_API_KEY is unset; LLM classification disabled")
+                self.provider = "none"
+                return
+            try:
+                import google.generativeai as genai
+            except ImportError:
+                logger.error(
+                    "google-generativeai is not installed; LLM classification disabled. "
+                    "Rebuild the image after updating dependencies."
+                )
+                self.provider = "none"
+                return
             genai.configure(api_key=self.api_key)
             self._client = genai.GenerativeModel(self.model)
         elif self.provider == "openai-compatible":
-            from openai import AsyncOpenAI
+            if not settings.LLM_BASE_URL:
+                logger.warning("LLM_PROVIDER=openai-compatible but LLM_BASE_URL is unset; LLM disabled")
+                self.provider = "none"
+                return
+            try:
+                from openai import AsyncOpenAI
+            except ImportError:
+                logger.error("openai package is not installed; LLM classification disabled")
+                self.provider = "none"
+                return
             self._client = AsyncOpenAI(
                 api_key=self.api_key or "EMPTY",
                 base_url=settings.LLM_BASE_URL,

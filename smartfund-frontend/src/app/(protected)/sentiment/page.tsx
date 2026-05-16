@@ -6,6 +6,7 @@ import { useTickerSentiment } from "@/features/sentiment/queries/use-ticker-sent
 import { useTickerSentimentHistory } from "@/features/sentiment/queries/use-ticker-sentiment-history";
 import { TickerSentimentCard } from "@/features/sentiment/components/ticker-sentiment-card";
 import { TickerSentimentHistoryChart } from "@/features/sentiment/components/ticker-sentiment-history-chart";
+import { PageHeader } from "@/components/layout/page-header";
 
 export default function SentimentPage() {
   const [ticker, setTicker] = React.useState("AAPL");
@@ -33,14 +34,12 @@ export default function SentimentPage() {
 
   return (
     <section className="space-y-8">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold text-white tracking-tight">Market Sentiment</h2>
-        <p className="text-sm text-[var(--mg-text-secondary)]">
-          Finance-specific AI analysis of news and social data for specific tickers.
-        </p>
-      </div>
+      <PageHeader
+        title="Market Sentiment"
+        description="Finance-specific AI analysis of news and social data for specific tickers."
+      />
 
-      <form onSubmit={handleSubmit} className="flex flex-wrap items-center gap-4 bg-white/5 p-4 rounded-2xl border border-white/5">
+      <form onSubmit={handleSubmit} className="flex flex-wrap items-center gap-4 bg-[var(--mg-bg-subtle)] p-4 rounded-2xl border border-[var(--mg-border-ghost)]">
         <div className="flex flex-col gap-1.5">
           <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest pl-1" htmlFor="ticker">
             Enter Ticker Symbol
@@ -51,7 +50,7 @@ export default function SentimentPage() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              className="h-10 w-32 rounded-xl border border-white/10 bg-black/20 px-4 text-sm text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)] transition-all font-bold tracking-wider"
+              className="h-10 w-32 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-4 text-sm text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)] transition-all font-bold tracking-wider"
               placeholder="AAPL"
             />
             <button
@@ -68,7 +67,7 @@ export default function SentimentPage() {
         <div className="mg-card h-fit">
           <p className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-4">Current Snapshot</p>
           {sentimentQuery.isLoading && (
-            <div className="h-48 w-full animate-pulse rounded-2xl bg-white/5" />
+            <div className="h-48 w-full animate-pulse rounded-2xl bg-[var(--mg-bg-subtle)]" />
           )}
           {sentimentQuery.error && (
             <p className="text-xs text-rose-400">
@@ -81,7 +80,7 @@ export default function SentimentPage() {
         <div className="mg-card">
           <p className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-4">Historical Trend (30d)</p>
           {historyQuery.isLoading && (
-            <div className="h-64 w-full animate-pulse rounded-2xl bg-white/5" />
+            <div className="h-64 w-full animate-pulse rounded-2xl bg-[var(--mg-bg-subtle)]" />
           )}
           {historyQuery.error && (
             <p className="text-xs text-rose-400">
@@ -89,7 +88,7 @@ export default function SentimentPage() {
             </p>
           )}
           {historyQuery.data && (
-            <div className="bg-black/20 p-4 rounded-2xl border border-white/5">
+            <div className="bg-[var(--mg-bg-subtle)] p-4 rounded-2xl border border-[var(--mg-border-ghost)]">
                <TickerSentimentHistoryChart data={historyQuery.data} />
             </div>
           )}

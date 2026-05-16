@@ -23,4 +23,7 @@ public sealed class PaymentConfirmedEvent
 
     /// <summary>Optional purpose label, e.g. WalletTopUp or SubscriptionIntent.</summary>
     public string? Purpose { get; set; }
+
+    /// <summary>Deposit sub-flow for channel labeling, e.g. vietqr or checkout.</summary>
+    public string? DepositFlow { get; set; }
 }

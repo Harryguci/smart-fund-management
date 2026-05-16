@@ -37,21 +37,34 @@ if (Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") != "true")
 builder.Host.UseSerilog((context, configuration) =>
     configuration.ReadFrom.Configuration(context.Configuration));
 
-// Add CORS with more specific settings for development
+// CORS: browser calls ngrok/gateway from VPS frontend (e.g. http://152.42.254.211:3000).
+var corsOrigins = builder.Configuration["Cors:AllowedOrigins"]?
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    ?? builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+    ?? Array.Empty<string>();
+
+if (corsOrigins.Length == 0)
+{
+    corsOrigins =
+    [
+        "http://localhost:3000",
+        "https://localhost:3000",
+        "http://localhost:3001",
+        "https://localhost:3001",
+        "http://152.42.254.211:3000",
+        "https://152.42.254.211:3000",
+        "http://localhost:5000",
+        "https://localhost:5000",
+        "http://localhost:5001",
+    ];
+}
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll",
         policy =>
         {
-            policy.WithOrigins(
-                "http://localhost:3000",
-                "https://localhost:3000",
-                "http://localhost:3001",
-                "https://localhost:3001",
-                "http://localhost:5000",
-                "https://localhost:5000",
-                "http://localhost:5001"
-            )
+            policy.WithOrigins(corsOrigins)
             .AllowAnyMethod()
             .AllowAnyHeader()
             .AllowCredentials()
@@ -233,7 +246,7 @@ app.Use(async (context, next) =>
     await next();
 });
 
-app.MapReverseProxy();
+app.MapReverseProxy().RequireCors("AllowAll");
 
 // Add a diagnostic endpoint to check upstream services
 app.Map("/diagnostics/upstream", async (HttpContext context) =>

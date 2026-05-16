@@ -24,7 +24,7 @@ export default function AdminAiRagPage() {
   return (
     <section className="space-y-8">
       <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold text-white tracking-tight">
+        <h2 className="mg-heading-lg tracking-tight">
           {t("title") || "Financial RAG"}
         </h2>
         <p className="text-sm text-[var(--mg-text-secondary)]">

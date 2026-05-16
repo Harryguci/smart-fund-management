@@ -1,106 +1,120 @@
 # Payment Service Integration Guide
 
-This guide describes how to integrate and interact with the Payment Service APIs in the SmartFund platform. It covers the endpoints for initiating deposits, checking transaction status, and handling webhooks.
+This guide describes how to integrate and interact with the Payment Service APIs in the SmartFund platform.
 
 ## Base URL
-All endpoints are relative to the payment service base URL (e.g., `https://api.smartfund.com/api/payments`).
+
+Gateway: `/api/payments/v1/*` → Payment Service `/api/payments/*`
+
+---
+
+## Deposit flows (PayOS)
+
+Investors use two automatic methods (both via `provider: PayOS`):
+
+| UI method | `depositFlow` | `method` | Behavior |
+|-----------|---------------|----------|----------|
+| VietQR | `vietqr` | `BankTransfer` | Returns QR / bank details in `providerData`; wallet credits on PayOS webhook |
+| Pay online | `checkout` | `EWallet` | Redirects to `checkoutUrl`; return URL `/deposit/return` |
+
+Legacy `ManualBankTransfer`, `VNPay`, and `Momo` remain in the enum for old rows. VNPay/Momo gateways register only when `PaymentProviders:UseMocks=true`.
 
 ---
 
 ## 1. Endpoints
 
 ### 1.1 Initiate Deposit
-Initiates a new deposit transaction and interacts with the respective payment gateway (Stripe, VNPay, Momo, etc.).
 
-- **URL:** `/api/payments/deposit`
-- **Method:** `POST`
-- **Content-Type:** `application/json`
+- **URL:** `POST /api/payments/deposit`
+- **Auth:** JWT (investor `sub` must match `investorId`)
 
-#### Request Payload (`PaymentRequestDto`)
+#### Request (`PaymentRequestDto`)
+
 ```json
 {
   "investorId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
   "amount": 100000,
   "currency": "VND",
-  "method": "CreditCard",      // Enum: CreditCard, BankTransfer, EWallet
-  "provider": "Stripe",        // Enum: Stripe, VNPay, ManualBankTransfer, Momo
-  "idempotencyKey": "unique-request-id" // Optional, for safely retrying
+  "method": "BankTransfer",
+  "provider": "PayOS",
+  "depositFlow": "vietqr",
+  "idempotencyKey": "unique-request-id"
 }
 ```
 
 #### Response (`PaymentInitializationResponse`)
-- **200 OK**: On successful initialization
+
 ```json
 {
   "isSuccess": true,
-  "errorMessage": null,
-  "checkoutUrl": "https://checkout.stripe.com/pay/cs_test_...",
-  "externalReferenceId": "pi_123456789",
-  "providerData": {} // Optional data required for specific flows e.g., bank transfer details
+  "transactionId": "...",
+  "checkoutUrl": "https://pay.payos.vn/...",
+  "externalReferenceId": "1234567890",
+  "providerData": {
+    "orderCode": 1234567890,
+    "transferContent": "SF-AB12CD34",
+    "qrCode": "https://..."
+  }
 }
 ```
-- **400 Bad Request**: On missing/invalid fields or initialization failure. Returns the exact same `PaymentInitializationResponse` with `isSuccess = false` and `errorMessage` populated, or a generic ProblemDetails payload.
-
----
 
 ### 1.2 Get Transaction Status
-Retrieves the current status and details of a specific payment transaction.
 
-- **URL:** `/api/payments/{transactionId}`
-- **Method:** `GET`
-- **Path Parameter**: `transactionId` (Guid) - The internal UUID of the payment transaction.
+- **URL:** `GET /api/payments/{transactionId}`
 
-#### Response (`PaymentTransaction`)
-- **200 OK**:
+Statuses: `Pending`, `Processing`, `Completed`, `Failed`, `Cancelled`
+
+### 1.3 PayOS Webhook
+
+- **URL:** `POST /api/payments/webhook/PayOS`
+- **Auth:** None (signature verified via PayOS checksum)
+- **Header:** `x-payos-signature` (optional; body signature in payload for SDK verify)
+
+On success → publishes `payments.deposit.confirmed` → FundBalance credits wallet.
+
+### 1.4 Specialist review (exception queue)
+
+- `GET /api/payments/admin/manual-deposits/pending` (alias: `/admin/deposits/pending-review`)
+- `POST /api/payments/admin/manual-deposits/{id}/confirm`
+- `POST /api/payments/admin/manual-deposits/{id}/reject`
+
+Eligible: legacy manual transfers or deposits with `requiresManualReview=true` (e.g. amount mismatch).
+
+### 1.5 Development test helper
+
+- **URL:** `POST /api/payments/test/complete/{transactionId}` (Development only)
+- Completes a pending deposit and publishes the wallet credit event (mock/E2E).
+
+---
+
+## Configuration (`PaymentProviders`)
+
 ```json
 {
-  "transactionId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "investorId": "1fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "bankAccountId": "00000000-0000-0000-0000-000000000000",
-  "type": "Deposit",            // Enum: Deposit, Withdrawal
-  "amount": 100000,
-  "currency": "VND",
-  "status": "Pending",          // Enum: Pending, Processing, Completed, Failed, Cancelled
-  "method": "CreditCard",       // Enum: CreditCard, BankTransfer, EWallet
-  "provider": "Stripe",         // Enum: Stripe, VNPay, ManualBankTransfer, Momo
-  "idempotencyKey": "unique-request-id",
-  "initiatedAt": "2026-03-09T16:00:00Z",
-  "completedAt": null,
-  "retryCount": 0,
-  "externalTransactionId": "pi_123456789"
+  "UseMocks": true,
+  "PayOS": {
+    "ClientId": "",
+    "ApiKey": "",
+    "ChecksumKey": "",
+    "ReturnUrl": "http://localhost:3000/deposit/return",
+    "CancelUrl": "http://localhost:3000/deposit/cancel",
+    "WebhookUrl": "https://your-api/api/payments/webhook/PayOS"
+  }
 }
 ```
-- **404 Not Found**: If the transaction does not exist.
+
+When `ClientId`, `ApiKey`, and `ChecksumKey` are empty, PayOS runs in **mock mode** (QR image + dev test complete endpoint).
+
+Register the webhook URL in the PayOS merchant dashboard for production.
 
 ---
 
-### 1.3 Webhook Processing
-Endpoint used by external payment providers (like Stripe or VNPay) to notify the Payment Service about transaction updates.
+## Mock webhook (development)
 
-- **URL:** `/api/payments/webhook/{provider}`
-- **Method:** `POST`
-- **Path Parameter**: `provider` - The name of the provider (e.g., `Stripe`, `VNPay`). Must match a value in `PaymentProviderType`.
-- **Headers**: Provider-specific signature headers (e.g., `Stripe-Signature`).
+```bash
+curl -X POST http://localhost:5007/api/payments/webhook/PayOS \
+  -H "Content-Type: application/json" \
+  -d '{"success":true,"data":{"orderCode":YOUR_ORDER_CODE,"amount":100000}}'
+```
 
-#### Notes
-- Consumes raw request body depending on provider (e.g. JSON for Stripe).
-- This endpoint will validate the webhook signature, verify the payload, and update the associated `PaymentTransaction` internal status asynchronously.
-
----
-
-## 2. Models & Enums
-
-### PaymentRequestDto
-Fields required to initiate a checkout:
-- **`InvestorId`** (Guid): ID of the investor making the deposit.
-- **`Amount`** (decimal): The transaction amount.
-- **`Currency`** (string): Currency code, defaults to "VND".
-- **`Method`** (Enum): `CreditCard`, `BankTransfer`, `EWallet`.
-- **`Provider`** (Enum): `Stripe`, `VNPay`, `ManualBankTransfer`, `Momo`.
-- **`IdempotencyKey`** (string?): Recommended for transaction safety to prevent duplicate charges in case of retries.
-
-### Enums Overview
-- **PaymentProviderType:** `Stripe`, `VNPay`, `ManualBankTransfer`, `Momo`.
-- **PaymentMethod:** `CreditCard`, `BankTransfer`, `EWallet`.
-- **PaymentStatus:** `Pending` (Initial form), `Processing` (Provider acknowledged), `Completed` (Funds received), `Failed` (Card declined/error), `Cancelled` (User cancelled).
-- **TransactionType:** `Deposit`, `Withdrawal`.
+Or use `POST /api/payments/test/complete/{transactionId}`.

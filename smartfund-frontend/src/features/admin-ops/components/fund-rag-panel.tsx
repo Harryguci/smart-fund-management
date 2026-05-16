@@ -325,12 +325,12 @@ export function FundRagPanel({
       style={{ height: "calc(100vh - 280px)" }}
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--mg-border)] shrink-0">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="w-7 h-7 rounded-lg border border-white/10 bg-white/5 flex items-center justify-center text-[var(--mg-text-muted)] hover:text-white hover:border-white/20 transition-all"
+            className="w-7 h-7 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] flex items-center justify-center text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] hover:border-[var(--mg-border-strong)] transition-all"
           >
             {sidebarOpen ? (
               <ChevronLeft className="w-3.5 h-3.5" />
@@ -395,18 +395,18 @@ export function FundRagPanel({
                 <div className="w-8 h-8 rounded-xl shrink-0 flex items-center justify-center border bg-emerald-500/20 border-emerald-500/30 text-emerald-400">
                   <div className="w-4 h-4 rounded-full border-2 border-emerald-400 border-t-transparent animate-spin" />
                 </div>
-                <div className="rounded-2xl px-4 py-3 bg-white/5 border border-white/10 rounded-tl-md">
+                <div className="rounded-2xl px-4 py-3 bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-tl-md">
                   <div className="flex gap-1.5">
                     <div
-                      className="w-2 h-2 rounded-full bg-white/20 animate-bounce"
+                      className="w-2 h-2 rounded-full bg-[var(--mg-border-strong)] animate-bounce"
                       style={{ animationDelay: "0ms" }}
                     />
                     <div
-                      className="w-2 h-2 rounded-full bg-white/20 animate-bounce"
+                      className="w-2 h-2 rounded-full bg-[var(--mg-border-strong)] animate-bounce"
                       style={{ animationDelay: "150ms" }}
                     />
                     <div
-                      className="w-2 h-2 rounded-full bg-white/20 animate-bounce"
+                      className="w-2 h-2 rounded-full bg-[var(--mg-border-strong)] animate-bounce"
                       style={{ animationDelay: "300ms" }}
                     />
                   </div>
@@ -456,7 +456,7 @@ export function FundRagPanel({
                       );
                     }
                   }}
-                  className="text-[9px] font-bold text-[var(--mg-accent-start)] hover:text-white transition-colors flex items-center gap-1 ml-2 shrink-0"
+                  className="text-[9px] font-bold text-[var(--mg-accent-start)] hover:text-[var(--mg-text-primary)] transition-colors flex items-center gap-1 ml-2 shrink-0"
                 >
                   RETRY
                 </button>

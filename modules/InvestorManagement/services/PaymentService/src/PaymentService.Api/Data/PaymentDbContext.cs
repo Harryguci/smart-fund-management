@@ -43,6 +43,19 @@ public class PaymentDbContext : DbContext
 
             entity.Property(e => e.EvidenceReference)
                   .HasMaxLength(255);
+
+            entity.Property(e => e.TransferReference)
+                  .HasMaxLength(50);
+
+            entity.Property(e => e.DepositFlow)
+                  .HasMaxLength(20);
+
+            entity.Property(e => e.ProviderRawStatus)
+                  .HasMaxLength(100);
+
+            entity.HasIndex(e => e.PayOsOrderCode)
+                  .IsUnique()
+                  .HasFilter("\"PayOsOrderCode\" IS NOT NULL");
         });
     }
 }

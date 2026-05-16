@@ -4,6 +4,7 @@ using System.Threading.Tasks.Dataflow;
 using ETLPipelineService.Core.Contracts.Providers;
 using ETLPipelineService.Core.Interfaces;
 using ETLPipelineService.Core.Models;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace ETLPipelineService.Core.Pipeline;
@@ -11,8 +12,9 @@ namespace ETLPipelineService.Core.Pipeline;
 public class NewsDataPipeline
 {
     private const string PipelineName = "news-data";
-    private const string ProviderName = "db";
     private const string WatermarkType = "article_cursor";
+
+    private readonly string _providerName;
 
     private readonly IExtractor<RawArticle> _extractor;
     private readonly ITransformer<RawArticle, TickerFeature> _transformer;
@@ -27,6 +29,7 @@ public class NewsDataPipeline
         ILoader<TickerFeature> loader,
         IPipelineCheckpointStore checkpointStore,
         IMessageBus messageBus,
+        IConfiguration configuration,
         ILogger<NewsDataPipeline> logger)
     {
         _extractor = extractor;
@@ -34,6 +37,7 @@ public class NewsDataPipeline
         _loader = loader;
         _checkpointStore = checkpointStore;
         _messageBus = messageBus;
+        _providerName = string.IsNullOrWhiteSpace(configuration["NewsCrawler:ApiBaseUrl"]) ? "db" : "api";
         _logger = logger;
     }
 
@@ -126,7 +130,7 @@ public class NewsDataPipeline
             var cursor = $"{maxCrawledAt.Value.ToUniversalTime():O}|{maxArticleId:D}";
             await _checkpointStore.UpsertWatermarkAsync(
                 PipelineName,
-                ProviderName,
+                _providerName,
                 cursor,
                 watermarkType: WatermarkType,
                 ct: ct);

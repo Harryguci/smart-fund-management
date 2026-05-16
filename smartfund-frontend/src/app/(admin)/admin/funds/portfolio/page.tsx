@@ -302,7 +302,7 @@ export default function AdminFundPortfolioPage() {
   return (
     <section className="space-y-6">
       <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold text-white tracking-tight">
+        <h2 className="mg-heading-lg tracking-tight">
           {t("title")}
         </h2>
         <p className="text-sm text-[var(--mg-text-secondary)]">
@@ -342,12 +342,12 @@ export default function AdminFundPortfolioPage() {
             <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
               {t("portfolio")}
             </label>
-            <div className="h-10 flex items-center gap-2 w-full min-w-0 bg-black/20 border border-white/10 rounded-xl px-4">
+            <div className="h-10 flex items-center gap-2 w-full min-w-0 bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4">
               {fundId && portfoliosQuery.isLoading ? (
-                <div className="w-4 h-4 rounded-full border-2 border-white/20 border-t-white animate-spin" />
+                <div className="w-4 h-4 rounded-full border-2 border-[var(--mg-border-strong)] border-t-white animate-spin" />
               ) : portfolioId ? (
                 <>
-                  <span className="text-xs text-white font-bold shrink-0">
+                  <span className="text-xs text-[var(--mg-text-primary)] font-bold shrink-0">
                     {portfolioId.slice(0, 8)}
                   </span>
                   <span className="text-[10px] text-[var(--mg-text-muted)] truncate">
@@ -451,7 +451,7 @@ export default function AdminFundPortfolioPage() {
           <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
             {t("totalAum")}
           </p>
-          <p className="mt-2 text-3xl font-bold text-white mg-data">
+          <p className="mt-2 text-3xl font-bold text-[var(--mg-text-primary)] mg-data">
             {selectedFund
               ? formatCurrency(selectedFund.aum, selectedFund.currency)
               : "—"}
@@ -470,7 +470,7 @@ export default function AdminFundPortfolioPage() {
           <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
             {t("valuation")}
           </p>
-          <p className="mt-2 text-3xl font-bold text-white mg-data">
+          <p className="mt-2 text-3xl font-bold text-[var(--mg-text-primary)] mg-data">
             {selectedFund
               ? formatCurrency(totalValue, selectedFund.currency)
               : "—"}
@@ -505,7 +505,7 @@ export default function AdminFundPortfolioPage() {
           <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
             {t("positions")}
           </p>
-          <p className="mt-2 text-3xl font-bold text-white mg-data">
+          <p className="mt-2 text-3xl font-bold text-[var(--mg-text-primary)] mg-data">
             {holdings.length}
           </p>
           <p className="mt-2 text-xs text-[var(--mg-text-muted)]">
@@ -517,7 +517,7 @@ export default function AdminFundPortfolioPage() {
       </div>
 
       {(positionsQuery.error || valuationError) && (
-        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-[var(--mg-danger)]">
           {positionsQuery.error ? t("failedPositions") : valuationError}
         </div>
       )}
@@ -525,7 +525,7 @@ export default function AdminFundPortfolioPage() {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <div className="mg-card">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-bold text-white">
+            <h3 className="text-sm font-bold text-[var(--mg-text-primary)]">
               {t("allocationByAsset")}
             </h3>
             <span className="text-[10px] font-semibold uppercase tracking-widest text-[var(--mg-text-muted)]">
@@ -575,7 +575,7 @@ export default function AdminFundPortfolioPage() {
 
         <div className="mg-card">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-bold text-white">
+            <h3 className="text-sm font-bold text-[var(--mg-text-primary)]">
               {t("marketValueBySymbol")}
             </h3>
             <span className="text-[10px] font-semibold uppercase tracking-widest text-[var(--mg-text-muted)]">
@@ -636,7 +636,7 @@ export default function AdminFundPortfolioPage() {
 
         <div className="mg-card">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-bold text-white">
+            <h3 className="text-sm font-bold text-[var(--mg-text-primary)]">
               {t("cumulativeExposureCurve")}
             </h3>
             <span className="text-[10px] font-semibold uppercase tracking-widest text-[var(--mg-text-muted)]">
@@ -699,7 +699,7 @@ export default function AdminFundPortfolioPage() {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[340px_1fr]">
         <div className="mg-card">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-white">
+            <h3 className="text-sm font-bold text-[var(--mg-text-primary)]">
               {t("allocationByAsset")}
             </h3>
             <span className="text-[10px] font-semibold uppercase tracking-widest text-[var(--mg-text-muted)]">
@@ -712,9 +712,9 @@ export default function AdminFundPortfolioPage() {
             </div>
           ) : (
             <div className="mt-5">
-              <div className="mx-auto h-44 w-44 rounded-full border border-white/10 relative bg-[var(--mg-surface)] flex items-center justify-center">
+              <div className="mx-auto h-44 w-44 rounded-full border border-[var(--mg-border)] relative bg-[var(--mg-surface)] flex items-center justify-center">
                 <div className="text-center">
-                  <p className="text-lg font-bold text-white">
+                  <p className="text-lg font-bold text-[var(--mg-text-primary)]">
                     {topFive
                       .reduce((sum, row) => sum + row.weight, 0)
                       .toFixed(1)}
@@ -740,7 +740,7 @@ export default function AdminFundPortfolioPage() {
                         {slice.label}
                       </span>
                     </div>
-                    <span className="font-bold text-white mg-data">
+                    <span className="font-bold text-[var(--mg-text-primary)] mg-data">
                       {formatPercent(slice.weight, 1)}
                     </span>
                   </div>
@@ -752,22 +752,22 @@ export default function AdminFundPortfolioPage() {
 
         <div className="mg-card">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-bold text-white">{t("holdings")}</h3>
+            <h3 className="text-sm font-bold text-[var(--mg-text-primary)]">{t("holdings")}</h3>
             <span className="text-[10px] font-semibold uppercase tracking-widest text-[var(--mg-text-muted)]">
               {t("records", { count: holdings.length })}
             </span>
           </div>
 
           {positionsQuery.isLoading ? (
-            <div className="h-24 w-full animate-pulse rounded-xl bg-white/5" />
+            <div className="h-24 w-full animate-pulse rounded-xl bg-[var(--mg-bg-subtle)]" />
           ) : holdings.length === 0 ? (
             <p className="text-sm text-[var(--mg-text-muted)] py-10 text-center">
               {portfolioId ? t("noPositions") : t("selectFundPortfolioHint")}
             </p>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-white/10">
-              <table className="min-w-full divide-y divide-white/10">
-                <thead className="bg-white/[0.03]">
+            <div className="overflow-x-auto rounded-xl border border-[var(--mg-border)]">
+              <table className="min-w-full divide-y divide-[var(--mg-border-ghost)]">
+                <thead className="bg-[var(--mg-surface-hover)]">
                   <tr>
                     <th className="px-4 py-2 text-left text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
                       {t("symbol")}
@@ -792,15 +792,15 @@ export default function AdminFundPortfolioPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/10 bg-transparent">
+                <tbody className="divide-y divide-[var(--mg-border-ghost)] bg-transparent">
                   {holdings.map((row) => (
                     <tr
                       key={row.symbol}
-                      className="hover:bg-white/[0.03] transition-colors"
+                      className="hover:bg-[var(--mg-surface-hover)] transition-colors"
                     >
-                      <td className="px-4 py-3 text-xs font-bold text-white">
+                      <td className="px-4 py-3 text-xs font-bold text-[var(--mg-text-primary)]">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-7 w-7 items-center justify-center rounded bg-white/5 shrink-0">
+                          <div className="flex h-7 w-7 items-center justify-center rounded bg-[var(--mg-bg-subtle)] shrink-0">
                             {row.assetClass === "RealEstate" ? (
                               <Building className="w-3.5 h-3.5 text-purple-400" />
                             ) : row.assetClass === "Stock" ? (
@@ -830,7 +830,7 @@ export default function AdminFundPortfolioPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-right text-xs font-bold text-white mg-data">
+                      <td className="px-4 py-3 text-right text-xs font-bold text-[var(--mg-text-primary)] mg-data">
                         {row.quantity.toLocaleString()}
                       </td>
                       <td className="px-4 py-3 text-right text-xs font-bold text-[var(--mg-text-secondary)] mg-data">
@@ -847,7 +847,7 @@ export default function AdminFundPortfolioPage() {
                             })
                           : "—"}
                       </td>
-                      <td className="px-4 py-3 text-right text-xs font-bold text-white mg-data">
+                      <td className="px-4 py-3 text-right text-xs font-bold text-[var(--mg-text-primary)] mg-data">
                         {selectedFund
                           ? formatCurrency(
                               row.marketValue,

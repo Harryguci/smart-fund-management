@@ -72,7 +72,7 @@ export function CreateProfileForm() {
           <FileText className="w-5 h-5" />
         </div>
         <div>
-          <h3 className="text-xl font-bold text-white tracking-tight">Complete Your Profile</h3>
+          <h3 className="text-xl font-bold text-[var(--mg-text-primary)] tracking-tight">Complete Your Profile</h3>
           <p className="text-sm text-[var(--mg-text-secondary)] mt-1">
             Finish setting up your investor identity for SmartFund.
           </p>
@@ -91,7 +91,7 @@ export function CreateProfileForm() {
               name="fullName"
               value={formData.fullName}
               onChange={handleChange}
-              className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              className="h-11 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
             />
           </div>
           <div className="space-y-2">
@@ -104,7 +104,7 @@ export function CreateProfileForm() {
               name="email"
               value={formData.email}
               onChange={handleChange}
-              className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              className="h-11 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
             />
           </div>
           <div className="space-y-2">
@@ -117,7 +117,7 @@ export function CreateProfileForm() {
               name="dateOfBirth"
               value={formData.dateOfBirth}
               onChange={handleChange}
-              className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all appearance-none"
+              className="h-11 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all appearance-none"
             />
           </div>
           <div className="space-y-2">
@@ -130,7 +130,7 @@ export function CreateProfileForm() {
               name="identityNumber"
               value={formData.identityNumber}
               onChange={handleChange}
-              className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              className="h-11 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
             />
           </div>
           <div className="space-y-2 md:col-span-2">
@@ -143,15 +143,15 @@ export function CreateProfileForm() {
               name="phone"
               value={formData.phone}
               onChange={handleChange}
-              className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              className="h-11 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
             />
           </div>
         </div>
 
-        <div className="pt-8 border-t border-white/5">
+        <div className="pt-8 border-t border-[var(--mg-border-ghost)]">
           <div className="flex items-center gap-2 mb-6 pl-1">
             <MapPin className="w-4 h-4 text-[var(--mg-accent-start)]" />
-            <span className="text-xs font-bold text-white uppercase tracking-widest">Residential Address</span>
+            <span className="text-xs font-bold text-[var(--mg-text-primary)] uppercase tracking-widest">Residential Address</span>
           </div>
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <div className="md:col-span-2 space-y-2">
@@ -161,7 +161,7 @@ export function CreateProfileForm() {
                 name="address.street"
                 value={formData.address?.street}
                 onChange={handleChange}
-                className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-11 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               />
             </div>
             <div className="space-y-2">
@@ -171,7 +171,7 @@ export function CreateProfileForm() {
                 name="address.city"
                 value={formData.address?.city}
                 onChange={handleChange}
-                className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-11 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               />
             </div>
             <div className="space-y-2">
@@ -181,7 +181,7 @@ export function CreateProfileForm() {
                 name="address.province"
                 value={formData.address?.province}
                 onChange={handleChange}
-                className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-11 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               />
             </div>
             <div className="space-y-2">
@@ -191,7 +191,7 @@ export function CreateProfileForm() {
                 name="address.postalCode"
                 value={formData.address?.postalCode}
                 onChange={handleChange}
-                className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-11 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               />
             </div>
             <div className="space-y-2">
@@ -203,7 +203,7 @@ export function CreateProfileForm() {
                 name="address.country"
                 value={formData.address?.country}
                 onChange={handleChange}
-                className="h-11 w-full bg-black/20 border border-white/10 rounded-xl px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                className="h-11 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               />
             </div>
           </div>

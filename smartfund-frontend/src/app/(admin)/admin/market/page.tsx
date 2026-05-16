@@ -16,7 +16,6 @@ import {
 } from "@/lib/api/market-data";
 import { useWatchlist } from "@/features/market-data/watchlist/use-watchlist";
 import { BenchmarkStrip } from "@/features/market-intelligence/components/benchmark-strip";
-import { IntelligenceWatchlistTable } from "@/features/market-intelligence/components/watchlist-table";
 import { SectorHeatmap } from "@/features/market-intelligence/components/sector-heatmap";
 import { PriceOverridePanel } from "@/features/market-intelligence/components/price-override-panel";
 import { SentimentRail } from "@/features/market-intelligence/components/sentiment-rail";
@@ -199,11 +198,6 @@ export default function AdminMarketIntelligencePage() {
     "MWG",
     "VIC",
   ]);
-  const quotesQuery = useMarketQuotesBatch({
-    symbols,
-    refetchIntervalMs: 8_000,
-  });
-
   const symbolsInventoryQuery = useQuery({
     queryKey: ["market-data", "symbols", "inventory"],
     queryFn: () => listMarketSymbols(accessToken!),
@@ -360,6 +354,16 @@ export default function AdminMarketIntelligencePage() {
     });
   }, [boardSort, filteredInventoryRows]);
 
+  const boardSymbolSet = React.useMemo(
+    () => new Set(symbols.map((s) => normalizeSymbol(s)).filter(Boolean)),
+    [normalizeSymbol, symbols],
+  );
+
+  const sortedBoardRows = React.useMemo(
+    () => sortedInventoryRows.filter((row) => boardSymbolSet.has(row.symbol)),
+    [boardSymbolSet, sortedInventoryRows],
+  );
+
   const moverRows = React.useMemo(() => {
     const ranked = [...inventoryRows].filter((row) => row.quote?.changePercent != null);
 
@@ -469,7 +473,7 @@ export default function AdminMarketIntelligencePage() {
       setAddInput("");
       setAddOpen(false);
       await symbolsInventoryQuery.refetch();
-      await quotesQuery.refetch();
+      await inventoryQuotesQuery.refetch();
     } catch {
       setAddError(t("registerSymbolFailed"));
     } finally {
@@ -480,7 +484,7 @@ export default function AdminMarketIntelligencePage() {
   const exportCsv = () => {
     const rows = symbols.map((s) => ({
       symbol: s,
-      quote: quotesQuery.data?.find((q) => normalizeSymbol(q.symbol) === normalizeSymbol(s)),
+      quote: inventoryQuoteMap.get(normalizeSymbol(s)),
     }));
     downloadWatchlistCsv(rows);
   };
@@ -731,10 +735,19 @@ export default function AdminMarketIntelligencePage() {
                   Market board
                 </span>
                 <p className="text-[11px] text-[var(--mg-text-secondary)] mt-1">
-                  TradingView-style quote board with live market data, plus a registry view for symbol configuration.
+                  Quote table shows your board watchlist. Registry lists all symbols configured in MarketDataService.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                {boardMode === "table" ? (
+                  <button
+                    type="button"
+                    onClick={() => setAddOpen(true)}
+                    className="rounded-md border border-[var(--mg-border-strong)] px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-[var(--mg-text-primary)] hover:bg-[var(--mg-border-ghost)] transition-colors"
+                  >
+                    Add
+                  </button>
+                ) : null}
                 <input
                   value={boardSearch}
                   onChange={(e) => setBoardSearch(e.target.value)}
@@ -795,7 +808,15 @@ export default function AdminMarketIntelligencePage() {
               <div className="px-5 py-8 text-sm text-[var(--mg-text-muted)]">
                 Loading symbol inventory...
               </div>
-            ) : filteredInventoryRows.length === 0 ? (
+            ) : boardMode === "table" && symbols.length === 0 ? (
+              <div className="px-5 py-8 text-sm text-[var(--mg-text-muted)]">
+                Add instruments to populate the board. Use Add instrument above or the Add button in this panel.
+              </div>
+            ) : boardMode === "table" && sortedBoardRows.length === 0 ? (
+              <div className="px-5 py-8 text-sm text-[var(--mg-text-muted)]">
+                No board symbols match the current filter.
+              </div>
+            ) : boardMode === "registry" && filteredInventoryRows.length === 0 ? (
               <div className="px-5 py-8 text-sm text-[var(--mg-text-muted)]">
                 {symbolsInventoryQuery.isError || benchmarkInventoryQuery.isError
                   ? "Symbol inventory could not be loaded from MarketDataService."
@@ -804,7 +825,7 @@ export default function AdminMarketIntelligencePage() {
             ) : boardMode === "table" ? (
               <div className="overflow-x-auto">
                 <div className="flex items-center justify-between gap-3 border-b border-[var(--mg-border)] bg-[var(--mg-bg-subtle)]/55 px-5 py-2.5 text-[10px] uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
-                  <span>{sortedInventoryRows.length} symbols on board</span>
+                  <span>{sortedBoardRows.length} symbols on board</span>
                   <span>
                     Sort {boardSort.key} {boardSort.direction === "asc" ? "↑" : "↓"}
                   </span>
@@ -835,10 +856,11 @@ export default function AdminMarketIntelligencePage() {
                           </th>
                         );
                       })}
+                      <th className="px-3 py-3 text-right font-bold">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--mg-border)]">
-                    {sortedInventoryRows.map((item) => {
+                    {sortedBoardRows.map((item) => {
                       const quote = item.quote;
                       const changePct = quote?.changePercent;
                       const change = quote?.change;
@@ -955,6 +977,15 @@ export default function AdminMarketIntelligencePage() {
                                 {quote?.isPriceOverridden ? "Override" : "Live"}
                               </span>
                             </div>
+                          </td>
+                          <td className={`px-3 ${rowPaddingClass} text-right`}>
+                            <button
+                              type="button"
+                              onClick={() => removeSymbol(item.symbol)}
+                              className="text-[10px] text-[var(--mg-text-muted)] hover:text-rose-400 transition-colors"
+                            >
+                              Remove
+                            </button>
                           </td>
                         </tr>
                       );
@@ -1079,10 +1110,6 @@ export default function AdminMarketIntelligencePage() {
             )}
           </div>
 
-          <IntelligenceWatchlistTable
-            symbols={symbols}
-            onRemoveSymbol={removeSymbol}
-          />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <SectorHeatmap />
             {canOverride ? (

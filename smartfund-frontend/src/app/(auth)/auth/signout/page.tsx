@@ -26,8 +26,15 @@ export default function SignOutPage() {
       const authority = env.NEXT_PUBLIC_AUTH_AUTHORITY.replace(/\/$/, "");
       
       let endSessionEndpoint: string;
+      const oidcHeaders: Record<string, string> = {};
+      if (authority.includes("ngrok")) {
+        oidcHeaders["ngrok-skip-browser-warning"] = "true";
+      }
+
       try {
-        const response = await fetch(`${authority}/.well-known/openid-configuration`);
+        const response = await fetch(`${authority}/.well-known/openid-configuration`, {
+          headers: oidcHeaders,
+        });
         if (!response.ok) {
           console.error("DEBUG: OIDC config fetch failed with status:", response.status);
           throw new Error("Failed to fetch OIDC config");
@@ -36,7 +43,7 @@ export default function SignOutPage() {
         endSessionEndpoint = config.end_session_endpoint;
       } catch (error) {
         console.error("DEBUG: Failed to fetch end_session_endpoint, falling back to default:", error);
-        endSessionEndpoint = `${authority}/connect/logout`;
+        endSessionEndpoint = `${authority}/connect/endsession`;
       }
 
       const logoutUrl = new URL(endSessionEndpoint);

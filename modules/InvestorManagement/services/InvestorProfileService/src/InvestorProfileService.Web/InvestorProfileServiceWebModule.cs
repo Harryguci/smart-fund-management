@@ -110,6 +110,7 @@ public class InvestorProfileServiceWebModule : AbpModule
 
         Configure<Volo.Abp.AspNetCore.ExceptionHandling.AbpExceptionHttpStatusCodeOptions>(options =>
         {
+            options.Map("InvestorProfileService:Unauthorized", System.Net.HttpStatusCode.Unauthorized);
             options.Map("InvestorProfileService:InvestorNotFound", System.Net.HttpStatusCode.NotFound);
             // Conflict-style business rules (default ABP mapping is 403, which reads as "forbidden" to clients)
             options.Map("InvestorProfileService:EmailAlreadyExists", System.Net.HttpStatusCode.Conflict);
@@ -173,19 +174,27 @@ public class InvestorProfileServiceWebModule : AbpModule
         var configuration = context.Services.GetConfiguration();
         var authSettings = configuration.GetSection("AuthServer");
 
-        // Configure JWT Bearer authentication to validate tokens from IdentityService
+        // Configure JWT Bearer authentication to validate tokens from IdentityService.
+        // Issuer validation is relaxed (gateway/ngrok public URL vs internal identity host),
+        // matching FundBalanceService and other investor-facing APIs.
         context.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
             {
                 options.Authority = authSettings["Authority"];
-                options.Audience = "SmartFundManagementSystemApplication"; // Match IdentityService audience
-                options.RequireHttpsMetadata = authSettings.GetValue<bool>("RequireHttpsMetadata");
+                options.Audience = authSettings["Audience"] ?? "SmartFundManagementSystemApplication";
+                options.RequireHttpsMetadata = authSettings.GetValue<bool?>("RequireHttpsMetadata") ?? false;
+
+                var metadataAddress = authSettings["MetadataAddress"];
+                if (!string.IsNullOrWhiteSpace(metadataAddress))
+                {
+                    options.MetadataAddress = metadataAddress;
+                }
 
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
-                    ValidateIssuer = true,
-                    ValidateAudience = true,
-                    ValidateLifetime = true,
+                    ValidateIssuer = authSettings.GetValue<bool?>("ValidateIssuer") ?? false,
+                    ValidateAudience = authSettings.GetValue<bool?>("ValidateAudience") ?? false,
+                    ValidateLifetime = authSettings.GetValue<bool?>("ValidateLifetime") ?? true,
                     ClockSkew = TimeSpan.FromMinutes(5)
                 };
 

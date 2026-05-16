@@ -57,7 +57,7 @@ export function BankAccountsTable() {
         <h3 className="text-lg font-semibold text-slate-800">Linked Accounts</h3>
         <button
           onClick={() => setIsModalOpen(true)}
-          className="inline-flex items-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+          className="inline-flex items-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-[var(--mg-text-primary)] hover:bg-blue-700"
         >
           <Plus size={16} />
           Add Account

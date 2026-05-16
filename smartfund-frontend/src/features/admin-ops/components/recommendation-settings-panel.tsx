@@ -62,13 +62,13 @@ export function RecommendationSettingsPanel() {
             <BrainCircuit className="h-5 w-5" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-white">Recommendation operations</h3>
+            <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">Recommendation operations</h3>
             <p className="text-xs text-[var(--mg-text-muted)]">
               Configure scheduler, thresholds, and the symbol universe used for recommendation runs.
             </p>
           </div>
         </div>
-        <div className="inline-flex items-center gap-2 rounded-full border border-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--mg-text-muted)]">
+        <div className="inline-flex items-center gap-2 rounded-full border border-[var(--mg-border)] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--mg-text-muted)]">
           <Clock3 className="h-3.5 w-3.5" />
           {form.schedulerEnabled ? "Scheduler on" : "Scheduler off"}
         </div>
@@ -80,7 +80,7 @@ export function RecommendationSettingsPanel() {
           <input
             value={form.schedulerCron}
             onChange={(e) => patch("schedulerCron", e.target.value)}
-            className="w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-white"
+            className="w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 py-2 text-sm text-[var(--mg-text-primary)]"
           />
         </label>
         <label className="space-y-2 text-xs text-[var(--mg-text-secondary)]">
@@ -88,7 +88,7 @@ export function RecommendationSettingsPanel() {
           <input
             value={form.schedulerTimezone}
             onChange={(e) => patch("schedulerTimezone", e.target.value)}
-            className="w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-white"
+            className="w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 py-2 text-sm text-[var(--mg-text-primary)]"
           />
         </label>
         <label className="space-y-2 text-xs text-[var(--mg-text-secondary)]">
@@ -97,7 +97,7 @@ export function RecommendationSettingsPanel() {
             type="number"
             value={form.forecastHorizonDays}
             onChange={(e) => patch("forecastHorizonDays", Number(e.target.value))}
-            className="w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-white"
+            className="w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 py-2 text-sm text-[var(--mg-text-primary)]"
           />
         </label>
         <label className="space-y-2 text-xs text-[var(--mg-text-secondary)]">
@@ -107,7 +107,7 @@ export function RecommendationSettingsPanel() {
             step="0.01"
             value={form.minConfidenceThreshold}
             onChange={(e) => patch("minConfidenceThreshold", Number(e.target.value))}
-            className="w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-white"
+            className="w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 py-2 text-sm text-[var(--mg-text-primary)]"
           />
         </label>
         <label className="space-y-2 text-xs text-[var(--mg-text-secondary)]">
@@ -117,7 +117,7 @@ export function RecommendationSettingsPanel() {
             step="0.1"
             value={form.stopLossPct}
             onChange={(e) => patch("stopLossPct", Number(e.target.value))}
-            className="w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-white"
+            className="w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 py-2 text-sm text-[var(--mg-text-primary)]"
           />
         </label>
         <label className="space-y-2 text-xs text-[var(--mg-text-secondary)]">
@@ -127,10 +127,10 @@ export function RecommendationSettingsPanel() {
             step="0.1"
             value={form.takeProfitPct}
             onChange={(e) => patch("takeProfitPct", Number(e.target.value))}
-            className="w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-white"
+            className="w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 py-2 text-sm text-[var(--mg-text-primary)]"
           />
         </label>
-        <label className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white">
+        <label className="flex items-center gap-3 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-surface-hover)] px-4 py-3 text-sm text-[var(--mg-text-primary)]">
           <input
             type="checkbox"
             checked={form.isEnabled}
@@ -138,7 +138,7 @@ export function RecommendationSettingsPanel() {
           />
           Recommendation engine enabled
         </label>
-        <label className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white">
+        <label className="flex items-center gap-3 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-surface-hover)] px-4 py-3 text-sm text-[var(--mg-text-primary)]">
           <input
             type="checkbox"
             checked={form.schedulerEnabled}
@@ -155,7 +155,7 @@ export function RecommendationSettingsPanel() {
           value={universeText}
           onChange={(e) => setUniverseText(e.target.value)}
           placeholder="FPT, VCB, VNM"
-          className="w-full rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-white"
+          className="w-full rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 py-2 text-sm text-[var(--mg-text-primary)]"
         />
       </label>
 
@@ -173,8 +173,8 @@ export function RecommendationSettingsPanel() {
           }
           className={`px-4 py-2 text-xs inline-flex items-center gap-2 rounded-xl border ${
             form.isEnabled
-              ? "border-rose-500/30 bg-rose-500/10 text-rose-200"
-              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
+              ? "border-rose-500/30 bg-rose-500/10 text-[var(--mg-danger)]"
+              : "border-emerald-500/30 bg-emerald-500/10 text-[var(--mg-success)]"
           }`}
           disabled={updateMutation.isPending}
         >
@@ -240,9 +240,9 @@ export function RecommendationSettingsPanel() {
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-white/10">
+      <div className="overflow-x-auto rounded-2xl border border-[var(--mg-border)]">
         <table className="min-w-full text-xs">
-          <thead className="bg-white/[0.03]">
+          <thead className="bg-[var(--mg-surface-hover)]">
             <tr>
               {["Created", "Trigger", "Status", "Symbols", "Generated"].map((label) => (
                 <th
@@ -254,18 +254,18 @@ export function RecommendationSettingsPanel() {
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/10">
+          <tbody className="divide-y divide-[var(--mg-border-ghost)]">
             {(runsQuery.data?.runs ?? []).map((run) => (
               <tr key={run.id}>
                 <td className="px-4 py-3 text-[var(--mg-text-secondary)]">
                   {run.createdAt ? new Date(run.createdAt).toLocaleString() : "—"}
                 </td>
-                <td className="px-4 py-3 text-white">{run.triggerType}</td>
-                <td className="px-4 py-3 text-white">{run.status}</td>
+                <td className="px-4 py-3 text-[var(--mg-text-primary)]">{run.triggerType}</td>
+                <td className="px-4 py-3 text-[var(--mg-text-primary)]">{run.status}</td>
                 <td className="px-4 py-3 text-[var(--mg-text-secondary)]">
                   {(run.symbols ?? []).join(", ") || "—"}
                 </td>
-                <td className="px-4 py-3 text-white">{run.generatedCount}</td>
+                <td className="px-4 py-3 text-[var(--mg-text-primary)]">{run.generatedCount}</td>
               </tr>
             ))}
             {!runsQuery.isLoading && (runsQuery.data?.runs ?? []).length === 0 && (

@@ -28,7 +28,7 @@ export function MarketSentimentPulse({ tickers }: MarketSentimentPulseProps) {
         </div>
       </div>
       {sentimentQuery.isLoading && (
-        <div className="h-24 w-full animate-pulse rounded-md bg-white/5" />
+        <div className="h-24 w-full animate-pulse rounded-md bg-[var(--mg-bg-subtle)]" />
       )}
       {sentimentQuery.error && (
         <p className="text-xs text-rose-400">

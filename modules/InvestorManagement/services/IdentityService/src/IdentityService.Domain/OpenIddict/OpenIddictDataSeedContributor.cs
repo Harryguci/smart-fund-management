@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
 using OpenIddict.Abstractions;
@@ -126,6 +127,12 @@ public class OpenIddictDataSeedContributor : OpenIddictDataSeedContributorBase, 
         {
             var investorPortalRootUrl = configurationSection["InvestorPortal_App:RootUrl"]?.TrimEnd('/');
             var investorPortalClientSecret = configurationSection["InvestorPortal_App:ClientSecret"];
+            var investorPortalRedirectUris = BuildCallbackUris(
+                configurationSection["InvestorPortal_App:ExtraRedirectUris"],
+                investorPortalRootUrl);
+            var investorPortalPostLogoutUris = BuildPostLogoutUris(
+                configurationSection["InvestorPortal_App:ExtraPostLogoutRedirectUris"],
+                investorPortalRootUrl);
 
             await CreateOrUpdateApplicationAsync(
                 applicationType: OpenIddictConstants.ApplicationTypes.Web,
@@ -150,12 +157,8 @@ public class OpenIddictDataSeedContributor : OpenIddictDataSeedContributorBase, 
                     "IdentityService",
                     "SmartFundManagementSystemApplication"
                 },
-                redirectUris: new List<string> { $"{investorPortalRootUrl}/api/auth/callback/abp" },
-                postLogoutRedirectUris: new List<string> 
-                { 
-                    investorPortalRootUrl!,
-                    $"{investorPortalRootUrl}/auth/signout"
-                },
+                redirectUris: investorPortalRedirectUris,
+                postLogoutRedirectUris: investorPortalPostLogoutUris,
                 clientUri: investorPortalRootUrl,
                 logoUri: "/images/clients/nextjs.svg"
             );
@@ -202,5 +205,53 @@ public class OpenIddictDataSeedContributor : OpenIddictDataSeedContributorBase, 
                 logoUri: "/images/clients/nextjs.svg"
             );
         }
+    }
+
+    private static List<string> BuildCallbackUris(string? extraRedirectUris, string? rootUrl)
+    {
+        var uris = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        if (!rootUrl.IsNullOrWhiteSpace())
+        {
+            uris.Add($"{rootUrl.TrimEnd('/')}/api/auth/callback/abp");
+        }
+
+        foreach (var uri in ParseUriList(extraRedirectUris))
+        {
+            uris.Add(uri);
+        }
+
+        return uris.ToList();
+    }
+
+    private static List<string> BuildPostLogoutUris(string? extraPostLogoutUris, string? rootUrl)
+    {
+        var uris = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        if (!rootUrl.IsNullOrWhiteSpace())
+        {
+            var normalizedRoot = rootUrl.TrimEnd('/');
+            uris.Add(normalizedRoot);
+            uris.Add($"{normalizedRoot}/auth/signout");
+        }
+
+        foreach (var uri in ParseUriList(extraPostLogoutUris))
+        {
+            uris.Add(uri);
+        }
+
+        return uris.ToList();
+    }
+
+    private static IEnumerable<string> ParseUriList(string? value)
+    {
+        if (value.IsNullOrWhiteSpace())
+        {
+            return Array.Empty<string>();
+        }
+
+        return value
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(uri => !uri.IsNullOrWhiteSpace());
     }
 }

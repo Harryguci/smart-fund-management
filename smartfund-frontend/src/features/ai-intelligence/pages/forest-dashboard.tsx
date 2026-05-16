@@ -108,9 +108,9 @@ export function ForestDashboard({ symbol = "AAPL" }: Props) {
   ];
 
   return (
-    <div className="min-h-screen bg-[#0A0E14] text-white">
+    <div className="min-h-screen bg-[#0A0E14] text-[var(--mg-text-primary)]">
       {/* Header */}
-      <div className="border-b border-white/10">
+      <div className="border-b border-[var(--mg-border)]">
         <div className="max-w-7xl mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div>
@@ -155,7 +155,7 @@ export function ForestDashboard({ symbol = "AAPL" }: Props) {
       </div>
 
       {/* Navigation */}
-      <div className="border-b border-white/10">
+      <div className="border-b border-[var(--mg-border)]">
         <div className="max-w-7xl mx-auto px-6">
           <div className="flex space-x-8">
             {tabs.map((tab) => (
@@ -173,7 +173,7 @@ export function ForestDashboard({ symbol = "AAPL" }: Props) {
                 className={`flex items-center gap-2 py-4 px-2 border-b-2 font-medium text-sm transition-colors ${
                   activeTab === tab.key
                     ? "border-emerald-400 text-emerald-400"
-                    : "border-transparent text-[var(--mg-text-muted)] hover:text-white hover:border-white/30"
+                    : "border-transparent text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] hover:border-white/30"
                 }`}
               >
                 <span>{tab.icon}</span>
@@ -189,7 +189,7 @@ export function ForestDashboard({ symbol = "AAPL" }: Props) {
         {activeTab === "forecast" && (
           <div className="space-y-6">
             {/* Forecast Controls */}
-            <div className="bg-white/[0.02] border border-white/10 rounded-lg p-4">
+            <div className="bg-white/[0.02] border border-[var(--mg-border)] rounded-lg p-4">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-lg font-semibold">Price Forecast</h2>
                 <div className="flex items-center gap-4">
@@ -198,7 +198,7 @@ export function ForestDashboard({ symbol = "AAPL" }: Props) {
                     onChange={(e) =>
                       setForecastHorizon(parseInt(e.target.value))
                     }
-                    className="bg-white/[0.05] border border-white/10 rounded px-3 py-2 text-sm text-white"
+                    className="bg-white/[0.05] border border-[var(--mg-border)] rounded px-3 py-2 text-sm text-[var(--mg-text-primary)]"
                   >
                     <option value={7}>7 days</option>
                     <option value={14}>14 days</option>
@@ -240,7 +240,7 @@ export function ForestDashboard({ symbol = "AAPL" }: Props) {
 
             {/* Forecast Chart */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-2 bg-white/[0.02] border border-white/10 rounded-lg p-4">
+              <div className="lg:col-span-2 bg-white/[0.02] border border-[var(--mg-border)] rounded-lg p-4">
                 <h3 className="text-sm font-semibold text-[var(--mg-text-muted)] mb-4">
                   Price Prediction Chart
                 </h3>
@@ -253,7 +253,7 @@ export function ForestDashboard({ symbol = "AAPL" }: Props) {
                         <img
                           src={forecastQuery.data.chart_path}
                           alt={`${selectedSymbol} forecast chart`}
-                          className="w-full rounded-lg border border-white/10 bg-black/20"
+                          className="w-full rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)]"
                         />
                         <div className="text-[10px] text-[var(--mg-text-muted)]">
                           Backend chart image available. Rendered forecast chart
@@ -274,7 +274,7 @@ export function ForestDashboard({ symbol = "AAPL" }: Props) {
 
               <div className="space-y-4">
                 {/* Current Price Card */}
-                <div className="bg-white/[0.02] border border-white/10 rounded-lg p-4">
+                <div className="bg-white/[0.02] border border-[var(--mg-border)] rounded-lg p-4">
                   <h4 className="text-sm font-semibold text-[var(--mg-text-muted)] mb-2">
                     Current Analysis
                   </h4>
@@ -316,7 +316,7 @@ export function ForestDashboard({ symbol = "AAPL" }: Props) {
 
                 {/* Mini Forecast */}
                 {forecastQuery.data && (
-                  <div className="bg-white/[0.02] border border-white/10 rounded-lg p-4">
+                  <div className="bg-white/[0.02] border border-[var(--mg-border)] rounded-lg p-4">
                     <h4 className="text-sm font-semibold text-[var(--mg-text-muted)] mb-2">
                       30-Day Outlook
                     </h4>
@@ -344,7 +344,7 @@ export function ForestDashboard({ symbol = "AAPL" }: Props) {
         {activeTab === "valuation" && (
           <div className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="bg-white/[0.02] border border-white/10 rounded-lg p-6">
+              <div className="bg-white/[0.02] border border-[var(--mg-border)] rounded-lg p-6">
                 <h2 className="text-lg font-semibold mb-4">
                   Fair Value Analysis
                 </h2>
@@ -360,7 +360,7 @@ export function ForestDashboard({ symbol = "AAPL" }: Props) {
               </div>
 
               <div className="space-y-4">
-                <div className="bg-white/[0.02] border border-white/10 rounded-lg p-4">
+                <div className="bg-white/[0.02] border border-[var(--mg-border)] rounded-lg p-4">
                   <h3 className="text-sm font-semibold text-[var(--mg-text-muted)] mb-2">
                     Quick Valuation
                   </h3>
@@ -371,7 +371,7 @@ export function ForestDashboard({ symbol = "AAPL" }: Props) {
                   )}
                 </div>
 
-                <div className="bg-white/[0.02] border border-white/10 rounded-lg p-4">
+                <div className="bg-white/[0.02] border border-[var(--mg-border)] rounded-lg p-4">
                   <h3 className="text-sm font-semibold text-[var(--mg-text-muted)] mb-2">
                     Methodology
                   </h3>
@@ -391,7 +391,7 @@ export function ForestDashboard({ symbol = "AAPL" }: Props) {
         {activeTab === "recommendations" && (
           <div className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-2 bg-white/[0.02] border border-white/10 rounded-lg p-6">
+              <div className="lg:col-span-2 bg-white/[0.02] border border-[var(--mg-border)] rounded-lg p-6">
                 <h2 className="text-lg font-semibold mb-4">
                   AI Recommendations
                 </h2>
@@ -407,7 +407,7 @@ export function ForestDashboard({ symbol = "AAPL" }: Props) {
               </div>
 
               <div className="space-y-4">
-                <div className="bg-white/[0.02] border border-white/10 rounded-lg p-4">
+                <div className="bg-white/[0.02] border border-[var(--mg-border)] rounded-lg p-4">
                   <h3 className="text-sm font-semibold text-[var(--mg-text-muted)] mb-2">
                     Market Overview
                   </h3>
@@ -421,7 +421,7 @@ export function ForestDashboard({ symbol = "AAPL" }: Props) {
         {activeTab === "stress-test" && (
           <div className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="bg-white/[0.02] border border-white/10 rounded-lg p-6">
+              <div className="bg-white/[0.02] border border-[var(--mg-border)] rounded-lg p-6">
                 <h2 className="text-lg font-semibold mb-4">
                   Portfolio Stress Testing
                 </h2>
@@ -439,7 +439,7 @@ export function ForestDashboard({ symbol = "AAPL" }: Props) {
               </div>
 
               <div className="space-y-4">
-                <div className="bg-white/[0.02] border border-white/10 rounded-lg p-4">
+                <div className="bg-white/[0.02] border border-[var(--mg-border)] rounded-lg p-4">
                   <h3 className="text-sm font-semibold text-[var(--mg-text-muted)] mb-2">
                     Risk Summary
                   </h3>
@@ -452,7 +452,7 @@ export function ForestDashboard({ symbol = "AAPL" }: Props) {
                   )}
                 </div>
 
-                <div className="bg-white/[0.02] border border-white/10 rounded-lg p-4">
+                <div className="bg-white/[0.02] border border-[var(--mg-border)] rounded-lg p-4">
                   <h3 className="text-sm font-semibold text-[var(--mg-text-muted)] mb-2">
                     Scenarios
                   </h3>

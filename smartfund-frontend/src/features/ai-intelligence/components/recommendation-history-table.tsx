@@ -26,7 +26,7 @@ function getOutcomeTone(status?: string | null) {
     case "EXPIRED":
       return "text-amber-300 bg-amber-500/15 border-amber-400/20";
     default:
-      return "text-[var(--mg-text-secondary)] bg-white/5 border-white/10";
+      return "text-[var(--mg-text-secondary)] bg-[var(--mg-bg-subtle)] border-[var(--mg-border)]";
   }
 }
 

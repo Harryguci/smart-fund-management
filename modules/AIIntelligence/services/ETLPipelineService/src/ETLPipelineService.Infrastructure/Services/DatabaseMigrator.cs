@@ -28,12 +28,23 @@ public class DatabaseMigrator
 
         await EnsureDatabaseExistsAsync(defaultConnection, "DefaultConnection");
 
-        var optionalConnectionStrings = new (string Name, string? Value)[]
+        var useNewsApi = !string.IsNullOrWhiteSpace(_configuration["NewsCrawler:ApiBaseUrl"]);
+
+        var optionalConnectionStrings = new List<(string Name, string? Value)>
         {
             ("MarketDataConnection", _configuration.GetConnectionString("MarketDataConnection")),
             ("FundBalanceConnection", _configuration.GetConnectionString("FundBalanceConnection")),
-            ("NewsCrawlerConnection", _configuration.GetConnectionString("NewsCrawlerConnection")),
         };
+
+        if (!useNewsApi)
+        {
+            optionalConnectionStrings.Add(("NewsCrawlerConnection", _configuration.GetConnectionString("NewsCrawlerConnection")));
+        }
+        else
+        {
+            _logger.LogInformation(
+                "NewsCrawler:ApiBaseUrl is set — skipping local NewsCrawler database bootstrap");
+        }
 
         foreach (var (name, value) in optionalConnectionStrings)
         {
@@ -236,31 +247,33 @@ public class DatabaseMigrator
 
 
 
-        // Initialize source tables in NewsCrawler database
-        var newsBuilder = new NpgsqlConnectionStringBuilder(_configuration.GetConnectionString("NewsCrawlerConnection"));
-        using var newsConn = new NpgsqlConnection(newsBuilder.ToString());
-        await newsConn.OpenAsync();
+        if (!useNewsApi)
+        {
+            // Initialize source tables in NewsCrawler database
+            var newsBuilder = new NpgsqlConnectionStringBuilder(_configuration.GetConnectionString("NewsCrawlerConnection"));
+            using var newsConn = new NpgsqlConnection(newsBuilder.ToString());
+            await newsConn.OpenAsync();
 
-        // Self-healing: Check if crawled_articles exists but missing 'author' column
-        var authorExists = await newsConn.ExecuteScalarAsync<bool>(@"
+            // Self-healing: Check if crawled_articles exists but missing 'author' column
+            var authorExists = await newsConn.ExecuteScalarAsync<bool>(@"
             SELECT EXISTS (
                 SELECT 1 FROM information_schema.columns 
                 WHERE table_name = 'crawled_articles' AND column_name = 'author'
             );");
         
-        var newsTableExists = await newsConn.ExecuteScalarAsync<bool>(@"
+            var newsTableExists = await newsConn.ExecuteScalarAsync<bool>(@"
             SELECT EXISTS (
                 SELECT 1 FROM information_schema.tables 
                 WHERE table_name = 'crawled_articles'
             );");
 
-        if (newsTableExists && !authorExists)
-        {
-            _logger.LogWarning("Incomplete crawled_articles table detected. Dropping and recreating...");
-            await newsConn.ExecuteAsync("DROP TABLE IF EXISTS crawled_articles;");
-        }
+            if (newsTableExists && !authorExists)
+            {
+                _logger.LogWarning("Incomplete crawled_articles table detected. Dropping and recreating...");
+                await newsConn.ExecuteAsync("DROP TABLE IF EXISTS crawled_articles;");
+            }
 
-        await newsConn.ExecuteAsync(@"
+            await newsConn.ExecuteAsync(@"
             CREATE TABLE IF NOT EXISTS crawled_articles (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 url TEXT UNIQUE NOT NULL,
@@ -291,15 +304,16 @@ public class DatabaseMigrator
                 trigger VARCHAR(32) DEFAULT 'scheduler'
             );");
 
-        // Add some mock seed data if empty
-        var newsCount = await newsConn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM crawled_articles");
-        if (newsCount == 0)
-        {
-            _logger.LogInformation("Seeding mock news data...");
-            await newsConn.ExecuteAsync(@"
+            // Add some mock seed data if empty
+            var newsCount = await newsConn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM crawled_articles");
+            if (newsCount == 0)
+            {
+                _logger.LogInformation("Seeding mock news data...");
+                await newsConn.ExecuteAsync(@"
                 INSERT INTO crawled_articles (url, source, title, summary, content, tickers, published_at) VALUES
                 ('https://news.com/1', 'Reuters', 'AAPL hits record high', 'Apple stock price increased today.', 'Full content about Apple...', ARRAY['AAPL'], CURRENT_TIMESTAMP),
                 ('https://news.com/2', 'Bloomberg', 'Tech sector growth', 'Tech stocks are seeing massive inflows.', 'General tech news...', ARRAY['AAPL','MSFT','GOOG'], CURRENT_TIMESTAMP);");
+            }
         }
 
         _logger.LogInformation("Migration completed successfully.");

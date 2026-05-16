@@ -471,7 +471,7 @@ export default function RoleDetailPage() {
 
   return (
     <div className="space-y-4">
-      <div className="sticky top-0 z-20 border-b border-white/10 bg-background/70 backdrop-blur supports-[backdrop-filter]:bg-background/50">
+      <div className="sticky top-0 z-20 border-b border-[var(--mg-border)] bg-background/70 backdrop-blur supports-[backdrop-filter]:bg-background/50">
         <div className="px-6 py-4">
           <Flex align="center" justify="space-between" gap={16} wrap>
             <Space direction="vertical" size={4}>
@@ -684,7 +684,7 @@ export default function RoleDetailPage() {
                                 return (
                                   <div
                                     key={perm.name}
-                                    className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/0 px-3 py-2"
+                                    className="flex items-center justify-between gap-3 rounded-xl border border-[var(--mg-border)] bg-transparent px-3 py-2"
                                   >
                                     <div className="min-w-0">
                                       <Typography.Text className="block truncate">

@@ -90,8 +90,8 @@ public sealed class EtlWatermarkStore : IPipelineCheckpointStore
             {
                 pipelineName,
                 providerName,
-                tenantId,
-                fundId,
+                tenantId = NormalizeScopeId(tenantId),
+                fundId = NormalizeScopeId(fundId),
                 watermarkType
             }, cancellationToken: ct));
     }
@@ -123,8 +123,8 @@ public sealed class EtlWatermarkStore : IPipelineCheckpointStore
             {
                 pipelineName,
                 providerName,
-                tenantId,
-                fundId,
+                tenantId = NormalizeScopeId(tenantId),
+                fundId = NormalizeScopeId(fundId),
                 watermarkType,
                 watermarkValue
             }, cancellationToken: ct));
@@ -133,4 +133,7 @@ public sealed class EtlWatermarkStore : IPipelineCheckpointStore
             "Updated watermark pipeline={Pipeline} provider={Provider} tenant={Tenant} fund={Fund} type={Type} value={Value}",
             pipelineName, providerName, tenantId ?? "*", fundId ?? "*", watermarkType, watermarkValue);
     }
+
+    private static string NormalizeScopeId(string? scopeId) =>
+        string.IsNullOrEmpty(scopeId) ? string.Empty : scopeId;
 }

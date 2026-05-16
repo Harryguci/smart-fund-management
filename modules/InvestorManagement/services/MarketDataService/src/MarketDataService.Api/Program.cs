@@ -76,6 +76,7 @@ builder.Services.AddSingleton<IAlertRepository, DapperAlertRepository>();
 builder.Services.AddSingleton<IPriceOverrideRepository, DapperPriceOverrideRepository>();
 builder.Services.AddSingleton<IEodBarRepository, DapperEodBarRepository>();
 builder.Services.AddScoped<MarketDataPollingService>();
+builder.Services.AddSingleton<QuoteEnrichmentService>();
 
 
 // Dapper Type Handlers

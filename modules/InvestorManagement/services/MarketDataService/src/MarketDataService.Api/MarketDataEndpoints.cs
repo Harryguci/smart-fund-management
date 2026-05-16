@@ -22,6 +22,7 @@ public static class MarketDataEndpoints
 
         group.MapGet("/quotes/{symbol}", async (
             string symbol,
+            QuoteEnrichmentService enrichment,
             IQuoteCache cache,
             IQuoteRepository repo,
             IPriceOverrideRepository overrides,
@@ -31,7 +32,7 @@ public static class MarketDataEndpoints
             var normalized = NormalizeSymbol(symbol);
             if (string.IsNullOrWhiteSpace(normalized)) return Results.BadRequest(new { error = "symbol is required" });
 
-            var list = await BuildEnrichedQuotesAsync([normalized], cache, repo, overrides, provider, ct);
+            var list = await enrichment.BuildEnrichedQuotesAsync([normalized], cache, repo, overrides, provider, ct);
             return list.Count == 0 ? Results.NotFound() : Results.Ok(list[0]);
         })
         .WithName("GetLatestQuote");
@@ -52,6 +53,7 @@ public static class MarketDataEndpoints
 
         group.MapGet("/quotes", async (
             HttpContext httpContext,
+            QuoteEnrichmentService enrichment,
             IQuoteCache cache,
             IQuoteRepository repo,
             IPriceOverrideRepository overrides,
@@ -71,7 +73,7 @@ public static class MarketDataEndpoints
                 .Take(200)
                 .ToList();
 
-            var results = await BuildEnrichedQuotesAsync(symbols, cache, repo, overrides, provider, ct);
+            var results = await enrichment.BuildEnrichedQuotesAsync(symbols, cache, repo, overrides, provider, ct);
             return Results.Ok(results);
         })
         .WithName("GetLatestQuotesBatch");
@@ -471,87 +473,6 @@ public static class MarketDataEndpoints
         .WithName("TestAlertEvent");
 
         return routes;
-    }
-
-    private static async Task<IReadOnlyList<QuoteDto>> BuildEnrichedQuotesAsync(
-        IReadOnlyList<string> symbols,
-        IQuoteCache cache,
-        IQuoteRepository repo,
-        IPriceOverrideRepository overrides,
-        IStockQuoteProvider provider,
-        CancellationToken ct)
-    {
-        var symList = symbols.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var ovMap = await overrides.GetOverridePricesForSymbolsAsync(symList, ct);
-        var resolved = new List<(string Sym, NormalizedQuote? Latest)>();
-        var missingSymbols = new List<string>();
-
-        foreach (var s in symList)
-        {
-            var cached = await cache.GetLatestAsync(s, ct);
-            var latest = cached ?? await repo.GetLatestQuoteAsync(s, ct);
-
-            // Treat zero/negative prices and missing provider timestamps as stale so we can backfill old rows.
-            var isValidMarketQuote = latest is not null && latest.LastPrice > 0 && latest.ProviderTsUtc.HasValue;
-
-            // If we have a valid market quote OR a manual override, we include it.
-            if (isValidMarketQuote || ovMap.ContainsKey(s))
-            {
-                resolved.Add((s, isValidMarketQuote ? latest : null));
-                continue;
-            }
-
-            missingSymbols.Add(s);
-        }
-
-        if (missingSymbols.Count > 0)
-        {
-            var providerQuotes = await provider.GetQuotesAsync(missingSymbols, ct);
-            if (providerQuotes.Count > 0)
-            {
-                var ingestId = Guid.NewGuid();
-                var ingestedAt = DateTimeOffset.UtcNow;
-
-                foreach (var quote in providerQuotes)
-                {
-                    var providerTsUtc = quote.ProviderTsUtc?.ToUniversalTime() ?? ingestedAt;
-                    var normalized = new NormalizedQuote
-                    {
-                        Symbol = NormalizeSymbol(quote.Symbol),
-                        Currency = string.IsNullOrWhiteSpace(quote.Currency) ? "USD" : quote.Currency,
-                        LastPrice = quote.LastPrice,
-                        Bid = quote.Bid,
-                        Ask = quote.Ask,
-                        Volume = quote.Volume,
-                        TsUtc = providerTsUtc,
-                        ProviderTsUtc = providerTsUtc,
-                        Provider = provider.ProviderName,
-                        Sequence = quote.Sequence
-                    };
-
-                    await cache.SetLatestAsync(normalized, ct);
-                    await repo.InsertQuoteAsync(normalized, ingestId, ct);
-                    resolved.Add((normalized.Symbol, normalized));
-                }
-            }
-        }
-
-        if (resolved.Count == 0)
-        {
-            return Array.Empty<QuoteDto>();
-        }
-
-        var priorKeys = resolved
-            .Where(r => r.Latest != null)
-            .Select(r => (r.Sym, r.Latest!.TsUtc)).ToList();
-        var priors = await repo.GetPriorQuotesBeforeAsync(priorKeys, ct);
-
-        return resolved.Select(r =>
-        {
-            priors.TryGetValue(r.Sym, out var prior);
-            var op = ovMap.TryGetValue(r.Sym, out var p) ? p : (decimal?)null;
-            return QuoteDtoMapper.Map(r.Sym, r.Latest, prior, op);
-        }).ToList();
     }
 
     private static string NormalizeSymbol(string symbol) =>

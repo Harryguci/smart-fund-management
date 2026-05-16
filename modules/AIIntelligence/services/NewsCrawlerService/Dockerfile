@@ -18,10 +18,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 FROM base AS builder
 
 RUN pip install --trusted-host pypi.org --trusted-host files.pythonhosted.org --trusted-host pypi.python.org poetry==1.8.3
-COPY pyproject.toml poetry.lock* ./
+COPY pyproject.toml ./
 
 RUN poetry config certificates.pypi.cert false \
     && poetry config virtualenvs.in-project true \
+    && poetry lock \
     && poetry install --only main --no-root
 
 # ── Runtime ────────────────────────────────────────────────────────────────────

@@ -203,10 +203,10 @@ export default function AdminInvestorDetailPage() {
     return (
       <div className="space-y-6">
         <p className="text-sm text-[var(--mg-text-muted)]">{td("loading")}</p>
-        <div className="h-6 w-32 bg-white/5 rounded-md animate-pulse" />
+        <div className="h-6 w-32 bg-[var(--mg-bg-subtle)] rounded-md animate-pulse" />
         <div className="mg-card animate-pulse space-y-4">
-          <div className="h-8 w-64 bg-white/5 rounded-md" />
-          <div className="h-4 w-96 bg-white/5 rounded-md" />
+          <div className="h-8 w-64 bg-[var(--mg-bg-subtle)] rounded-md" />
+          <div className="h-4 w-96 bg-[var(--mg-bg-subtle)] rounded-md" />
         </div>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div className="mg-card h-64 animate-pulse" />
@@ -316,7 +316,7 @@ export default function AdminInvestorDetailPage() {
                   investorStatusKey === "Active" ? "mg-badge-success" :
                   investorStatusKey === "Pending" ? "mg-badge-accent font-bold" :
                   investorStatusKey === "Suspended" ? "bg-amber-500/10 text-amber-400 border border-amber-500/30 font-bold" :
-                  "bg-white/5 text-[var(--mg-text-muted)] border border-white/10"
+                  "bg-[var(--mg-bg-subtle)] text-[var(--mg-text-muted)] border border-[var(--mg-border)]"
                 }`}>
                   {investorStatusLabel}
                 </span>
@@ -400,16 +400,16 @@ export default function AdminInvestorDetailPage() {
               </div>
             </address>
           ) : (
-            <div className="flex flex-col items-center justify-center h-48 border-2 border-dashed border-white/5 rounded-2xl bg-white/[0.02]">
-              <MapPin className="w-8 h-8 text-white/10 mb-2" />
+            <div className="flex flex-col items-center justify-center h-48 border-2 border-dashed border-[var(--mg-border-ghost)] rounded-2xl bg-[var(--mg-bg-subtle)]">
+              <MapPin className="w-8 h-8 text-[var(--mg-text-primary)]/10 mb-2" />
               <p className="text-sm text-[var(--mg-text-muted)] font-medium">{td("noAddress")}</p>
             </div>
           )}
         </div>
       </div>
 
-      <div className="mg-card overflow-hidden !p-0 border-white/5">
-        <div className="flex flex-col gap-4 border-b border-white/5 bg-white/[0.02] px-8 py-6 lg:flex-row lg:items-center lg:justify-between">
+      <div className="mg-card overflow-hidden !p-0 border-[var(--mg-border-ghost)]">
+        <div className="flex flex-col gap-4 border-b border-[var(--mg-border-ghost)] bg-[var(--mg-bg-subtle)] px-8 py-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-3">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--mg-accent-start)]/20 bg-[var(--mg-accent-start)]/10 text-[var(--mg-accent-start)]">
               <Wallet className="h-4 w-4" />
@@ -438,7 +438,7 @@ export default function AdminInvestorDetailPage() {
           </div>
         </div>
 
-        <div className="grid gap-3 border-b border-white/5 bg-white/[0.01] px-8 py-5 lg:grid-cols-[1fr_auto_auto]">
+        <div className="grid gap-3 border-b border-[var(--mg-border-ghost)] bg-[var(--mg-bg-subtle)] px-8 py-5 lg:grid-cols-[1fr_auto_auto]">
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">Currency</span>
@@ -447,7 +447,7 @@ export default function AdminInvestorDetailPage() {
                 value={walletCurrency}
                 onChange={(e) => setWalletCurrency(e.target.value.toUpperCase())}
                 placeholder="VND"
-                className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-4 text-sm text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none"
+                className="h-10 w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-4 text-sm text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none"
               />
             </label>
             <label className="space-y-1">
@@ -456,7 +456,7 @@ export default function AdminInvestorDetailPage() {
                 type="date"
                 value={walletFromDate}
                 onChange={(e) => setWalletFromDate(e.target.value)}
-                className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none"
+                className="h-10 w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-4 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none"
               />
             </label>
             <label className="space-y-1">
@@ -465,13 +465,13 @@ export default function AdminInvestorDetailPage() {
                 type="date"
                 value={walletToDate}
                 onChange={(e) => setWalletToDate(e.target.value)}
-                className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none"
+                className="h-10 w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-4 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none"
               />
             </label>
           </div>
-          <div className="rounded-xl border border-white/5 bg-black/20 px-4 py-3">
+          <div className="rounded-xl border border-[var(--mg-border-ghost)] bg-[var(--mg-bg-subtle)] px-4 py-3">
             <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">{td("walletTotalBalance")}</p>
-            <p className="mt-2 text-xl font-bold text-white">
+            <p className="mt-2 text-xl font-bold text-[var(--mg-text-primary)]">
               {new Intl.NumberFormat("vi-VN", {
                 style: "currency",
                 currency: walletSummaryQuery.data?.balances[0]?.currency ?? "VND",
@@ -479,9 +479,9 @@ export default function AdminInvestorDetailPage() {
               }).format(walletSummaryQuery.data?.totalBalance ?? 0)}
             </p>
           </div>
-          <div className="rounded-xl border border-white/5 bg-black/20 px-4 py-3">
+          <div className="rounded-xl border border-[var(--mg-border-ghost)] bg-[var(--mg-bg-subtle)] px-4 py-3">
             <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">{td("walletTotalCredited")}</p>
-            <p className="mt-2 text-xl font-bold text-white">
+            <p className="mt-2 text-xl font-bold text-[var(--mg-text-primary)]">
               {new Intl.NumberFormat("vi-VN", {
                 style: "currency",
                 currency: walletSummaryQuery.data?.balances[0]?.currency ?? "VND",
@@ -494,11 +494,11 @@ export default function AdminInvestorDetailPage() {
         {walletSummaryQuery.isLoading || walletTransactionsQuery.isLoading ? (
           <div className="p-10 space-y-6">
             <div className="grid gap-4 md:grid-cols-3">
-              <div className="h-24 rounded-2xl bg-white/5 animate-pulse" />
-              <div className="h-24 rounded-2xl bg-white/5 animate-pulse" />
-              <div className="h-24 rounded-2xl bg-white/5 animate-pulse" />
+              <div className="h-24 rounded-2xl bg-[var(--mg-bg-subtle)] animate-pulse" />
+              <div className="h-24 rounded-2xl bg-[var(--mg-bg-subtle)] animate-pulse" />
+              <div className="h-24 rounded-2xl bg-[var(--mg-bg-subtle)] animate-pulse" />
             </div>
-            <div className="h-56 rounded-2xl bg-white/5 animate-pulse" />
+            <div className="h-56 rounded-2xl bg-[var(--mg-bg-subtle)] animate-pulse" />
           </div>
         ) : walletSummaryQuery.error || walletTransactionsQuery.error ? (
           <div className="p-10">
@@ -512,7 +512,7 @@ export default function AdminInvestorDetailPage() {
         ) : (
           <div className="p-8 space-y-8">
             <div className="grid gap-4 xl:grid-cols-[1.1fr_1.4fr]">
-              <div className="rounded-2xl border border-white/5 bg-black/20 p-5">
+              <div className="rounded-2xl border border-[var(--mg-border-ghost)] bg-[var(--mg-bg-subtle)] p-5">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">{td("walletBalances")}</p>
@@ -529,13 +529,13 @@ export default function AdminInvestorDetailPage() {
                     walletSummaryQuery.data.balances.map((balance) => (
                       <div
                         key={balance.currency}
-                        className="flex items-center justify-between rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3"
+                        className="flex items-center justify-between rounded-xl border border-[var(--mg-border-ghost)] bg-[var(--mg-bg-subtle)] px-4 py-3"
                       >
                         <div>
-                          <p className="text-sm font-semibold text-white">{balance.currency}</p>
+                          <p className="text-sm font-semibold text-[var(--mg-text-primary)]">{balance.currency}</p>
                           <p className="text-[11px] text-[var(--mg-text-muted)]">{new Date(balance.updatedAtUtc).toLocaleString()}</p>
                         </div>
-                        <p className="text-base font-bold text-white">
+                        <p className="text-base font-bold text-[var(--mg-text-primary)]">
                           {new Intl.NumberFormat("vi-VN", {
                             style: "currency",
                             currency: balance.currency,
@@ -545,14 +545,14 @@ export default function AdminInvestorDetailPage() {
                       </div>
                     ))
                   ) : (
-                    <div className="rounded-xl border border-dashed border-white/10 bg-white/[0.01] p-6 text-center text-sm text-[var(--mg-text-muted)]">
+                    <div className="rounded-xl border border-dashed border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] p-6 text-center text-sm text-[var(--mg-text-muted)]">
                       {td("walletEmpty")}
                     </div>
                   )}
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-white/5 bg-black/20 p-5">
+              <div className="rounded-2xl border border-[var(--mg-border-ghost)] bg-[var(--mg-bg-subtle)] p-5">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">{td("walletTransactions")}</p>
@@ -575,7 +575,7 @@ export default function AdminInvestorDetailPage() {
                 <div className="mt-5 overflow-x-auto">
                   <table className="w-full min-w-[900px] text-sm">
                     <thead>
-                      <tr className="border-b border-white/10 text-left text-[var(--mg-text-muted)]">
+                      <tr className="border-b border-[var(--mg-border)] text-left text-[var(--mg-text-muted)]">
                         <th className="py-2 pr-4">Transaction</th>
                         <th className="py-2 pr-4">{td("walletAmount")}</th>
                         <th className="py-2 pr-4">{td("walletCurrency")}</th>
@@ -587,8 +587,8 @@ export default function AdminInvestorDetailPage() {
                     <tbody>
                       {walletTransactionsQuery.data?.items.length ? (
                         walletTransactionsQuery.data.items.map((item) => (
-                          <tr key={item.transactionId} className="border-b border-white/5">
-                            <td className="py-3 pr-4 font-mono text-xs text-white">{item.transactionId}</td>
+                          <tr key={item.transactionId} className="border-b border-[var(--mg-border-ghost)]">
+                            <td className="py-3 pr-4 font-mono text-xs text-[var(--mg-text-primary)]">{item.transactionId}</td>
                             <td className={`py-3 pr-4 font-semibold ${item.amount < 0 ? "text-rose-300" : "text-emerald-300"}`}>
                               {new Intl.NumberFormat("vi-VN", {
                                 style: "currency",
@@ -673,7 +673,7 @@ export default function AdminInvestorDetailPage() {
             <select
               value={walletAdjustmentDirection}
               onChange={(e) => setWalletAdjustmentDirection(e.target.value as "Credit" | "Debit")}
-              className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none"
+              className="h-10 w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-4 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none"
             >
               <option value="Credit">Credit</option>
               <option value="Debit">Debit</option>
@@ -688,7 +688,7 @@ export default function AdminInvestorDetailPage() {
                 step="0.01"
                 value={walletAdjustmentAmount}
                 onChange={(e) => setWalletAdjustmentAmount(e.target.value)}
-                className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none"
+                className="h-10 w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-4 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none"
               />
             </label>
             <label className="space-y-1 block">
@@ -697,7 +697,7 @@ export default function AdminInvestorDetailPage() {
                 type="text"
                 value={walletAdjustmentCurrency}
                 onChange={(e) => setWalletAdjustmentCurrency(e.target.value.toUpperCase())}
-                className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none"
+                className="h-10 w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-4 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none"
               />
             </label>
           </div>
@@ -707,7 +707,7 @@ export default function AdminInvestorDetailPage() {
               value={walletAdjustmentReason}
               onChange={(e) => setWalletAdjustmentReason(e.target.value)}
               rows={3}
-              className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none"
+              className="w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-4 py-3 text-sm text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none"
               placeholder="Describe why the balance is being adjusted"
             />
           </label>
@@ -717,15 +717,15 @@ export default function AdminInvestorDetailPage() {
               type="text"
               value={walletAdjustmentReferenceId}
               onChange={(e) => setWalletAdjustmentReferenceId(e.target.value)}
-              className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-4 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none"
+              className="h-10 w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-4 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none"
               placeholder="Optional reference"
             />
           </label>
         </div>
       </Modal>
 
-      <div className="mg-card overflow-hidden !p-0 border-white/5">
-        <div className="px-8 py-6 border-b border-white/5 flex items-center justify-between bg-white/[0.02]">
+      <div className="mg-card overflow-hidden !p-0 border-[var(--mg-border-ghost)]">
+        <div className="px-8 py-6 border-b border-[var(--mg-border-ghost)] flex items-center justify-between bg-[var(--mg-bg-subtle)]">
            <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-[var(--mg-accent-start)]/10 border border-[var(--mg-accent-start)]/20 flex items-center justify-center text-[var(--mg-accent-start)]">
                 <Landmark className="w-4 h-4" />
@@ -733,7 +733,7 @@ export default function AdminInvestorDetailPage() {
               <h3 className="text-lg font-bold text-[var(--mg-text-primary)] tracking-tight">{td("bankSection")}</h3>
            </div>
            {bankAccounts && bankAccounts.length > 0 && (
-             <span className="mg-badge bg-white/5 text-[var(--mg-text-muted)] border-white/10">
+             <span className="mg-badge bg-[var(--mg-bg-subtle)] text-[var(--mg-text-muted)] border-[var(--mg-border)]">
                {td("bankTotal", { count: bankAccounts.length })}
              </span>
            )}
@@ -741,12 +741,12 @@ export default function AdminInvestorDetailPage() {
         
         {bankLoading ? (
            <div className="p-12 text-center space-y-4">
-              <div className="inline-block animate-spin rounded-full h-8 w-8 border-2 border-white/10 border-t-[var(--mg-accent-start)]" />
+              <div className="inline-block animate-spin rounded-full h-8 w-8 border-2 border-[var(--mg-border)] border-t-[var(--mg-accent-start)]" />
               <p className="text-sm text-[var(--mg-text-muted)] font-medium">{td("bankLoading")}</p>
            </div>
         ) : (!bankAccounts || bankAccounts.length === 0) ? (
            <div className="p-12 text-center flex flex-col items-center">
-              <Landmark className="w-12 h-12 text-white/5 mb-4" />
+              <Landmark className="w-12 h-12 text-[var(--mg-text-primary)]/5 mb-4" />
               <p className="text-sm text-[var(--mg-text-muted)] font-medium max-w-xs px-6">
                 {td("bankEmpty")}
               </p>
@@ -754,9 +754,9 @@ export default function AdminInvestorDetailPage() {
         ) : (
           <div className="divide-y divide-white/[0.03]">
              {bankAccounts.map((account: BankAccountDto) => (
-                <div key={account.id} className="px-8 py-6 flex items-center justify-between hover:bg-white/[0.01] transition-colors">
+                <div key={account.id} className="px-8 py-6 flex items-center justify-between hover:bg-[var(--mg-bg-subtle)] transition-colors">
                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-xl bg-black/40 border border-white/5 flex items-center justify-center text-[var(--mg-text-muted)]">
+                      <div className="w-12 h-12 rounded-xl bg-[var(--mg-bg-subtle)] border border-[var(--mg-border-ghost)] flex items-center justify-center text-[var(--mg-text-muted)]">
                          <Landmark className="w-6 h-6" />
                       </div>
                       <div>
@@ -770,7 +770,7 @@ export default function AdminInvestorDetailPage() {
                          </div>
                          <div className="flex items-center gap-3 mt-1 text-xs text-[var(--mg-text-muted)] font-medium uppercase tracking-wider">
                             <span>{td("bankAcct")} <span className="text-[var(--mg-text-primary)] mg-data tracking-widest ml-1">****{account.accountNumber.slice(-4)}</span></span>
-                            <span className="w-1 h-1 rounded-full bg-white/20" />
+                            <span className="w-1 h-1 rounded-full bg-[var(--mg-border-strong)]" />
                             <span>{td("bankHolder")} <span className="text-[var(--mg-text-primary)]/80">{account.accountHolderName}</span></span>
                          </div>
                       </div>
@@ -779,7 +779,7 @@ export default function AdminInvestorDetailPage() {
                         <span className={`mg-badge ${
                            account.status === "Active" ? "mg-badge-success" :
                            account.status === "Pending" ? "mg-badge-accent shadow-none opacity-70" :
-                           "bg-white/5 text-[var(--mg-text-muted)] border-white/10"
+                           "bg-[var(--mg-bg-subtle)] text-[var(--mg-text-muted)] border-[var(--mg-border)]"
                        }`}>
                           {account.status}
                        </span>

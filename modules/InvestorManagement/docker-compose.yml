@@ -80,6 +80,11 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Default: Host=postgres;Port=5432;Database=sfms_identity;User ID=sfms;Password=changeme_postgres;
+      OpenIddict__Applications__InvestorPortal_App__ClientId: InvestorPortal_App
+      OpenIddict__Applications__InvestorPortal_App__RootUrl: ${FRONTEND_URL:-http://152.42.254.211:3000}
+      OpenIddict__Applications__InvestorPortal_App__ClientSecret: "1q2w3e*"
+      OpenIddict__Applications__InvestorPortal_App__ExtraRedirectUris: "http://localhost:3000/api/auth/callback/abp,https://localhost:3000/api/auth/callback/abp,https://152.42.254.211:3000/api/auth/callback/abp"
+      OpenIddict__Applications__InvestorPortal_App__ExtraPostLogoutRedirectUris: "http://localhost:3000,http://localhost:3000/auth/signout,https://localhost:3000,https://localhost:3000/auth/signout,https://152.42.254.211:3000,https://152.42.254.211:3000/auth/signout"
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
       RabbitMQ__Connections__Default__HostName: sfms-rabbitmq
       RabbitMQ__Connections__Default__Port: "5672"
@@ -162,12 +167,14 @@ services:
       RabbitMQ__Connections__Default__VirtualHost: sfms
       RabbitMQ__EventBus__ClientName: IdentityService
       RabbitMQ__EventBus__ExchangeName: SFMS.InvestorManagement
-      App__SelfUrl: http://localhost:5000
-      AuthServer__Authority: http://localhost:5000
+      App__SelfUrl: ${GATEWAY_PUBLIC_URL:-http://152.42.254.211:5000}
+      App__RedirectAllowedUrls: ${FRONTEND_URL:-http://152.42.254.211:3000},https://152.42.254.211:3000,http://localhost:3000,https://localhost:3000,http://localhost:3001,https://localhost:3001
+      App__CorsOrigins: ${FRONTEND_URL:-http://152.42.254.211:3000},https://152.42.254.211:3000,http://localhost:3000,https://localhost:3000,http://localhost:3001,https://localhost:3001
+      AuthServer__Authority: ${GATEWAY_PUBLIC_URL:-http://152.42.254.211:5000}
       AuthServer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
       AuthServer__RequireHttpsMetadata: "false"
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
-      ForwardedHeaders__AllowedHosts: "localhost:5000"
+      ForwardedHeaders__AllowedHosts: "localhost:5000,152.42.254.211:5000"
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
       RemoteServices__InvestorProfile__BaseUrl: http://sfms-investor-profile-service:8080
       DocumentAgent__BaseUrl: http://sfms-etl-pipeline-service:5202
@@ -197,9 +204,11 @@ services:
       RabbitMQ__Connections__Default__UserName: sfms
       RabbitMQ__Connections__Default__Password: changeme_rabbit
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
-      AuthServer__Authority: http://localhost:5000
-      Authentication__JwtBearer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
+      AuthServer__Authority: http://sfms-identity-service:8080
+      AuthServer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
       AuthServer__RequireHttpsMetadata: "false"
+      AuthServer__ValidateIssuer: "false"
+      AuthServer__ValidateAudience: "false"
     ports:
       - "44302:8080"
     depends_on:
@@ -346,6 +355,15 @@ services:
       Authentication__JwtBearer__Authority: http://sfms-identity-service:8080
       Authentication__JwtBearer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
       Authentication__JwtBearer__RequireHttpsMetadata: "false"
+      # PayOS: set PAYOS_* in .env (compose substitutes at startup). Empty keys => mock QR.
+      # Webhook must be public HTTPS; register PAYOS_WEBHOOK_URL in PayOS merchant dashboard.
+      PaymentProviders__UseMocks: "${PAYMENT_USE_MOCKS:-false}"
+      PaymentProviders__PayOS__ClientId: ${PAYOS_CLIENT_ID:-}
+      PaymentProviders__PayOS__ApiKey: ${PAYOS_API_KEY:-}
+      PaymentProviders__PayOS__ChecksumKey: ${PAYOS_CHECKSUM_KEY:-}
+      PaymentProviders__PayOS__ReturnUrl: "${FRONTEND_URL:-http://152.42.254.211:3000}/deposit/return"
+      PaymentProviders__PayOS__CancelUrl: "${FRONTEND_URL:-http://152.42.254.211:3000}/deposit/cancel"
+      PaymentProviders__PayOS__WebhookUrl: ${PAYOS_WEBHOOK_URL:-http://152.42.254.211:5000/api/payments/webhook/PayOS}
     ports:
       - "5007:8080"
     depends_on:
@@ -455,12 +473,13 @@ services:
     container_name: sfms-etl-pipeline-service
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__DefaultConnection: Host=postgres;Database=SmartFund_ETL;Username=sfms;Password=changeme_postgres
-      ConnectionStrings__MarketDataConnection: Host=postgres;Database=sfms_market_data;Username=sfms;Password=changeme_postgres
+      ConnectionStrings__DefaultConnection: Host=postgres;Database=SmartFund_ETL;Username=sfms;Password=changeme_postgres;Keepalive=30;Timeout=300;Command Timeout=300
+      ConnectionStrings__MarketDataConnection: Host=postgres;Database=sfms_market_data;Username=sfms;Password=changeme_postgres;Keepalive=30;Timeout=300
       ConnectionStrings__FundBalanceConnection: Host=postgres;Database=sfms_fund_balance;Username=sfms;Password=changeme_postgres
       ConnectionStrings__NewsCrawlerConnection: Host=postgres;Database=smartfund_crawler;Username=sfms;Password=changeme_postgres
       ConnectionStrings__RabbitMQConnection: amqp://sfms:changeme_rabbit@sfms-rabbitmq:5672/sfms
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
+      NewsCrawler__ApiBaseUrl: ${NEWS_CRAWLER_API_BASE_URL:-http://152.42.254.211:8007}
     ports:
       - "5202:5202"
     depends_on:
@@ -484,6 +503,7 @@ services:
       ConnectionStrings__MarketDataConnection: Host=postgres;Database=sfms_market_data;Username=sfms;Password=changeme_postgres
       ConnectionStrings__FundBalanceConnection: Host=postgres;Database=sfms_fund_balance;Username=sfms;Password=changeme_postgres
       ConnectionStrings__NewsCrawlerConnection: Host=postgres;Database=smartfund_crawler;Username=sfms;Password=changeme_postgres
+      NewsCrawler__ApiBaseUrl: ${NEWS_CRAWLER_API_BASE_URL:-http://152.42.254.211:8007}
     entrypoint: ["dotnet", "ETLPipelineService.Api.dll", "--migrate"]
     depends_on:
       postgres:

@@ -195,7 +195,7 @@ function ForecastTooltip({
   if (active && payload && payload.length) {
     const point = payload[0]?.payload as ChartDataPoint;
     return (
-      <div className="bg-[#0A0E14] border border-white/10 p-3 rounded-lg shadow-xl">
+      <div className="bg-[#0A0E14] border border-[var(--mg-border)] p-3 rounded-lg shadow-xl">
         <p className="text-[10px] text-[var(--mg-text-muted)] mb-1">{label}</p>
         {point.isForecast ? (
           <>
@@ -214,7 +214,7 @@ function ForecastTooltip({
             )}
           </>
         ) : (
-          <p className="text-sm font-semibold text-white">
+          <p className="text-sm font-semibold text-[var(--mg-text-primary)]">
             Actual: ${formatMoney(point.actualPrice)}
           </p>
         )}

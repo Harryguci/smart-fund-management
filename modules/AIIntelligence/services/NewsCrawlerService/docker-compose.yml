@@ -1,28 +1,73 @@
-version: "3.9"
+# Standalone deployment for an independent machine (Postgres + crawler only).
+#
+#   cp .env.example .env
+#   docker compose pull && docker compose up -d          # image from Docker Hub
+#   docker compose up -d --build                         # build locally instead
+#
+# To attach to the shared SFMS stack instead, use docker-compose.shared.yml.
+
+name: news-crawler
 
 services:
+  postgres:
+    image: postgres:14-alpine
+    container_name: news-crawler-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sfms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-smartfund_crawler}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-sfms} -d ${POSTGRES_DB:-smartfund_crawler}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks:
+      - news-crawler-network
+
   news-crawler:
+    image: ${NEWS_CRAWLER_IMAGE:-chuhuy/sfms:news-crawler-service}
+    pull_policy: if_not_present
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: sfms-news-crawler-service
+    container_name: news-crawler-service
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
-      - "8007:8007"
+      - "${NEWS_CRAWLER_PORT:-8007}:8007"
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
-      - APP_NAME=NewsCrawlerService
-      - ENVIRONMENT=development
-      - LOG_LEVEL=INFO
-      # Override DB URL to use the shared postgres service
-      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-sfms}:${POSTGRES_PASSWORD:-changeme_postgres}@sfms-postgres:5432/${POSTGRES_DB:-smartfund_crawler}
-      - REDIS_URL=redis://:changeme_redis@sfms-redis:6379/2
+      APP_NAME: NewsCrawlerService
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      HOST: 0.0.0.0
+      PORT: 8007
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-sfms}:${POSTGRES_PASSWORD:-changeme_postgres}@postgres:5432/${POSTGRES_DB:-smartfund_crawler}
+      ENABLE_FILE_STORAGE: ${ENABLE_FILE_STORAGE:-true}
+      FILE_STORAGE_PATH: /app/data/articles
+      REDIS_URL: ${REDIS_URL:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-none}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-gemini-1.5-flash}
     volumes:
-      # Persist crawled article JSON files
       - crawler_articles:/app/data/articles
     networks:
-      - sfms-network
+      - news-crawler-network
     healthcheck:
       test:
         [
@@ -37,9 +82,9 @@ services:
       start_period: 20s
 
 volumes:
+  postgres_data:
   crawler_articles:
 
 networks:
-  sfms-network:
-    external: true
-    name: sfms-network
+  news-crawler-network:
+    driver: bridge

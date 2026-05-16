@@ -23,4 +23,10 @@ public class PaymentTransaction
     public DateTime? ReviewedAt { get; set; }
     public string? ReviewNote { get; set; }
     public string? EvidenceReference { get; set; }
+    public long? PayOsOrderCode { get; set; }
+    public string? TransferReference { get; set; }
+    public string? DepositFlow { get; set; }
+    public bool RequiresManualReview { get; set; }
+    public DateTime? WebhookReceivedAt { get; set; }
+    public string? ProviderRawStatus { get; set; }
 }

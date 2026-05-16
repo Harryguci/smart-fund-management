@@ -7,9 +7,9 @@ namespace PaymentService.Api.Interfaces;
 public class PaymentInitializationRequest
 {
     public PaymentTransaction Transaction { get; set; } = null!;
-    // Add additional properties as needed, like ReturnUrl, CancelUrl
     public string? ReturnUrl { get; set; }
     public string? CancelUrl { get; set; }
+    public string? DepositFlow { get; set; }
 }
 
 public class PaymentInitializationResponse
@@ -36,6 +36,8 @@ public class PaymentWebhookResult
     public Models.Enums.PaymentStatus Status { get; set; } = Models.Enums.PaymentStatus.Pending;
     public string? ExternalReferenceId { get; set; }
     public Guid? InternalTransactionId { get; set; }
+    public long? PayOsOrderCode { get; set; }
+    public decimal? Amount { get; set; }
     public DateTime OccurredAtUtc { get; set; } = DateTime.UtcNow;
     public string? ProviderCode { get; set; }
     public string? ProviderMessage { get; set; }

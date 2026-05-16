@@ -79,7 +79,7 @@ export default function AdminBulkOrdersPage() {
       <div className="flex flex-col gap-1">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-white tracking-tight">
+            <h2 className="mg-heading-lg tracking-tight">
               Bulk Order Batches
             </h2>
             <p className="text-sm text-[var(--mg-text-secondary)]">
@@ -101,7 +101,7 @@ export default function AdminBulkOrdersPage() {
 
       {/* Search */}
       {canView && (
-        <div className="flex flex-wrap items-center gap-4 bg-white/5 p-5 rounded-2xl border border-white/5">
+        <div className="flex flex-wrap items-center gap-4 bg-[var(--mg-bg-subtle)] p-5 rounded-2xl border border-[var(--mg-border-ghost)]">
           <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--mg-text-muted)]">
             <Search className="w-3 h-3" />
             Search
@@ -110,7 +110,7 @@ export default function AdminBulkOrdersPage() {
             <input
               type="text"
               placeholder="Batch ID"
-              className="h-10 w-[360px] bg-black/20 border border-white/10 rounded-xl px-4 text-xs text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+              className="h-10 w-[360px] bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={batchId}
               onChange={(e) => setBatchId(e.target.value)}
               onKeyDown={(e) => {
@@ -145,7 +145,7 @@ export default function AdminBulkOrdersPage() {
                   Total Orders
                 </span>
               </div>
-              <p className="text-2xl font-bold text-white">
+              <p className="mg-heading-lg">
                 {batch.totalOrders}
               </p>
             </div>
@@ -191,7 +191,7 @@ export default function AdminBulkOrdersPage() {
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <Package className="w-4 h-4 text-[var(--mg-text-muted)]" />
-                <h3 className="text-sm font-bold text-white tracking-tight">
+                <h3 className="text-sm font-bold text-[var(--mg-text-primary)] tracking-tight">
                   Batch Details
                 </h3>
               </div>
@@ -206,7 +206,7 @@ export default function AdminBulkOrdersPage() {
                   <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                     Batch ID
                   </p>
-                  <p className="mt-1 text-sm font-bold text-white mg-data break-all">
+                  <p className="mt-1 text-sm font-bold text-[var(--mg-text-primary)] mg-data break-all">
                     {batch.batchId}
                   </p>
                 </div>
@@ -214,7 +214,7 @@ export default function AdminBulkOrdersPage() {
                   <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                     Plan ID
                   </p>
-                  <p className="mt-1 text-sm font-bold text-white mg-data break-all">
+                  <p className="mt-1 text-sm font-bold text-[var(--mg-text-primary)] mg-data break-all">
                     {batch.planId}
                   </p>
                 </div>
@@ -222,7 +222,7 @@ export default function AdminBulkOrdersPage() {
                   <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                     Created By
                   </p>
-                  <p className="mt-1 text-sm font-bold text-white mg-data">
+                  <p className="mt-1 text-sm font-bold text-[var(--mg-text-primary)] mg-data">
                     {batch.createdBy}
                   </p>
                 </div>
@@ -232,7 +232,7 @@ export default function AdminBulkOrdersPage() {
                   <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                     Total Quantity
                   </p>
-                  <p className="mt-1 text-sm font-bold text-white mg-data">
+                  <p className="mt-1 text-sm font-bold text-[var(--mg-text-primary)] mg-data">
                     {batch.totalQuantity.toLocaleString()}
                   </p>
                 </div>
@@ -240,7 +240,7 @@ export default function AdminBulkOrdersPage() {
                   <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                     Estimated Proceeds
                   </p>
-                  <p className="mt-1 text-sm font-bold text-white mg-data">
+                  <p className="mt-1 text-sm font-bold text-[var(--mg-text-primary)] mg-data">
                     {formatCurrency(batch.estimatedProceeds)}
                   </p>
                 </div>
@@ -248,7 +248,7 @@ export default function AdminBulkOrdersPage() {
                   <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                     Created At
                   </p>
-                  <p className="mt-1 text-sm font-bold text-white mg-data">
+                  <p className="mt-1 text-sm font-bold text-[var(--mg-text-primary)] mg-data">
                     {new Date(batch.createdAt).toLocaleString()}
                   </p>
                 </div>
@@ -257,7 +257,7 @@ export default function AdminBulkOrdersPage() {
                     <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                       Completed At
                     </p>
-                    <p className="mt-1 text-sm font-bold text-white mg-data">
+                    <p className="mt-1 text-sm font-bold text-[var(--mg-text-primary)] mg-data">
                       {new Date(batch.completedAt).toLocaleString()}
                     </p>
                   </div>
@@ -266,16 +266,16 @@ export default function AdminBulkOrdersPage() {
             </div>
 
             {/* Progress Bar */}
-            <div className="mt-6 pt-4 border-t border-white/10">
+            <div className="mt-6 pt-4 border-t border-[var(--mg-border)]">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
                   Order Creation Progress
                 </span>
-                <span className="text-xs font-bold text-white mg-data">
+                <span className="text-xs font-bold text-[var(--mg-text-primary)] mg-data">
                   {batch.createdOrders}/{batch.totalOrders}
                 </span>
               </div>
-              <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+              <div className="w-full h-2 bg-[var(--mg-border)] rounded-full overflow-hidden">
                 <div
                   className="h-full bg-gradient-to-r from-[var(--mg-accent-start)] to-[var(--mg-accent-end)] rounded-full transition-all"
                   style={{
@@ -290,7 +290,7 @@ export default function AdminBulkOrdersPage() {
             </div>
 
             {/* Navigation */}
-            <div className="mt-6 pt-4 border-t border-white/10">
+            <div className="mt-6 pt-4 border-t border-[var(--mg-border)]">
               <Link
                 href={"/admin/liquidation" as Route}
                 className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--mg-accent-start)] hover:text-[var(--mg-accent-end)] transition-colors"

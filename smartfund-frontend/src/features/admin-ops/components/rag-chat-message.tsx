@@ -50,8 +50,8 @@ export function RagChatMessage({ message }: RagChatMessageProps) {
         <div
           className={`rounded-2xl px-4 py-3 text-sm leading-relaxed tracking-tight break-words prose prose-invert prose-sm max-w-none ${
             isUser
-              ? "bg-[var(--mg-accent-start)]/15 border border-[var(--mg-accent-start)]/25 text-white rounded-tr-md"
-              : "bg-white/5 border border-white/10 text-[var(--mg-text-secondary)] rounded-tl-md"
+              ? "bg-[var(--mg-accent-start)]/15 border border-[var(--mg-accent-start)]/25 text-[var(--mg-text-primary)] rounded-tr-md"
+              : "bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] text-[var(--mg-text-secondary)] rounded-tl-md"
           }`}
         >
           {isUser ? (
@@ -77,23 +77,23 @@ export function RagChatMessage({ message }: RagChatMessageProps) {
                   </li>
                 ),
                 strong: ({ children }) => (
-                  <strong className="font-bold text-white">{children}</strong>
+                  <strong className="font-bold text-[var(--mg-text-primary)]">{children}</strong>
                 ),
                 em: ({ children }) => (
-                  <em className="italic text-white/90">{children}</em>
+                  <em className="italic text-[var(--mg-text-secondary)]">{children}</em>
                 ),
                 h1: ({ children }) => (
-                  <h1 className="text-base font-bold text-white mb-2 mt-3 first:mt-0">
+                  <h1 className="text-base font-bold text-[var(--mg-text-primary)] mb-2 mt-3 first:mt-0">
                     {children}
                   </h1>
                 ),
                 h2: ({ children }) => (
-                  <h2 className="text-sm font-bold text-white mb-2 mt-3 first:mt-0">
+                  <h2 className="text-sm font-bold text-[var(--mg-text-primary)] mb-2 mt-3 first:mt-0">
                     {children}
                   </h2>
                 ),
                 h3: ({ children }) => (
-                  <h3 className="text-[13px] font-bold text-white mb-1.5 mt-2.5 first:mt-0">
+                  <h3 className="text-[13px] font-bold text-[var(--mg-text-primary)] mb-1.5 mt-2.5 first:mt-0">
                     {children}
                   </h3>
                 ),
@@ -102,7 +102,7 @@ export function RagChatMessage({ message }: RagChatMessageProps) {
                   if (isInline) {
                     return (
                       <code
-                        className="px-1.5 py-0.5 rounded bg-white/10 text-[11px] font-mono text-[var(--mg-accent-start)]"
+                        className="px-1.5 py-0.5 rounded bg-[var(--mg-border)] text-[11px] font-mono text-[var(--mg-accent-start)]"
                         {...props}
                       >
                         {children}
@@ -110,9 +110,9 @@ export function RagChatMessage({ message }: RagChatMessageProps) {
                     );
                   }
                   return (
-                    <pre className="overflow-x-auto rounded-lg bg-black/60 border border-white/10 p-3 mb-2 mt-1">
+                    <pre className="overflow-x-auto rounded-lg mg-overlay-scrim border border-[var(--mg-border)] p-3 mb-2 mt-1">
                       <code
-                        className="text-[11px] font-mono leading-relaxed text-white/90"
+                        className="text-[11px] font-mono leading-relaxed text-[var(--mg-text-secondary)]"
                         {...props}
                       >
                         {children}
@@ -131,29 +131,29 @@ export function RagChatMessage({ message }: RagChatMessageProps) {
                     href={href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[var(--mg-accent-start)] hover:text-white underline underline-offset-2 transition-colors"
+                    className="text-[var(--mg-accent-start)] hover:text-[var(--mg-text-primary)] underline underline-offset-2 transition-colors"
                   >
                     {children}
                   </a>
                 ),
-                hr: () => <hr className="border-white/10 my-3" />,
+                hr: () => <hr className="border-[var(--mg-border)] my-3" />,
                 table: ({ children }) => (
                   <div className="overflow-x-auto mb-2">
-                    <table className="min-w-full border-collapse border border-white/10 text-[11px]">
+                    <table className="min-w-full border-collapse border border-[var(--mg-border)] text-[11px]">
                       {children}
                     </table>
                   </div>
                 ),
                 thead: ({ children }) => (
-                  <thead className="bg-white/5">{children}</thead>
+                  <thead className="bg-[var(--mg-bg-subtle)]">{children}</thead>
                 ),
                 th: ({ children }) => (
-                  <th className="border border-white/10 px-2.5 py-1.5 text-left font-bold text-white uppercase tracking-wider">
+                  <th className="border border-[var(--mg-border)] px-2.5 py-1.5 text-left font-bold text-[var(--mg-text-primary)] uppercase tracking-wider">
                     {children}
                   </th>
                 ),
                 td: ({ children }) => (
-                  <td className="border border-white/10 px-2.5 py-1.5 text-[var(--mg-text-secondary)]">
+                  <td className="border border-[var(--mg-border)] px-2.5 py-1.5 text-[var(--mg-text-secondary)]">
                     {children}
                   </td>
                 ),
@@ -175,7 +175,7 @@ export function RagChatMessage({ message }: RagChatMessageProps) {
               <button
                 type="button"
                 onClick={handleCopy}
-                className="text-[var(--mg-text-muted)] hover:text-white transition-colors"
+                className="text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] transition-colors"
                 title="Copy response"
               >
                 {copied ? (
@@ -222,7 +222,7 @@ export function RagChatMessage({ message }: RagChatMessageProps) {
             <button
               type="button"
               onClick={() => setSourcesOpen(!sourcesOpen)}
-              className="flex items-center gap-1.5 text-[9px] font-black text-[var(--mg-accent-start)] uppercase tracking-[0.2em] hover:text-white transition-colors"
+              className="flex items-center gap-1.5 text-[9px] font-black text-[var(--mg-accent-start)] uppercase tracking-[0.2em] hover:text-[var(--mg-text-primary)] transition-colors"
             >
               {sourcesOpen ? (
                 <ChevronUp className="w-3 h-3" />
@@ -237,7 +237,7 @@ export function RagChatMessage({ message }: RagChatMessageProps) {
                 {message.sources.slice(0, 3).map((source, index) => (
                   <div
                     key={`${source.documentId}-${index}`}
-                    className="p-2.5 rounded-lg bg-black/30 border border-white/5 text-[11px] hover:border-white/10 transition-colors"
+                    className="p-2.5 rounded-lg bg-[var(--mg-bg-subtle)] border border-[var(--mg-border-ghost)] text-[11px] hover:border-[var(--mg-border)] transition-colors"
                   >
                     <div className="flex items-center justify-between mb-1.5">
                       {source.url ? (
@@ -245,13 +245,13 @@ export function RagChatMessage({ message }: RagChatMessageProps) {
                           href={source.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="font-black text-white uppercase tracking-tighter truncate max-w-[150px] text-[10px] hover:text-[var(--mg-accent-start)] transition-colors"
+                          className="font-black text-[var(--mg-text-primary)] uppercase tracking-tighter truncate max-w-[150px] text-[10px] hover:text-[var(--mg-accent-start)] transition-colors"
                           title={source.url}
                         >
                           {source.title}
                         </a>
                       ) : (
-                        <span className="font-black text-white uppercase tracking-tighter truncate max-w-[150px] text-[10px]">
+                        <span className="font-black text-[var(--mg-text-primary)] uppercase tracking-tighter truncate max-w-[150px] text-[10px]">
                           {source.title}
                         </span>
                       )}

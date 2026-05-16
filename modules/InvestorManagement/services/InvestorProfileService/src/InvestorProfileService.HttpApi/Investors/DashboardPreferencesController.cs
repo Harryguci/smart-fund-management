@@ -1,9 +1,11 @@
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Volo.Abp.AspNetCore.Mvc;
 
 namespace InvestorProfileService.Investors;
 
+[Authorize]
 [Route("api/investors/dashboard-preferences")]
 public class DashboardPreferencesController : AbpControllerBase
 {

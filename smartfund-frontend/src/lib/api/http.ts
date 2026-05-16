@@ -1,5 +1,6 @@
 import { getClientEnv } from "@/lib/env/client";
 import { ApiError } from "@/lib/api/errors";
+import { buildApiFetchHeaders } from "@/lib/api/fetch-headers";
 
 type RequestOptions = {
   accessToken?: string;
@@ -18,11 +19,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   const response = await fetch(`${env.NEXT_PUBLIC_API_URL}${path}`, {
     method: options.method ?? "GET",
-    headers: {
-      "Content-Type": "application/json",
+    headers: buildApiFetchHeaders(env.NEXT_PUBLIC_API_URL, {
       "X-Correlation-Id": correlationId,
       ...(options.accessToken ? { Authorization: `Bearer ${options.accessToken}` } : {}),
-    },
+    }),
     body: options.body,
     cache: "no-store",
   });

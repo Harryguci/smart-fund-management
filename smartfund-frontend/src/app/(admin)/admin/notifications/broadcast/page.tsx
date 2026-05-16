@@ -181,7 +181,7 @@ export default function AdminNotificationBroadcastPage() {
               {rolesQuery.isLoading ? (
                 <p className="text-sm text-[var(--mg-text-muted)]">Loading roles…</p>
               ) : (
-                <div className="flex max-h-48 flex-col gap-2 overflow-y-auto rounded-xl border border-white/10 bg-black/20 p-3">
+                <div className="flex max-h-48 flex-col gap-2 overflow-y-auto rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] p-3">
                   {roleOptions.length === 0 ? (
                     <p className="text-sm text-[var(--mg-text-muted)]">No roles returned.</p>
                   ) : (
@@ -216,12 +216,12 @@ export default function AdminNotificationBroadcastPage() {
                     setUserSearchInput(e.target.value);
                     setSelectedUser(null);
                   }}
-                  className="block w-full rounded-xl border border-white/10 bg-black/20 py-2.5 pl-11 pr-4 text-sm text-white placeholder-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)]"
+                  className="block w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] py-2.5 pl-11 pr-4 text-sm text-[var(--mg-text-primary)] placeholder-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)]"
                   placeholder="Search users (email / username, min 2 chars)…"
                 />
               </div>
               {selectedUser && (
-                <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm">
+                <div className="flex items-center gap-2 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 py-2 text-sm">
                   <User size={16} className="text-[var(--mg-accent-start)]" />
                   <span>{selectedUser.userName ?? selectedUser.email ?? selectedUser.id}</span>
                   <button type="button" className="ml-auto text-xs text-red-400 hover:underline" onClick={() => setSelectedUser(null)}>
@@ -230,12 +230,12 @@ export default function AdminNotificationBroadcastPage() {
                 </div>
               )}
               {userSearch.length >= 2 && !selectedUser && users.length > 0 && (
-                <ul className="max-h-48 overflow-y-auto rounded-xl border border-white/10 bg-black/40">
+                <ul className="max-h-48 overflow-y-auto rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)]">
                   {users.map((u) => (
                     <li key={u.id}>
                       <button
                         type="button"
-                        className="w-full px-4 py-2 text-left text-sm hover:bg-white/10"
+                        className="w-full px-4 py-2 text-left text-sm hover:bg-[var(--mg-surface-hover)]"
                         onClick={() => {
                           setSelectedUser(u);
                           setUserSearchInput(u.userName ?? u.email ?? u.id);
@@ -258,7 +258,7 @@ export default function AdminNotificationBroadcastPage() {
                 onChange={(e) => setTitle(e.target.value)}
                 maxLength={200}
                 required
-                className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-2.5 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)]"
+                className="w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-4 py-2.5 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)]"
               />
             </div>
             <div className="space-y-2 md:col-span-2">
@@ -269,7 +269,7 @@ export default function AdminNotificationBroadcastPage() {
                 required
                 rows={5}
                 maxLength={8000}
-                className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-2.5 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)]"
+                className="w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-4 py-2.5 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)]"
               />
             </div>
             <div className="space-y-2">
@@ -278,7 +278,7 @@ export default function AdminNotificationBroadcastPage() {
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 maxLength={64}
-                className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-2.5 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)]"
+                className="w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-4 py-2.5 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)]"
               />
             </div>
             <div className="space-y-2">
@@ -286,7 +286,7 @@ export default function AdminNotificationBroadcastPage() {
               <select
                 value={severity}
                 onChange={(e) => setSeverity(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-2.5 text-sm text-white focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)]"
+                className="w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-4 py-2.5 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)]"
               >
                 {SEVERITIES.map((s) => (
                   <option key={s} value={s}>

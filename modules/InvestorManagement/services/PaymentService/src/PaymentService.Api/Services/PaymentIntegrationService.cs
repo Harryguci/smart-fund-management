@@ -1,11 +1,13 @@
 using System;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using PaymentService.Api.Events;
 using PaymentService.Api.Infrastructure;
 using PaymentService.Api.Interfaces;
 using PaymentService.Api.Models;
 using PaymentService.Api.Models.Enums;
+using PaymentService.Api.Providers.PayOS;
 using PaymentService.Api.Repositories;
 
 namespace PaymentService.Api.Services;
@@ -18,6 +20,7 @@ public class PaymentRequestDto
     public PaymentMethod Method { get; set; }
     public PaymentProviderType Provider { get; set; }
     public string? IdempotencyKey { get; set; }
+    public string? DepositFlow { get; set; }
 }
 
 public interface IPaymentIntegrationService
@@ -34,7 +37,8 @@ public interface IPaymentIntegrationService
         int pageSize);
     Task<PaymentTransaction?> ConfirmManualDepositAsync(Guid transactionId, Guid specialistId, string? reviewNote, string? evidenceReference);
     Task<PaymentTransaction?> RejectManualDepositAsync(Guid transactionId, Guid specialistId, string? reviewNote, string? evidenceReference);
-    Task ProcessWebhookAsync(PaymentProviderType provider, string payload, string signature);
+    Task<bool> ProcessWebhookAsync(PaymentProviderType provider, string payload, string signature);
+    Task<PaymentTransaction?> CompleteDepositForTestingAsync(Guid transactionId);
 }
 
 public class PaymentIntegrationService : IPaymentIntegrationService
@@ -42,17 +46,20 @@ public class PaymentIntegrationService : IPaymentIntegrationService
     private readonly IPaymentTransactionRepository _repository;
     private readonly IPaymentGatewayFactory _gatewayFactory;
     private readonly RabbitMqPublisher _publisher;
+    private readonly PayOsOptions _payOsOptions;
     private readonly ILogger<PaymentIntegrationService> _logger;
 
     public PaymentIntegrationService(
         IPaymentTransactionRepository repository,
         IPaymentGatewayFactory gatewayFactory,
         RabbitMqPublisher publisher,
+        IOptions<PayOsOptions> payOsOptions,
         ILogger<PaymentIntegrationService> logger)
     {
         _repository = repository;
         _gatewayFactory = gatewayFactory;
         _publisher = publisher;
+        _payOsOptions = payOsOptions.Value;
         _logger = logger;
     }
 
@@ -75,9 +82,16 @@ public class PaymentIntegrationService : IPaymentIntegrationService
             }
         }
 
+        var transactionId = Guid.NewGuid();
+        var depositFlow = NormalizeDepositFlow(request.DepositFlow, request.Provider);
+        var transferReference = $"SF-{transactionId.ToString("N")[..8].ToUpperInvariant()}";
+        long? payOsOrderCode = request.Provider == PaymentProviderType.PayOS
+            ? PayOsOrderCodeGenerator.FromTransactionId(transactionId)
+            : null;
+
         var transaction = new PaymentTransaction
         {
-            TransactionId = Guid.NewGuid(),
+            TransactionId = transactionId,
             InvestorId = request.InvestorId,
             Type = TransactionType.Deposit,
             Amount = request.Amount,
@@ -86,32 +100,40 @@ public class PaymentIntegrationService : IPaymentIntegrationService
             Method = request.Method,
             Provider = request.Provider,
             IdempotencyKey = request.IdempotencyKey,
-            InitiatedAt = DateTime.UtcNow
+            InitiatedAt = DateTime.UtcNow,
+            DepositFlow = depositFlow,
+            TransferReference = transferReference,
+            PayOsOrderCode = payOsOrderCode
         };
 
-        // 1. Save pending transaction to DB
         await _repository.InsertAsync(transaction);
 
-        // 2. Get the corresponding gateway
         var gateway = _gatewayFactory.GetGateway(request.Provider);
-
-        // 3. Initiate payment with the gateway
         var initRequest = new PaymentInitializationRequest
         {
-            Transaction = transaction
-            // ReturnUrl, CancelUrl can be populated here from config
+            Transaction = transaction,
+            DepositFlow = depositFlow,
+            ReturnUrl = _payOsOptions.ReturnUrl,
+            CancelUrl = _payOsOptions.CancelUrl
         };
 
         var initResponse = await gateway.CreatePaymentAsync(initRequest);
 
-        if (initResponse.IsSuccess && !string.IsNullOrEmpty(initResponse.ExternalReferenceId))
+        if (initResponse.IsSuccess)
         {
-            // 4. Update transaction with external reference ID if returned
-            transaction.ExternalTransactionId = initResponse.ExternalReferenceId;
-            // The status might still be pending or processing depending on provider
+            if (!string.IsNullOrEmpty(initResponse.ExternalReferenceId))
+            {
+                transaction.ExternalTransactionId = initResponse.ExternalReferenceId;
+            }
+
+            if (payOsOrderCode.HasValue)
+            {
+                transaction.PayOsOrderCode = payOsOrderCode;
+            }
+
             await _repository.UpdateAsync(transaction);
         }
-        else if (!initResponse.IsSuccess)
+        else
         {
             _logger.LogWarning("Payment initialization failed for Transaction {TransactionId}", transaction.TransactionId);
             transaction.Status = PaymentStatus.Failed;
@@ -133,7 +155,7 @@ public class PaymentIntegrationService : IPaymentIntegrationService
 
     public Task<IReadOnlyList<PaymentTransaction>> GetPendingManualDepositsAsync(int limit)
     {
-        return _repository.GetPendingManualDepositsAsync(limit);
+        return _repository.GetPendingReviewDepositsAsync(limit);
     }
 
     public Task<IReadOnlyList<PaymentTransaction>> GetInvestorDepositsAsync(
@@ -169,9 +191,9 @@ public class PaymentIntegrationService : IPaymentIntegrationService
             throw new InvalidOperationException("Cannot confirm a failed or cancelled transaction.");
         }
 
-        if (transaction.Type != TransactionType.Deposit || transaction.Provider != PaymentProviderType.ManualBankTransfer)
+        if (!CanSpecialistReview(transaction))
         {
-            throw new InvalidOperationException("Only manual deposit transactions can be confirmed by specialist.");
+            throw new InvalidOperationException("This deposit is not eligible for specialist confirmation.");
         }
 
         transaction.Status = PaymentStatus.Completed;
@@ -180,9 +202,9 @@ public class PaymentIntegrationService : IPaymentIntegrationService
         transaction.ReviewedAt = DateTime.UtcNow;
         transaction.ReviewNote = reviewNote;
         transaction.EvidenceReference = evidenceReference;
+        transaction.RequiresManualReview = false;
 
         await _repository.UpdateAsync(transaction);
-
         await PublishConfirmedEventAsync(transaction);
 
         return transaction;
@@ -210,9 +232,9 @@ public class PaymentIntegrationService : IPaymentIntegrationService
             throw new InvalidOperationException("Cannot reject an already completed transaction.");
         }
 
-        if (transaction.Type != TransactionType.Deposit || transaction.Provider != PaymentProviderType.ManualBankTransfer)
+        if (!CanSpecialistReview(transaction))
         {
-            throw new InvalidOperationException("Only manual deposit transactions can be rejected by specialist.");
+            throw new InvalidOperationException("This deposit is not eligible for specialist rejection.");
         }
 
         transaction.Status = PaymentStatus.Failed;
@@ -221,25 +243,31 @@ public class PaymentIntegrationService : IPaymentIntegrationService
         transaction.ReviewedAt = DateTime.UtcNow;
         transaction.ReviewNote = reviewNote;
         transaction.EvidenceReference = evidenceReference;
+        transaction.RequiresManualReview = false;
 
         await _repository.UpdateAsync(transaction);
         return transaction;
     }
 
-    public async Task ProcessWebhookAsync(PaymentProviderType provider, string payload, string signature)
+    public async Task<bool> ProcessWebhookAsync(PaymentProviderType provider, string payload, string signature)
     {
         var gateway = _gatewayFactory.GetGateway(provider);
         var result = await gateway.ProcessWebhookAsync(payload, signature);
         if (!result.IsValid)
         {
             _logger.LogWarning("Ignoring invalid webhook from provider {Provider}", provider);
-            return;
+            return false;
         }
 
         PaymentTransaction? transaction = null;
         if (result.InternalTransactionId.HasValue)
         {
             transaction = await _repository.GetByIdAsync(result.InternalTransactionId.Value);
+        }
+
+        if (transaction is null && result.PayOsOrderCode.HasValue)
+        {
+            transaction = await _repository.GetByPayOsOrderCodeAsync(result.PayOsOrderCode.Value);
         }
 
         if (transaction is null && !string.IsNullOrWhiteSpace(result.ExternalReferenceId))
@@ -250,17 +278,17 @@ public class PaymentIntegrationService : IPaymentIntegrationService
         if (transaction is null)
         {
             _logger.LogWarning(
-                "Webhook transaction not found. Provider={Provider}, ExternalReference={ExternalReference}, InternalId={InternalId}",
+                "Webhook transaction not found. Provider={Provider}, ExternalReference={ExternalReference}, OrderCode={OrderCode}",
                 provider,
                 result.ExternalReferenceId,
-                result.InternalTransactionId);
-            return;
+                result.PayOsOrderCode);
+            return false;
         }
 
         if (transaction.Status == PaymentStatus.Completed && result.Status == PaymentStatus.Completed)
         {
             _logger.LogInformation("Webhook completed transaction already handled: {TransactionId}", transaction.TransactionId);
-            return;
+            return true;
         }
 
         if (transaction.Status is PaymentStatus.Failed or PaymentStatus.Cancelled)
@@ -269,10 +297,32 @@ public class PaymentIntegrationService : IPaymentIntegrationService
                 "Ignoring webhook update for terminal transaction {TransactionId} with status {Status}",
                 transaction.TransactionId,
                 transaction.Status);
-            return;
+            return true;
         }
 
-        transaction.Status = result.Status;
+        transaction.WebhookReceivedAt = DateTime.UtcNow;
+        transaction.ProviderRawStatus = result.ProviderCode ?? result.ProviderMessage;
+
+        if (result.Status == PaymentStatus.Completed &&
+            result.Amount.HasValue &&
+            result.Amount.Value != transaction.Amount)
+        {
+            _logger.LogWarning(
+                "Webhook amount mismatch for {TransactionId}. Expected {Expected}, got {Actual}",
+                transaction.TransactionId,
+                transaction.Amount,
+                result.Amount.Value);
+
+            transaction.Status = PaymentStatus.Processing;
+            transaction.RequiresManualReview = true;
+            await _repository.UpdateAsync(transaction);
+            return true;
+        }
+
+        transaction.Status = result.Status == PaymentStatus.Completed
+            ? PaymentStatus.Completed
+            : result.Status;
+
         if (result.Status is PaymentStatus.Completed or PaymentStatus.Failed or PaymentStatus.Cancelled)
         {
             transaction.CompletedAt = result.OccurredAtUtc == default ? DateTime.UtcNow : result.OccurredAtUtc;
@@ -289,6 +339,54 @@ public class PaymentIntegrationService : IPaymentIntegrationService
         {
             await PublishConfirmedEventAsync(transaction);
         }
+
+        return true;
+    }
+
+    public async Task<PaymentTransaction?> CompleteDepositForTestingAsync(Guid transactionId)
+    {
+        var transaction = await _repository.GetByIdAsync(transactionId);
+        if (transaction is null || transaction.Type != TransactionType.Deposit)
+        {
+            return null;
+        }
+
+        if (transaction.Status == PaymentStatus.Completed)
+        {
+            return transaction;
+        }
+
+        transaction.Status = PaymentStatus.Completed;
+        transaction.CompletedAt = DateTime.UtcNow;
+        transaction.ProviderRawStatus = "test-complete";
+        await _repository.UpdateAsync(transaction);
+        await PublishConfirmedEventAsync(transaction);
+        return transaction;
+    }
+
+    private static bool CanSpecialistReview(PaymentTransaction transaction)
+    {
+        if (transaction.Type != TransactionType.Deposit || transaction.Status != PaymentStatus.Pending)
+        {
+            return false;
+        }
+
+        return transaction.Provider == PaymentProviderType.ManualBankTransfer || transaction.RequiresManualReview;
+    }
+
+    private static string? NormalizeDepositFlow(string? depositFlow, PaymentProviderType provider)
+    {
+        if (provider != PaymentProviderType.PayOS)
+        {
+            return depositFlow;
+        }
+
+        if (string.Equals(depositFlow, "checkout", StringComparison.OrdinalIgnoreCase))
+        {
+            return "checkout";
+        }
+
+        return "vietqr";
     }
 
     private Task PublishConfirmedEventAsync(PaymentTransaction transaction)
@@ -303,7 +401,8 @@ public class PaymentIntegrationService : IPaymentIntegrationService
             Provider = transaction.Provider,
             Method = transaction.Method,
             OccurredAtUtc = completedAt,
-            Purpose = "WalletTopUp"
+            Purpose = "WalletTopUp",
+            DepositFlow = transaction.DepositFlow
         };
         return _publisher.PublishAsync("payments.deposit.confirmed", evt, CancellationToken.None).AsTask();
     }

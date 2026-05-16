@@ -17,7 +17,7 @@ public static class PaymentEndpoints
         public string? EvidenceReference { get; set; }
     }
 
-    public static void MapPaymentEndpoints(this IEndpointRouteBuilder app)
+    public static void MapPaymentEndpoints(this WebApplication app)
     {
         // Keep service routes under /api/payments because API Gateway already rewrites
         // /api/payments/v1/* -> /api/payments/* before forwarding.
@@ -132,31 +132,47 @@ public static class PaymentEndpoints
             HttpRequest request,
             [FromServices] IPaymentIntegrationService paymentService) =>
         {
-            using var reader = new System.IO.StreamReader(request.Body);
+            using var reader = new StreamReader(request.Body);
             var payload = await reader.ReadToEndAsync();
-            var signature = request.Headers["Stripe-Signature"].ToString(); // Depends on provider
+            var signature = ResolveWebhookSignature(request, provider);
 
-            if (Enum.TryParse<PaymentProviderType>(provider, true, out var providerType))
+            if (!Enum.TryParse<PaymentProviderType>(provider, true, out var providerType))
             {
-                await paymentService.ProcessWebhookAsync(providerType, payload, signature);
-                return Results.Ok();
+                return Results.BadRequest("Invalid provider");
             }
 
-            return Results.BadRequest("Invalid provider");
+            var accepted = await paymentService.ProcessWebhookAsync(providerType, payload, signature);
+            return accepted ? Results.Ok() : Results.Unauthorized();
         })
-        .WithName("ProcessWebhook");
+        .WithName("ProcessWebhook")
+        .AllowAnonymous();
+
+        if (app.Environment.IsDevelopment())
+        {
+            group.MapPost("/test/complete/{transactionId:guid}", async (
+                Guid transactionId,
+                [FromServices] IPaymentIntegrationService paymentService) =>
+            {
+                var tx = await paymentService.CompleteDepositForTestingAsync(transactionId);
+                return tx is null ? Results.NotFound() : Results.Ok(tx);
+            })
+            .WithName("CompleteDepositForTesting");
+        }
 
         var adminGroup = group.MapGroup("/admin")
             .RequireAuthorization("SpecialistOnly");
 
-        adminGroup.MapGet("/manual-deposits/pending", async (
-            [FromQuery] int? limit,
-            [FromServices] IPaymentIntegrationService paymentService) =>
+        async Task<IResult> GetPendingReviewDeposits(int? limit, IPaymentIntegrationService paymentService)
         {
             var pending = await paymentService.GetPendingManualDepositsAsync(limit ?? 50);
             return Results.Ok(pending);
-        })
-        .WithName("GetPendingManualDeposits");
+        }
+
+        adminGroup.MapGet("/manual-deposits/pending", GetPendingReviewDeposits)
+            .WithName("GetPendingManualDeposits");
+
+        adminGroup.MapGet("/deposits/pending-review", GetPendingReviewDeposits)
+            .WithName("GetPendingReviewDeposits");
 
         adminGroup.MapPost("/manual-deposits/{transactionId:guid}/confirm", async (
             Guid transactionId,
@@ -219,5 +235,22 @@ public static class PaymentEndpoints
             }
         })
         .WithName("RejectManualDeposit");
+    }
+
+    private static string ResolveWebhookSignature(HttpRequest request, string provider)
+    {
+        if (string.Equals(provider, "PayOS", StringComparison.OrdinalIgnoreCase))
+        {
+            return request.Headers["x-payos-signature"].FirstOrDefault()
+                ?? request.Headers["X-PayOS-Signature"].FirstOrDefault()
+                ?? string.Empty;
+        }
+
+        if (string.Equals(provider, "Stripe", StringComparison.OrdinalIgnoreCase))
+        {
+            return request.Headers["Stripe-Signature"].FirstOrDefault() ?? string.Empty;
+        }
+
+        return request.Headers["X-Signature"].FirstOrDefault() ?? string.Empty;
     }
 }

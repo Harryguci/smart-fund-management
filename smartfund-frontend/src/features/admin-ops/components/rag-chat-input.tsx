@@ -54,14 +54,14 @@ export function RagChatInput({
   const disabled = !question.trim() || isPending;
 
   return (
-    <div className="border-t border-white/10 bg-black/40 backdrop-blur-sm px-4 py-3">
+    <div className="border-t border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] backdrop-blur-sm px-4 py-3">
       <div className="flex items-end gap-2 max-w-4xl mx-auto">
         {/* File upload button */}
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={isUploadPending}
-          className="shrink-0 w-9 h-9 rounded-lg border border-white/10 bg-white/5 flex items-center justify-center text-[var(--mg-text-muted)] hover:text-white hover:border-white/20 transition-all disabled:opacity-40"
+          className="shrink-0 w-9 h-9 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] flex items-center justify-center text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] hover:border-[var(--mg-border-strong)] transition-all disabled:opacity-40"
           title="Upload PDF document"
         >
           {isUploadPending ? (
@@ -79,14 +79,14 @@ export function RagChatInput({
         />
 
         {/* Language toggle */}
-        <div className="shrink-0 flex items-center gap-0.5 bg-black/40 rounded-lg border border-white/10 p-0.5 my-auto">
+        <div className="shrink-0 flex items-center gap-0.5 bg-[var(--mg-bg-subtle)] rounded-lg border border-[var(--mg-border)] p-0.5 my-auto">
           <button
             type="button"
             onClick={() => onLanguageChange("en")}
             className={`px-2 py-1 text-[9px] font-black uppercase tracking-widest rounded-md transition-all ${
               language === "en"
-                ? "bg-[var(--mg-accent-start)] text-white shadow-sm"
-                : "text-[var(--mg-text-muted)] hover:text-white"
+                ? "bg-[var(--mg-accent-start)] text-[var(--mg-text-primary)] shadow-sm"
+                : "text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)]"
             }`}
           >
             EN
@@ -96,8 +96,8 @@ export function RagChatInput({
             onClick={() => onLanguageChange("vi")}
             className={`px-2 py-1 text-[9px] font-black uppercase tracking-widest rounded-md transition-all ${
               language === "vi"
-                ? "bg-[var(--mg-accent-start)] text-white shadow-sm"
-                : "text-[var(--mg-text-muted)] hover:text-white"
+                ? "bg-[var(--mg-accent-start)] text-[var(--mg-text-primary)] shadow-sm"
+                : "text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)]"
             }`}
           >
             VI
@@ -108,7 +108,7 @@ export function RagChatInput({
         <div className="flex-1 relative flex align-center">
           <textarea
             ref={textareaRef}
-            className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 pr-12 text-sm text-white placeholder-white/20 focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)] transition-all resize-none shadow-inner"
+            className="w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-4 py-2.5 pr-12 text-sm text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)] transition-all resize-none shadow-inner"
             value={question}
             onChange={(e) => onQuestionChange(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -122,7 +122,7 @@ export function RagChatInput({
           type="button"
           onClick={onSubmit}
           disabled={disabled}
-          className="shrink-0 w-9 h-9 rounded-lg bg-[var(--mg-accent-start)] flex items-center justify-center text-white hover:opacity-90 transition-all disabled:opacity-30 disabled:cursor-not-allowed shadow-[0_2px_8px_var(--mg-accent-glow)]"
+          className="shrink-0 w-9 h-9 rounded-lg bg-[var(--mg-accent-start)] flex items-center justify-center text-[var(--mg-text-primary)] hover:opacity-90 transition-all disabled:opacity-30 disabled:cursor-not-allowed shadow-[0_2px_8px_var(--mg-accent-glow)]"
         >
           {isPending ? (
             <Loader2 className="w-4 h-4 animate-spin" />

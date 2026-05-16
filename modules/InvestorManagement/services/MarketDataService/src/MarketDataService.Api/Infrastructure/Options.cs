@@ -14,6 +14,11 @@ internal sealed class MarketDataOptions
 
     public int MaxQuoteAgeSeconds { get; init; } = 10;
 
+    /// <summary>
+    /// When false, GET /quotes serves Redis/DB only and never calls external providers on read.
+    /// </summary>
+    public bool AllowProviderFallbackOnRead { get; init; }
+
     public int MaxHistoryRows { get; init; } = 5000;
 }
 

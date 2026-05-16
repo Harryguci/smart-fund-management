@@ -47,8 +47,8 @@ Articles are saved to `./data/articles/YYYY/MM/DD/<slug>.json`.
 # Uncomment DATABASE_URL in .env
 DATABASE_URL=postgresql+asyncpg://postgres:password@localhost:5432/smartfund_crawler
 
-# Start with Docker Compose (includes Postgres)
-docker-compose up -d
+# Start with Docker Compose (includes Postgres; image from Docker Hub by default)
+docker compose pull && docker compose up -d
 ```
 
 ## API Reference

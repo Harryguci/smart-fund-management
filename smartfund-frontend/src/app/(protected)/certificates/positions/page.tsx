@@ -33,12 +33,12 @@ export default function PositionsPage() {
           <div className="flex items-center gap-3">
             <Link
               href={"/certificates" as Route}
-              className="p-2 rounded-lg border border-white/10 hover:border-white/20 transition-colors"
+              className="p-2 rounded-lg border border-[var(--mg-border)] hover:border-[var(--mg-border-strong)] transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
             </Link>
             <div>
-              <h2 className="text-2xl font-bold text-white tracking-tight">{t("positionsTitle")}</h2>
+              <h2 className="mg-heading-lg tracking-tight">{t("positionsTitle")}</h2>
               <p className="text-sm text-[var(--mg-text-secondary)] mt-1">{t("positionsSubtitle")}</p>
             </div>
           </div>
@@ -46,7 +46,7 @@ export default function PositionsPage() {
             <select
               value={selectedFund}
               onChange={(e) => setSelectedFund(e.target.value)}
-              className="h-10 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white min-w-[150px]"
+              className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)] min-w-[150px]"
             >
               <option value="all">{t("allFunds")}</option>
               {positionsQuery.data?.map(pos => (
@@ -66,7 +66,7 @@ export default function PositionsPage() {
             </div>
             <div>
               <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("totalUnits")}</p>
-              <p className="mt-1 text-2xl font-bold text-white">{totalUnits.toLocaleString("en-US")}</p>
+              <p className="mt-1 mg-heading-lg">{totalUnits.toLocaleString("en-US")}</p>
             </div>
           </div>
           <p className="text-xs text-[var(--mg-text-secondary)] mt-3">{t("totalUnitsDesc")}</p>
@@ -79,7 +79,7 @@ export default function PositionsPage() {
             </div>
             <div>
               <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("numberOfFunds")}</p>
-              <p className="mt-1 text-2xl font-bold text-white">{numberOfFunds}</p>
+              <p className="mt-1 mg-heading-lg">{numberOfFunds}</p>
             </div>
           </div>
           <p className="text-xs text-[var(--mg-text-secondary)] mt-3">{t("numberOfFundsDesc")}</p>
@@ -92,7 +92,7 @@ export default function PositionsPage() {
             </div>
             <div>
               <p className="text-xs uppercase tracking-wider text-[var(--mg-text-muted)]">{t("avgOwnership")}</p>
-              <p className="mt-1 text-2xl font-bold text-white">{averageOwnership.toFixed(2)}%</p>
+              <p className="mt-1 mg-heading-lg">{averageOwnership.toFixed(2)}%</p>
             </div>
           </div>
           <p className="text-xs text-[var(--mg-text-secondary)] mt-3">{t("avgOwnershipDesc")}</p>
@@ -102,7 +102,7 @@ export default function PositionsPage() {
       {/* Positions Table */}
       <div className="mg-card">
         <div className="flex items-center justify-between mb-6">
-          <h3 className="text-lg font-semibold text-white">{t("fundPositions")}</h3>
+          <h3 className="mg-heading">{t("fundPositions")}</h3>
           <span className="text-sm text-[var(--mg-text-secondary)]">
             {t("showing")} {filteredPositions.length} {t("of")} {positionsQuery.data?.length || 0} {t("funds")}
           </span>
@@ -111,7 +111,7 @@ export default function PositionsPage() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[800px] text-sm">
             <thead>
-              <tr className="text-left text-[var(--mg-text-muted)] border-b border-white/10">
+              <tr className="text-left text-[var(--mg-text-muted)] border-b border-[var(--mg-border)]">
                 <th className="py-3 pr-4">{t("fund")}</th>
                 <th className="py-3 pr-4">{t("units")}</th>
                 <th className="py-3 pr-4">{t("totalFundUnits")}</th>
@@ -146,17 +146,17 @@ export default function PositionsPage() {
                   </tr>
                 )}
               {filteredPositions.map((position) => (
-                <tr key={position.fundId} className="border-b border-white/5 hover:bg-white/5 transition-colors">
+                <tr key={position.fundId} className="border-b border-[var(--mg-border-ghost)] hover:bg-[var(--mg-surface-hover)] transition-colors">
                   <td className="py-4 pr-4">
                     <div>
-                      <p className="font-semibold text-white">{position.fundId}</p>
+                      <p className="font-semibold text-[var(--mg-text-primary)]">{position.fundId}</p>
                       <p className="text-xs text-[var(--mg-text-secondary)] mt-1">
                         {t("fundId")}: {position.fundId}
                       </p>
                     </div>
                   </td>
                   <td className="py-4 pr-4">
-                    <p className="text-white font-semibold">
+                    <p className="text-[var(--mg-text-primary)] font-semibold">
                       {position.unitsBalance.toLocaleString("en-US")}
                     </p>
                     <p className="text-xs text-[var(--mg-text-secondary)] mt-1">
@@ -164,7 +164,7 @@ export default function PositionsPage() {
                     </p>
                   </td>
                   <td className="py-4 pr-4">
-                    <p className="text-white">
+                    <p className="text-[var(--mg-text-primary)]">
                       {position.totalFundUnitsOutstanding.toLocaleString("en-US")}
                     </p>
                     <p className="text-xs text-[var(--mg-text-secondary)] mt-1">
@@ -173,13 +173,13 @@ export default function PositionsPage() {
                   </td>
                   <td className="py-4 pr-4">
                     <div className="flex items-center gap-2">
-                      <div className="w-24 h-2 rounded-full bg-white/10 overflow-hidden">
+                      <div className="w-24 h-2 rounded-full bg-[var(--mg-border)] overflow-hidden">
                         <div
                           className="h-full bg-[var(--mg-accent-start)] rounded-full"
                           style={{ width: `${Math.min(position.ownershipPercentage, 100)}%` }}
                         />
                       </div>
-                      <span className="text-white font-semibold whitespace-nowrap">
+                      <span className="text-[var(--mg-text-primary)] font-semibold whitespace-nowrap">
                         {position.ownershipPercentage.toFixed(2)}%
                       </span>
                     </div>
@@ -215,7 +215,7 @@ export default function PositionsPage() {
         </div>
         
         {filteredPositions.length > 0 && (
-          <div className="mt-6 pt-6 border-t border-white/10">
+          <div className="mt-6 pt-6 border-t border-[var(--mg-border)]">
             <div className="flex items-center justify-between">
               <p className="text-sm text-[var(--mg-text-secondary)]">
                 {t("note")}: {t("positionsNote")}
@@ -233,10 +233,10 @@ export default function PositionsPage() {
 
       {/* Insights Section */}
       <div className="mg-card">
-        <h3 className="text-lg font-semibold text-white mb-6">{t("portfolioInsights")}</h3>
+        <h3 className="mg-heading mb-6">{t("portfolioInsights")}</h3>
         <div className="grid gap-6 md:grid-cols-2">
-          <div className="p-4 rounded-lg border border-white/10">
-            <h4 className="text-sm font-semibold text-white mb-3">{t("diversification")}</h4>
+          <div className="p-4 rounded-lg border border-[var(--mg-border)]">
+            <h4 className="text-sm font-semibold text-[var(--mg-text-primary)] mb-3">{t("diversification")}</h4>
             <p className="text-sm text-[var(--mg-text-secondary)] mb-4">
               {numberOfFunds > 1 ? t("diversificationGood") : t("diversificationNeedsWork")}
             </p>
@@ -247,8 +247,8 @@ export default function PositionsPage() {
               </span>
             </div>
           </div>
-          <div className="p-4 rounded-lg border border-white/10">
-            <h4 className="text-sm font-semibold text-white mb-3">{t("concentration")}</h4>
+          <div className="p-4 rounded-lg border border-[var(--mg-border)]">
+            <h4 className="text-sm font-semibold text-[var(--mg-text-primary)] mb-3">{t("concentration")}</h4>
             <p className="text-sm text-[var(--mg-text-secondary)] mb-4">
               {averageOwnership > 10 ? t("highConcentration") : t("balancedConcentration")}
             </p>

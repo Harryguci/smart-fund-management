@@ -7,7 +7,8 @@ internal enum PaymentProviderType
     Stripe,
     VNPay,
     ManualBankTransfer,
-    Momo
+    Momo,
+    PayOS
 }
 
 internal enum PaymentMethod
@@ -35,4 +36,6 @@ internal sealed class PaymentConfirmedEvent
     public string? FundId { get; set; }
 
     public string? Purpose { get; set; }
+
+    public string? DepositFlow { get; set; }
 }

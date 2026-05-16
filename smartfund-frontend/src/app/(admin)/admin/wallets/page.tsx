@@ -55,7 +55,7 @@ export default function AdminWalletsPage() {
         }
       />
 
-      <div className="flex flex-col gap-4 rounded-2xl border border-white/5 bg-white/5 p-5 md:flex-row md:items-end md:justify-between">
+      <div className="flex flex-col gap-4 rounded-2xl border border-[var(--mg-border-ghost)] bg-[var(--mg-bg-subtle)] p-5 md:flex-row md:items-end md:justify-between">
         <div className="relative w-full max-w-xl">
           <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4">
             <Search className="h-4 w-4 text-[var(--mg-text-muted)]" />
@@ -64,11 +64,11 @@ export default function AdminWalletsPage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="block w-full rounded-xl border border-white/10 bg-black/20 py-2.5 pl-11 pr-4 text-sm text-white placeholder-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)] transition-all"
+            className="block w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] py-2.5 pl-11 pr-4 text-sm text-[var(--mg-text-primary)] placeholder-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)] transition-all"
             placeholder="Search by name, email, or identity number"
           />
         </div>
-        <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[var(--mg-text-muted)] bg-white/5 px-3 py-2 rounded-lg border border-white/5">
+        <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[var(--mg-text-muted)] bg-[var(--mg-bg-subtle)] px-3 py-2 rounded-lg border border-[var(--mg-border-ghost)]">
           <Wallet className="h-4 w-4 text-[var(--mg-accent-start)]" aria-hidden />
           {investorsQuery.data?.totalCount ?? 0} investors
         </div>
@@ -76,8 +76,8 @@ export default function AdminWalletsPage() {
 
       <div className="mg-card p-0 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-white/5">
-            <thead className="bg-white/[0.02]">
+          <table className="min-w-full divide-y divide-[var(--mg-border-ghost)]">
+            <thead className="bg-[var(--mg-bg-subtle)]">
               <tr>
                 <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Investor</th>
                 <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Balance</th>
@@ -86,7 +86,7 @@ export default function AdminWalletsPage() {
                 <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mg-text-muted)]">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5 bg-transparent">
+            <tbody className="divide-y divide-[var(--mg-border-ghost)] bg-transparent">
               {investorsQuery.isLoading ? (
                 <tr>
                   <td colSpan={5} className="px-6 py-20 text-center">
@@ -115,28 +115,28 @@ export default function AdminWalletsPage() {
                     : "Loading...";
 
                   return (
-                    <tr key={investor.id} className="hover:bg-white/[0.03] transition-colors">
+                    <tr key={investor.id} className="hover:bg-[var(--mg-surface-hover)] transition-colors">
                       <td className="px-6 py-5">
                         <div className="flex items-center gap-3">
                           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--mg-accent-start)]/10 text-[var(--mg-accent-start)] border border-[var(--mg-accent-start)]/20">
                             <Users className="h-5 w-5" aria-hidden />
                           </div>
                           <div className="min-w-0">
-                            <div className="truncate font-bold text-white">{investor.fullName}</div>
+                            <div className="truncate font-bold text-[var(--mg-text-primary)]">{investor.fullName}</div>
                             <div className="truncate text-sm text-[var(--mg-text-secondary)]">
                               {investor.email} · {investor.identityNumber}
                             </div>
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-5 whitespace-nowrap text-sm font-bold text-white">{balanceLabel}</td>
+                      <td className="px-6 py-5 whitespace-nowrap text-sm font-bold text-[var(--mg-text-primary)]">{balanceLabel}</td>
                       <td className="px-6 py-5">
                         <div className="flex flex-wrap gap-2">
                           {summary?.balances?.length ? (
                             summary.balances.map((item) => (
                               <span
                                 key={item.currency}
-                                className="mg-badge bg-white/5 text-[var(--mg-text-secondary)] border-white/10"
+                                className="mg-badge bg-[var(--mg-bg-subtle)] text-[var(--mg-text-secondary)] border-[var(--mg-border)]"
                               >
                                 {item.currency}:{" "}
                                 {new Intl.NumberFormat("vi-VN", {
@@ -162,7 +162,7 @@ export default function AdminWalletsPage() {
                       <td className="px-6 py-5 text-right">
                         <Link
                           href={`/admin/investors/${investor.id}` as Route}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--mg-accent-start)]/20 bg-[var(--mg-accent-start)]/10 px-3 py-1.5 text-sm font-medium text-[var(--mg-accent-start)] hover:bg-[var(--mg-accent-start)] hover:text-white transition-colors"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--mg-accent-start)]/20 bg-[var(--mg-accent-start)]/10 px-3 py-1.5 text-sm font-medium text-[var(--mg-accent-start)] hover:bg-[var(--mg-accent-start)] hover:text-[var(--mg-text-primary)] transition-colors"
                         >
                           Open
                           <ChevronRight className="h-4 w-4" aria-hidden />
@@ -177,7 +177,7 @@ export default function AdminWalletsPage() {
         </div>
 
         {investorsQuery.data && investorsQuery.data.totalCount > pageSize && (
-          <div className="flex items-center justify-between border-t border-white/5 bg-white/[0.01] px-6 py-4">
+          <div className="flex items-center justify-between border-t border-[var(--mg-border-ghost)] bg-[var(--mg-bg-subtle)] px-6 py-4">
             <div className="text-sm text-[var(--mg-text-secondary)]">
               Showing {(page - 1) * pageSize + 1} to {Math.min(page * pageSize, investorsQuery.data.totalCount)} of{" "}
               {investorsQuery.data.totalCount}

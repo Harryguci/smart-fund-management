@@ -1,0 +1,61 @@
+# Attach NewsCrawler to the shared SFMS infrastructure (sfms-network + sfms-postgres).
+# Requires InvestorManagement infra to be running first:
+#   cd modules/InvestorManagement && docker compose up -d postgres redis rabbitmq
+#
+#   cp .env.example .env
+#   docker compose -f docker-compose.shared.yml up -d --build
+
+name: news-crawler
+
+services:
+  news-crawler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ${NEWS_CRAWLER_IMAGE:-chuhuy/sfms:news-crawler-service}
+    pull_policy: if_not_present
+    container_name: sfms-news-crawler-service
+    restart: unless-stopped
+    ports:
+      - "${NEWS_CRAWLER_PORT:-8007}:8007"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_NAME: NewsCrawlerService
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      HOST: 0.0.0.0
+      PORT: 8007
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-sfms}:${POSTGRES_PASSWORD:-changeme_postgres}@sfms-postgres:5432/${POSTGRES_DB:-smartfund_crawler}
+      REDIS_URL: ${REDIS_URL:-redis://:changeme_redis@sfms-redis:6379/2}
+      ENABLE_FILE_STORAGE: ${ENABLE_FILE_STORAGE:-true}
+      FILE_STORAGE_PATH: /app/data/articles
+      LLM_PROVIDER: ${LLM_PROVIDER:-none}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-gemini-1.5-flash}
+    volumes:
+      - crawler_articles:/app/data/articles
+    networks:
+      - sfms-network
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8007/health')",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  crawler_articles:
+
+networks:
+  sfms-network:
+    external: true
+    name: sfms-network
