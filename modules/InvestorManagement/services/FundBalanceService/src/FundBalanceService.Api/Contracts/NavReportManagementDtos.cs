@@ -13,8 +13,33 @@ public sealed record CreateNavReportRequestDto
     [JsonPropertyName("toDate")]
     public DateTime? ToDate { get; init; }
 
+    // Legacy compatibility: accepted but ignored for new bundle reports.
     [JsonPropertyName("format")]
-    public string Format { get; init; } = "html";
+    public string? Format { get; init; }
+}
+
+public sealed record NavReportSpreadsheetPreviewDto
+{
+    [JsonPropertyName("sheetName")]
+    public string SheetName { get; init; } = "NAV History";
+
+    [JsonPropertyName("columns")]
+    public IReadOnlyList<string> Columns { get; init; } = [];
+
+    [JsonPropertyName("rows")]
+    public IReadOnlyList<IReadOnlyList<string>> Rows { get; init; } = [];
+}
+
+public sealed class NavReportArtifactDto
+{
+    [JsonPropertyName("format")]
+    public string Format { get; init; } = default!;
+
+    [JsonPropertyName("contentType")]
+    public string ContentType { get; init; } = default!;
+
+    [JsonPropertyName("hasPreview")]
+    public bool HasPreview { get; init; }
 }
 
 public class NavReportSummaryDto
@@ -38,7 +63,7 @@ public class NavReportSummaryDto
     public DateTime? ToDate { get; init; }
 
     [JsonPropertyName("format")]
-    public string Format { get; init; } = "html";
+    public string Format { get; init; } = "bundle";
 
     [JsonPropertyName("status")]
     public string Status { get; init; } = "Draft";
@@ -57,15 +82,29 @@ public class NavReportSummaryDto
 
     [JsonPropertyName("publishedBy")]
     public Guid? PublishedBy { get; init; }
+
+    [JsonPropertyName("availableFormats")]
+    public IReadOnlyList<string> AvailableFormats { get; init; } = [];
+
+    [JsonPropertyName("isLegacySingleFormat")]
+    public bool IsLegacySingleFormat { get; init; }
 }
 
 public sealed class NavReportDetailDto : NavReportSummaryDto
 {
-    [JsonPropertyName("fileBytes")]
-    public byte[]? FileBytes { get; init; }
+    [JsonPropertyName("artifacts")]
+    public IReadOnlyList<NavReportArtifactDto> Artifacts { get; init; } = [];
+}
 
-    [JsonPropertyName("contentType")]
-    public string? ContentType { get; init; }
+public sealed class NavReportArtifactContentDto
+{
+    public byte[] FileBytes { get; init; } = [];
+
+    public string ContentType { get; init; } = "application/octet-stream";
+
+    public string Format { get; init; } = default!;
+
+    public NavReportSpreadsheetPreviewDto? SpreadsheetPreview { get; init; }
 }
 
 public sealed record NavReportsListResponseDto

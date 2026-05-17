@@ -94,6 +94,10 @@ class Settings(BaseSettings):
     WEB_SEARCH_DATE_RESTRICT: str = "pm"
     WEB_SEARCH_AUTO_FALLBACK: bool = False
 
+    # AI startup readiness
+    AI_STARTUP_MAX_WAIT_SECONDS: float = 180.0
+    AI_STARTUP_POLL_SECONDS: float = 5.0
+
     # ──────────────────────────────────────────────────
     # Distributed task queue (Celery + Redis)
     #  Replaces the in-process asyncio.Queue

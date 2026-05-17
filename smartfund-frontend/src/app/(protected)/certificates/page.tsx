@@ -246,11 +246,11 @@ export default function CertificatesPage() {
                 <span className="text-sm">{t("viewPositions")}</span>
               </Link>
               <Link
-                href={"/certificates/documents" as Route}
+                href={"/certificates/reports" as Route}
                 className="flex items-center gap-3 p-3 rounded-lg border border-[var(--mg-border)] hover:border-[var(--mg-border-strong)] transition-colors"
               >
                 <FileText className="w-4 h-4" />
-                <span className="text-sm">{t("viewDocuments")}</span>
+                <span className="text-sm">{t("viewReports")}</span>
               </Link>
               <Link
                 href="/balances"

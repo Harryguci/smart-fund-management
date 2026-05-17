@@ -9,6 +9,7 @@ using NotificationService.Api.Infrastructure;
 using NotificationService.Api.Options;
 using NotificationService.Api.Services;
 using System.Security.Claims;
+using System.Linq;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -32,6 +33,37 @@ builder.Services
         };
     });
 builder.Services.AddAuthorization();
+
+var corsOrigins = configuration["App:CorsOrigins"]?
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    .Where(static origin => !string.IsNullOrWhiteSpace(origin))
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray() ?? [];
+
+if (corsOrigins.Length == 0)
+{
+    corsOrigins =
+    [
+        "http://152.42.254.211:3000",
+        "https://152.42.254.211:3000",
+        "http://localhost:3000",
+        "https://localhost:3000",
+        "http://localhost:3001",
+        "https://localhost:3001"
+    ];
+}
+
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+    {
+        policy.WithOrigins(corsOrigins)
+            .SetIsOriginAllowedToAllowWildcardSubdomains()
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
+    });
+});
 
 var connectionString = configuration.GetConnectionString("Default");
 builder.Services.AddSingleton<Func<NpgsqlConnection>>(_ =>
@@ -256,6 +288,7 @@ if (!string.IsNullOrWhiteSpace(connectionString))
 // The gateway may call this service over HTTP (e.g. http://localhost:5201 in Development).
 // A redirect to this app's HTTPS port would send the browser off the gateway and break CORS.
 
+app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 

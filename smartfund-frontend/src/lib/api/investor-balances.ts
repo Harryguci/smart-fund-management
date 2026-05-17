@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/api/http";
+import { buildApiFetchHeaders } from "@/lib/api/fetch-headers";
 import { ApiError } from "@/lib/api/errors";
 import type {
   CertificateMovementType,
@@ -7,6 +8,10 @@ import type {
   InvestorCertificatePosition,
   InvestorCertificateRequestRecord,
   InvestorCertificateRequestSubmit,
+  NavReportArtifactFormat,
+  NavReportDetail,
+  NavReportPreviewResponse,
+  NavReportsListResponse,
   InvestorWalletSummary,
   InvestorWalletTransactionsFilters,
   InvestorWalletTransactionsResponse,
@@ -163,4 +168,85 @@ export async function createInvestorCertificateRedemption(
     body: JSON.stringify(payload),
   });
   return normalizeMovement(response);
+}
+
+export async function getInvestorNavReports(
+  accessToken: string,
+  fundId?: string,
+  page = 1,
+  pageSize = 20,
+): Promise<NavReportsListResponse> {
+  const search = new URLSearchParams();
+  if (fundId) search.set("fundId", fundId);
+  search.set("page", String(page));
+  search.set("pageSize", String(pageSize));
+
+  return apiRequest<NavReportsListResponse>(
+    `/api/fund-balance/v1/nav/reports?${search.toString()}`,
+    {
+      method: "GET",
+      accessToken,
+    },
+  );
+}
+
+export async function getInvestorNavReportDetail(
+  accessToken: string,
+  reportId: string,
+): Promise<NavReportDetail> {
+  return apiRequest<NavReportDetail>(
+    `/api/fund-balance/v1/nav/reports/${reportId}`,
+    {
+      method: "GET",
+      accessToken,
+    },
+  );
+}
+
+export async function viewInvestorNavReport(
+  accessToken: string,
+  reportId: string,
+  format: NavReportArtifactFormat,
+): Promise<NavReportPreviewResponse> {
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
+  const res = await fetch(
+    `${baseUrl}/api/fund-balance/v1/nav/reports/${reportId}/view?format=${encodeURIComponent(format)}`,
+    {
+      headers: buildApiFetchHeaders(baseUrl, {
+        "Content-Type": "application/octet-stream",
+        Authorization: `Bearer ${accessToken}`,
+      }),
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Preview investor NAV report failed: ${res.status}`);
+  }
+
+  if (format === "xlsx") {
+    return { kind: "spreadsheet", preview: await res.json() };
+  }
+
+  return { kind: "blob", blob: await res.blob() };
+}
+
+export async function downloadInvestorNavReport(
+  accessToken: string,
+  reportId: string,
+  format: NavReportArtifactFormat,
+): Promise<Blob> {
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
+  const res = await fetch(
+    `${baseUrl}/api/fund-balance/v1/nav/reports/${reportId}/download?format=${encodeURIComponent(format)}`,
+    {
+      headers: buildApiFetchHeaders(baseUrl, {
+        "Content-Type": "application/octet-stream",
+        Authorization: `Bearer ${accessToken}`,
+      }),
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Download investor NAV report failed: ${res.status}`);
+  }
+
+  return res.blob();
 }

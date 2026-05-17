@@ -5,6 +5,8 @@ using FundBalanceService.Api.Options;
 using FundBalanceService.Api.Services;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using System.Globalization;
+using System.Text.Json;
 
 namespace FundBalanceService.Api.Infrastructure;
 
@@ -23,6 +25,33 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         public decimal UnitsBalance { get; set; }
         public DateTime UpdatedAtUtc { get; set; }
         public decimal TotalFundUnits { get; set; }
+    }
+
+    private sealed class NavReportArtifactRow
+    {
+        public string Format { get; set; } = default!;
+        public string ContentType { get; set; } = default!;
+        public byte[]? FileBytes { get; set; }
+        public string? PreviewJson { get; set; }
+    }
+
+    private sealed class NavReportMasterRow
+    {
+        public Guid Id { get; set; }
+        public string FundId { get; set; } = default!;
+        public string FundName { get; set; } = default!;
+        public DateTime ValuationDate { get; set; }
+        public DateTime? FromDate { get; set; }
+        public DateTime? ToDate { get; set; }
+        public string Format { get; set; } = "bundle";
+        public string Status { get; set; } = "Draft";
+        public string? Title { get; set; }
+        public Guid CreatedBy { get; set; }
+        public DateTime CreatedAtUtc { get; set; }
+        public DateTime? PublishedAtUtc { get; set; }
+        public Guid? PublishedBy { get; set; }
+        public byte[]? FileBytes { get; set; }
+        public string? ContentType { get; set; }
     }
 
     private readonly Func<NpgsqlConnection> _connectionFactory;
@@ -198,6 +227,19 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 ON fund_balance.nav_reports (fund_id, valuation_date DESC, status);
             CREATE INDEX IF NOT EXISTS ix_nav_reports_published
                 ON fund_balance.nav_reports (fund_id, status) WHERE status = 'Published';
+
+            CREATE TABLE IF NOT EXISTS fund_balance.nav_report_artifacts (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                report_id UUID NOT NULL REFERENCES fund_balance.nav_reports(id) ON DELETE CASCADE,
+                format VARCHAR(10) NOT NULL,
+                content_type VARCHAR(100) NOT NULL,
+                file_bytes BYTEA NULL,
+                preview_json TEXT NULL,
+                created_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            );
+
+            CREATE UNIQUE INDEX IF NOT EXISTS ux_nav_report_artifacts_report_format
+                ON fund_balance.nav_report_artifacts (report_id, format);
             """;
 
         await using var connection = connectionFactory();
@@ -3258,48 +3300,55 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         Guid createdBy,
         CancellationToken cancellationToken)
     {
-        // Generate report data + content
         var reportData = await GetNavReportDataAsync(request.FundId, request.FromDate, request.ToDate, cancellationToken);
         var nowUtc = DateTime.UtcNow;
+        var historyQuery = new NavHistoryQueryDto { FromDate = request.FromDate, ToDate = request.ToDate, Page = 1, PageSize = 10000 };
+        var history = await GetNavHistoryAsync(request.FundId, historyQuery, cancellationToken);
 
-        byte[]? fileBytes;
-        string? contentType;
-        var format = (request.Format ?? "html").ToLowerInvariant();
-
-        switch (format)
+        var html = NavExportHtmlRenderer.Render(reportData);
+        var spreadsheetPreview = BuildSpreadsheetPreview(history);
+        var artifacts = new List<NavReportArtifactRow>
         {
-            case "html":
-                var html = NavExportHtmlRenderer.Render(reportData);
-                fileBytes = System.Text.Encoding.UTF8.GetBytes(html);
-                contentType = "text/html; charset=utf-8";
-                break;
-            case "pdf":
-                // Re-use existing PDF renderer logic
-                var query = new NavHistoryQueryDto { FromDate = request.FromDate, ToDate = request.ToDate, Page = 1, PageSize = 10000 };
-                var history = await GetNavHistoryAsync(request.FundId, query, cancellationToken);
-                fileBytes = NavExportPdfRenderer.Render(request.FundId, reportData.FundName, request.FromDate, request.ToDate, history);
-                contentType = "application/pdf";
-                break;
-            case "xlsx":
-            case "excel":
-                var xlQuery = new NavHistoryQueryDto { FromDate = request.FromDate, ToDate = request.ToDate, Page = 1, PageSize = 10000 };
-                var xlHistory = await GetNavHistoryAsync(request.FundId, xlQuery, cancellationToken);
-                fileBytes = NavExportExcelRenderer.Render(request.FundId, reportData.FundName, xlHistory);
-                contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-                break;
-            default:
-                throw new InvalidOperationException($"Unsupported report format: {format}");
-        }
+            new()
+            {
+                Format = "html",
+                ContentType = "text/html; charset=utf-8",
+                FileBytes = System.Text.Encoding.UTF8.GetBytes(html),
+                PreviewJson = null,
+            },
+            new()
+            {
+                Format = "pdf",
+                ContentType = "application/pdf",
+                FileBytes = NavExportPdfRenderer.Render(request.FundId, reportData.FundName, request.FromDate, request.ToDate, history),
+                PreviewJson = null,
+            },
+            new()
+            {
+                Format = "xlsx",
+                ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                FileBytes = NavExportExcelRenderer.Render(request.FundId, reportData.FundName, history),
+                PreviewJson = JsonSerializer.Serialize(spreadsheetPreview),
+            },
+        };
 
         const string insertSql = """
             INSERT INTO fund_balance.nav_reports (
                 fund_id, fund_name, valuation_date, from_date, to_date, format, status,
-                title, file_bytes, content_type, created_by, created_at_utc
+                title, created_by, created_at_utc
             ) VALUES (
                 @FundId, @FundName, @ValuationDate, @FromDate, @ToDate, @Format, 'Draft',
-                @Title, @FileBytes, @ContentType, @CreatedBy, @Now
+                @Title, @CreatedBy, @Now
             )
             RETURNING id, created_at_utc
+            """;
+
+        const string insertArtifactSql = """
+            INSERT INTO fund_balance.nav_report_artifacts (
+                report_id, format, content_type, file_bytes, preview_json, created_at_utc
+            ) VALUES (
+                @ReportId, @Format, @ContentType, @FileBytes, @PreviewJson, @Now
+            )
             """;
 
         var valuationDate = reportData.NavTrend.Count > 0
@@ -3309,6 +3358,8 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         var title = $"{reportData.FundName} — NAV Report — {valuationDate:dd MMM yyyy}";
 
         await using var connection = _connectionFactory();
+        await connection.OpenAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var result = await connection.QuerySingleAsync<(Guid Id, DateTime CreatedAtUtc)>(
             new CommandDefinition(insertSql, new
             {
@@ -3317,13 +3368,30 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 ValuationDate = valuationDate,
                 FromDate = request.FromDate,
                 ToDate = request.ToDate,
-                Format = format,
+                Format = "bundle",
                 Title = title,
-                FileBytes = fileBytes,
-                ContentType = contentType,
                 CreatedBy = createdBy,
                 Now = nowUtc
-            }, cancellationToken: cancellationToken));
+            }, transaction: transaction, cancellationToken: cancellationToken));
+
+        foreach (var artifact in artifacts)
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                insertArtifactSql,
+                new
+                {
+                    ReportId = result.Id,
+                    artifact.Format,
+                    artifact.ContentType,
+                    artifact.FileBytes,
+                    artifact.PreviewJson,
+                    Now = nowUtc,
+                },
+                transaction: transaction,
+                cancellationToken: cancellationToken));
+        }
+
+        await transaction.CommitAsync(cancellationToken);
 
         return new NavReportDetailDto
         {
@@ -3333,13 +3401,19 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             ValuationDate = valuationDate,
             FromDate = request.FromDate,
             ToDate = request.ToDate,
-            Format = format,
+            Format = "bundle",
             Status = "Draft",
             Title = title,
-            FileBytes = fileBytes,
-            ContentType = contentType,
             CreatedBy = createdBy,
-            CreatedAtUtc = nowUtc
+            CreatedAtUtc = nowUtc,
+            AvailableFormats = artifacts.Select(static x => x.Format).ToList(),
+            Artifacts = artifacts.Select(static x => new NavReportArtifactDto
+            {
+                Format = x.Format,
+                ContentType = x.ContentType,
+                HasPreview = !string.IsNullOrWhiteSpace(x.PreviewJson),
+            }).ToList(),
+            IsLegacySingleFormat = false,
         };
     }
 
@@ -3410,12 +3484,12 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         await using var connection = _connectionFactory();
         var total = await connection.ExecuteScalarAsync<int>(
             new CommandDefinition(totalSql, countParams, cancellationToken: cancellationToken));
-        var items = await connection.QueryAsync<NavReportSummaryDto>(
-            new CommandDefinition(sql.ToString(), parameters, cancellationToken: cancellationToken));
+        var masterRows = (await connection.QueryAsync<NavReportMasterRow>(
+            new CommandDefinition(sql.ToString(), parameters, cancellationToken: cancellationToken))).ToList();
 
         return new NavReportsListResponseDto
         {
-            Items = items.ToList(),
+            Items = await BuildNavReportSummariesAsync(connection, masterRows, cancellationToken),
             Total = total,
             Page = pg,
             PageSize = sz
@@ -3438,8 +3512,76 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             """;
 
         await using var connection = _connectionFactory();
-        return await connection.QuerySingleOrDefaultAsync<NavReportDetailDto>(
+        var master = await connection.QuerySingleOrDefaultAsync<NavReportMasterRow>(
             new CommandDefinition(sql, new { ReportId = reportId }, cancellationToken: cancellationToken));
+        return master is null
+            ? null
+            : await BuildNavReportDetailAsync(connection, master, cancellationToken);
+    }
+
+    public async Task<NavReportArtifactContentDto?> GetNavReportArtifactAsync(
+        Guid reportId,
+        string format,
+        CancellationToken cancellationToken)
+    {
+        var normalizedFormat = NormalizeArtifactFormat(format);
+
+        await using var connection = _connectionFactory();
+        var report = await GetNavReportByIdAsync(reportId, cancellationToken);
+        if (report is null)
+        {
+            return null;
+        }
+
+        const string artifactSql = """
+            SELECT
+                format as Format,
+                content_type as ContentType,
+                file_bytes as FileBytes,
+                preview_json as PreviewJson
+            FROM fund_balance.nav_report_artifacts
+            WHERE report_id = @ReportId AND format = @Format
+            """;
+
+        var artifact = await connection.QuerySingleOrDefaultAsync<NavReportArtifactRow>(
+            new CommandDefinition(artifactSql, new { ReportId = reportId, Format = normalizedFormat }, cancellationToken: cancellationToken));
+
+        if (artifact is not null)
+        {
+            return new NavReportArtifactContentDto
+            {
+                FileBytes = artifact.FileBytes ?? [],
+                ContentType = artifact.ContentType,
+                Format = artifact.Format,
+                SpreadsheetPreview = TryDeserializeSpreadsheetPreview(artifact.PreviewJson),
+            };
+        }
+
+        if (!report.IsLegacySingleFormat || !string.Equals(report.Format, normalizedFormat, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        const string legacySql = """
+            SELECT
+                format as Format,
+                content_type as ContentType,
+                file_bytes as FileBytes
+            FROM fund_balance.nav_reports
+            WHERE id = @ReportId
+            """;
+        var legacy = await connection.QuerySingleOrDefaultAsync<NavReportArtifactRow>(
+            new CommandDefinition(legacySql, new { ReportId = reportId }, cancellationToken: cancellationToken));
+
+        return legacy is null || legacy.FileBytes is null
+            ? null
+            : new NavReportArtifactContentDto
+            {
+                FileBytes = legacy.FileBytes,
+                ContentType = legacy.ContentType,
+                Format = legacy.Format,
+                SpreadsheetPreview = null,
+            };
     }
 
     public async Task<NavReportDetailDto?> GetLatestPublishedNavReportAsync(
@@ -3460,8 +3602,211 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             """;
 
         await using var connection = _connectionFactory();
-        return await connection.QuerySingleOrDefaultAsync<NavReportDetailDto>(
+        var master = await connection.QuerySingleOrDefaultAsync<NavReportMasterRow>(
             new CommandDefinition(sql, new { FundId = fundId }, cancellationToken: cancellationToken));
+        return master is null
+            ? null
+            : await BuildNavReportDetailAsync(connection, master, cancellationToken);
+    }
+
+    private static string NormalizeArtifactFormat(string format)
+    {
+        var normalized = format.Trim().ToLowerInvariant();
+        return normalized switch
+        {
+            "excel" => "xlsx",
+            _ => normalized,
+        };
+    }
+
+    private static NavReportSpreadsheetPreviewDto BuildSpreadsheetPreview(IReadOnlyList<NavHistoryEntryDto> history)
+    {
+        var columns = new[]
+        {
+            "Ngày",
+            "Trạng thái",
+            "Tổng tài sản",
+            "Tổng nợ phải trả",
+            "Cổ phần lưu hành",
+            "NAV trên mỗi cổ phần",
+        };
+
+        var rows = history
+            .Reverse()
+            .Select(entry => (IReadOnlyList<string>)new[]
+            {
+                entry.CalculationDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                entry.Status,
+                entry.TotalAssets.ToString("#,##0.00", CultureInfo.InvariantCulture),
+                entry.TotalLiabilities.ToString("#,##0.00", CultureInfo.InvariantCulture),
+                entry.OutstandingShares.ToString("#,##0", CultureInfo.InvariantCulture),
+                entry.NavPerShare.ToString("#,##0.000000", CultureInfo.InvariantCulture),
+            })
+            .ToList();
+
+        return new NavReportSpreadsheetPreviewDto
+        {
+            SheetName = "Lịch sử NAV",
+            Columns = columns,
+            Rows = rows,
+        };
+    }
+
+    private static NavReportSpreadsheetPreviewDto? TryDeserializeSpreadsheetPreview(string? previewJson)
+    {
+        if (string.IsNullOrWhiteSpace(previewJson))
+        {
+            return null;
+        }
+
+        return JsonSerializer.Deserialize<NavReportSpreadsheetPreviewDto>(previewJson);
+    }
+
+    private static async Task<IReadOnlyList<NavReportSummaryDto>> BuildNavReportSummariesAsync(
+        NpgsqlConnection connection,
+        IReadOnlyList<NavReportMasterRow> masters,
+        CancellationToken cancellationToken)
+    {
+        if (masters.Count == 0)
+        {
+            return [];
+        }
+
+        var artifactsByReport = await GetArtifactRowsByReportIdAsync(connection, masters.Select(static x => x.Id).ToArray(), cancellationToken);
+
+        return masters.Select(master => BuildNavReportSummary(master, artifactsByReport)).ToList();
+    }
+
+    private static async Task<NavReportDetailDto> BuildNavReportDetailAsync(
+        NpgsqlConnection connection,
+        NavReportMasterRow master,
+        CancellationToken cancellationToken)
+    {
+        var artifactsByReport = await GetArtifactRowsByReportIdAsync(connection, [master.Id], cancellationToken);
+        var summary = BuildNavReportSummary(master, artifactsByReport);
+        var artifacts = GetArtifactDtos(master, artifactsByReport);
+
+        return new NavReportDetailDto
+        {
+            Id = summary.Id,
+            FundId = summary.FundId,
+            FundName = summary.FundName,
+            ValuationDate = summary.ValuationDate,
+            FromDate = summary.FromDate,
+            ToDate = summary.ToDate,
+            Format = summary.Format,
+            Status = summary.Status,
+            Title = summary.Title,
+            CreatedBy = summary.CreatedBy,
+            CreatedAtUtc = summary.CreatedAtUtc,
+            PublishedAtUtc = summary.PublishedAtUtc,
+            PublishedBy = summary.PublishedBy,
+            AvailableFormats = summary.AvailableFormats,
+            IsLegacySingleFormat = summary.IsLegacySingleFormat,
+            Artifacts = artifacts,
+        };
+    }
+
+    private static NavReportSummaryDto BuildNavReportSummary(
+        NavReportMasterRow master,
+        IReadOnlyDictionary<Guid, IReadOnlyList<NavReportArtifactRow>> artifactsByReport)
+    {
+        var formats = GetAvailableFormats(master, artifactsByReport);
+
+        return new NavReportSummaryDto
+        {
+            Id = master.Id,
+            FundId = master.FundId,
+            FundName = master.FundName,
+            ValuationDate = master.ValuationDate,
+            FromDate = master.FromDate,
+            ToDate = master.ToDate,
+            Format = master.Format,
+            Status = master.Status,
+            Title = master.Title,
+            CreatedBy = master.CreatedBy,
+            CreatedAtUtc = master.CreatedAtUtc,
+            PublishedAtUtc = master.PublishedAtUtc,
+            PublishedBy = master.PublishedBy,
+            AvailableFormats = formats,
+            IsLegacySingleFormat = !artifactsByReport.ContainsKey(master.Id),
+        };
+    }
+
+    private static IReadOnlyList<string> GetAvailableFormats(
+        NavReportMasterRow master,
+        IReadOnlyDictionary<Guid, IReadOnlyList<NavReportArtifactRow>> artifactsByReport)
+    {
+        if (artifactsByReport.TryGetValue(master.Id, out var artifacts))
+        {
+            return artifacts.Select(static x => x.Format).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        return [NormalizeArtifactFormat(master.Format)];
+    }
+
+    private static IReadOnlyList<NavReportArtifactDto> GetArtifactDtos(
+        NavReportMasterRow master,
+        IReadOnlyDictionary<Guid, IReadOnlyList<NavReportArtifactRow>> artifactsByReport)
+    {
+        if (artifactsByReport.TryGetValue(master.Id, out var artifacts))
+        {
+            return artifacts.Select(static x => new NavReportArtifactDto
+            {
+                Format = x.Format,
+                ContentType = x.ContentType,
+                HasPreview = !string.IsNullOrWhiteSpace(x.PreviewJson),
+            }).ToList();
+        }
+
+        return master.FileBytes is null
+            ? []
+            : [
+                new NavReportArtifactDto
+                {
+                    Format = NormalizeArtifactFormat(master.Format),
+                    ContentType = master.ContentType ?? "application/octet-stream",
+                    HasPreview = false,
+                },
+            ];
+    }
+
+    private static async Task<IReadOnlyDictionary<Guid, IReadOnlyList<NavReportArtifactRow>>> GetArtifactRowsByReportIdAsync(
+        NpgsqlConnection connection,
+        Guid[] reportIds,
+        CancellationToken cancellationToken)
+    {
+        if (reportIds.Length == 0)
+        {
+            return new Dictionary<Guid, IReadOnlyList<NavReportArtifactRow>>();
+        }
+
+        const string sql = """
+            SELECT
+                report_id as ReportId,
+                format as Format,
+                content_type as ContentType,
+                file_bytes as FileBytes,
+                preview_json as PreviewJson
+            FROM fund_balance.nav_report_artifacts
+            WHERE report_id = ANY(@ReportIds)
+            ORDER BY created_at_utc ASC
+            """;
+
+        var rows = await connection.QueryAsync<(Guid ReportId, string Format, string ContentType, byte[]? FileBytes, string? PreviewJson)>(
+            new CommandDefinition(sql, new { ReportIds = reportIds }, cancellationToken: cancellationToken));
+
+        return rows
+            .GroupBy(static x => x.ReportId)
+            .ToDictionary(
+                static g => g.Key,
+                static g => (IReadOnlyList<NavReportArtifactRow>)g.Select(row => new NavReportArtifactRow
+                {
+                    Format = row.Format,
+                    ContentType = row.ContentType,
+                    FileBytes = row.FileBytes,
+                    PreviewJson = row.PreviewJson,
+                }).ToList());
     }
 
     public async Task<FundFlowAnalyticsDto> GetFundFlowAnalyticsAsync(

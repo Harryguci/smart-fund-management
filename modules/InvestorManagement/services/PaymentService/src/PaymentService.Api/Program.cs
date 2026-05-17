@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using PaymentService.Api.Providers.PayOS;
+using System.Linq;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -34,6 +35,37 @@ builder.Services.AddAuthorization(options =>
         policy.RequireRole("admin", "specialist"));
 });
 
+var corsOrigins = configuration["App:CorsOrigins"]?
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    .Where(static origin => !string.IsNullOrWhiteSpace(origin))
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray() ?? [];
+
+if (corsOrigins.Length == 0)
+{
+    corsOrigins =
+    [
+        "http://152.42.254.211:3000",
+        "https://152.42.254.211:3000",
+        "http://localhost:3000",
+        "https://localhost:3000",
+        "http://localhost:3001",
+        "https://localhost:3001"
+    ];
+}
+
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+    {
+        policy.WithOrigins(corsOrigins)
+            .SetIsOriginAllowedToAllowWildcardSubdomains()
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
+    });
+});
+
 // Database connection factory (PostgreSQL)
 var connectionString = configuration.GetConnectionString("Default");
 builder.Services.AddSingleton<Func<NpgsqlConnection>>(_ =>
@@ -53,6 +85,7 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Json.JsonOptions>(options =
 });
 
 builder.Services.Configure<PayOsOptions>(configuration.GetSection(PayOsOptions.SectionName));
+builder.Services.AddHostedService<PayOsWebhookRegistrationHostedService>();
 
 var useMocks = configuration.GetValue<bool>("PaymentProviders:UseMocks");
 
@@ -126,6 +159,7 @@ await using (var connection = new NpgsqlConnection(connectionString))
 
 app.UseHttpsRedirection();
 
+app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 

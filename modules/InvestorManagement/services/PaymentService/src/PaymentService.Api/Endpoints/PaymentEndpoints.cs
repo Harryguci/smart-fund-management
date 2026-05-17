@@ -130,11 +130,17 @@ public static class PaymentEndpoints
         group.MapPost("/webhook/{provider}", async (
             string provider,
             HttpRequest request,
+            ILogger<Program> logger,
             [FromServices] IPaymentIntegrationService paymentService) =>
         {
             using var reader = new StreamReader(request.Body);
             var payload = await reader.ReadToEndAsync();
             var signature = ResolveWebhookSignature(request, provider);
+
+            logger.LogInformation(
+                "Payment webhook received for provider {Provider}, payload length {Length}",
+                provider,
+                payload.Length);
 
             if (!Enum.TryParse<PaymentProviderType>(provider, true, out var providerType))
             {
@@ -146,6 +152,56 @@ public static class PaymentEndpoints
         })
         .WithName("ProcessWebhook")
         .AllowAnonymous();
+
+        group.MapPost("/{transactionId:guid}/sync", async (
+            Guid transactionId,
+            HttpContext httpContext,
+            [FromServices] IPaymentIntegrationService paymentService) =>
+        {
+            if (!httpContext.User.Identity?.IsAuthenticated ?? true)
+            {
+                return Results.Unauthorized();
+            }
+
+            var userIdClaim =
+                httpContext.User.FindFirst("sub")?.Value ??
+                httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (!Guid.TryParse(userIdClaim, out var currentUserId))
+            {
+                return Results.Forbid();
+            }
+
+            var transaction = await paymentService.SyncDepositAsync(transactionId, currentUserId);
+            return transaction is null ? Results.NotFound() : Results.Ok(transaction);
+        })
+        .WithName("SyncDeposit")
+        .RequireAuthorization();
+
+        group.MapPost("/{transactionId:guid}/replay-wallet-credit", async (
+            Guid transactionId,
+            HttpContext httpContext,
+            [FromServices] IPaymentIntegrationService paymentService) =>
+        {
+            if (!httpContext.User.Identity?.IsAuthenticated ?? true)
+            {
+                return Results.Unauthorized();
+            }
+
+            var userIdClaim =
+                httpContext.User.FindFirst("sub")?.Value ??
+                httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (!Guid.TryParse(userIdClaim, out var currentUserId))
+            {
+                return Results.Forbid();
+            }
+
+            var replayed = await paymentService.ReplayWalletCreditAsync(transactionId, currentUserId);
+            return replayed ? Results.Ok() : Results.BadRequest(new { error = "Deposit is not completed or not found." });
+        })
+        .WithName("ReplayWalletCredit")
+        .RequireAuthorization();
 
         if (app.Environment.IsDevelopment())
         {

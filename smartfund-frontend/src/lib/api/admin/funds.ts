@@ -1,9 +1,14 @@
 import { apiRequest } from "@/lib/api/http";
+import { buildApiFetchHeaders } from "@/lib/api/fetch-headers";
 import type {
   CreateFundRequest,
   FundDetails,
   FundSummary,
   NetFlowsOverview,
+  NavReportArtifactFormat,
+  NavReportDetail,
+  NavReportPreviewResponse,
+  NavReportsListResponse,
   UpdateFundRequest,
   DashboardChartDataPoint,
 } from "@/lib/api/admin/types";
@@ -96,9 +101,10 @@ export async function exportNavReport(
   const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
   const url = `${baseUrl}/api/admin/funds/${encodeURIComponent(fundId)}/nav/export?${params.toString()}`;
   const response = await fetch(url, {
-    headers: {
+    headers: buildApiFetchHeaders(baseUrl, {
+      "Content-Type": "application/octet-stream",
       Authorization: `Bearer ${accessToken}`,
-    },
+    }),
   });
 
   if (!response.ok) {
@@ -120,9 +126,10 @@ export async function exportInvestorStatement(
   const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
   const url = `${baseUrl}/api/investor/statement/export?${params.toString()}`;
   const response = await fetch(url, {
-    headers: {
+    headers: buildApiFetchHeaders(baseUrl, {
+      "Content-Type": "application/octet-stream",
       Authorization: `Bearer ${accessToken}`,
-    },
+    }),
   });
 
   if (!response.ok) {
@@ -136,27 +143,19 @@ export async function exportInvestorStatement(
 
 export async function createNavReport(
   fundId: string,
-  format: string,
   accessToken: string,
   fromDate?: string,
   toDate?: string,
-): Promise<{ id: string; status: string; fundName: string }> {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
-  const res = await fetch(`${baseUrl}/api/admin/funds/reports`, {
+): Promise<NavReportDetail> {
+  return apiRequest<NavReportDetail>("/api/admin/funds/reports", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${accessToken}`,
-    },
+    accessToken,
     body: JSON.stringify({
       fundId,
       fromDate: fromDate || null,
       toDate: toDate || null,
-      format,
     }),
   });
-  if (!res.ok) throw new Error(`Create NAV report failed: ${res.status}`);
-  return res.json();
 }
 
 export async function getNavReportsList(
@@ -165,50 +164,77 @@ export async function getNavReportsList(
   status?: string,
   page = 1,
   pageSize = 20,
-): Promise<{
-  items: unknown[];
-  total: number;
-  page: number;
-  pageSize: number;
-}> {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
+): Promise<NavReportsListResponse> {
   const params = new URLSearchParams();
   if (fundId) params.set("fundId", fundId);
   if (status) params.set("status", status);
   params.set("page", String(page));
   params.set("pageSize", String(pageSize));
-  const res = await fetch(`${baseUrl}/api/admin/funds/reports?${params}`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
+  return apiRequest<NavReportsListResponse>(`/api/admin/funds/reports?${params}`, {
+    method: "GET",
+    accessToken,
   });
-  if (!res.ok) throw new Error(`Get NAV reports failed: ${res.status}`);
-  return res.json();
 }
 
 export async function publishNavReport(
   reportId: string,
   accessToken: string,
-): Promise<unknown> {
+): Promise<NavReportDetail> {
+  return apiRequest<NavReportDetail>(`/api/admin/funds/reports/${reportId}/publish`, {
+    method: "PUT",
+    accessToken,
+  });
+}
+
+export async function getNavReportDetail(
+  reportId: string,
+  accessToken: string,
+): Promise<NavReportDetail> {
+  return apiRequest<NavReportDetail>(`/api/admin/funds/reports/${reportId}`, {
+    method: "GET",
+    accessToken,
+  });
+}
+
+export async function viewNavReport(
+  reportId: string,
+  format: NavReportArtifactFormat,
+  accessToken: string,
+): Promise<NavReportPreviewResponse> {
   const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
   const res = await fetch(
-    `${baseUrl}/api/admin/funds/reports/${reportId}/publish`,
+    `${baseUrl}/api/admin/funds/reports/${reportId}/view?format=${encodeURIComponent(format)}`,
     {
-      method: "PUT",
-      headers: { Authorization: `Bearer ${accessToken}` },
+      headers: buildApiFetchHeaders(baseUrl, {
+        "Content-Type": "application/octet-stream",
+        Authorization: `Bearer ${accessToken}`,
+      }),
     },
   );
-  if (!res.ok) throw new Error(`Publish NAV report failed: ${res.status}`);
-  return res.json();
+  if (!res.ok) {
+    throw new Error(`Preview NAV report failed: ${res.status}`);
+  }
+
+  if (format === "xlsx") {
+    return { kind: "spreadsheet", preview: await res.json() };
+  }
+
+  return { kind: "blob", blob: await res.blob() };
 }
 
 export async function downloadNavReport(
   reportId: string,
+  format: NavReportArtifactFormat,
   accessToken: string,
 ): Promise<Blob> {
   const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
   const res = await fetch(
-    `${baseUrl}/api/admin/funds/reports/${reportId}/download`,
+    `${baseUrl}/api/admin/funds/reports/${reportId}/download?format=${encodeURIComponent(format)}`,
     {
-      headers: { Authorization: `Bearer ${accessToken}` },
+      headers: buildApiFetchHeaders(baseUrl, {
+        "Content-Type": "application/octet-stream",
+        Authorization: `Bearer ${accessToken}`,
+      }),
     },
   );
   if (!res.ok) throw new Error(`Download NAV report failed: ${res.status}`);
@@ -230,9 +256,10 @@ export async function exportPortfolioReport(
   const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
   const url = `${baseUrl}/api/admin/trading/portfolios/${encodeURIComponent(portfolioId)}/report/export?${params.toString()}`;
   const response = await fetch(url, {
-    headers: {
+    headers: buildApiFetchHeaders(baseUrl, {
+      "Content-Type": "application/octet-stream",
       Authorization: `Bearer ${accessToken}`,
-    },
+    }),
   });
 
   if (!response.ok) {

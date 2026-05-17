@@ -2,13 +2,33 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useEffect } from "react";
+import { useSession } from "next-auth/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Clock, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { syncDeposit } from "@/lib/api/payment";
 
 export default function DepositReturnPage() {
   const searchParams = useSearchParams();
   const t = useTranslations("DepositReturn");
+  const { data: session } = useSession();
+  const queryClient = useQueryClient();
   const transactionId = searchParams.get("transactionId");
+
+  useEffect(() => {
+    if (!transactionId || !session?.accessToken) return;
+
+    void syncDeposit(transactionId, session.accessToken as string)
+      .then(() => {
+        void queryClient.invalidateQueries({ queryKey: ["paymentTransaction", transactionId] });
+        void queryClient.invalidateQueries({ queryKey: ["myDeposits"] });
+        void queryClient.invalidateQueries({ queryKey: ["investor", "wallet"] });
+      })
+      .catch(() => {
+        // Webhook may still complete the deposit; status page keeps polling.
+      });
+  }, [transactionId, session?.accessToken, queryClient]);
 
   return (
     <div className="w-full h-full p-4 md:p-8 flex items-center justify-center min-h-[70vh]">

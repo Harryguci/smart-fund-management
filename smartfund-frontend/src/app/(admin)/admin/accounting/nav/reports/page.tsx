@@ -1,31 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
-import {
-  Building2,
-  Calendar,
-  Download,
-  FileText,
-  Plus,
-  Send,
-  Loader2,
-  CheckCircle2,
-  Clock,
-  Filter,
-  Globe,
-} from "lucide-react";
+import { CheckCircle2, Download, Eye, Loader2, Plus, Send, Clock } from "lucide-react";
 import { useSession } from "next-auth/react";
+import { NavReportPreviewModal } from "@/components/reports/nav-report-preview-modal";
 import {
   createNavReport,
+  downloadNavReport,
+  getNavReportDetail,
   getNavReportsList,
   publishNavReport,
-  downloadNavReport,
+  viewNavReport,
 } from "@/lib/api/admin/funds";
+import type { NavReportArtifactFormat, NavReportSummary } from "@/lib/api/nav-reports-types";
 import { getFunds } from "@/lib/api/accounting";
-import { downloadBlob } from "@/lib/export-utils";
+import { downloadBlob, reportFilename } from "@/lib/export-utils";
 
 const PageHeader = dynamic(
   () => import("@/components/layout/page-header").then((m) => m.PageHeader),
@@ -35,108 +27,119 @@ const PageHeader = dynamic(
 const inputClassName =
   "w-full rounded-md border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-[var(--mg-accent-start)]/35";
 
+function toDisplayDate(value?: string | null) {
+  if (!value) {
+    return "N/A";
+  }
+
+  return new Date(value).toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 export default function NavReportsPage() {
   const t = useTranslations("NavReports");
   const { data: session } = useSession();
   const queryClient = useQueryClient();
 
-  const [showModal, setShowModal] = useState(false);
-  const [genFund, setGenFund] = useState("");
-  const [genFormat, setGenFormat] = useState("html");
-  const [genFrom, setGenFrom] = useState("");
-  const [genTo, setGenTo] = useState("");
-  const [filterFund, setFilterFund] = useState("");
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [selectedFundId, setSelectedFundId] = useState("");
+  const [selectedFromDate, setSelectedFromDate] = useState("");
+  const [selectedToDate, setSelectedToDate] = useState("");
+  const [filterFundId, setFilterFundId] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
+  const [previewReportId, setPreviewReportId] = useState<string | null>(null);
 
-  const { data: funds } = useQuery({
-    queryKey: ["funds"],
+  const accessToken = session?.accessToken;
+
+  const fundsQuery = useQuery({
+    queryKey: ["accounting-funds"],
     queryFn: () => getFunds(),
   });
 
-  const {
-    data: reportsData,
-    isLoading,
-    refetch,
-  } = useQuery({
-    queryKey: ["navReports", filterFund, filterStatus],
+  const reportsQuery = useQuery({
+    queryKey: ["navReports", filterFundId, filterStatus, accessToken],
     queryFn: () =>
       getNavReportsList(
-        session?.accessToken!,
-        filterFund || undefined,
+        accessToken!,
+        filterFundId || undefined,
         filterStatus || undefined,
       ),
-    enabled: !!session?.accessToken,
+    enabled: !!accessToken,
+  });
+
+  const previewDetailQuery = useQuery({
+    queryKey: ["navReportDetail", previewReportId, accessToken],
+    queryFn: () => getNavReportDetail(previewReportId!, accessToken!),
+    enabled: !!accessToken && !!previewReportId,
   });
 
   const createMutation = useMutation({
     mutationFn: () =>
       createNavReport(
-        genFund,
-        genFormat,
-        session?.accessToken!,
-        genFrom || undefined,
-        genTo || undefined,
+        selectedFundId,
+        accessToken!,
+        selectedFromDate || undefined,
+        selectedToDate || undefined,
       ),
-    onSuccess: () => {
-      setShowModal(false);
-      refetch();
+    onSuccess: async () => {
+      setShowCreateModal(false);
+      setSelectedFundId("");
+      setSelectedFromDate("");
+      setSelectedToDate("");
+      await queryClient.invalidateQueries({ queryKey: ["navReports"] });
     },
   });
 
   const publishMutation = useMutation({
-    mutationFn: (id: string) => publishNavReport(id, session?.accessToken!),
-    onSuccess: () => refetch(),
-  });
-
-  const downloadMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const blob = await downloadNavReport(id, session?.accessToken!);
-      const ext = genFormat || "html";
-      await downloadBlob(blob, `SmartFund_NAV_Report_${id.slice(0, 8)}.${ext}`);
+    mutationFn: (reportId: string) => publishNavReport(reportId, accessToken!),
+    onSuccess: async (_, reportId) => {
+      await queryClient.invalidateQueries({ queryKey: ["navReports"] });
+      await queryClient.invalidateQueries({ queryKey: ["navReportDetail", reportId] });
     },
   });
 
-  const formatDate = (d: string) =>
-    new Date(d).toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
+  async function handleDownload(
+    report: NavReportSummary,
+    format: NavReportArtifactFormat,
+  ) {
+    if (!accessToken) {
+      return;
+    }
 
-  const items = (reportsData?.items ?? []) as {
-    id: string;
-    fundId: string;
-    fundName: string;
-    valuationDate: string;
-    format: string;
-    status: string;
-    title: string;
-    createdAtUtc: string;
-  }[];
+    const blob = await downloadNavReport(report.id, format, accessToken);
+    await downloadBlob(
+      blob,
+      reportFilename("NAV_Report", report.fundId, format, report.valuationDate),
+    );
+  }
+
+  const items = reportsQuery.data?.items ?? [];
 
   return (
     <div className="space-y-6">
       <PageHeader title={t("title")} description={t("description")} />
 
-      {/* Actions */}
-      <div className="mg-card p-4 flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3 flex-wrap">
+      <div className="mg-card flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="flex flex-wrap items-center gap-3">
           <select
-            className={`${inputClassName} w-48`}
-            value={filterFund}
-            onChange={(e) => setFilterFund(e.target.value)}
+            className={`${inputClassName} w-52`}
+            value={filterFundId}
+            onChange={(event) => setFilterFundId(event.target.value)}
           >
             <option value="">{t("allFunds")}</option>
-            {funds?.map((f) => (
-              <option key={f.code} value={f.code}>
-                {f.code}
+            {fundsQuery.data?.map((fund) => (
+              <option key={fund.code} value={fund.code}>
+                {fund.code}
               </option>
             ))}
           </select>
           <select
-            className={`${inputClassName} w-36`}
+            className={`${inputClassName} w-44`}
             value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
+            onChange={(event) => setFilterStatus(event.target.value)}
           >
             <option value="">{t("allStatuses")}</option>
             <option value="Draft">{t("draft")}</option>
@@ -144,17 +147,17 @@ export default function NavReportsPage() {
           </select>
         </div>
         <button
-          onClick={() => setShowModal(true)}
+          type="button"
+          onClick={() => setShowCreateModal(true)}
           className="mg-btn-primary inline-flex items-center gap-2"
         >
           <Plus className="h-4 w-4" />
-          {t("generateReport")}
+          {t("createReport")}
         </button>
       </div>
 
-      {/* Report list */}
       <div className="mg-card p-4">
-        {isLoading ? (
+        {reportsQuery.isLoading ? (
           <div className="flex items-center gap-2 py-6 text-[var(--mg-text-secondary)]">
             <Loader2 className="h-5 w-5 animate-spin" />
             {t("loading")}
@@ -170,25 +173,40 @@ export default function NavReportsPage() {
                 <tr className="text-left font-semibold text-[var(--mg-text-secondary)]">
                   <th className="px-3 py-2">{t("fund")}</th>
                   <th className="px-3 py-2">{t("valuationDate")}</th>
-                  <th className="px-3 py-2">{t("format")}</th>
+                  <th className="px-3 py-2">{t("formats")}</th>
                   <th className="px-3 py-2">{t("status")}</th>
                   <th className="px-3 py-2">{t("created")}</th>
                   <th className="px-3 py-2">{t("actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--mg-border)]">
-                {items.map((r) => (
-                  <tr
-                    key={r.id}
-                    className="hover:bg-[var(--mg-border-ghost)]/40"
-                  >
-                    <td className="px-3 py-2">
-                      {r.fundId} — {r.fundName}
+                {items.map((report) => (
+                  <tr key={report.id} className="hover:bg-[var(--mg-border-ghost)]/40">
+                    <td className="px-3 py-3">
+                      <div className="font-medium text-[var(--mg-text-primary)]">
+                        {report.fundId}
+                      </div>
+                      <div className="text-xs text-[var(--mg-text-secondary)]">
+                        {report.fundName}
+                      </div>
                     </td>
-                    <td className="px-3 py-2">{formatDate(r.valuationDate)}</td>
-                    <td className="px-3 py-2 uppercase">{r.format}</td>
-                    <td className="px-3 py-2">
-                      {r.status === "Published" ? (
+                    <td className="px-3 py-3 text-[var(--mg-text-primary)]">
+                      {toDisplayDate(report.valuationDate)}
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="flex flex-wrap gap-2">
+                        {report.availableFormats.map((format) => (
+                          <span
+                            key={`${report.id}-${format}`}
+                            className="rounded-full border border-[var(--mg-border)] px-2.5 py-1 text-xs uppercase tracking-[0.12em] text-[var(--mg-text-secondary)]"
+                          >
+                            {format}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="px-3 py-3">
+                      {report.status === "Published" ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:text-green-300">
                           <CheckCircle2 className="h-3 w-3" />
                           {t("published")}
@@ -200,33 +218,45 @@ export default function NavReportsPage() {
                         </span>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-[var(--mg-text-muted)]">
-                      {formatDate(r.createdAtUtc)}
+                    <td className="px-3 py-3 text-[var(--mg-text-muted)]">
+                      {toDisplayDate(report.createdAtUtc)}
                     </td>
-                    <td className="px-3 py-2">
-                      <div className="flex gap-1">
+                    <td className="px-3 py-3">
+                      <div className="flex flex-wrap gap-2">
                         <button
-                          onClick={() => downloadMutation.mutate(r.id)}
-                          disabled={downloadMutation.isPending}
-                          title={t("download")}
-                          className="mg-btn-secondary inline-flex items-center gap-1 px-2 py-1 text-xs"
+                          type="button"
+                          onClick={() => setPreviewReportId(report.id)}
+                          className="mg-btn-secondary inline-flex items-center gap-1 px-3 py-1.5 text-xs"
                         >
-                          <Download className="h-3.5 w-3.5" />
+                          <Eye className="h-3.5 w-3.5" />
+                          {t("preview")}
                         </button>
-                        {r.status === "Draft" && (
+                        {report.availableFormats.map((format) => (
                           <button
-                            onClick={() => publishMutation.mutate(r.id)}
+                            key={`${report.id}-download-${format}`}
+                            type="button"
+                            onClick={() => handleDownload(report, format)}
+                            className="mg-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 text-xs"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            {format.toUpperCase()}
+                          </button>
+                        ))}
+                        {report.status === "Draft" ? (
+                          <button
+                            type="button"
+                            onClick={() => publishMutation.mutate(report.id)}
                             disabled={publishMutation.isPending}
-                            title={t("publish")}
-                            className="mg-btn-primary inline-flex items-center gap-1 px-2 py-1 text-xs"
+                            className="mg-btn-primary inline-flex items-center gap-1 px-3 py-1.5 text-xs"
                           >
                             {publishMutation.isPending ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
                             ) : (
                               <Send className="h-3.5 w-3.5" />
                             )}
+                            {t("publish")}
                           </button>
-                        )}
+                        ) : null}
                       </div>
                     </td>
                   </tr>
@@ -237,96 +267,99 @@ export default function NavReportsPage() {
         )}
       </div>
 
-      {/* Generate Modal */}
-      {showModal && (
+      {showCreateModal ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--mg-overlay)] p-4"
-          onClick={() => setShowModal(false)}
+          onClick={() => setShowCreateModal(false)}
         >
           <div
-            className="mg-card w-full max-w-md p-6"
-            onClick={(e) => e.stopPropagation()}
+            className="mg-card w-full max-w-lg p-6"
+            onClick={(event) => event.stopPropagation()}
           >
-            <h3 className="mb-4 text-lg font-semibold">
-              {t("generateReport")}
+            <h3 className="text-lg font-semibold text-[var(--mg-text-primary)]">
+              {t("createReport")}
             </h3>
-            <div className="space-y-3">
+            <p className="mt-1 text-sm text-[var(--mg-text-secondary)]">
+              {t("createHelp")}
+            </p>
+            <div className="mt-5 space-y-3">
               <div>
-                <label className="mb-1 text-sm font-medium">{t("fund")}</label>
+                <label className="mb-1 block text-sm font-medium">{t("fund")}</label>
                 <select
                   className={inputClassName}
-                  value={genFund}
-                  onChange={(e) => setGenFund(e.target.value)}
+                  value={selectedFundId}
+                  onChange={(event) => setSelectedFundId(event.target.value)}
                 >
                   <option value="">{t("selectFund")}</option>
-                  {funds?.map((f) => (
-                    <option key={f.code} value={f.code}>
-                      {f.code} — {f.name}
+                  {fundsQuery.data?.map((fund) => (
+                    <option key={fund.code} value={fund.code}>
+                      {fund.code} - {fund.name}
                     </option>
                   ))}
                 </select>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 text-sm font-medium">
-                    {t("fromDate")}
-                  </label>
+                  <label className="mb-1 block text-sm font-medium">{t("fromDate")}</label>
                   <input
                     type="date"
                     className={inputClassName}
-                    value={genFrom}
-                    onChange={(e) => setGenFrom(e.target.value)}
+                    value={selectedFromDate}
+                    onChange={(event) => setSelectedFromDate(event.target.value)}
                   />
                 </div>
                 <div>
-                  <label className="mb-1 text-sm font-medium">
-                    {t("toDate")}
-                  </label>
+                  <label className="mb-1 block text-sm font-medium">{t("toDate")}</label>
                   <input
                     type="date"
                     className={inputClassName}
-                    value={genTo}
-                    onChange={(e) => setGenTo(e.target.value)}
+                    value={selectedToDate}
+                    onChange={(event) => setSelectedToDate(event.target.value)}
                   />
                 </div>
-              </div>
-              <div>
-                <label className="mb-1 text-sm font-medium">
-                  {t("format")}
-                </label>
-                <select
-                  className={inputClassName}
-                  value={genFormat}
-                  onChange={(e) => setGenFormat(e.target.value)}
-                >
-                  <option value="html">HTML</option>
-                  <option value="pdf">PDF</option>
-                  <option value="xlsx">Excel</option>
-                </select>
               </div>
             </div>
             <div className="mt-6 flex justify-end gap-2">
               <button
-                onClick={() => setShowModal(false)}
+                type="button"
+                onClick={() => setShowCreateModal(false)}
                 className="mg-btn-secondary px-4 py-2"
               >
                 {t("cancel")}
               </button>
               <button
+                type="button"
                 onClick={() => createMutation.mutate()}
-                disabled={!genFund || createMutation.isPending}
-                className="mg-btn-primary px-4 py-2"
+                disabled={!selectedFundId || createMutation.isPending}
+                className="mg-btn-primary inline-flex items-center gap-2 px-4 py-2"
               >
                 {createMutation.isPending ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  t("generate")
-                )}
+                ) : null}
+                {createMutation.isPending ? t("creating") : t("createDraft")}
               </button>
             </div>
           </div>
         </div>
-      )}
+      ) : null}
+
+      <NavReportPreviewModal
+        open={!!previewReportId}
+        report={previewDetailQuery.data ?? null}
+        onClose={() => setPreviewReportId(null)}
+        loadPreview={(reportId, format) => viewNavReport(reportId, format, accessToken!)}
+        onDownload={handleDownload}
+        labels={{
+          preview: t("preview"),
+          loading: t("loadingPreview"),
+          download: t("download"),
+          noPreview: t("noPreview"),
+          spreadsheet: t("spreadsheet"),
+          pdf: t("pdf"),
+          html: t("html"),
+          close: t("close"),
+        }}
+      />
     </div>
   );
 }

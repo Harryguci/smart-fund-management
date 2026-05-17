@@ -8,6 +8,7 @@ using Npgsql;
 using TradingService.Api;
 using TradingService.Api.Infrastructure;
 using TradingService.Api.Repositories;
+using System.Linq;
 
 var builder = WebApplication.CreateBuilder(args);
 var configuration = builder.Configuration;
@@ -32,6 +33,37 @@ builder.Services
     });
 
 builder.Services.AddAuthorization(options => options.AddTradingPolicies());
+
+var corsOrigins = configuration["App:CorsOrigins"]?
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    .Where(static origin => !string.IsNullOrWhiteSpace(origin))
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray() ?? [];
+
+if (corsOrigins.Length == 0)
+{
+    corsOrigins =
+    [
+        "http://152.42.254.211:3000",
+        "https://152.42.254.211:3000",
+        "http://localhost:3000",
+        "https://localhost:3000",
+        "http://localhost:3001",
+        "https://localhost:3001"
+    ];
+}
+
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+    {
+        policy.WithOrigins(corsOrigins)
+            .SetIsOriginAllowedToAllowWildcardSubdomains()
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
+    });
+});
 
 // SignalR for real-time notifications
 builder.Services.AddSignalR();
@@ -92,6 +124,7 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseHttpsRedirection();
 }
+app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 

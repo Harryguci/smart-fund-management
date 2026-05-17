@@ -5,6 +5,7 @@ using PayOS;
 using PayOS.Models.V2.PaymentRequests;
 using PayOS.Models.Webhooks;
 using PaymentService.Api.Interfaces;
+using PaymentService.Api.Models;
 using PaymentService.Api.Models.Enums;
 
 namespace PaymentService.Api.Providers.PayOS;
@@ -124,6 +125,64 @@ public sealed class PayOsGateway : IPaymentGateway
         });
     }
 
+    /// <summary>
+    /// Polls PayOS for payment-link status (used when return URL fires before webhook).
+    /// </summary>
+    public async Task<PaymentWebhookResult?> TryResolveStatusFromProviderAsync(Models.PaymentTransaction transaction)
+    {
+        if (UseMockMode || !transaction.PayOsOrderCode.HasValue)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var client = CreateClient();
+            var link = await client.PaymentRequests.GetAsync(transaction.PayOsOrderCode.Value);
+
+            if (!IsPaidStatus(link.Status))
+            {
+                _logger.LogDebug(
+                    "PayOS order {OrderCode} status {Status} for {TransactionId}",
+                    transaction.PayOsOrderCode,
+                    link.Status,
+                    transaction.TransactionId);
+                return null;
+            }
+
+            return new PaymentWebhookResult
+            {
+                IsValid = true,
+                Status = PaymentStatus.Completed,
+                PayOsOrderCode = transaction.PayOsOrderCode,
+                ExternalReferenceId = transaction.PayOsOrderCode.Value.ToString(CultureInfo.InvariantCulture),
+                Amount = transaction.Amount,
+                ProviderCode = "00",
+                ProviderMessage = "Synced from PayOS payment link",
+                OccurredAtUtc = DateTime.UtcNow
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "PayOS status sync failed for transaction {TransactionId}",
+                transaction.TransactionId);
+            return null;
+        }
+    }
+
+    private static bool IsPaidStatus(PaymentLinkStatus status)
+    {
+        if (status == PaymentLinkStatus.Paid)
+        {
+            return true;
+        }
+
+        var text = status.ToString();
+        return string.Equals(text, "PAID", StringComparison.OrdinalIgnoreCase);
+    }
+
     public async Task<PaymentWebhookResult> ProcessWebhookAsync(string payload, string signature)
     {
         if (UseMockMode)
@@ -134,7 +193,13 @@ public sealed class PayOsGateway : IPaymentGateway
         try
         {
             using var client = CreateClient();
-            var webhook = JsonSerializer.Deserialize<Webhook>(payload, JsonOptions);
+            var normalizedPayload = PayOsWebhookPayloadNormalizer.Normalize(payload);
+            if (string.IsNullOrWhiteSpace(normalizedPayload))
+            {
+                return Invalid("Empty webhook payload");
+            }
+
+            var webhook = JsonSerializer.Deserialize<Webhook>(normalizedPayload, JsonOptions);
             if (webhook is null)
             {
                 return Invalid("Empty webhook payload");
@@ -155,6 +220,14 @@ public sealed class PayOsGateway : IPaymentGateway
                 OccurredAtUtc = DateTime.UtcNow
             };
         }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "PayOS webhook JSON parse failed. Payload prefix: {PayloadPrefix}",
+                TruncateForLog(payload, 120));
+            return Invalid("Invalid webhook JSON");
+        }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "PayOS webhook processing failed");
@@ -163,7 +236,7 @@ public sealed class PayOsGateway : IPaymentGateway
     }
 
     private PayOSClient CreateClient() =>
-        new(new PayOSOptions
+        new(new global::PayOS.PayOSOptions
         {
             ClientId = _options.ClientId,
             ApiKey = _options.ApiKey,
@@ -238,5 +311,18 @@ public sealed class PayOsGateway : IPaymentGateway
         return $"{url}{separator}transactionId={transactionId}";
     }
 
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static string TruncateForLog(string value, int maxLength)
+    {
+        if (string.IsNullOrEmpty(value) || value.Length <= maxLength)
+        {
+            return value;
+        }
+
+        return value[..maxLength] + "...";
+    }
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        PropertyNameCaseInsensitive = true
+    };
 }

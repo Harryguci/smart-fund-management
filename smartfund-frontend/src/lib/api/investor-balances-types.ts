@@ -119,3 +119,13 @@ export type InvestorCertificateRequestRecord = {
   reviewedAtUtc?: string | null;
   executedAtUtc?: string | null;
 };
+
+export type {
+  NavReportArtifact,
+  NavReportArtifactFormat,
+  NavReportDetail,
+  NavReportPreviewResponse,
+  NavReportsListResponse,
+  NavReportSpreadsheetPreview,
+  NavReportSummary,
+} from "@/lib/api/nav-reports-types";

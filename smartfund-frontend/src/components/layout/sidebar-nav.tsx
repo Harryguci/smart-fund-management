@@ -139,6 +139,12 @@ const ADMIN_NAV: NavGroup[] = [
         requiredPermission: "SmartFund.Accounting.Nav",
       },
       {
+        href: "/admin/accounting/nav/reports",
+        label: "NAV Reports",
+        icon: ScrollText,
+        requiredPermission: "SmartFund.Accounting.Reports",
+      },
+      {
         href: "/admin/accounting/appraisals",
         label: "Asset Appraisals",
         icon: Building,
@@ -320,6 +326,9 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
 
   const isActive = (href: string) => {
     if (href === "/admin" || href === "/dashboard") {
+      return pathname === href;
+    }
+    if (href === "/admin/accounting/nav") {
       return pathname === href;
     }
     return pathname.startsWith(href);

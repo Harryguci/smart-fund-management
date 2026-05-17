@@ -38,6 +38,8 @@ public interface IPaymentIntegrationService
     Task<PaymentTransaction?> ConfirmManualDepositAsync(Guid transactionId, Guid specialistId, string? reviewNote, string? evidenceReference);
     Task<PaymentTransaction?> RejectManualDepositAsync(Guid transactionId, Guid specialistId, string? reviewNote, string? evidenceReference);
     Task<bool> ProcessWebhookAsync(PaymentProviderType provider, string payload, string signature);
+    Task<PaymentTransaction?> SyncDepositAsync(Guid transactionId, Guid investorId);
+    Task<bool> ReplayWalletCreditAsync(Guid transactionId, Guid investorId);
     Task<PaymentTransaction?> CompleteDepositForTestingAsync(Guid transactionId);
 }
 
@@ -259,6 +261,66 @@ public class PaymentIntegrationService : IPaymentIntegrationService
             return false;
         }
 
+        return await ApplyProviderResultAsync(provider, result);
+    }
+
+    public async Task<PaymentTransaction?> SyncDepositAsync(Guid transactionId, Guid investorId)
+    {
+        var transaction = await _repository.GetByIdAsync(transactionId);
+        if (transaction is null || transaction.InvestorId != investorId)
+        {
+            return null;
+        }
+
+        if (transaction.Status == PaymentStatus.Completed)
+        {
+            return transaction;
+        }
+
+        if (transaction.Provider != PaymentProviderType.PayOS)
+        {
+            return transaction;
+        }
+
+        var gateway = _gatewayFactory.GetGateway(PaymentProviderType.PayOS);
+        if (gateway is not PayOsGateway payOsGateway)
+        {
+            return transaction;
+        }
+
+        var result = await payOsGateway.TryResolveStatusFromProviderAsync(transaction);
+        if (result is null || !result.IsValid)
+        {
+            return transaction;
+        }
+
+        result.InternalTransactionId = transaction.TransactionId;
+        await ApplyProviderResultAsync(PaymentProviderType.PayOS, result);
+        _logger.LogInformation("PayOS deposit synced from provider for {TransactionId}", transactionId);
+
+        return await _repository.GetByIdAsync(transactionId);
+    }
+
+    public async Task<bool> ReplayWalletCreditAsync(Guid transactionId, Guid investorId)
+    {
+        var transaction = await _repository.GetByIdAsync(transactionId);
+        if (transaction is null || transaction.InvestorId != investorId)
+        {
+            return false;
+        }
+
+        if (transaction.Status != PaymentStatus.Completed)
+        {
+            return false;
+        }
+
+        await PublishConfirmedEventAsync(transaction);
+        _logger.LogInformation("Replayed wallet credit event for transaction {TransactionId}", transactionId);
+        return true;
+    }
+
+    private async Task<bool> ApplyProviderResultAsync(PaymentProviderType provider, PaymentWebhookResult result)
+    {
         PaymentTransaction? transaction = null;
         if (result.InternalTransactionId.HasValue)
         {

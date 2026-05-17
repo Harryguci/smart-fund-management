@@ -2,6 +2,7 @@
 
 import logging
 import time
+import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -18,11 +19,63 @@ logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 )
 logger = logging.getLogger(__name__)
+_ai_startup_ready = False
+
+
+async def _warm_ai_clients() -> bool:
+    """Warm provider clients and wait for self-hosted embeddings to accept requests."""
+    from app.services.embedding_service import embed_text, get_embeddings
+    from app.services.llm_service import get_llm
+
+    logger.info(
+        "Pre-warming AI clients (llm_provider=%s embedding_provider=%s)...",
+        settings.LLM_PROVIDER,
+        settings.EMBEDDING_PROVIDER,
+    )
+
+    emb = get_embeddings()
+    llm = get_llm()
+
+    if settings.EMBEDDING_PROVIDER == "self_hosted":
+        deadline = time.monotonic() + max(0.0, settings.AI_STARTUP_MAX_WAIT_SECONDS)
+        attempt = 0
+        last_error: Exception | None = None
+
+        while time.monotonic() <= deadline:
+            attempt += 1
+            try:
+                vector = await embed_text("startup readiness probe")
+                logger.info(
+                    "Self-hosted embedding backend ready after %d attempt(s); vector_dim=%d",
+                    attempt,
+                    len(vector or []),
+                )
+                logger.info("AI clients ready: embeddings=%s llm=%s", emb is not None, llm is not None)
+                return True
+            except Exception as exc:
+                last_error = exc
+                logger.info(
+                    "Waiting for self-hosted embedding backend (attempt=%d): %s",
+                    attempt,
+                    exc,
+                )
+                await asyncio.sleep(max(0.5, settings.AI_STARTUP_POLL_SECONDS))
+
+        logger.warning(
+            "Self-hosted embedding backend did not become ready within %.1f seconds: %s",
+            settings.AI_STARTUP_MAX_WAIT_SECONDS,
+            last_error,
+        )
+        return False
+
+    logger.info("AI clients ready: embeddings=%s llm=%s", emb is not None, llm is not None)
+    return emb is not None and llm is not None
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Manage application lifecycle."""
+    global _ai_startup_ready
     logger.info("Starting %s v%s", settings.APP_NAME, settings.APP_VERSION)
 
     if settings.DATABASE_URL:
@@ -51,23 +104,10 @@ async def lifespan(app: FastAPI):
 
     # Pre-warm provider-backed AI clients.
     try:
-        from app.services.embedding_service import get_embeddings
-        from app.services.llm_service import get_llm
-
-        logger.info(
-            "Pre-warming AI clients (llm_provider=%s embedding_provider=%s)...",
-            settings.LLM_PROVIDER,
-            settings.EMBEDDING_PROVIDER,
-        )
-        emb = get_embeddings()
-        llm = get_llm()
-        logger.info(
-            "AI clients ready: embeddings=%s llm=%s",
-            emb is not None,
-            llm is not None,
-        )
+        _ai_startup_ready = await _warm_ai_clients()
     except Exception as e:
         logger.warning("Failed to pre-warm AI clients: %s", e)
+        _ai_startup_ready = False
 
     yield
 
@@ -85,7 +125,14 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=[
+        "http://152.42.254.211:3000",
+        "https://152.42.254.211:3000",
+        "http://localhost:3000",
+        "https://localhost:3000",
+        "http://localhost:3001",
+        "https://localhost:3001",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -116,24 +163,13 @@ app.include_router(api_router, prefix="/api/v1")
 @app.get("/health", tags=["health"])
 async def health_check():
     """Health check for gateway and probes."""
-    # Check AI client initialization
-    ai_provider_connected = False
-    try:
-        from app.services.embedding_service import get_embeddings
-
-        emb = get_embeddings()
-        if emb:
-            ai_provider_connected = True
-    except Exception:
-        pass
-
     return {
         "status": "healthy",
         "service": settings.APP_NAME,
         "version": settings.APP_VERSION,
         "llm_provider": settings.LLM_PROVIDER,
         "embedding_provider": settings.EMBEDDING_PROVIDER,
-        "ai_provider_connected": ai_provider_connected,
+        "ai_provider_connected": _ai_startup_ready,
         "timestamp": datetime.utcnow().isoformat() + "Z",
     }
 
@@ -157,6 +193,8 @@ async def readiness_check():
     issues.extend(settings.validate_embedding_provider_config())
     issues.extend(settings.validate_llm_provider_config())
     issues.extend(settings.validate_web_search_provider_config())
+    if not _ai_startup_ready:
+        issues.append("ai.startup:not_ready")
 
     healthy = len(issues) == 0
     return {

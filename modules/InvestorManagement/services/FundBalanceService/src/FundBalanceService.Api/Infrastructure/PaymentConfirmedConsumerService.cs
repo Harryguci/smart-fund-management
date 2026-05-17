@@ -7,7 +7,7 @@ namespace FundBalanceService.Api.Infrastructure;
 
 internal sealed class PaymentConfirmedConsumerService : BackgroundService
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOptions = PaymentEventJsonSerializerOptions.Options;
 
     private readonly IConfiguration _configuration;
     private readonly IServiceProvider _serviceProvider;
@@ -73,6 +73,10 @@ internal sealed class PaymentConfirmedConsumerService : BackgroundService
                 using var scope = _serviceProvider.CreateScope();
                 var repo = scope.ServiceProvider.GetRequiredService<PaymentCreditRepository>();
                 await repo.ApplyCreditAsync(evt, stoppingToken);
+                _logger.LogInformation(
+                    "Wallet credit applied for transaction {TransactionId} investor {InvestorId}",
+                    evt.TransactionId,
+                    evt.InvestorId);
                 _channel.BasicAck(ea.DeliveryTag, false);
             }
             catch (Exception ex)

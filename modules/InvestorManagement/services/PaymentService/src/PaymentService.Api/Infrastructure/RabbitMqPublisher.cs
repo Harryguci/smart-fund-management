@@ -7,7 +7,7 @@ namespace PaymentService.Api.Infrastructure;
 
 public sealed class RabbitMqPublisher : IAsyncDisposable
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOptions = PaymentEventJsonSerializerOptions.Options;
 
     private readonly ILogger<RabbitMqPublisher> _logger;
     private readonly string _exchange;

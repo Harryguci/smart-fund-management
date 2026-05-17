@@ -77,6 +77,7 @@ public class RootAdminDataSeedContributor : IDataSeedContributor, ITransientDepe
 
             IdentityServicePermissions.Accounting.Default,
             IdentityServicePermissions.Accounting.Nav,
+            IdentityServicePermissions.Accounting.Reports,
             IdentityServicePermissions.Accounting.Flows,
 
             IdentityServicePermissions.AI.Default,

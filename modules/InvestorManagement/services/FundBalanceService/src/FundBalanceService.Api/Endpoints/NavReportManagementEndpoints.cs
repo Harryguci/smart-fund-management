@@ -12,7 +12,6 @@ public static class NavReportManagementEndpoints
             .WithTags("AdminFunds")
             .RequireAuthorization();
 
-        // Create draft report
         adminGroup.MapPost("/", async (
             CreateNavReportRequestDto request,
             HttpContext httpContext,
@@ -25,7 +24,6 @@ public static class NavReportManagementEndpoints
             return Results.Created($"/api/admin/funds/reports/{report.Id}", report);
         }).WithName("CreateNavReport");
 
-        // List reports
         adminGroup.MapGet("/", async (
             HttpContext httpContext,
             IFundReadRepository repo,
@@ -40,7 +38,6 @@ public static class NavReportManagementEndpoints
             return Results.Ok(list);
         }).WithName("ListNavReports");
 
-        // Get report detail
         adminGroup.MapGet("/{id:guid}", async (
             Guid id,
             HttpContext httpContext,
@@ -52,22 +49,28 @@ public static class NavReportManagementEndpoints
             return report is null ? Results.NotFound() : Results.Ok(report);
         }).WithName("GetNavReport");
 
-        // Download report
-        adminGroup.MapGet("/{id:guid}/download", async (
+        adminGroup.MapGet("/{id:guid}/view", async (
             Guid id,
+            string format,
             HttpContext httpContext,
             IFundReadRepository repo,
             CancellationToken ct) =>
         {
             if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
-            var report = await repo.GetNavReportByIdAsync(id, ct);
-            if (report?.FileBytes is null) return Results.NotFound();
+            return await BuildReportViewResponseAsync(repo, id, format, ct);
+        }).WithName("ViewNavReport");
 
-            var filename = $"SmartFund_NAV_{report.FundId}_{report.CreatedAtUtc:yyyyMMdd}.{report.Format}";
-            return Results.File(report.FileBytes, report.ContentType ?? "application/octet-stream", filename);
+        adminGroup.MapGet("/{id:guid}/download", async (
+            Guid id,
+            string? format,
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            return await BuildReportDownloadResponseAsync(repo, id, format, ct);
         }).WithName("DownloadNavReport");
 
-        // Publish report
         adminGroup.MapPut("/{id:guid}/publish", async (
             Guid id,
             HttpContext httpContext,
@@ -80,38 +83,123 @@ public static class NavReportManagementEndpoints
             return published is null ? Results.NotFound() : Results.Ok(published);
         }).WithName("PublishNavReport");
 
-        // ─── Investor endpoints ───
-        var investorGroup = routes.MapGroup("/api/investor/nav/reports")
+        MapInvestorGroup(routes, "/api/funds/nav/reports");
+        MapInvestorGroup(routes, "/api/investor/nav/reports");
+
+        return routes;
+    }
+
+    private static void MapInvestorGroup(IEndpointRouteBuilder routes, string pathPrefix)
+    {
+        var investorGroup = routes.MapGroup(pathPrefix)
             .WithTags("InvestorNav")
             .RequireAuthorization();
 
-        // List published reports for investor's funds
         investorGroup.MapGet("/", async (
-            HttpContext httpContext,
             IFundReadRepository repo,
             string? fundId,
-            CancellationToken ct) =>
+            int page = 1,
+            int pageSize = 20,
+            CancellationToken ct = default) =>
         {
-            // future: filter by investor's subscribed funds
-            var list = await repo.GetNavReportsListAsync(fundId, "Published", 1, 50, ct);
+            var list = await repo.GetNavReportsListAsync(fundId, "Published", page, pageSize, ct);
             return Results.Ok(list);
-        }).WithName("InvestorListNavReports");
+        }).WithName($"InvestorListNavReports-{pathPrefix}");
 
-        // Download published report (investor)
-        investorGroup.MapGet("/{id:guid}/download", async (
+        investorGroup.MapGet("/{id:guid}", async (
             Guid id,
-            HttpContext httpContext,
             IFundReadRepository repo,
             CancellationToken ct) =>
         {
             var report = await repo.GetNavReportByIdAsync(id, ct);
-            if (report is null || report.Status != "Published") return Results.NotFound();
+            return report is null || report.Status != "Published" ? Results.NotFound() : Results.Ok(report);
+        }).WithName($"InvestorGetNavReport-{pathPrefix}");
 
-            var filename = $"SmartFund_NAV_{report.FundId}_{report.CreatedAtUtc:yyyyMMdd}.{report.Format}";
-            return Results.File(report.FileBytes!, report.ContentType ?? "application/octet-stream", filename);
-        }).WithName("InvestorDownloadNavReport");
+        investorGroup.MapGet("/{id:guid}/view", async (
+            Guid id,
+            string format,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            var report = await repo.GetNavReportByIdAsync(id, ct);
+            if (report is null || report.Status != "Published")
+            {
+                return Results.NotFound();
+            }
 
-        return routes;
+            return await BuildReportViewResponseAsync(repo, id, format, ct);
+        }).WithName($"InvestorViewNavReport-{pathPrefix}");
+
+        investorGroup.MapGet("/{id:guid}/download", async (
+            Guid id,
+            string? format,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            var report = await repo.GetNavReportByIdAsync(id, ct);
+            if (report is null || report.Status != "Published")
+            {
+                return Results.NotFound();
+            }
+
+            return await BuildReportDownloadResponseAsync(repo, id, format, ct);
+        }).WithName($"InvestorDownloadNavReport-{pathPrefix}");
+    }
+
+    private static async Task<IResult> BuildReportViewResponseAsync(
+        IFundReadRepository repo,
+        Guid reportId,
+        string format,
+        CancellationToken ct)
+    {
+        var normalizedFormat = NormalizeArtifactFormat(format);
+        var artifact = await repo.GetNavReportArtifactAsync(reportId, normalizedFormat, ct);
+        if (artifact is null)
+        {
+            return Results.NotFound();
+        }
+
+        if (normalizedFormat == "xlsx")
+        {
+            return artifact.SpreadsheetPreview is null
+                ? Results.NotFound()
+                : Results.Ok(artifact.SpreadsheetPreview);
+        }
+
+        return Results.File(artifact.FileBytes, artifact.ContentType);
+    }
+
+    private static async Task<IResult> BuildReportDownloadResponseAsync(
+        IFundReadRepository repo,
+        Guid reportId,
+        string? format,
+        CancellationToken ct)
+    {
+        var report = await repo.GetNavReportByIdAsync(reportId, ct);
+        if (report is null)
+        {
+            return Results.NotFound();
+        }
+
+        var selectedFormat = NormalizeArtifactFormat(format ?? report.AvailableFormats.FirstOrDefault() ?? report.Format);
+        var artifact = await repo.GetNavReportArtifactAsync(reportId, selectedFormat, ct);
+        if (artifact is null)
+        {
+            return Results.NotFound();
+        }
+
+        var filename = $"SmartFund_NAV_{report.FundId}_{report.CreatedAtUtc:yyyyMMdd}.{selectedFormat}";
+        return Results.File(artifact.FileBytes, artifact.ContentType, filename);
+    }
+
+    private static string NormalizeArtifactFormat(string format)
+    {
+        var normalized = format.Trim().ToLowerInvariant();
+        return normalized switch
+        {
+            "excel" => "xlsx",
+            _ => normalized,
+        };
     }
 
     private static Guid GetUserId(ClaimsPrincipal user)

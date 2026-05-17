@@ -323,6 +323,7 @@ services:
       AccountingService__BaseUrl: http://sfms-accounting-service:8080
       PaymentEvents__Host: sfms-rabbitmq
       PaymentEvents__Port: "5672"
+      PaymentEvents__VirtualHost: sfms
       PaymentEvents__UserName: sfms
       PaymentEvents__Password: changeme_rabbit
     ports:
@@ -355,15 +356,12 @@ services:
       Authentication__JwtBearer__Authority: http://sfms-identity-service:8080
       Authentication__JwtBearer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
       Authentication__JwtBearer__RequireHttpsMetadata: "false"
-      # PayOS: set PAYOS_* in .env (compose substitutes at startup). Empty keys => mock QR.
+      # PayOS credentials: appsettings.json in image, or optional PAYOS_* in .env (do not set empty env vars).
       # Webhook must be public HTTPS; register PAYOS_WEBHOOK_URL in PayOS merchant dashboard.
       PaymentProviders__UseMocks: "${PAYMENT_USE_MOCKS:-false}"
-      PaymentProviders__PayOS__ClientId: ${PAYOS_CLIENT_ID:-}
-      PaymentProviders__PayOS__ApiKey: ${PAYOS_API_KEY:-}
-      PaymentProviders__PayOS__ChecksumKey: ${PAYOS_CHECKSUM_KEY:-}
       PaymentProviders__PayOS__ReturnUrl: "${FRONTEND_URL:-http://152.42.254.211:3000}/deposit/return"
       PaymentProviders__PayOS__CancelUrl: "${FRONTEND_URL:-http://152.42.254.211:3000}/deposit/cancel"
-      PaymentProviders__PayOS__WebhookUrl: ${PAYOS_WEBHOOK_URL:-http://152.42.254.211:5000/api/payments/webhook/PayOS}
+      PaymentProviders__PayOS__WebhookUrl: ${PAYOS_WEBHOOK_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev/api/payments/webhook/PayOS}
     ports:
       - "5007:8080"
     depends_on:

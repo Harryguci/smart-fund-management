@@ -216,6 +216,11 @@ public interface IFundReadRepository
         Guid reportId,
         CancellationToken cancellationToken);
 
+    Task<NavReportArtifactContentDto?> GetNavReportArtifactAsync(
+        Guid reportId,
+        string format,
+        CancellationToken cancellationToken);
+
     Task<NavReportDetailDto?> GetLatestPublishedNavReportAsync(
         string fundId,
         CancellationToken cancellationToken);

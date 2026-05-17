@@ -74,7 +74,14 @@ async def test_query_fund_can_merge_local_and_web_sources(monkeypatch: pytest.Mo
     async def _fake_embed_text(question: str):
         return [0.1, 0.2, 0.3]
 
-    async def _fake_generate_answer(question: str, context_chunks: list[str], language: str = "en"):
+    async def _fake_generate_answer(
+        question: str,
+        context_chunks: list[str],
+        language: str = "en",
+        *,
+        fund_facts_text: str | None = None,
+        client_context_text: str | None = None,
+    ):
         assert any("Local fund document" in chunk for chunk in context_chunks)
         assert any("Web search result" in chunk for chunk in context_chunks)
         return "Merged answer"
@@ -116,7 +123,14 @@ async def test_query_fund_uses_web_sources_when_local_is_empty(monkeypatch: pyte
     async def _fake_embed_text(question: str):
         return [0.1, 0.2, 0.3]
 
-    async def _fake_generate_answer(question: str, context_chunks: list[str], language: str = "en"):
+    async def _fake_generate_answer(
+        question: str,
+        context_chunks: list[str],
+        language: str = "en",
+        *,
+        fund_facts_text: str | None = None,
+        client_context_text: str | None = None,
+    ):
         assert len(context_chunks) == 1
         return "Web only answer"
 
@@ -131,6 +145,7 @@ async def test_query_fund_uses_web_sources_when_local_is_empty(monkeypatch: pyte
         language="en",
         query_context={"webSearchQuery": "Alpha Fund latest news"},
         use_web_search=True,
+        web_search_query="Alpha Fund latest news",
         web_search_freshness="d7",
         web_search_max_results=1,
     )

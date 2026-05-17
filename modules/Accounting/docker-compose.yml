@@ -10,6 +10,7 @@ services:
     container_name: sfms-accounting-service
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      App__CorsOrigins: http://152.42.254.211:3000,https://152.42.254.211:3000,http://localhost:3000,https://localhost:3000,http://localhost:3001,https://localhost:3001
       ConnectionStrings__AccountingService: Host=sfms-postgres;Port=5432;Database=sfms_fund_balance;User ID=sfms;Password=changeme_postgres;
       ConnectionStrings__TradingService: Host=sfms-postgres;Port=5432;Database=sfms_trading;User ID=sfms;Password=changeme_postgres;
       MarketDataService__BaseUrl: http://sfms-market-data-service:8080

@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace FundBalanceService.Api.Infrastructure;
 
 internal enum PaymentProviderType
@@ -25,10 +23,8 @@ internal sealed class PaymentConfirmedEvent
     public decimal Amount { get; set; }
     public string Currency { get; set; } = "VND";
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
     public PaymentProviderType Provider { get; set; }
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
     public PaymentMethod Method { get; set; }
 
     public DateTime OccurredAtUtc { get; set; }

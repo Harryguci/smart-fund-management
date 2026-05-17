@@ -35,6 +35,17 @@ export async function getTransactionStatus(
   });
 }
 
+/** Polls PayOS and completes the deposit when checkout return fires before webhook. */
+export async function syncDeposit(
+  transactionId: string,
+  accessToken: string
+): Promise<PaymentTransaction> {
+  return apiRequest<PaymentTransaction>(`/api/payments/v1/${transactionId}/sync`, {
+    method: "POST",
+    accessToken,
+  });
+}
+
 export async function getPendingManualDeposits(
   accessToken: string,
   limit: number = 50

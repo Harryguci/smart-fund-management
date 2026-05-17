@@ -18,6 +18,12 @@ services:
       - "262144"
     volumes:
       - tei-hf-cache:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
     networks:
       - sfms-network
     restart: unless-stopped
@@ -48,6 +54,7 @@ services:
       # Shared Redis (from InvestorManagement)
       - CELERY_BROKER_URL=redis://:changeme_redis@sfms-redis:6379/0
       - CELERY_RESULT_BACKEND=redis://:changeme_redis@sfms-redis:6379/1
+      - RABBITMQ_URL=amqp://sfms:changeme_rabbit@sfms-rabbitmq:5672/
       # Self-hosted Embedding provider
       - SELF_HOSTED_EMBEDDING_BASE_URL=http://embedding-api:80/v1
       - SELF_HOSTED_EMBEDDING_API_KEY=EMPTY
@@ -59,6 +66,9 @@ services:
       # FUND_ADMIN_API_BASE_URL=http://sfms-api-gateway:8080
     volumes:
       - rag-documents:/app/data/documents
+    depends_on:
+      embedding-api:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
       interval: 30s
@@ -88,6 +98,7 @@ services:
       # Shared Redis (from InvestorManagement)
       - CELERY_BROKER_URL=redis://:changeme_redis@sfms-redis:6379/0
       - CELERY_RESULT_BACKEND=redis://:changeme_redis@sfms-redis:6379/1
+      - RABBITMQ_URL=amqp://sfms:changeme_rabbit@sfms-rabbitmq:5672/
       - SELF_HOSTED_EMBEDDING_BASE_URL=http://embedding-api:80/v1
       - SELF_HOSTED_EMBEDDING_API_KEY=EMPTY
       - SELF_HOSTED_EMBEDDING_MODEL=BAAI/bge-m3
@@ -96,6 +107,9 @@ services:
       - STORAGE_BASE_PATH=/app/data/documents
     volumes:
       - rag-documents:/app/data/documents
+    depends_on:
+      embedding-api:
+        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "celery -A app.tasks inspect ping -d celery@$$HOSTNAME >/dev/null 2>&1 || exit 1"]
       interval: 30s

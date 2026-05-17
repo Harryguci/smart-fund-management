@@ -1,5 +1,7 @@
 using System.IO;
+using System.Linq;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -122,6 +124,7 @@ public class InvestorProfileServiceWebModule : AbpModule
         ConfigureUrls(configuration);
         ConfigureHealthChecks(context);
         ConfigureAuthentication(context);
+        ConfigureCors(context, configuration);
         ConfigureVirtualFileSystem(hostingEnvironment);
         ConfigureNavigationServices();
         ConfigureAutoApiControllers();
@@ -229,6 +232,42 @@ public class InvestorProfileServiceWebModule : AbpModule
         });
     }
 
+    private void ConfigureCors(ServiceConfigurationContext context, IConfiguration configuration)
+    {
+        context.Services.AddCors(options =>
+        {
+            options.AddDefaultPolicy(builder =>
+            {
+                var corsOrigins = configuration["App:CorsOrigins"]?
+                    .Split(",", StringSplitOptions.RemoveEmptyEntries)
+                    .Select(origin => origin.Trim().TrimEnd('/'))
+                    .Where(static origin => !string.IsNullOrWhiteSpace(origin))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray() ?? [];
+
+                if (corsOrigins.Length == 0)
+                {
+                    corsOrigins =
+                    [
+                        "http://152.42.254.211:3000",
+                        "https://152.42.254.211:3000",
+                        "http://localhost:3000",
+                        "https://localhost:3000",
+                        "http://localhost:3001",
+                        "https://localhost:3001"
+                    ];
+                }
+
+                builder
+                    .WithOrigins(corsOrigins)
+                    .SetIsOriginAllowedToAllowWildcardSubdomains()
+                    .AllowAnyHeader()
+                    .AllowAnyMethod()
+                    .AllowCredentials();
+            });
+        });
+    }
+
     private void ConfigureVirtualFileSystem(IWebHostEnvironment hostingEnvironment)
     {
         Configure<AbpVirtualFileSystemOptions>(options =>
@@ -305,6 +344,7 @@ public class InvestorProfileServiceWebModule : AbpModule
         app.MapAbpStaticAssets();
         app.UseAbpStudioLink();
         app.UseAbpSecurityHeaders();
+        app.UseCors();
         app.UseAuthentication();
 
         if (MultiTenancyConsts.IsEnabled)
