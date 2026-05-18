@@ -71,7 +71,7 @@ namespace AccountingService.Application.Accounting
                     throw new UserFriendlyException($"Fund not found from distributed API source: {fundCode}");
                 }
 
-                return await CalculateNavFromDistributedSnapshotAsync(
+                return await CalculateNavFromDistributedSourcesAsync(
                     tradingDate,
                     remoteSnapshot.Value.Fund,
                     remoteSnapshot.Value.Nav ?? 0m,
@@ -229,40 +229,79 @@ namespace AccountingService.Application.Accounting
             }
         }
 
-        private async Task<NavCalculationDto> CalculateNavFromDistributedSnapshotAsync(
+        private async Task<NavCalculationDto> CalculateNavFromDistributedSourcesAsync(
             DateTime tradingDate,
             Fund fund,
             decimal summaryNav,
             decimal summaryAum,
             CancellationToken cancellationToken)
         {
-            if (summaryNav <= 0m)
+            var holdingRows = await LoadDistributedHoldingRowsAsync(fund.Code, cancellationToken);
+            if (holdingRows.Count == 0)
             {
                 throw new UserFriendlyException(
-                    $"Distributed fund summary for {fund.Code} does not contain a positive NAV.");
+                    $"Distributed trading positions for fund {fund.Code} were not found. NAV calculation was not created.");
             }
 
-            if (summaryAum <= 0m)
+            decimal totalAssets = 0m;
+            foreach (var holding in holdingRows)
             {
-                throw new UserFriendlyException(
-                    $"Distributed fund summary for {fund.Code} does not contain a positive AUM.");
-            }
+                if (string.Equals(holding.SecurityType, "Cash", StringComparison.OrdinalIgnoreCase))
+                {
+                    totalAssets += holding.Quantity;
+                    continue;
+                }
 
-            var derivedShares = Math.Max(1L, decimal.ToInt64(decimal.Round(summaryAum / summaryNav, 0, MidpointRounding.AwayFromZero)));
-            var remoteCertificateShares = await _gatewayDataClient.GetOutstandingSharesAsync(fund.Code, cancellationToken);
-            var outstandingShares = derivedShares;
+                if (!holding.UnitPrice.HasValue)
+                {
+                    throw new UserFriendlyException(
+                        $"Missing remote market price for symbol {holding.SecuritySymbol}.");
+                }
 
-            if (remoteCertificateShares.HasValue && remoteCertificateShares.Value > 0 && remoteCertificateShares.Value != derivedShares)
-            {
-                _logger.LogWarning(
-                    "Distributed trading certificate balances for fund {FundCode} returned {RemoteShares}, but summary AUM/NAV implies {DerivedShares}. Using summary-derived shares.",
-                    fund.Code,
-                    remoteCertificateShares.Value,
-                    derivedShares);
+                totalAssets += holding.Quantity * holding.UnitPrice.Value;
             }
 
             await using var calcConn = new NpgsqlConnection(_connectionString);
             await calcConn.OpenAsync(cancellationToken);
+
+            var totalLiabilities = await LoadLiabilitySumAsync(calcConn, fund.Id, tradingDate);
+            var remoteCertificateShares = await _gatewayDataClient.GetOutstandingSharesAsync(fund.Code, cancellationToken);
+            long? derivedShares = null;
+            if (summaryNav > 0m && summaryAum > 0m)
+            {
+                derivedShares = Math.Max(1L, decimal.ToInt64(decimal.Round(summaryAum / summaryNav, 0, MidpointRounding.AwayFromZero)));
+            }
+
+            long outstandingShares;
+            if (remoteCertificateShares.HasValue && remoteCertificateShares.Value > 0)
+            {
+                outstandingShares = remoteCertificateShares.Value;
+                if (derivedShares.HasValue && derivedShares.Value != outstandingShares)
+                {
+                    _logger.LogWarning(
+                        "Distributed trading certificate balances for fund {FundCode} returned {RemoteShares}, while summary AUM/NAV implies {DerivedShares}. Using remote certificate balances as the authoritative share count.",
+                        fund.Code,
+                        remoteCertificateShares.Value,
+                        derivedShares.Value);
+                }
+            }
+            else if (derivedShares.HasValue)
+            {
+                outstandingShares = derivedShares.Value;
+                _logger.LogWarning(
+                    "No distributed certificate balances were found for fund {FundCode}. Falling back to summary-derived shares={DerivedShares}.",
+                    fund.Code,
+                    outstandingShares);
+            }
+            else
+            {
+                throw new UserFriendlyException(
+                    $"No distributed certificate outstanding shares were found for fund {fund.Code}, and summary NAV/AUM could not derive them.");
+            }
+
+            var navPerShare = outstandingShares > 0
+                ? (totalAssets - totalLiabilities) / outstandingShares
+                : 0m;
 
             var navCalculation = new NavCalculation(
                 Guid.NewGuid(),
@@ -270,15 +309,18 @@ namespace AccountingService.Application.Accounting
                 tradingDate)
             {
                 Status = "Completed",
-                TotalAssets = summaryAum,
-                TotalLiabilities = 0m,
+                TotalAssets = totalAssets,
+                TotalLiabilities = totalLiabilities,
                 OutstandingShares = outstandingShares,
-                NavPerShare = summaryNav,
+                NavPerShare = navPerShare,
                 CalculatedAt = DateTime.UtcNow,
                 DetailsJson = JsonSerializer.Serialize(new
                 {
                     fundCode = fund.Code,
-                    source = "gateway:/api/admin/funds/summary",
+                    source = "gateway:distributed-holdings-and-market-data",
+                    holdingsCount = holdingRows.Count,
+                    summaryNav,
+                    summaryAum,
                     derivedShares,
                     remoteCertificateShares
                 })

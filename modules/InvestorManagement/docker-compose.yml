@@ -85,6 +85,8 @@ services:
       OpenIddict__Applications__InvestorPortal_App__ClientSecret: "1q2w3e*"
       OpenIddict__Applications__InvestorPortal_App__ExtraRedirectUris: "http://localhost:3000/api/auth/callback/abp,https://localhost:3000/api/auth/callback/abp,https://152.42.254.211:3000/api/auth/callback/abp"
       OpenIddict__Applications__InvestorPortal_App__ExtraPostLogoutRedirectUris: "http://localhost:3000,http://localhost:3000/auth/signout,https://localhost:3000,https://localhost:3000/auth/signout,https://152.42.254.211:3000,https://152.42.254.211:3000/auth/signout"
+      OpenIddict__Applications__AccountingService_App__ClientId: AccountingService_App
+      OpenIddict__Applications__AccountingService_App__ClientSecret: "1q2w3e*"
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
       RabbitMQ__Connections__Default__HostName: sfms-rabbitmq
       RabbitMQ__Connections__Default__Port: "5672"

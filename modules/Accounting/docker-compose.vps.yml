@@ -16,8 +16,11 @@
 # Distributed mode:
 #   AccountingService on the VPS reads fund, portfolio, certificate, and quote
 #   data through the API gateway instead of directly from local Postgres copies.
-#   Set DISTRIBUTED_DATA_BEARER_TOKEN if you want background NAV jobs to call
-#   protected admin endpoints without a forwarded user token.
+#   Preferred auth is OAuth2 client_credentials via Identity.
+#   Set DISTRIBUTED_DATA_AUTHORITY, DISTRIBUTED_DATA_CLIENT_ID, and
+#   DISTRIBUTED_DATA_CLIENT_SECRET for background NAV jobs and internal
+#   distributed reads without relying on a forwarded user token.
+#   DISTRIBUTED_DATA_BEARER_TOKEN remains as a legacy override.
 #
 # Optional demo seed (after first boot):
 #   docker exec -i sfms-accounting-vps-postgres psql -U sfms -d sfms_fund_balance < seed-fund.sql
@@ -107,6 +110,10 @@ services:
       Redis__Configuration: redis:6379,password=${REDIS_PASSWORD:-changeme_redis}
       Authentication__JwtBearer__RequireHttpsMetadata: "false"
       DistributedData__GatewayBaseUrl: ${DISTRIBUTED_DATA_GATEWAY_BASE_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}
+      DistributedData__Authority: ${DISTRIBUTED_DATA_AUTHORITY:-https://delectably-primaeval-maxwell.ngrok-free.dev}
+      DistributedData__ClientId: ${DISTRIBUTED_DATA_CLIENT_ID:-AccountingService_App}
+      DistributedData__ClientSecret: ${DISTRIBUTED_DATA_CLIENT_SECRET:-1q2w3e*}
+      DistributedData__Scope: ${DISTRIBUTED_DATA_SCOPE:-SmartFundManagementSystemApplication}
       DistributedData__BearerToken: ${DISTRIBUTED_DATA_BEARER_TOKEN:-}
       DistributedData__Required: ${DISTRIBUTED_DATA_REQUIRED:-true}
       NavAuto__Schedule: ${NAV_AUTO_SCHEDULE:-17:00}

@@ -38,8 +38,12 @@ export interface PagedNavResults {
 /**
  * Trigger NAV calculation for a given fund and trading date.
  */
-export async function calculateNav(request: CalculateNavRequest): Promise<NavCalculationDto> {
+export async function calculateNav(
+  request: CalculateNavRequest,
+  accessToken: string,
+): Promise<NavCalculationDto> {
   return apiRequest<NavCalculationDto>("/api/accounting/nav/calculate", {
+    accessToken,
     method: "POST",
     body: JSON.stringify(request),
   });
@@ -57,7 +61,7 @@ export async function getNavResults(params?: {
   endDate?: string;
   skipCount?: number;
   maxResultCount?: number;
-}): Promise<PagedNavResults> {
+}, accessToken?: string): Promise<PagedNavResults> {
   const searchParams = new URLSearchParams();
   if (params?.fundId) searchParams.append('fundId', params.fundId);
   if (params?.fundCode) searchParams.append('fundCode', params.fundCode);
@@ -72,7 +76,9 @@ export async function getNavResults(params?: {
     TotalCount?: number;
     items?: NavCalculationDto[];
     Items?: NavCalculationDto[];
-  }>(`/api/accounting/nav/results${query ? `?${query}` : ""}`);
+  }>(`/api/accounting/nav/results${query ? `?${query}` : ""}`, {
+    accessToken,
+  });
   return {
     totalCount: raw.totalCount ?? raw.TotalCount ?? 0,
     items: raw.items ?? raw.Items ?? [],
@@ -82,13 +88,20 @@ export async function getNavResults(params?: {
 /**
  * Get detailed breakdown of a specific NAV calculation.
  */
-export async function getNavCalculationDetails(id: string): Promise<NavCalculationDto> {
-  return apiRequest<NavCalculationDto>(`/api/accounting/nav/results/${id}/details`);
+export async function getNavCalculationDetails(
+  id: string,
+  accessToken?: string,
+): Promise<NavCalculationDto> {
+  return apiRequest<NavCalculationDto>(`/api/accounting/nav/results/${id}/details`, {
+    accessToken,
+  });
 }
 
 /**
  * Fetch list of funds for dropdown selection.
  */
-export async function getFunds(): Promise<FundListItemDto[]> {
-  return apiRequest<FundListItemDto[]>("/api/accounting/nav/funds");
+export async function getFunds(accessToken?: string): Promise<FundListItemDto[]> {
+  return apiRequest<FundListItemDto[]>("/api/accounting/nav/funds", {
+    accessToken,
+  });
 }

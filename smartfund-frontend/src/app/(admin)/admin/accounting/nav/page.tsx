@@ -98,19 +98,21 @@ export default function AccountingNavPage() {
 
   // Fetch NAV calculation history (all funds by default; optional fundCode filter)
   const { data: recentCalculations, isLoading: navResultsLoading } = useQuery({
-    queryKey: ["navResults", historyFilterFundCode],
+    queryKey: ["navResults", historyFilterFundCode, session?.accessToken],
     queryFn: () =>
       getNavResults({
         maxResultCount: 500,
         ...(historyFilterFundCode.trim()
           ? { fundCode: historyFilterFundCode.trim() }
           : {}),
-      }),
+      }, session?.accessToken as string | undefined),
+    enabled: Boolean(session?.accessToken),
   });
 
   // Mutation for triggering calculation
   const calculateMutation = useMutation({
-    mutationFn: (request: CalculateNavRequest) => calculateNav(request),
+    mutationFn: (request: CalculateNavRequest) =>
+      calculateNav(request, session?.accessToken as string),
     onSuccess: (data) => {
       setCalculationResult(data);
       setError("");
@@ -124,6 +126,10 @@ export default function AccountingNavPage() {
   });
 
   const handleCalculate = () => {
+    if (!session?.accessToken) {
+      setError("Authentication required");
+      return;
+    }
     if (!fundCode.trim()) {
       setError(t("selectFund"));
       return;

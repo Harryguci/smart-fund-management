@@ -205,6 +205,34 @@ public class OpenIddictDataSeedContributor : OpenIddictDataSeedContributorBase, 
                 logoUri: "/images/clients/nextjs.svg"
             );
         }
+
+        // Accounting service machine client
+        var accountingServiceClientId = configurationSection["AccountingService_App:ClientId"];
+        if (!accountingServiceClientId.IsNullOrWhiteSpace())
+        {
+            var accountingServiceClientSecret = configurationSection["AccountingService_App:ClientSecret"];
+
+            await CreateOrUpdateApplicationAsync(
+                applicationType: OpenIddictConstants.ApplicationTypes.Web,
+                name: accountingServiceClientId!,
+                type: OpenIddictConstants.ClientTypes.Confidential,
+                consentType: OpenIddictConstants.ConsentTypes.Implicit,
+                displayName: "Accounting Service Application",
+                secret: accountingServiceClientSecret,
+                grantTypes: new List<string>
+                {
+                    OpenIddictConstants.GrantTypes.ClientCredentials
+                },
+                scopes: new List<string>
+                {
+                    "SmartFundManagementSystemApplication"
+                },
+                redirectUris: new List<string>(),
+                postLogoutRedirectUris: new List<string>(),
+                clientUri: null,
+                logoUri: null
+            );
+        }
     }
 
     private static List<string> BuildCallbackUris(string? extraRedirectUris, string? rootUrl)
