@@ -3,6 +3,7 @@
 import { ApiError, mapApiError } from "@/lib/api/errors";
 import { useInvestorProfile } from "@/features/investor/queries/use-investor-queries";
 import { useSession } from "next-auth/react";
+import { useTranslations } from "next-intl";
 
 import { CreateProfileForm } from "@/features/investor/components/create-profile-form";
 
@@ -30,6 +31,8 @@ function getInvestorStatusLabel(status: unknown): string {
 }
 
 export function ProfileSummaryCard() {
+  const t = useTranslations("ProfileSummary");
+  const tInvestor = useTranslations("Investor");
   const { data: session } = useSession();
   const userId = session?.user?.id;
   const { data, isLoading, error } = useInvestorProfile(userId);
@@ -58,7 +61,7 @@ export function ProfileSummaryCard() {
         ? mapApiError(error.status, error.code)
       : typeof error === "object" && error && "status" in error
         ? mapApiError((error as { status: number }).status)
-        : "Failed to load profile.";
+        : t("loadFailed");
     return (
       <div className="mg-card border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-[var(--mg-danger)]">
         {message}
@@ -72,19 +75,19 @@ export function ProfileSummaryCard() {
 
   return (
     <div className="mg-card">
-      <h3 className="mb-6 text-xl font-bold tracking-tight text-[var(--mg-text-primary)]">Investor Profile</h3>
+      <h3 className="mb-6 text-xl font-bold tracking-tight text-[var(--mg-text-primary)]">{t("title")}</h3>
       <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
         <dl className="space-y-6">
           <div>
-            <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">Full Name</dt>
+            <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">{t("fullName")}</dt>
             <dd className="text-base font-bold leading-none text-[var(--mg-text-primary)]">{data.fullName}</dd>
           </div>
           <div>
-            <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">Email</dt>
+            <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">{t("email")}</dt>
             <dd className="text-base font-medium text-[var(--mg-text-secondary)] leading-none">{data.email}</dd>
           </div>
           <div>
-             <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">Date of Birth</dt>
+             <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">{t("dateOfBirth")}</dt>
              <dd className="text-base font-medium text-[var(--mg-text-secondary)] leading-none">
                 {new Date(data.dateOfBirth).toLocaleDateString()}
              </dd>
@@ -92,11 +95,11 @@ export function ProfileSummaryCard() {
         </dl>
         <dl className="space-y-6">
           <div>
-            <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">Identity Number</dt>
+            <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">{t("identityNumber")}</dt>
             <dd className="mg-data text-base font-bold leading-none text-[var(--mg-text-primary)]">{data.identityNumber}</dd>
           </div>
           <div>
-            <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">Status</dt>
+            <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">{t("status")}</dt>
             <dd className="mt-1">
               {(() => {
                 const label = getInvestorStatusLabel(data.status);
@@ -108,14 +111,14 @@ export function ProfileSummaryCard() {
                       : "border border-[var(--mg-border)] bg-[color-mix(in_srgb,var(--mg-text-primary)_8%,transparent)] text-[var(--mg-text-muted)]";
                 return (
                   <span className={`mg-badge ${badgeClass}`}>
-                    {label}
+                    {label === "Unknown" ? t("unknown") : tInvestor(`status.${label}`)}
                   </span>
                 );
               })()}
             </dd>
           </div>
            <div>
-             <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">Member Since</dt>
+             <dt className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-1.5">{t("memberSince")}</dt>
              <dd className="text-base font-medium text-[var(--mg-text-secondary)] leading-none">
                 {new Date(data.creationTime).toLocaleDateString()}
              </dd>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { useInvestorCertificatePositionsAllFunds } from "@/features/investor/queries/use-investor-balances";
 import { resolveFundCode, resolveFundName } from "@/features/investor/utils/fund-name";
 
@@ -17,6 +18,7 @@ function SkeletonRow() {
 }
 
 export function FundPositionsTable() {
+  const t = useTranslations("Dashboard");
   const { data: positions, isLoading, error } = useInvestorCertificatePositionsAllFunds();
 
   const activePositions = (positions ?? []).filter((p) => p.unitsBalance > 0);
@@ -24,15 +26,15 @@ export function FundPositionsTable() {
   return (
     <div className="mg-card overflow-hidden">
       <div className="px-5 py-4 border-b border-[var(--mg-border-ghost)]">
-        <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">Fund Holdings</h3>
-        <p className="text-xs text-[var(--mg-text-muted)] mt-0.5">Your current certificate positions across all funds</p>
+        <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">{t("positionsTable.title")}</h3>
+        <p className="text-xs text-[var(--mg-text-muted)] mt-0.5">{t("positionsTable.subtitle")}</p>
       </div>
 
       <div className="overflow-x-auto">
         <table className="min-w-full text-xs">
           <thead>
             <tr className="border-b border-[var(--mg-border-ghost)]">
-              {["Fund", "Your Units", "Ownership", "Last Updated", "Action"].map((col, i) => (
+              {[t("positionsTable.colFund"), t("positionsTable.colUnits"), t("positionsTable.colOwnership"), t("positionsTable.colUpdated"), t("positionsTable.colAction")].map((col, i) => (
                 <th
                   key={col}
                   className="px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-[var(--mg-text-muted)]"
@@ -49,7 +51,7 @@ export function FundPositionsTable() {
             {error && (
               <tr>
                 <td colSpan={5} className="px-4 py-6 text-center text-xs text-[var(--mg-danger)]">
-                  Failed to load positions.
+                  {t("positionsTable.error")}
                 </td>
               </tr>
             )}
@@ -57,11 +59,11 @@ export function FundPositionsTable() {
             {!isLoading && !error && activePositions.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center">
-                  <p className="text-xs text-[var(--mg-text-muted)]">No fund positions found.</p>
+                  <p className="text-xs text-[var(--mg-text-muted)]">{t("positionsTable.empty")}</p>
                   <p className="text-[10px] text-[var(--mg-text-muted)] mt-1">
-                    Subscribed funds will appear here.{" "}
+                    {t("positionsTable.emptyHint")}{" "}
                     <Link href="/balances" className="text-[var(--mg-accent-start)] hover:underline">
-                      Subscribe now
+                      {t("subscribe")}
                     </Link>
                   </p>
                 </td>
@@ -114,9 +116,7 @@ export function FundPositionsTable() {
                       <span className="text-[var(--mg-text-secondary)]">
                         {updatedDate.toLocaleDateString()}
                       </span>
-                      {isRecent && (
-                        <span className="text-[9px] text-[var(--mg-success)]">● Recent</span>
-                      )}
+                      {isRecent && <span className="text-[9px] text-[var(--mg-success)]">● {t("positionsTable.recent")}</span>}
                     </div>
                   </td>
 
@@ -125,7 +125,7 @@ export function FundPositionsTable() {
                       href="/balances"
                       className="mg-btn-secondary text-[10px] px-3 py-1.5 inline-flex items-center gap-1"
                     >
-                      Invest More
+                      {t("positionsTable.actionInvest")}
                     </Link>
                   </td>
                 </tr>

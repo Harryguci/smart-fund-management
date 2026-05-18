@@ -21,36 +21,36 @@ type TopBarProps = {
 };
 
 /** Derives a human-readable page title from the current URL path */
-function deriveTitle(pathname: string): string {
+function deriveTitle(pathname: string, labels: Record<string, string>): string {
   const segments = pathname.split("/").filter(Boolean);
-  if (segments.length === 0) return "Home";
+  if (segments.length === 0) return labels.home;
 
   // Skip role prefix segments
   const skip = ["admin", "(admin)", "(protected)"];
   const meaningful = segments.filter((s) => !skip.includes(s));
 
   if (meaningful.length === 0) {
-    if (segments.includes("admin")) return "Admin Dashboard";
-    return "Dashboard";
+    if (segments.includes("admin")) return labels.adminDashboard;
+    return labels.dashboard;
   }
 
   const last = meaningful[meaningful.length - 1];
 
   const labelMap: Record<string, string> = {
-    dashboard: "Dashboard",
-    funds: "Funds",
-    accounting: "Accounting",
-    nav: "NAV Calculation",
-    flows: "Cash Flows",
-    risk: "Risk Monitor",
-    audit: "Audit Log",
-    investors: "Investors",
-    profile: "My Profile",
-    ekyc: "eKYC Verification",
-    balances: "Balances",
-    sentiment: "Market Sentiment",
-    notifications: "Notifications",
-    "bank-accounts": "Bank Accounts",
+    dashboard: labels.dashboard,
+    funds: labels.funds,
+    accounting: labels.accounting,
+    nav: labels.nav,
+    flows: labels.flows,
+    risk: labels.risk,
+    audit: labels.audit,
+    investors: labels.investors,
+    profile: labels.profile,
+    ekyc: labels.ekyc,
+    balances: labels.balances,
+    sentiment: labels.sentiment,
+    notifications: labels.notifications,
+    "bank-accounts": labels.bankAccounts,
   };
 
   return labelMap[last] ?? last.charAt(0).toUpperCase() + last.slice(1);
@@ -77,7 +77,25 @@ function AdminTopBarResolvedTitle({
 export function TopBar({ pageTitle, userRole, onMenuClick, showLanguageSwitcher }: TopBarProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const derivedTitle = deriveTitle(pathname);
+  const t = useTranslations("TopBar");
+  const derivedTitle = deriveTitle(pathname, {
+    home: t("route.home"),
+    adminDashboard: t("route.adminDashboard"),
+    dashboard: t("route.dashboard"),
+    funds: t("route.funds"),
+    accounting: t("route.accounting"),
+    nav: t("route.nav"),
+    flows: t("route.flows"),
+    risk: t("route.risk"),
+    audit: t("route.audit"),
+    investors: t("route.investors"),
+    profile: t("route.profile"),
+    ekyc: t("route.ekyc"),
+    balances: t("route.balances"),
+    sentiment: t("route.sentiment"),
+    notifications: t("route.notifications"),
+    bankAccounts: t("route.bankAccounts"),
+  });
   const { data: session } = useSession();
   const unread = useMyUnreadNotificationCount();
   const notifications = useMyNotifications({ unreadOnly: false, limit: 8, offset: 0 });
@@ -129,7 +147,7 @@ export function TopBar({ pageTitle, userRole, onMenuClick, showLanguageSwitcher 
         <button
           onClick={onMenuClick}
           className="lg:hidden p-2 -ml-2 text-[var(--mg-text-secondary)] hover:text-[var(--mg-text-primary)] hover:bg-[var(--mg-border-ghost)] rounded-lg transition-colors cursor-pointer"
-          aria-label="Open menu"
+          aria-label={t("openMenu")}
         >
           <Menu className="w-5 h-5" />
         </button>
@@ -150,9 +168,9 @@ export function TopBar({ pageTitle, userRole, onMenuClick, showLanguageSwitcher 
         <button
           type="button"
           className="md:hidden inline-flex relative p-2 rounded-lg text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)] hover:bg-[var(--mg-border-ghost)] transition-colors cursor-pointer"
-          aria-label="Notifications"
+          aria-label={t("notifications")}
           onClick={() => router.push(notificationsHref as never)}
-          title={unreadCount > 0 ? `${unreadCount} unread notifications` : "Notifications"}
+          title={unreadCount > 0 ? t("unreadNotifications", { count: unreadCount }) : t("notifications")}
         >
           <Bell size={16} />
           {unreadCount > 0 && (
@@ -184,8 +202,8 @@ export function TopBar({ pageTitle, userRole, onMenuClick, showLanguageSwitcher 
           <button
             type="button"
             className="hidden md:inline-flex relative p-2 rounded-lg text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)] hover:bg-[var(--mg-border-ghost)] transition-colors cursor-pointer"
-            aria-label="Notifications"
-            title={unreadCount > 0 ? `${unreadCount} unread notifications` : "Notifications"}
+            aria-label={t("notifications")}
+            title={unreadCount > 0 ? t("unreadNotifications", { count: unreadCount }) : t("notifications")}
           >
             <Bell size={16} />
             {unreadCount > 0 && (
@@ -204,8 +222,8 @@ export function TopBar({ pageTitle, userRole, onMenuClick, showLanguageSwitcher 
           type="button"
           onClick={toggleTheme}
           className="inline-flex p-2 rounded-lg text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)] hover:bg-[var(--mg-border-ghost)] transition-colors"
-          aria-label={`Switch to ${themeMode === "dark" ? "light" : "dark"} mode`}
-          title={`Switch to ${themeMode === "dark" ? "light" : "dark"} mode`}
+          aria-label={t("switchTheme", { mode: themeMode === "dark" ? t("lightMode") : t("darkMode") })}
+          title={t("switchTheme", { mode: themeMode === "dark" ? t("lightMode") : t("darkMode") })}
         >
           {themeMode === "dark" ? <Sun size={16} /> : <Moon size={16} />}
         </button>
@@ -221,7 +239,7 @@ export function TopBar({ pageTitle, userRole, onMenuClick, showLanguageSwitcher 
           disabled={!isAdminFundsPage}
         >
           <Plus size={14} />
-          New Fund
+          {t("newFund")}
         </button>
 
         {userRole && (

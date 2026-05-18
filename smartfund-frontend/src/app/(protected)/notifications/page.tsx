@@ -5,8 +5,11 @@ import { Bell, CheckCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMarkAllNotificationsRead, useMarkNotificationRead, useMyNotifications } from "@/features/investor/queries/use-notifications";
 import { resolveNotificationLink } from "@/features/investor/notifications/resolve-notification-link";
+import { useTranslations } from "next-intl";
 
 export default function InvestorNotificationsPage() {
+  const t = useTranslations("InvestorNotifications");
+  const tc = useTranslations("Common");
   const pageSize = 20;
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [page, setPage] = useState(1);
@@ -38,8 +41,8 @@ export default function InvestorNotificationsPage() {
     <section className="space-y-5">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-semibold text-[var(--mg-text-primary)]">Notifications</h2>
-          <p className="text-sm text-[var(--mg-text-secondary)]">Investor notifications and important account events.</p>
+          <h2 className="text-2xl font-semibold text-[var(--mg-text-primary)]">{t("title")}</h2>
+          <p className="text-sm text-[var(--mg-text-secondary)]">{t("subtitle")}</p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -50,7 +53,7 @@ export default function InvestorNotificationsPage() {
               setPage(1);
             }}
           >
-            {unreadOnly ? "Show all" : "Show unread"}
+            {unreadOnly ? t("showAll") : t("showUnread")}
           </button>
           <button
             type="button"
@@ -59,18 +62,18 @@ export default function InvestorNotificationsPage() {
             disabled={markAllRead.isPending || unreadCount === 0}
           >
             <CheckCheck size={14} />
-            Mark all read
+            {t("markAllRead")}
           </button>
         </div>
       </div>
 
       <div className="mg-card p-0 overflow-hidden">
         {isLoading ? (
-          <div className="p-6 text-sm text-[var(--mg-text-secondary)]">Loading notifications...</div>
+          <div className="p-6 text-sm text-[var(--mg-text-secondary)]">{t("loading")}</div>
         ) : items.length === 0 ? (
           <div className="p-8 text-center text-[var(--mg-text-secondary)]">
             <Bell className="mx-auto mb-3 opacity-70" size={18} />
-            No notifications available.
+            {t("empty")}
           </div>
         ) : (
           <ul className="divide-y divide-[var(--mg-border-ghost)]">
@@ -96,7 +99,7 @@ export default function InvestorNotificationsPage() {
                         onClick={() => markRead.mutate(item.id)}
                         className="text-xs text-[var(--mg-accent-start)] hover:underline"
                       >
-                        Mark read
+                        {t("markRead")}
                       </button>
                     )}
                   </div>
@@ -109,7 +112,7 @@ export default function InvestorNotificationsPage() {
 
       <div className="flex items-center justify-between">
         <p className="text-xs text-[var(--mg-text-muted)] m-0">
-          Page {page}
+          {t("page", { page })}
         </p>
         <div className="flex items-center gap-2">
           <button
@@ -118,7 +121,7 @@ export default function InvestorNotificationsPage() {
             disabled={!hasPrev}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
           >
-            Previous
+            {tc("prev")}
           </button>
           <button
             type="button"
@@ -126,7 +129,7 @@ export default function InvestorNotificationsPage() {
             disabled={!hasNext}
             onClick={() => setPage((p) => p + 1)}
           >
-            Next
+            {tc("next")}
           </button>
         </div>
       </div>

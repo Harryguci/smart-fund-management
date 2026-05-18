@@ -11,10 +11,12 @@ import {
   rejectSpecialistRegistration,
 } from "@/lib/api/admin/specialist-registrations";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 
 const STAFFING_PERMISSION = "SmartFund.Staffing.ApproveSpecialistRegistration";
 
 export default function AdminSpecialistRegistrationsPage() {
+  const t = useTranslations("Specialists");
   const { data: session } = useSession();
   const accessToken = session?.accessToken as string | undefined;
   const { hasPermission, isLoading: permLoading } = usePermissions();
@@ -36,7 +38,7 @@ export default function AdminSpecialistRegistrationsPage() {
       void queryClient.invalidateQueries({ queryKey: ["specialist-registrations-pending"] });
     },
     onError: (e: unknown) => {
-      setActionError(e instanceof ApiError ? e.message || mapApiError(e.status, e.code) : "Approve failed.");
+      setActionError(e instanceof ApiError ? e.message || mapApiError(e.status, e.code) : t("approveFailed"));
     },
   });
 
@@ -47,14 +49,14 @@ export default function AdminSpecialistRegistrationsPage() {
       void queryClient.invalidateQueries({ queryKey: ["specialist-registrations-pending"] });
     },
     onError: (e: unknown) => {
-      setActionError(e instanceof ApiError ? e.message || mapApiError(e.status, e.code) : "Reject failed.");
+      setActionError(e instanceof ApiError ? e.message || mapApiError(e.status, e.code) : t("rejectFailed"));
     },
   });
 
   if (permLoading) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Specialist applications" description="Loading permissions…" />
+        <PageHeader title={t("title")} description={t("loadingPerm")} />
       </div>
     );
   }
@@ -63,12 +65,11 @@ export default function AdminSpecialistRegistrationsPage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          title="Specialist applications"
-          description="Approve or reject pending specialist (FinanceSpecialist) registration requests."
+          title={t("title")}
+          description={t("subtitle")}
         />
         <div className="mg-card p-6 rounded-2xl border border-[var(--mg-border)] text-sm text-[var(--mg-text-secondary)]">
-          You do not have permission to manage specialist registrations (
-          <code className="text-xs opacity-80">{STAFFING_PERMISSION}</code>).
+          {t("noPermission", { permission: STAFFING_PERMISSION })}
         </div>
       </div>
     );
@@ -85,8 +86,8 @@ export default function AdminSpecialistRegistrationsPage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        title="Specialist applications"
-        description="Pending self-service applications. Approving activates the user and assigns the FinanceSpecialist role."
+        title={t("title")}
+        description={t("subtitle")}
       />
 
       {actionError && (
@@ -97,11 +98,11 @@ export default function AdminSpecialistRegistrationsPage() {
 
       <div className="mg-card p-0 overflow-hidden rounded-2xl border border-[var(--mg-border)]">
         {pendingQuery.isLoading ? (
-          <div className="p-8 text-sm text-[var(--mg-text-muted)]">Loading pending applications…</div>
+          <div className="p-8 text-sm text-[var(--mg-text-muted)]">{t("loadingPending")}</div>
         ) : pendingQuery.isError ? (
-          <div className="p-8 text-sm text-rose-300">Could not load pending applications.</div>
+          <div className="p-8 text-sm text-rose-300">{t("loadFailed")}</div>
         ) : rows.length === 0 ? (
-          <div className="p-8 text-sm text-[var(--mg-text-secondary)]">No pending specialist applications.</div>
+          <div className="p-8 text-sm text-[var(--mg-text-secondary)]">{t("empty")}</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-[var(--mg-border-ghost)]">

@@ -42,6 +42,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useMyUnreadNotificationCount } from "@/features/investor/queries/use-notifications";
+import { useTranslations } from "next-intl";
 
 type NavItem = {
   href: string;
@@ -304,11 +305,82 @@ type SidebarNavProps = {
 export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
+  const t = useTranslations("Sidebar");
+  const translateGroupLabel = (label: string | null) => {
+    switch (label) {
+      case "Investor Management":
+        return t("admin.groups.investorManagement");
+      case "Portfolio & Trading":
+        return t("admin.groups.portfolioTrading");
+      case "NAV & Accounting":
+        return t("admin.groups.navAccounting");
+      case "AI Intelligence":
+        return t("admin.groups.aiIntelligence");
+      case "Compliance & Risk":
+        return t("admin.groups.complianceRisk");
+      case "System Settings":
+        return t("admin.groups.systemSettings");
+      case "Overview":
+        return t("investor.groups.overview");
+      case "Transactions":
+        return t("investor.groups.transactions");
+      case "Account":
+        return t("investor.groups.account");
+      case "Insights":
+        return t("investor.groups.insights");
+      default:
+        return label;
+    }
+  };
+  const translateItemLabel = (href: string, label: string) => {
+    const keyMap: Record<string, string> = {
+      "/admin": "admin.items.dashboard",
+      "/admin/investors": "admin.items.investors",
+      "/admin/wallets": "admin.items.walletSearch",
+      "/admin/investors/ekyc": "admin.items.ekycProcessing",
+      "/admin/investors/accounts": "admin.items.accountManagement",
+      "/admin/iam/specialists": "admin.items.specialistApplications",
+      "/admin/funds": "admin.items.fundPortfolios",
+      "/admin/funds/portfolio": "admin.items.portfolioHoldings",
+      "/admin/orders": "admin.items.orderManagement",
+      "/admin/liquidation": "admin.items.liquidationPlans",
+      "/admin/market": "admin.items.marketData",
+      "/admin/accounting/nav": "admin.items.navCalculation",
+      "/admin/accounting/nav/reports": "admin.items.navReports",
+      "/admin/accounting/reports": "admin.items.reportLibrary",
+      "/admin/accounting/appraisals": "admin.items.assetAppraisals",
+      "/admin/flows": "admin.items.cashFlows",
+      "/admin/payments": "admin.items.depositApprovals",
+      "/admin/funds/certificates": "admin.items.fundCertificates",
+      "/admin/ai/rag": "admin.items.financialRag",
+      "/admin/ai/sentiment": "admin.items.marketSentiment",
+      "/admin/ai/forecast": "admin.items.flowForecast",
+      "/admin/news": "admin.items.newsFeed",
+      "/admin/risk": "admin.items.riskLimits",
+      "/admin/audit": "admin.items.auditTrails",
+      "/admin/risk/alerts": "admin.items.riskAlerts",
+      "/admin/notifications": "admin.items.notifications",
+      "/admin/notifications/broadcast": "admin.items.broadcast",
+      "/admin/settings/market-data": "admin.items.marketDataSync",
+      "/dashboard": "investor.items.dashboard",
+      "/certificates": "investor.items.myPortfolio",
+      "/reports": "investor.items.reports",
+      "/deposit": "investor.items.deposit",
+      "/certificates/request": "investor.items.newInvestment",
+      "/balances": "investor.items.balancesHistory",
+      "/profile": "investor.items.myProfile",
+      "/notifications": "investor.items.notifications",
+      "/sentiment": "investor.items.marketSentiment",
+      "/news": "investor.items.news",
+    };
+    const key = keyMap[href];
+    return key ? t(key) : label;
+  };
 
-  const brandTitle = "SmartFund";
-  const brandSubtitle = role === "admin" ? "Admin Console" : "Investor Portal";
+  const brandTitle = t("brandTitle");
+  const brandSubtitle = role === "admin" ? t("brandSubtitleAdmin") : t("brandSubtitleInvestor");
   const switchPortalLabel =
-    role === "admin" ? "Investor Portal" : "Admin Console";
+    role === "admin" ? t("switchInvestorPortal") : t("switchAdminConsole");
   const switchPortalHref: Route = role === "admin" ? "/dashboard" : "/admin";
 
   const { hasPermission } = usePermissions();
@@ -319,7 +391,7 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
     role === "admin" || canAccessAdminConsole(sessionRoles);
 
   const userName = session?.user?.name || session?.user.email || "N/A";
-  const userTitle = role === "admin" ? "Senior Fund Manager" : "Investor";
+  const userTitle = role === "admin" ? t("userTitleAdmin") : t("userTitleInvestor");
   const userInitials =
     userName
       .split(" ")
@@ -378,7 +450,7 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
             <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-white shadow-[0_4px_14px_rgba(0,0,0,0.12)] ring-1 ring-black/5 dark:ring-white/10">
               <Image
                 src="/record.png"
-                alt="Record Tech & AI Solutions"
+                alt={t("brandLogoAlt")}
                 width={88}
                 height={88}
                 className="h-full w-full object-contain p-1"
@@ -398,7 +470,7 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
           <button
             onClick={onClose}
             className="lg:hidden p-2 rounded-lg text-[var(--mg-text-secondary)] hover:text-[var(--mg-text-primary)] hover:bg-[var(--mg-border-ghost)] transition-colors cursor-pointer focus:outline-none"
-            aria-label="Close menu"
+            aria-label={t("closeMenu")}
           >
             <X className="w-5 h-5" />
           </button>
@@ -426,7 +498,7 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
                     className="w-full flex items-center justify-between px-4 py-2 text-[10px] font-semibold text-[var(--mg-text-muted)] uppercase tracking-[0.12em] hover:text-[var(--mg-text-secondary)] transition-colors group/header"
                   >
                     <span className="border-b border-transparent group-hover/header:border-[var(--mg-border-ghost)] pb-0.5 transition-all">
-                      {group.label}
+                      {translateGroupLabel(group.label)}
                     </span>
                     {isExpanded ? (
                       <ChevronDown size={12} className="opacity-50" />
@@ -457,7 +529,7 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
                           strokeWidth={active ? 2.5 : 2}
                           className={`transition-all duration-200 ${active ? "scale-[1.06] drop-shadow-[0_0_8px_var(--mg-accent-glow)]" : ""}`}
                         />
-                        <span className="flex-1 truncate">{item.label}</span>
+                        <span className="flex-1 truncate">{translateItemLabel(item.href, item.label)}</span>
                         {(item.href === "/notifications" ||
                           item.href.endsWith("/notifications")) &&
                           (unread.data?.unreadCount ?? 0) > 0 && (
@@ -493,7 +565,7 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
             onClick={onClose}
           >
             <LogOut size={15} />
-            <span>Sign out</span>
+            <span>{t("signOut")}</span>
           </Link>
 
           <div className="mt-2 px-3 py-2 rounded-xl border border-[var(--mg-border-ghost)] bg-[var(--mg-surface)] flex items-center gap-3">

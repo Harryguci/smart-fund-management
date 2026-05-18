@@ -2,6 +2,7 @@
 
 import { Button } from "antd";
 import { Bell, CheckCheck, ExternalLink } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { NotificationItem } from "@/lib/api/notifications-types";
 import { resolveNotificationLink } from "@/features/investor/notifications/resolve-notification-link";
 
@@ -22,10 +23,12 @@ export function NotificationPopoverContent({
   onItemClick,
   onViewAll,
 }: NotificationPopoverContentProps) {
+  const t = useTranslations("NotificationPopover");
+
   return (
     <div className="w-[340px] max-w-[80vw]">
       <div className="flex items-center justify-between gap-3 pb-2 border-b border-[var(--mg-border-ghost)]">
-        <p className="text-sm font-semibold text-[var(--mg-text-primary)] m-0">Notifications</p>
+        <p className="text-sm font-semibold text-[var(--mg-text-primary)] m-0">{t("title")}</p>
         <button
           type="button"
           className="inline-flex items-center gap-1 text-xs text-[var(--mg-accent-start)] hover:underline disabled:opacity-50 cursor-pointer"
@@ -33,14 +36,14 @@ export function NotificationPopoverContent({
           onClick={onMarkAllRead}
         >
           <CheckCheck size={12} />
-          Mark all read
+          {t("markAllRead")}
         </button>
       </div>
       <div className="max-h-[340px] overflow-y-auto py-2 space-y-1">
         {items.length === 0 ? (
           <div className="py-6 text-center text-[var(--mg-text-muted)]">
             <Bell className="mx-auto mb-2 opacity-70" size={16} />
-            <p className="text-xs m-0">No notifications</p>
+            <p className="text-xs m-0">{t("empty")}</p>
           </div>
         ) : (
           items.map((item) => {
@@ -66,7 +69,7 @@ export function NotificationPopoverContent({
       </div>
       <div className="pt-2 border-t border-[var(--mg-border-ghost)]">
         <Button block size="small" onClick={onViewAll} icon={<ExternalLink size={12} />}>
-          View all
+          {t("viewAll")}
         </Button>
       </div>
     </div>

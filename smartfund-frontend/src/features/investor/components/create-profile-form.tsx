@@ -6,8 +6,10 @@ import { useCreateInvestorProfile } from "./../queries/use-investor-queries";
 import { CreateInvestorDto } from "@/lib/api/investor";
 import { ApiError, mapApiError } from "@/lib/api/errors";
 import { FileText, User, Mail, Calendar, Hash, Phone, MapPin, Globe, Save } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 export function CreateProfileForm() {
+  const t = useTranslations("CreateProfileForm");
   const { data: session } = useSession();
   const userId = session?.user?.id;
   const userEmail = session?.user?.email;
@@ -72,9 +74,9 @@ export function CreateProfileForm() {
           <FileText className="w-5 h-5" />
         </div>
         <div>
-          <h3 className="text-xl font-bold text-[var(--mg-text-primary)] tracking-tight">Complete Your Profile</h3>
+          <h3 className="text-xl font-bold text-[var(--mg-text-primary)] tracking-tight">{t("title")}</h3>
           <p className="text-sm text-[var(--mg-text-secondary)] mt-1">
-            Finish setting up your investor identity for SmartFund.
+            {t("subtitle")}
           </p>
         </div>
       </div>
@@ -83,7 +85,7 @@ export function CreateProfileForm() {
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div className="space-y-2">
             <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5 pl-1">
-              <User className="w-3 h-3" /> Full Name
+              <User className="w-3 h-3" /> {t("fullName")}
             </label>
             <input
               required
@@ -96,7 +98,7 @@ export function CreateProfileForm() {
           </div>
           <div className="space-y-2">
             <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5 pl-1">
-              <Mail className="w-3 h-3" /> Email Address
+              <Mail className="w-3 h-3" /> {t("email")}
             </label>
             <input
               required
@@ -109,7 +111,7 @@ export function CreateProfileForm() {
           </div>
           <div className="space-y-2">
             <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5 pl-1">
-              <Calendar className="w-3 h-3" /> Date of Birth
+              <Calendar className="w-3 h-3" /> {t("dateOfBirth")}
             </label>
             <input
               required
@@ -122,7 +124,7 @@ export function CreateProfileForm() {
           </div>
           <div className="space-y-2">
             <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5 pl-1">
-              <Hash className="w-3 h-3" /> Identity Number (SSN/ID)
+              <Hash className="w-3 h-3" /> {t("identityNumber")}
             </label>
             <input
               required
@@ -135,7 +137,7 @@ export function CreateProfileForm() {
           </div>
           <div className="space-y-2 md:col-span-2">
             <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5 pl-1">
-              <Phone className="w-3 h-3" /> Phone Number
+              <Phone className="w-3 h-3" /> {t("phone")}
             </label>
             <input
               required
@@ -151,11 +153,11 @@ export function CreateProfileForm() {
         <div className="pt-8 border-t border-[var(--mg-border-ghost)]">
           <div className="flex items-center gap-2 mb-6 pl-1">
             <MapPin className="w-4 h-4 text-[var(--mg-accent-start)]" />
-            <span className="text-xs font-bold text-[var(--mg-text-primary)] uppercase tracking-widest">Residential Address</span>
+            <span className="text-xs font-bold text-[var(--mg-text-primary)] uppercase tracking-widest">{t("residentialAddress")}</span>
           </div>
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <div className="md:col-span-2 space-y-2">
-              <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest pl-1">Street</label>
+              <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest pl-1">{t("street")}</label>
               <input
                 type="text"
                 name="address.street"
@@ -165,7 +167,7 @@ export function CreateProfileForm() {
               />
             </div>
             <div className="space-y-2">
-              <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest pl-1">City</label>
+              <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest pl-1">{t("city")}</label>
               <input
                 type="text"
                 name="address.city"
@@ -175,7 +177,7 @@ export function CreateProfileForm() {
               />
             </div>
             <div className="space-y-2">
-              <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest pl-1">State / Province</label>
+              <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest pl-1">{t("province")}</label>
               <input
                 type="text"
                 name="address.province"
@@ -185,7 +187,7 @@ export function CreateProfileForm() {
               />
             </div>
             <div className="space-y-2">
-              <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest pl-1">Postal Code</label>
+              <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest pl-1">{t("postalCode")}</label>
               <input
                 type="text"
                 name="address.postalCode"
@@ -196,7 +198,7 @@ export function CreateProfileForm() {
             </div>
             <div className="space-y-2">
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest flex items-center gap-1.5 pl-1">
-                <Globe className="w-3 h-3" /> Country
+                <Globe className="w-3 h-3" /> {t("country")}
               </label>
               <input
                 type="text"
@@ -215,7 +217,7 @@ export function CreateProfileForm() {
             <span>
               {createProfile.error instanceof ApiError
                 ? mapApiError(createProfile.error.status, createProfile.error.code)
-                : "Failed to process profile creation. Please verify your data and try again."}
+                : t("submitError")}
             </span>
           </div>
         )}
@@ -226,7 +228,7 @@ export function CreateProfileForm() {
             disabled={isSubmitting}
             className="mg-btn-primary py-3 px-8 text-sm flex items-center gap-2 group shadow-[0_8px_20px_var(--mg-accent-glow)] transition-all hover:scale-[1.02]"
           >
-            {isSubmitting ? "Syncing..." : "Initialise Profile"}
+            {isSubmitting ? t("syncing") : t("submit")}
             <Save className={`w-4 h-4 transition-transform ${isSubmitting ? 'animate-pulse' : 'group-hover:translate-x-0.5'}`} />
           </button>
         </div>

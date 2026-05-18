@@ -10,8 +10,11 @@ import {
   useMarkAllAdminNotificationsRead,
 } from "@/features/admin-ops/queries/use-admin-notifications";
 import { resolveNotificationLink } from "@/features/investor/notifications/resolve-notification-link";
+import { useTranslations } from "next-intl";
 
 export default function AdminNotificationsPage() {
+  const t = useTranslations("AdminNotifications");
+  const tc = useTranslations("Common");
   const pageSize = 20;
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [page, setPage] = useState(1);
@@ -45,14 +48,14 @@ export default function AdminNotificationsPage() {
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-[30px] leading-tight font-semibold text-[var(--mg-text-primary)] tracking-[-0.015em]">
-            Notifications
+            {t("title")}
           </h2>
           <p className="text-sm text-[var(--mg-text-secondary)]">
-            Alerts and operational events for admin and specialist users.
+            {t("subtitle")}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="mg-badge mg-badge-accent">{unreadCount} unread</span>
+          <span className="mg-badge mg-badge-accent">{t("unreadBadge", { count: unreadCount })}</span>
           <button
             type="button"
             className="mg-btn-secondary py-2 px-4 text-xs"
@@ -61,7 +64,7 @@ export default function AdminNotificationsPage() {
               setPage(1);
             }}
           >
-            {unreadOnly ? "Show all" : "Show unread"}
+            {unreadOnly ? t("showAll") : t("showUnread")}
           </button>
           <button
             type="button"
@@ -70,18 +73,18 @@ export default function AdminNotificationsPage() {
             disabled={markAll.isPending || unreadCount === 0}
           >
             <CheckCheck size={14} />
-            Mark all read
+            {t("markAllRead")}
           </button>
         </div>
       </div>
 
       <div className="mg-card p-0 overflow-hidden">
         {isLoading ? (
-          <div className="p-6 text-sm text-[var(--mg-text-secondary)]">Loading notifications...</div>
+          <div className="p-6 text-sm text-[var(--mg-text-secondary)]">{t("loading")}</div>
         ) : items.length === 0 ? (
           <div className="p-8 text-center text-[var(--mg-text-secondary)]">
             <Bell className="mx-auto mb-3 opacity-70" size={18} />
-            No notifications available.
+            {t("empty")}
           </div>
         ) : (
           <ul className="divide-y divide-[var(--mg-border-ghost)]">
@@ -107,7 +110,7 @@ export default function AdminNotificationsPage() {
                         onClick={() => markRead.mutate(item.id)}
                         className="text-xs text-[var(--mg-accent-start)] hover:underline"
                       >
-                        Mark read
+                        {t("markRead")}
                       </button>
                     )}
                   </div>
@@ -120,7 +123,7 @@ export default function AdminNotificationsPage() {
 
       <div className="flex items-center justify-between">
         <p className="text-xs text-[var(--mg-text-muted)] m-0">
-          Page {page}
+          {t("page", { page })}
         </p>
         <div className="flex items-center gap-2">
           <button
@@ -129,7 +132,7 @@ export default function AdminNotificationsPage() {
             disabled={!hasPrev}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
           >
-            Previous
+            {tc("prev")}
           </button>
           <button
             type="button"
@@ -137,7 +140,7 @@ export default function AdminNotificationsPage() {
             disabled={!hasNext}
             onClick={() => setPage((p) => p + 1)}
           >
-            Next
+            {tc("next")}
           </button>
         </div>
       </div>

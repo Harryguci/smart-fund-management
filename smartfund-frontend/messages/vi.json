@@ -337,7 +337,32 @@
   },
   "BankAccounts": {
     "title": "Tài khoản ngân hàng",
-    "description": "Quản lý tài khoản ngân hàng liên kết cho đăng ký mua và mua lại."
+    "description": "Quản lý tài khoản ngân hàng liên kết cho đăng ký mua và mua lại.",
+    "loadingAccounts": "Đang tải tài khoản ngân hàng...",
+    "deleteTitle": "Xóa tài khoản ngân hàng",
+    "deletePrompt": "Bạn có chắc muốn xóa tài khoản ngân hàng này?",
+    "linkedAccounts": "Tài khoản liên kết",
+    "addAccount": "Thêm tài khoản",
+    "emptyTitle": "Chưa liên kết tài khoản ngân hàng",
+    "emptyBody": "Liên kết tài khoản ngân hàng để đăng ký mua và mua lại.",
+    "bankDetails": "Thông tin ngân hàng",
+    "accountNumber": "Số tài khoản",
+    "status": "Trạng thái",
+    "actions": "Thao tác",
+    "primary": "Chính",
+    "setPrimary": "Đặt làm chính",
+    "modalTitle": "Thêm tài khoản ngân hàng",
+    "bankName": "Tên ngân hàng",
+    "bankNamePlaceholder": "VD: Vietcombank",
+    "accountHolderName": "Tên chủ tài khoản",
+    "branchOptional": "Chi nhánh (tùy chọn)",
+    "swiftCodeOptional": "Mã SWIFT (tùy chọn)",
+    "adding": "Đang thêm...",
+    "validation": {
+      "bankName": "Tên ngân hàng là bắt buộc",
+      "accountNumber": "Số tài khoản là bắt buộc",
+      "accountHolderName": "Tên chủ tài khoản là bắt buộc"
+    }
   },
   "Deposit": {
     "title": "Nạp tiền tài khoản",
@@ -387,16 +412,19 @@
       "subtitle": "Phân phối chứng chỉ theo từng quỹ",
       "totalUnits": "Tổng chứng chỉ",
       "noPositions": "Chưa có vị thế quỹ nào.",
-      "noPositionsHint": "Đăng ký mua quỹ để xem phân bổ của bạn."
+      "noPositionsHint": "Đăng ký mua quỹ để xem phân bổ của bạn.",
+      "error": "Không thể tải dữ liệu phân bổ."
     },
     "positionsTable": {
       "title": "Danh mục nắm giữ",
+      "subtitle": "Các vị thế chứng chỉ quỹ hiện tại của bạn trên tất cả các quỹ",
       "colFund": "Quỹ",
       "colUnits": "Chứng chỉ của bạn",
       "colOwnership": "Tỷ lệ sở hữu",
       "colUpdated": "Cập nhật lần cuối",
       "colAction": "Thao tác",
       "actionInvest": "Đầu tư thêm",
+      "recent": "Gần đây",
       "loading": "Đang tải vị thế…",
       "empty": "Chưa có vị thế quỹ nào.",
       "emptyHint": "Các quỹ đã đăng ký sẽ hiển thị tại đây.",
@@ -1156,7 +1184,9 @@
     "showUnread": "Chỉ chưa đọc",
     "markAllRead": "Đánh dấu đã đọc tất cả",
     "loading": "Đang tải thông báo...",
-    "empty": "Chưa có thông báo."
+    "empty": "Chưa có thông báo.",
+    "markRead": "Đánh dấu đã đọc",
+    "page": "Trang {page}"
   },
   "InvestorNotifications": {
     "title": "Thông báo",
@@ -1165,7 +1195,9 @@
     "showUnread": "Chỉ chưa đọc",
     "markAllRead": "Đánh dấu đã đọc tất cả",
     "loading": "Đang tải thông báo...",
-    "empty": "Không có thông báo."
+    "empty": "Không có thông báo.",
+    "markRead": "Đánh dấu đã đọc",
+    "page": "Trang {page}"
   },
   "NotificationBroadcast": {
     "title": "Phát sóng thông báo",
@@ -1201,6 +1233,9 @@
     "title": "Đơn đăng ký chuyên viên",
     "subtitle": "Phê duyệt hoặc từ chối đơn đăng ký chuyên viên (FinanceSpecialist) đang chờ.",
     "noPermission": "Bạn không có quyền quản lý đăng ký chuyên viên ({permission}).",
+    "loadingPending": "Đang tải các đơn chờ…",
+    "loadFailed": "Không thể tải các đơn chờ.",
+    "empty": "Không có đơn đăng ký chuyên viên nào đang chờ.",
     "approveFailed": "Phê duyệt thất bại.",
     "rejectFailed": "Từ chối thất bại."
   },
@@ -1319,5 +1354,211 @@
     "noIlliquidAssetsHint": "Chỉ các vị thế được đánh dấu là Bất động sản hoặc Khác mới xuất hiện ở đây để định giá thủ công.",
     "selectPortfolioHint": "Vui lòng chọn một danh mục để quản lý các bản định giá thủ công.",
     "createNewAssetOrder": "Tạo lệnh mua tài sản"
+  },
+  "NotificationPopover": {
+    "title": "Thông báo",
+    "markAllRead": "Đánh dấu tất cả đã đọc",
+    "empty": "Không có thông báo",
+    "viewAll": "Xem tất cả"
+  },
+  "ProtectedRoute": {
+    "loading": "Đang tải nội dung bảo mật...",
+    "error": "Đã xảy ra lỗi trong khu vực được bảo vệ.",
+    "tryAgain": "Thử lại"
+  },
+  "TopBar": {
+    "openMenu": "Mở menu",
+    "notifications": "Thông báo",
+    "unreadNotifications": "{count} thông báo chưa đọc",
+    "switchTheme": "Chuyển sang chế độ {mode}",
+    "lightMode": "sáng",
+    "darkMode": "tối",
+    "newFund": "Quỹ mới",
+    "route": {
+      "home": "Trang chủ",
+      "adminDashboard": "Bảng điều khiển quản trị",
+      "dashboard": "Bảng điều khiển",
+      "funds": "Quỹ",
+      "accounting": "Kế toán",
+      "nav": "Tính NAV",
+      "flows": "Dòng tiền",
+      "risk": "Giám sát rủi ro",
+      "audit": "Nhật ký kiểm toán",
+      "investors": "Nhà đầu tư",
+      "profile": "Hồ sơ của tôi",
+      "ekyc": "Xác minh eKYC",
+      "balances": "Số dư",
+      "sentiment": "Tâm lý thị trường",
+      "notifications": "Thông báo",
+      "bankAccounts": "Tài khoản ngân hàng"
+    }
+  },
+  "Sidebar": {
+    "brandTitle": "SmartFund",
+    "brandSubtitleAdmin": "Cổng quản trị",
+    "brandSubtitleInvestor": "Cổng nhà đầu tư",
+    "switchInvestorPortal": "Cổng nhà đầu tư",
+    "switchAdminConsole": "Cổng quản trị",
+    "userTitleAdmin": "Quản lý quỹ cấp cao",
+    "userTitleInvestor": "Nhà đầu tư",
+    "brandLogoAlt": "Record Tech & AI Solutions",
+    "closeMenu": "Đóng menu",
+    "signOut": "Đăng xuất",
+    "admin": {
+      "groups": {
+        "investorManagement": "Quản lý nhà đầu tư",
+        "portfolioTrading": "Danh mục & giao dịch",
+        "navAccounting": "NAV & kế toán",
+        "aiIntelligence": "Trí tuệ AI",
+        "complianceRisk": "Tuân thủ & rủi ro",
+        "systemSettings": "Cài đặt hệ thống"
+      },
+      "items": {
+        "dashboard": "Bảng điều khiển",
+        "investors": "Nhà đầu tư",
+        "walletSearch": "Tra cứu ví",
+        "ekycProcessing": "Xử lý eKYC",
+        "accountManagement": "Quản lý tài khoản",
+        "specialistApplications": "Đơn chuyên viên",
+        "fundPortfolios": "Danh mục quỹ",
+        "portfolioHoldings": "Khoản nắm giữ",
+        "orderManagement": "Quản lý lệnh",
+        "liquidationPlans": "Kế hoạch thanh lý",
+        "marketData": "Dữ liệu thị trường",
+        "navCalculation": "Tính NAV",
+        "navReports": "Báo cáo NAV",
+        "reportLibrary": "Thư viện báo cáo",
+        "assetAppraisals": "Định giá tài sản",
+        "cashFlows": "Dòng tiền",
+        "depositApprovals": "Duyệt nạp tiền",
+        "fundCertificates": "Chứng chỉ quỹ",
+        "financialRag": "RAG tài chính",
+        "marketSentiment": "Tâm lý thị trường",
+        "flowForecast": "Dự báo dòng tiền",
+        "newsFeed": "Nguồn tin",
+        "riskLimits": "Ngưỡng rủi ro",
+        "auditTrails": "Nhật ký kiểm toán",
+        "riskAlerts": "Cảnh báo rủi ro",
+        "notifications": "Thông báo",
+        "broadcast": "Phát thông báo",
+        "marketDataSync": "Đồng bộ dữ liệu thị trường"
+      }
+    },
+    "investor": {
+      "groups": {
+        "overview": "Tổng quan",
+        "transactions": "Giao dịch",
+        "account": "Tài khoản",
+        "insights": "Phân tích"
+      },
+      "items": {
+        "dashboard": "Bảng điều khiển",
+        "myPortfolio": "Danh mục của tôi",
+        "reports": "Báo cáo",
+        "deposit": "Nạp tiền",
+        "newInvestment": "Khoản đầu tư mới",
+        "balancesHistory": "Số dư & lịch sử",
+        "myProfile": "Hồ sơ của tôi",
+        "notifications": "Thông báo",
+        "marketSentiment": "Tâm lý thị trường",
+        "news": "Tin tức"
+      }
+    }
+  },
+  "ProfileSummary": {
+    "title": "Hồ sơ nhà đầu tư",
+    "loadFailed": "Không thể tải hồ sơ.",
+    "fullName": "Họ và tên",
+    "email": "Email",
+    "dateOfBirth": "Ngày sinh",
+    "identityNumber": "Số định danh",
+    "status": "Trạng thái",
+    "memberSince": "Thành viên từ",
+    "unknown": "Không xác định"
+  },
+  "DepositForm": {
+    "title": "Nạp tiền",
+    "subtitle": "VietQR hoặc thanh toán trực tuyến",
+    "processing": "Đang xử lý...",
+    "proceed": "Tiếp tục thanh toán",
+    "genericError": "Vui lòng thử lại.",
+    "paymentDetailsUnavailable": "Chi tiết thanh toán hiện không khả dụng. Vui lòng thử lại.",
+    "qrUnavailable": "Không thể tạo mã QR. Hãy thử thanh toán trực tuyến.",
+    "initializationFailed": "Khởi tạo thất bại.",
+    "scanTitle": "Quét VietQR",
+    "scanBody": "Thanh toán bằng ứng dụng ngân hàng của bạn. Số dư ví sẽ tự động cập nhật sau khi xác nhận.",
+    "qrAlt": "Mã thanh toán VietQR",
+    "track": "Theo dõi trạng thái nạp tiền",
+    "detailAmount": "Số tiền",
+    "detailBank": "Ngân hàng",
+    "detailAccount": "Tài khoản",
+    "detailTransferNote": "Nội dung chuyển khoản",
+    "amountLabel": "Số tiền nạp (VND)",
+    "paymentMethod": "Phương thức thanh toán",
+    "methodVietQrTitle": "VietQR",
+    "methodVietQrSubtitle": "Quét bằng ứng dụng ngân hàng",
+    "methodCheckoutTitle": "Thanh toán online",
+    "methodCheckoutSubtitle": "Cổng PayOS",
+    "validation": {
+      "minAmount": "Số tiền nạp tối thiểu là 10.000 VND"
+    }
+  },
+  "AdminWallets": {
+    "title": "Ví",
+    "description": "Tìm nhà đầu tư và xem số dư ví, lịch sử và các điều chỉnh.",
+    "investorList": "Danh sách nhà đầu tư",
+    "searchPlaceholder": "Tìm theo tên, email hoặc số định danh",
+    "investorCount": "{count} nhà đầu tư",
+    "colInvestor": "Nhà đầu tư",
+    "colBalance": "Số dư",
+    "colWalletCurrencies": "Tiền tệ trong ví",
+    "colLastActivity": "Hoạt động gần nhất",
+    "colActions": "Thao tác",
+    "loading": "Đang tải tra cứu ví...",
+    "emptySearch": "Không có nhà đầu tư nào khớp tìm kiếm.",
+    "noWalletRows": "Không có dòng ví",
+    "noTransactions": "Không có giao dịch",
+    "open": "Mở"
+  },
+  "CreateProfileForm": {
+    "title": "Hoàn tất hồ sơ của bạn",
+    "subtitle": "Hoàn tất việc thiết lập danh tính nhà đầu tư của bạn trên SmartFund.",
+    "fullName": "Họ và tên",
+    "email": "Địa chỉ email",
+    "dateOfBirth": "Ngày sinh",
+    "identityNumber": "Số định danh (CMND/CCCD)",
+    "phone": "Số điện thoại",
+    "residentialAddress": "Địa chỉ cư trú",
+    "street": "Đường",
+    "city": "Thành phố",
+    "province": "Tỉnh / bang",
+    "postalCode": "Mã bưu chính",
+    "country": "Quốc gia",
+    "submitError": "Không thể xử lý việc tạo hồ sơ. Vui lòng kiểm tra dữ liệu và thử lại.",
+    "syncing": "Đang đồng bộ...",
+    "submit": "Khởi tạo hồ sơ"
+  },
+  "EditProfileForm": {
+    "title": "Thông tin liên hệ",
+    "subtitle": "Cập nhật nơi cư trú hiện tại",
+    "success": "Cập nhật hồ sơ thành công.",
+    "error": "Không thể cập nhật hồ sơ. Vui lòng thử lại.",
+    "phone": "Số điện thoại",
+    "phonePlaceholder": "+84 900 000 000",
+    "street": "Địa chỉ đường",
+    "streetPlaceholder": "123 Đường Tài Chính",
+    "city": "Thành phố",
+    "cityPlaceholder": "Hồ Chí Minh",
+    "province": "Tỉnh/Bang",
+    "provincePlaceholder": "TP.HCM",
+    "postalCode": "Mã bưu chính",
+    "postalCodePlaceholder": "700000",
+    "country": "Quốc gia",
+    "countryPlaceholder": "Việt Nam",
+    "syncing": "Đang đồng bộ...",
+    "saveChanges": "Lưu thay đổi",
+    "validation": {
+      "phone": "Số điện thoại quá ngắn"
+    }
   }
 }

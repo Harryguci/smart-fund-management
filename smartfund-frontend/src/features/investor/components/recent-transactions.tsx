@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { useInvestorCertificateMovements } from "@/features/investor/queries/use-investor-balances";
 import { resolveFundCode } from "@/features/investor/utils/fund-name";
 
@@ -21,17 +22,18 @@ function SkeletonRow() {
 }
 
 export function RecentTransactions({ limit = 8 }: RecentTransactionsProps) {
+  const t = useTranslations("Dashboard");
   const { data: movements, isLoading, error } = useInvestorCertificateMovements({ pageSize: limit });
 
   return (
     <div className="mg-card overflow-hidden h-full flex flex-col">
       <div className="px-5 py-4 border-b border-[var(--mg-border-ghost)] flex items-center justify-between gap-4">
         <div>
-          <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">Recent Transactions</h3>
-          <p className="text-xs text-[var(--mg-text-muted)] mt-0.5">Certificate issuances and redemptions</p>
+          <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">{t("transactions.title")}</h3>
+          <p className="text-xs text-[var(--mg-text-muted)] mt-0.5">{t("transactions.subtitle")}</p>
         </div>
         <Link href="/balances" className="text-[10px] text-[var(--mg-accent-start)] hover:underline shrink-0">
-          View all →
+          {t("transactions.viewAll")} →
         </Link>
       </div>
 
@@ -39,7 +41,7 @@ export function RecentTransactions({ limit = 8 }: RecentTransactionsProps) {
         <table className="min-w-full text-xs">
           <thead>
             <tr className="border-b border-[var(--mg-border-ghost)]">
-              {["Type", "Fund", "Units", "Amount", "Date"].map((col, i) => (
+              {[t("transactions.colType"), t("transactions.colFund"), t("transactions.colUnits"), t("transactions.colAmount"), t("transactions.colDate")].map((col, i) => (
                 <th
                   key={col}
                   className="px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-[var(--mg-text-muted)]"
@@ -56,7 +58,7 @@ export function RecentTransactions({ limit = 8 }: RecentTransactionsProps) {
             {error && (
               <tr>
                 <td colSpan={5} className="px-4 py-6 text-center text-xs text-[var(--mg-danger)]">
-                  Failed to load transactions.
+                  {t("transactions.error")}
                 </td>
               </tr>
             )}
@@ -68,8 +70,8 @@ export function RecentTransactions({ limit = 8 }: RecentTransactionsProps) {
                     <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--mg-text-muted)" strokeWidth="1.5">
                       <rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8" /><path d="M12 17v4" />
                     </svg>
-                    <p className="text-xs text-[var(--mg-text-muted)]">No transactions yet.</p>
-                    <p className="text-[10px] text-[var(--mg-text-muted)]">Certificate movements will appear here.</p>
+                    <p className="text-xs text-[var(--mg-text-muted)]">{t("transactions.empty")}</p>
+                    <p className="text-[10px] text-[var(--mg-text-muted)]">{t("transactions.emptyHint")}</p>
                   </div>
                 </td>
               </tr>
@@ -89,7 +91,7 @@ export function RecentTransactions({ limit = 8 }: RecentTransactionsProps) {
                           : "border border-[var(--mg-border)] text-[var(--mg-text-secondary)]"
                       }`}
                     >
-                      {isIssuance ? "Buy" : "Sell"}
+                      {isIssuance ? t("transactions.typeIssuance") : t("transactions.typeRedemption")}
                     </span>
                   </td>
 

@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useSession } from "next-auth/react";
+import { useTranslations } from "next-intl";
 import { useInitiateDeposit } from "@/features/payment/queries/use-payment-queries";
 import {
   PaymentProviderType,
@@ -17,12 +18,10 @@ import {
 import { AlertCircle, QrCode, CreditCard, ArrowRight } from "lucide-react";
 import { randomId } from "@/lib/random-id";
 
-const depositSchema = z.object({
-  amount: z.number().min(10000, "Minimum deposit is 10,000 VND"),
-  depositFlow: z.enum(["vietqr", "checkout"]),
-});
-
-type DepositValues = z.infer<typeof depositSchema>;
+type DepositValues = {
+  amount: number;
+  depositFlow: "vietqr" | "checkout";
+};
 
 function isPayOsProviderData(data: unknown): data is PayOsProviderData {
   if (!data || typeof data !== "object") return false;
@@ -45,6 +44,8 @@ function buildQrImageUrl(providerData: PayOsProviderData, amount: number): strin
 }
 
 export function DepositForm() {
+  const t = useTranslations("DepositForm");
+  const tc = useTranslations("Common");
   const router = useRouter();
   const { data: session } = useSession();
   const userId =
@@ -57,6 +58,10 @@ export function DepositForm() {
     amount: number;
     response: PaymentInitializationResponse;
   } | null>(null);
+  const depositSchema = z.object({
+    amount: z.number().min(10000, t("validation.minAmount")),
+    depositFlow: z.enum(["vietqr", "checkout"]),
+  });
 
   const form = useForm<DepositValues>({
     resolver: zodResolver(depositSchema),
@@ -113,7 +118,7 @@ export function DepositForm() {
     if (!providerData) {
       return (
         <ErrorCard
-          message="Payment details are unavailable. Please try again."
+          message={t("paymentDetailsUnavailable")}
           onBack={() => setStep("FORM")}
         />
       );
@@ -123,7 +128,7 @@ export function DepositForm() {
     if (!qrUrl) {
       return (
         <ErrorCard
-          message="QR code could not be generated. Try Pay online instead."
+          message={t("qrUnavailable")}
           onBack={() => setStep("FORM")}
         />
       );
@@ -157,7 +162,7 @@ export function DepositForm() {
           disabled={initiateMutation.isPending}
           className="mg-btn-primary w-full py-3.5 text-sm flex items-center justify-center gap-2"
         >
-          {initiateMutation.isPending ? "Processing..." : "Proceed to Payment"}
+          {initiateMutation.isPending ? t("processing") : t("proceed")}
           {!initiateMutation.isPending && <ArrowRight className="w-4 h-4" />}
         </button>
       </form>
@@ -166,15 +171,16 @@ export function DepositForm() {
 }
 
 function FormHeader() {
+  const t = useTranslations("DepositForm");
   return (
     <div className="flex items-center gap-3 p-6 pb-0">
       <div className="w-10 h-10 rounded-xl bg-[var(--mg-accent-start)]/10 border border-[var(--mg-accent-start)]/20 flex items-center justify-center text-[var(--mg-accent-start)]">
         <QrCode className="w-5 h-5" />
       </div>
       <div>
-        <h3 className="text-xl font-bold text-[var(--mg-text-primary)]">Deposit Funds</h3>
+        <h3 className="text-xl font-bold text-[var(--mg-text-primary)]">{t("title")}</h3>
         <p className="text-xs text-[var(--mg-text-muted)] mt-1 uppercase tracking-wider font-bold">
-          VietQR or Pay online
+          {t("subtitle")}
         </p>
       </div>
     </div>
@@ -182,13 +188,14 @@ function FormHeader() {
 }
 
 function FormAlerts({ initiateMutation }: { initiateMutation: ReturnType<typeof useInitiateDeposit> }) {
+  const t = useTranslations("DepositForm");
   if (initiateMutation.isError) {
     return (
       <div className="mx-6 mb-4 rounded-xl border border-rose-500/20 bg-rose-500/5 p-4 text-xs font-bold text-rose-300 flex gap-2">
         <AlertCircle className="w-4 h-4 shrink-0" />
         {initiateMutation.error instanceof Error
           ? initiateMutation.error.message
-          : "Please try again."}
+          : t("genericError")}
       </div>
     );
   }
@@ -201,22 +208,24 @@ function FormAlerts({ initiateMutation }: { initiateMutation: ReturnType<typeof 
 }
 
 function ErrorCard({ message, onBack }: { message: string; onBack: () => void }) {
+  const tc = useTranslations("Common");
   return (
     <div className="mg-card max-w-md w-full mx-auto p-6 text-center">
       <AlertCircle className="w-10 h-10 text-rose-400 mx-auto mb-4" />
       <p className="text-sm text-rose-300 mb-4">{message}</p>
       <button type="button" onClick={onBack} className="mg-btn-secondary w-full py-3 text-sm font-bold">
-        Back
+        {tc("back")}
       </button>
     </div>
   );
 }
 
 function InitErrorBanner({ message }: { message?: string | null }) {
+  const t = useTranslations("DepositForm");
   return (
     <div className="mx-6 mb-4 rounded-xl border border-rose-500/20 bg-rose-500/5 p-4 text-xs font-bold text-rose-300 flex gap-2">
       <AlertCircle className="w-4 h-4 shrink-0" />
-      {message || "Initialization failed."}
+      {message || t("initializationFailed")}
     </div>
   );
 }
@@ -236,20 +245,21 @@ function QrStep({
   accountNumber: string;
   onTrack: () => void;
 }) {
+  const t = useTranslations("DepositForm");
   return (
     <div className="flex flex-col items-center text-center space-y-6 p-6">
       <div className="w-16 h-16 rounded-2xl bg-[var(--mg-accent-start)]/10 border border-[var(--mg-accent-start)]/20 flex items-center justify-center text-[var(--mg-accent-start)]">
         <QrCode className="w-8 h-8" />
       </div>
       <div>
-        <h3 className="mg-heading-lg">Scan VietQR</h3>
+        <h3 className="mg-heading-lg">{t("scanTitle")}</h3>
         <p className="text-sm text-[var(--mg-text-muted)] mt-2">
-          Pay with your banking app. Your wallet credits automatically after confirmation.
+          {t("scanBody")}
         </p>
       </div>
       <div className="bg-white p-4 rounded-xl">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={qrUrl} alt="VietQR payment code" className="w-64 h-64 object-contain" />
+        <img src={qrUrl} alt={t("qrAlt")} className="w-64 h-64 object-contain" />
       </div>
       <QrDetails
         amount={amount}
@@ -258,7 +268,7 @@ function QrStep({
         transferContent={transferContent}
       />
       <button type="button" onClick={onTrack} className="mg-btn-secondary w-full py-3 text-sm font-bold">
-        Track Deposit Status
+        {t("track")}
       </button>
     </div>
   );
@@ -275,16 +285,17 @@ function QrDetails({
   accountNumber: string;
   transferContent: string;
 }) {
+  const t = useTranslations("DepositForm");
   return (
     <div className="w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border-ghost)] rounded-xl p-4 text-left space-y-2 text-sm">
       <DetailRow
-        label="Amount"
+        label={t("detailAmount")}
         value={new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(amount)}
         accent
       />
-      <DetailRow label="Bank" value={bankName} />
-      <DetailRow label="Account" value={accountNumber} mono />
-      <DetailRow label="Transfer note" value={transferContent} badge />
+      <DetailRow label={t("detailBank")} value={bankName} />
+      <DetailRow label={t("detailAccount")} value={accountNumber} mono />
+      <DetailRow label={t("detailTransferNote")} value={transferContent} badge />
     </div>
   );
 }
@@ -319,10 +330,11 @@ function DetailRow({
 }
 
 function AmountField({ form }: { form: ReturnType<typeof useForm<DepositValues>> }) {
+  const t = useTranslations("DepositForm");
   return (
     <div className="space-y-3">
       <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest pl-1">
-        Deposit Amount (VND)
+        {t("amountLabel")}
       </label>
       <div className="relative">
         <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--mg-text-muted)] font-bold">₫</span>
@@ -346,17 +358,18 @@ function MethodField({
   form: ReturnType<typeof useForm<DepositValues>>;
   selectedFlow: string;
 }) {
+  const t = useTranslations("DepositForm");
   return (
     <div className="space-y-3">
       <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest pl-1">
-        Payment method
+        {t("paymentMethod")}
       </label>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <MethodCard
           value="vietqr"
           selected={selectedFlow === "vietqr"}
-          title="VietQR"
-          subtitle="Scan with banking app"
+          title={t("methodVietQrTitle")}
+          subtitle={t("methodVietQrSubtitle")}
           icon={<QrCode className="w-5 h-5" />}
           color="emerald"
           register={form.register}
@@ -364,8 +377,8 @@ function MethodField({
         <MethodCard
           value="checkout"
           selected={selectedFlow === "checkout"}
-          title="Pay online"
-          subtitle="PayOS checkout"
+          title={t("methodCheckoutTitle")}
+          subtitle={t("methodCheckoutSubtitle")}
           icon={<CreditCard className="w-5 h-5" />}
           color="accent"
           register={form.register}

@@ -337,7 +337,32 @@
   },
   "BankAccounts": {
     "title": "Bank Accounts",
-    "description": "Manage your linked bank accounts for subscriptions and redemptions."
+    "description": "Manage your linked bank accounts for subscriptions and redemptions.",
+    "loadingAccounts": "Loading bank accounts...",
+    "deleteTitle": "Delete Bank Account",
+    "deletePrompt": "Are you sure you want to delete this bank account?",
+    "linkedAccounts": "Linked Accounts",
+    "addAccount": "Add Account",
+    "emptyTitle": "No bank accounts linked",
+    "emptyBody": "Link a bank account to enable subscriptions and redemptions.",
+    "bankDetails": "Bank Details",
+    "accountNumber": "Account Number",
+    "status": "Status",
+    "actions": "Actions",
+    "primary": "Primary",
+    "setPrimary": "Set Primary",
+    "modalTitle": "Add Bank Account",
+    "bankName": "Bank Name",
+    "bankNamePlaceholder": "e.g. Chase Bank",
+    "accountHolderName": "Account Holder Name",
+    "branchOptional": "Branch (Optional)",
+    "swiftCodeOptional": "SWIFT Code (Optional)",
+    "adding": "Adding...",
+    "validation": {
+      "bankName": "Bank Name is required",
+      "accountNumber": "Account Number is required",
+      "accountHolderName": "Account Holder Name is required"
+    }
   },
   "Deposit": {
     "title": "Account Funding",
@@ -387,16 +412,19 @@
       "subtitle": "Unit distribution across funds",
       "totalUnits": "Total units",
       "noPositions": "No fund positions yet.",
-      "noPositionsHint": "Subscribe to a fund to see your allocation."
+      "noPositionsHint": "Subscribe to a fund to see your allocation.",
+      "error": "Failed to load allocation data."
     },
     "positionsTable": {
       "title": "Fund Holdings",
+      "subtitle": "Your current certificate positions across all funds",
       "colFund": "Fund",
       "colUnits": "Your Units",
       "colOwnership": "Ownership",
       "colUpdated": "Last Updated",
       "colAction": "Action",
       "actionInvest": "Invest More",
+      "recent": "Recent",
       "loading": "Loading positions…",
       "empty": "No fund positions found.",
       "emptyHint": "Subscribed funds will appear here.",
@@ -1156,7 +1184,9 @@
     "showUnread": "Show unread",
     "markAllRead": "Mark all read",
     "loading": "Loading notifications...",
-    "empty": "No notifications yet."
+    "empty": "No notifications yet.",
+    "markRead": "Mark read",
+    "page": "Page {page}"
   },
   "InvestorNotifications": {
     "title": "Notifications",
@@ -1165,7 +1195,9 @@
     "showUnread": "Show unread",
     "markAllRead": "Mark all read",
     "loading": "Loading notifications...",
-    "empty": "No notifications available."
+    "empty": "No notifications available.",
+    "markRead": "Mark read",
+    "page": "Page {page}"
   },
   "NotificationBroadcast": {
     "title": "Notification broadcast",
@@ -1201,6 +1233,9 @@
     "title": "Specialist applications",
     "subtitle": "Approve or reject pending specialist (FinanceSpecialist) registration requests.",
     "noPermission": "You do not have permission to manage specialist registrations ({permission}).",
+    "loadingPending": "Loading pending applications…",
+    "loadFailed": "Could not load pending applications.",
+    "empty": "No pending specialist applications.",
     "approveFailed": "Approve failed.",
     "rejectFailed": "Reject failed."
   },
@@ -1319,5 +1354,211 @@
     "noIlliquidAssetsHint": "Only positions marked as Real Estate or Other appear here for manual appraisal.",
     "selectPortfolioHint": "Please select a portfolio to manage its manual appraisals.",
     "createNewAssetOrder": "Create Asset Order"
+  },
+  "NotificationPopover": {
+    "title": "Notifications",
+    "markAllRead": "Mark all read",
+    "empty": "No notifications",
+    "viewAll": "View all"
+  },
+  "ProtectedRoute": {
+    "loading": "Loading secure content...",
+    "error": "Something went wrong in a protected route.",
+    "tryAgain": "Try again"
+  },
+  "TopBar": {
+    "openMenu": "Open menu",
+    "notifications": "Notifications",
+    "unreadNotifications": "{count} unread notifications",
+    "switchTheme": "Switch to {mode} mode",
+    "lightMode": "light",
+    "darkMode": "dark",
+    "newFund": "New Fund",
+    "route": {
+      "home": "Home",
+      "adminDashboard": "Admin Dashboard",
+      "dashboard": "Dashboard",
+      "funds": "Funds",
+      "accounting": "Accounting",
+      "nav": "NAV Calculation",
+      "flows": "Cash Flows",
+      "risk": "Risk Monitor",
+      "audit": "Audit Log",
+      "investors": "Investors",
+      "profile": "My Profile",
+      "ekyc": "eKYC Verification",
+      "balances": "Balances",
+      "sentiment": "Market Sentiment",
+      "notifications": "Notifications",
+      "bankAccounts": "Bank Accounts"
+    }
+  },
+  "Sidebar": {
+    "brandTitle": "SmartFund",
+    "brandSubtitleAdmin": "Admin Console",
+    "brandSubtitleInvestor": "Investor Portal",
+    "switchInvestorPortal": "Investor Portal",
+    "switchAdminConsole": "Admin Console",
+    "userTitleAdmin": "Senior Fund Manager",
+    "userTitleInvestor": "Investor",
+    "brandLogoAlt": "Record Tech & AI Solutions",
+    "closeMenu": "Close menu",
+    "signOut": "Sign out",
+    "admin": {
+      "groups": {
+        "investorManagement": "Investor Management",
+        "portfolioTrading": "Portfolio & Trading",
+        "navAccounting": "NAV & Accounting",
+        "aiIntelligence": "AI Intelligence",
+        "complianceRisk": "Compliance & Risk",
+        "systemSettings": "System Settings"
+      },
+      "items": {
+        "dashboard": "Dashboard",
+        "investors": "Investors",
+        "walletSearch": "Wallet Search",
+        "ekycProcessing": "eKYC Processing",
+        "accountManagement": "Account Management",
+        "specialistApplications": "Specialist applications",
+        "fundPortfolios": "Fund Portfolios",
+        "portfolioHoldings": "Portfolio Holdings",
+        "orderManagement": "Order Management",
+        "liquidationPlans": "Liquidation Plans",
+        "marketData": "Market Data",
+        "navCalculation": "NAV Calculation",
+        "navReports": "NAV Reports",
+        "reportLibrary": "Report Library",
+        "assetAppraisals": "Asset Appraisals",
+        "cashFlows": "Cash Flows",
+        "depositApprovals": "Deposit Approvals",
+        "fundCertificates": "Fund Certificates",
+        "financialRag": "Financial RAG",
+        "marketSentiment": "Market Sentiment",
+        "flowForecast": "Flow Forecast",
+        "newsFeed": "News Feed",
+        "riskLimits": "Risk Limits",
+        "auditTrails": "Audit Trails",
+        "riskAlerts": "Risk Alerts",
+        "notifications": "Notifications",
+        "broadcast": "Broadcast",
+        "marketDataSync": "Market Data Sync"
+      }
+    },
+    "investor": {
+      "groups": {
+        "overview": "Overview",
+        "transactions": "Transactions",
+        "account": "Account",
+        "insights": "Insights"
+      },
+      "items": {
+        "dashboard": "Dashboard",
+        "myPortfolio": "My Portfolio",
+        "reports": "Reports",
+        "deposit": "Deposit",
+        "newInvestment": "New Investment",
+        "balancesHistory": "Balances & History",
+        "myProfile": "My Profile",
+        "notifications": "Notifications",
+        "marketSentiment": "Market Sentiment",
+        "news": "News"
+      }
+    }
+  },
+  "ProfileSummary": {
+    "title": "Investor Profile",
+    "loadFailed": "Failed to load profile.",
+    "fullName": "Full Name",
+    "email": "Email",
+    "dateOfBirth": "Date of Birth",
+    "identityNumber": "Identity Number",
+    "status": "Status",
+    "memberSince": "Member Since",
+    "unknown": "Unknown"
+  },
+  "DepositForm": {
+    "title": "Deposit Funds",
+    "subtitle": "VietQR or Pay online",
+    "processing": "Processing...",
+    "proceed": "Proceed to Payment",
+    "genericError": "Please try again.",
+    "paymentDetailsUnavailable": "Payment details are unavailable. Please try again.",
+    "qrUnavailable": "QR code could not be generated. Try Pay online instead.",
+    "initializationFailed": "Initialization failed.",
+    "scanTitle": "Scan VietQR",
+    "scanBody": "Pay with your banking app. Your wallet credits automatically after confirmation.",
+    "qrAlt": "VietQR payment code",
+    "track": "Track Deposit Status",
+    "detailAmount": "Amount",
+    "detailBank": "Bank",
+    "detailAccount": "Account",
+    "detailTransferNote": "Transfer note",
+    "amountLabel": "Deposit Amount (VND)",
+    "paymentMethod": "Payment method",
+    "methodVietQrTitle": "VietQR",
+    "methodVietQrSubtitle": "Scan with banking app",
+    "methodCheckoutTitle": "Pay online",
+    "methodCheckoutSubtitle": "PayOS checkout",
+    "validation": {
+      "minAmount": "Minimum deposit is 10,000 VND"
+    }
+  },
+  "AdminWallets": {
+    "title": "Wallets",
+    "description": "Search investors and review wallet balances, history, and adjustments.",
+    "investorList": "Investor list",
+    "searchPlaceholder": "Search by name, email, or identity number",
+    "investorCount": "{count} investors",
+    "colInvestor": "Investor",
+    "colBalance": "Balance",
+    "colWalletCurrencies": "Wallet currencies",
+    "colLastActivity": "Last activity",
+    "colActions": "Actions",
+    "loading": "Loading wallet search...",
+    "emptySearch": "No investors match this search.",
+    "noWalletRows": "No wallet rows",
+    "noTransactions": "No transactions",
+    "open": "Open"
+  },
+  "CreateProfileForm": {
+    "title": "Complete Your Profile",
+    "subtitle": "Finish setting up your investor identity for SmartFund.",
+    "fullName": "Full Name",
+    "email": "Email Address",
+    "dateOfBirth": "Date of Birth",
+    "identityNumber": "Identity Number (SSN/ID)",
+    "phone": "Phone Number",
+    "residentialAddress": "Residential Address",
+    "street": "Street",
+    "city": "City",
+    "province": "State / Province",
+    "postalCode": "Postal Code",
+    "country": "Country",
+    "submitError": "Failed to process profile creation. Please verify your data and try again.",
+    "syncing": "Syncing...",
+    "submit": "Initialise Profile"
+  },
+  "EditProfileForm": {
+    "title": "Contact Information",
+    "subtitle": "Update your current residency",
+    "success": "Profile updated successfully.",
+    "error": "Failed to update profile. Please try again.",
+    "phone": "Phone Number",
+    "phonePlaceholder": "+1 (555) 000-0000",
+    "street": "Street Address",
+    "streetPlaceholder": "123 Financial Way",
+    "city": "City",
+    "cityPlaceholder": "New York",
+    "province": "Province/State",
+    "provincePlaceholder": "NY",
+    "postalCode": "Postal Code",
+    "postalCodePlaceholder": "10001",
+    "country": "Country",
+    "countryPlaceholder": "United States",
+    "syncing": "Syncing...",
+    "saveChanges": "Save Changes",
+    "validation": {
+      "phone": "Phone number is too short"
+    }
   }
 }

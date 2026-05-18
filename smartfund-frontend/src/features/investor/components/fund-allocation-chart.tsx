@@ -1,6 +1,7 @@
 "use client";
 
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
+import { useTranslations } from "next-intl";
 import { useInvestorCertificatePositionsAllFunds } from "@/features/investor/queries/use-investor-balances";
 import { resolveFundCode, resolveFundName } from "@/features/investor/utils/fund-name";
 
@@ -34,6 +35,7 @@ function CustomTooltip({ active, payload }: { active?: boolean; payload?: Toolti
 }
 
 export function FundAllocationChart() {
+  const t = useTranslations("Dashboard");
   const { data: positions, isLoading, error } = useInvestorCertificatePositionsAllFunds();
 
   const activePositions = (positions ?? []).filter((p) => p.unitsBalance > 0);
@@ -49,8 +51,8 @@ export function FundAllocationChart() {
   return (
     <div className="mg-card p-5 h-full flex flex-col gap-4">
       <div>
-        <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">Fund Allocation</h3>
-        <p className="text-xs text-[var(--mg-text-muted)] mt-0.5">Unit distribution across funds</p>
+        <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">{t("allocationChart.title")}</h3>
+        <p className="text-xs text-[var(--mg-text-muted)] mt-0.5">{t("allocationChart.subtitle")}</p>
       </div>
 
       {isLoading && (
@@ -60,7 +62,7 @@ export function FundAllocationChart() {
       )}
 
       {error && (
-        <p className="text-xs text-[var(--mg-danger)]">Failed to load allocation data.</p>
+        <p className="text-xs text-[var(--mg-danger)]">{t("allocationChart.error")}</p>
       )}
 
       {!isLoading && !error && activePositions.length === 0 && (
@@ -73,8 +75,8 @@ export function FundAllocationChart() {
               <circle cx="12" cy="12" r="10" /><path d="M12 8v4l3 3" />
             </svg>
           </div>
-          <p className="text-xs text-[var(--mg-text-muted)]">No fund positions yet.</p>
-          <p className="text-[10px] text-[var(--mg-text-muted)]">Subscribe to a fund to see your allocation.</p>
+          <p className="text-xs text-[var(--mg-text-muted)]">{t("allocationChart.noPositions")}</p>
+          <p className="text-[10px] text-[var(--mg-text-muted)]">{t("allocationChart.noPositionsHint")}</p>
         </div>
       )}
 
@@ -101,11 +103,11 @@ export function FundAllocationChart() {
               </PieChart>
             </ResponsiveContainer>
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="text-[10px] text-[var(--mg-text-muted)] uppercase tracking-wider">Total</span>
+              <span className="text-[10px] text-[var(--mg-text-muted)] uppercase tracking-wider">{t("allocationChart.totalUnits")}</span>
               <span className="text-lg font-bold mg-data text-[var(--mg-text-primary)]">
                 {totalUnits.toLocaleString(undefined, { maximumFractionDigits: 2 })}
               </span>
-              <span className="text-[10px] text-[var(--mg-text-muted)]">units</span>
+              <span className="text-[10px] text-[var(--mg-text-muted)]">{t("kpi.totalUnits")}</span>
             </div>
           </div>
 
