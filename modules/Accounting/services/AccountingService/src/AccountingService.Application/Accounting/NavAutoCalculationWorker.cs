@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AccountingService.Application.Contracts.Accounting;
@@ -17,24 +18,42 @@ namespace AccountingService.Application.Accounting;
 public class NavAutoCalculationWorker : BackgroundService
 {
     private readonly IConfiguration _configuration;
+    private readonly GatewayDistributedDataClient _gatewayDataClient;
     private readonly INavCalculatorService _navCalculator;
     private readonly ILogger<NavAutoCalculationWorker> _logger;
     private readonly TimeSpan _runTime;
+    private readonly bool _enabled;
 
     public NavAutoCalculationWorker(
         IConfiguration configuration,
+        GatewayDistributedDataClient gatewayDataClient,
         INavCalculatorService navCalculator,
         ILogger<NavAutoCalculationWorker> logger)
     {
         _configuration = configuration;
+        _gatewayDataClient = gatewayDataClient;
         _navCalculator = navCalculator;
         _logger = logger;
         var raw = configuration["NavAuto:Schedule"] ?? "17:00";
         _runTime = TimeSpan.TryParse(raw, out var parsed) ? parsed : new TimeSpan(17, 0, 0);
+        _enabled = configuration.GetValue<bool?>("NavAuto:Enabled") ?? true;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        if (!_enabled)
+        {
+            _logger.LogInformation("NavAutoCalculationWorker disabled by configuration.");
+            return;
+        }
+
+        if (_gatewayDataClient.IsConfigured && !_gatewayDataClient.CanAuthenticateWithoutHttpContext)
+        {
+            _logger.LogWarning(
+                "NavAutoCalculationWorker disabled because distributed HTTP data mode is configured without DistributedData:BearerToken.");
+            return;
+        }
+
         _logger.LogInformation("NavAutoCalculationWorker started (schedule: {RunTime})", _runTime);
 
         while (!stoppingToken.IsCancellationRequested)
@@ -69,7 +88,7 @@ public class NavAutoCalculationWorker : BackgroundService
             ?? throw new InvalidOperationException("Missing connection string: AccountingService");
         var tradingDate = DateTime.Today;
 
-        var funds = await LoadActiveFundsAsync(connectionString, ct);
+        var funds = await LoadActiveFundsAsync(connectionString, _gatewayDataClient, ct);
         _logger.LogInformation(
             "Running NAV auto-calculation for {Count} funds on {Date:yyyy-MM-dd}",
             funds.Count,
@@ -99,8 +118,20 @@ public class NavAutoCalculationWorker : BackgroundService
 
     private static async Task<List<string>> LoadActiveFundsAsync(
         string connectionString,
+        GatewayDistributedDataClient gatewayDataClient,
         CancellationToken ct)
     {
+        if (gatewayDataClient.IsConfigured)
+        {
+            var summaries = await gatewayDataClient.GetFundSummariesAsync(ct);
+            return summaries
+                .Select(summary => summary.FundId)
+                .Where(fundId => !string.IsNullOrWhiteSpace(fundId))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(fundId => fundId, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
         var funds = new List<string>();
         await using var conn = new NpgsqlConnection(connectionString);
         await conn.OpenAsync(ct);

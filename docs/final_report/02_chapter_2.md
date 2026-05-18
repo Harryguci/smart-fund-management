@@ -1,6 +1,6 @@
 # CHƯƠNG 2: CƠ SỞ LÝ THUYẾT (THEORETICAL BACKGROUND)
 
-Chương này trình bày các kiến thức nền tảng phục vụ phân tích, thiết kế và triển khai **Smart Fund Management System (SFMS)**: (i) bối cảnh nghiệp vụ quản lý quỹ và Fintech; (ii) các công nghệ phát triển chính trên nền tảng web hiện đại; (iii) cơ sở dữ liệu và các dạng lưu trữ; (iv) công nghệ bổ trợ cho vận hành phân tán; (v) các mẫu thiết kế (design patterns) và họa tiết kiến trúc áp dụng trong dự án. Nội dung được căn cứ theo dàn bài chuẩn (`docs/final_report/std_outline.md`) và tài liệu kỹ thuật nội bộ (`docs/project_overview.md`, `index.md`).
+Chương này trình bày các kiến thức nền tảng phục vụ phân tích, thiết kế và triển khai **Smart Fund Management System (SFMS)** — nền tảng web quản lý quỹ đầu tư tích hợp trí tuệ nhân tạo. Nội dung được tổ chức theo năm mục: (i) bối cảnh nghiệp vụ quản lý quỹ và Fintech; (ii) công nghệ phát triển chính trên nền tảng web hiện đại; (iii) cơ sở dữ liệu và các dạng lưu trữ; (iv) công nghệ bổ trợ cho vận hành phân tán; (v) các mẫu thiết kế và họa tiết kiến trúc áp dụng trong dự án. Mỗi mục vừa giải thích khái niệm lý thuyết, vừa gắn trực tiếp với lựa chọn kỹ thuật và phạm vi triển khai của SFMS.
 
 ---
 
@@ -8,36 +8,92 @@ Chương này trình bày các kiến thức nền tảng phục vụ phân tíc
 
 ### 2.1.1 Quỹ đầu tư và vai trò của phần mềm quản lý quỹ
 
-**Quỹ đầu tư** là hình thức huy động vốn từ nhiều nhà đầu tư để đầu tư vào danh mục tài sản theo chiến lược đã công bố, dưới sự quản lý của tổ chức quản lý quỹ. Trong vận hành thực tế, phần mềm đóng vai trò “xương sống” cho các hoạt động:
+**Quỹ đầu tư** là hình thức huy động vốn từ nhiều nhà đầu tư để đầu tư vào danh mục tài sản theo chiến lược đã công bố, dưới sự quản lý của tổ chức quản lý quỹ (công ty quản lý quỹ — CMF). Trong vận hành thực tế tại thị trường Việt Nam và quốc tế, phần mềm quản lý quỹ đóng vai trò “xương sống” cho các hoạt động sau:
 
-- **Ghi nhận quyền sở hữu** của nhà đầu tư thông qua **Chứng chỉ quỹ (CCQ / Fund Certificate)** và theo dõi số dư theo thời gian;
-- **Thực thi quy trình tuân thủ** (KYC/eKYC, phân quyền, lưu vết thao tác) nhằm giảm rủi ro pháp lý và vận hành;
+- **Ghi nhận quyền sở hữu** của nhà đầu tư thông qua **Chứng chỉ quỹ (CCQ / Fund Certificate)** và theo dõi số dư, lịch sử mua/bán theo thời gian;
+- **Thực thi quy trình tuân thủ** (KYC/eKYC, sàng lọc AML/PEP, phân quyền, lưu vết thao tác bất biến) nhằm giảm rủi ro pháp lý và vận hành;
 - **Hỗ trợ định giá và kế toán quỹ**, trong đó **Giá trị tài sản ròng (NAV / Net Asset Value)** là chỉ số trung tâm để xác định giá giao dịch CCQ theo nguyên tắc kế toán quỹ;
-- **Cung cấp dữ liệu thị trường và công cụ phân tích** phục vụ minh bạch thông tin và hỗ trợ ra quyết định.
+- **Cung cấp dữ liệu thị trường và công cụ phân tích** phục vụ minh bạch thông tin, giám sát danh mục và hỗ trợ ra quyết định của đội vận hành quỹ.
 
-Một cách tổng quát, NAV được hiểu là bản đo lường giá trị thuần của quỹ tại thời điểm xác định, phụ thuộc vào định giá tài sản, nợ phải trả và số lượng chứng chỉ lưu hành. Việc tính NAV thường lặp theo chu kỳ (ví dụ hằng ngày) và đòi hỏi tính **đúng – đủ – có thể kiểm chứng** khi đối chiếu kiểm toán.
+**Công thức NAV cơ bản.** Tại một thời điểm định giá \(t\), NAV của quỹ thường được xác định theo quan hệ:
+
+\[
+\text{NAV}_{\text{quỹ}}(t) = \sum_{i} V_i(t) - \text{Nợ phải trả}(t)
+\]
+
+trong đó \(V_i(t)\) là giá trị thị trường của từng tài sản trong danh mục (cổ phiếu, trái phiếu, tiền mặt, v.v.) sau khi áp dụng giá đóng cửa hoặc giá tham chiếu theo quy chế quỹ. **NAV trên một CCQ** (NAV/CCQ) bằng NAV quỹ chia cho **số lượng CCQ đang lưu hành** tại cùng thời điểm. Việc tính NAV thường lặp theo chu kỳ (ví dụ cuối phiên giao dịch hằng ngày) và đòi hỏi tính **đúng – đủ – có thể kiểm chứng** khi đối chiếu kiểm toán: mỗi thành phần định giá phải truy vết được nguồn giá (thị trường, nhà cung cấp dữ liệu) và vị thế danh mục (sổ lệnh, số dư chứng khoán).
+
+Trong SFMS, module **Accounting** chịu trách nhiệm tổng hợp dữ liệu từ dịch vụ **Trading** (vị thế, lệnh) và **Market Data** (giá, bar cuối ngày) để thực hiện tính NAV; worker nền có thể kích hoạt theo lịch (mặc định 17:00) hoặc theo yêu cầu quản trị viên qua API và giao diện admin.
 
 ### 2.1.2 Fintech và tích hợp AI trong chuỗi giá trị quản lý quỹ
 
-**Fintech** (Financial Technology) là lĩnh vực ứng dụng công nghệ để cải thiện hoạt động tài chính: từ kênh phân phối (web/mobile), tự động hóa quy trình, đến phân tích dữ liệu lớn. Trong bối cảnh SFMS, AI không thay thế hoàn toàn con người trong quyết định đầu tư, mà đóng vai trò **hỗ trợ** (decision support) theo các hướng tiêu biểu:
+**Fintech** (Financial Technology) là lĩnh vực ứng dụng công nghệ để cải thiện hoạt động tài chính: từ kênh phân phối (web/mobile), tự động hóa quy trình (onboarding, thanh toán), đến phân tích dữ liệu lớn và hỗ trợ quyết định. Trong bối cảnh SFMS, AI không thay thế hoàn toàn con người trong quyết định đầu tư, mà đóng vai trò **hỗ trợ quyết định** (decision support) theo các hướng sau, tương ứng sáu dịch vụ trong module AI Intelligence:
 
-- **NLP / phân loại văn bản tài chính**: tóm tắt/đo lường tâm lý thị trường từ tin tức;
-- **Dự báo và phát hiện bất thường** trên chuỗi thời gian (dòng tiền, thanh khoản, biến động giá) ở mức minh họa/MVP;
-- **RAG**: trả lời câu hỏi dựa trên **tài liệu nguồn** (ví dụ báo cáo PDF) để giảm nguy cơ “bịa” thông tin so với chỉ dùng LLM đơn thuần.
+| Khả năng | Vai trò lý thuyết | Giá trị vận hành trong SFMS |
+| :--- | :--- | :--- |
+| **Phân tích sentiment** | NLP phân loại thái độ tin tức tài chính (ví dụ FinBERT) | Dashboard admin theo dõi “tâm lý thị trường” theo mã/ticker |
+| **Dự báo dòng tiền** | Dự báo chuỗi thời gian trên lịch sử subscription/redemption | Cảnh báo thanh khoản, hỗ trợ lập kế hoạch dòng tiền quỹ |
+| **Dự báo giá** | Mô hình ensemble (LSTM, Transformer, Prophet, …) | Kịch bản biến động giá tài sản phục vụ phân tích rủi ro |
+| **RAG tài chính** | Retrieval-Augmented Generation: trả lời dựa trên tài liệu nguồn | Hỏi–đáp trên báo cáo PDF quỹ kèm trích dẫn, giảm “ảo giác” LLM |
+| **Thu thập tin** | Crawler nguồn báo chí tài chính | Cấp dữ liệu đầu vào cho sentiment và pipeline ML |
+| **ETL** | Trích xuất–biến đổi–nạp đặc trưng (feature) | Chuẩn bị dữ liệu cho huấn luyện và suy luận downstream |
 
-Điểm then chốt là AI trong hệ thống lõi cần đi cùng **kiểm soát truy cập**, **phân tách phạm vi dữ liệu** (theo quỹ/tenant khi hệ thống hoàn thiện đa khách hàng) và **khả năng vận hành** (logging, tracing, giới hạn tốc độ gọi API).
+Điểm then chốt khi tích hợp AI vào hệ thống lõi tài chính là AI phải đi cùng **kiểm soát truy cập** (JWT, policy `finance-admin` trên một số route), **phân tách phạm vi dữ liệu** (theo quỹ/tenant khi hoàn thiện đa khách hàng), **khả năng quan sát** (logging, OpenTelemetry) và **giới hạn tốc độ** (rate limiting tại gateway) để tránh lạm dụng tài nguyên tính toán.
 
-### 2.1.3 Phân tích nhóm nghiệp vụ SFMS (khung lý thuyết áp dụng cho các chương sau)
+### 2.1.3 Phân tích nhóm nghiệp vụ SFMS
 
-Để liên hệ “lý thuyết – thiết kế – cài đặt”, SFMS được quan niệm theo các nhóm nghiệp vụ sau (thống nhất với `project_overview.md` và `index.md`):
+Để liên hệ “lý thuyết – thiết kế – cài đặt” trong các chương sau, SFMS được quan niệm theo các **nhóm nghiệp vụ** (bounded context) và một lớp trình bày thống nhất, như sơ đồ tổng quan sau:
 
-| Nhóm nghiệp vụ | Nội dung cốt lõi |
-| :--- | :--- |
-| **Investor Management** | Định danh, hồ sơ, eKYC, tuân thủ, kiểm toán, số dư, thanh toán/thông báo |
-| **Market & Trading** | Dữ liệu thị trường, đặt lệnh, tích hợp nguồn dữ liệu (ví dụ thị trường Việt Nam) |
-| **Accounting / NAV** | Kế toán quỹ, định giá, tính NAV |
-| **AI Intelligence** | Sentiment, predictive analytics, price forecasting, RAG, crawler, ETL |
-| **Presentation** | Ứng dụng web Next.js, xác thực OIDC/OAuth2 |
+```mermaid
+flowchart TB
+    subgraph users [Người dùng]
+        INV[Nhà đầu tư]
+        STAFF[Nhân viên quỹ / Admin]
+    end
+
+    subgraph presentation [Lớp trình bày]
+        FE[Ứng dụng web Next.js<br/>Cổng nhà đầu tư + Console quản trị]
+    end
+
+    subgraph edge [Lớp biên]
+        GW[API Gateway YARP<br/>Xác thực JWT, định tuyến, rate limit]
+    end
+
+    subgraph domains [Miền nghiệp vụ — 18 dịch vụ backend]
+        IM[Investor Management<br/>11 dịch vụ .NET]
+        AI[AI Intelligence<br/>5 FastAPI + 1 ETL .NET]
+        ACC[Accounting<br/>1 dịch vụ ABP]
+    end
+
+    subgraph infra [Hạ tầng dùng chung]
+        PG[(PostgreSQL + pgvector)]
+        RD[(Redis)]
+        MQ[(RabbitMQ)]
+    end
+
+    INV --> FE
+    STAFF --> FE
+    FE --> GW
+    GW --> IM
+    GW --> AI
+    GW --> ACC
+    IM --> PG
+    AI --> PG
+    ACC --> PG
+    IM --> RD
+    IM -.->|sự kiện tích hợp| MQ
+    AI -.-> MQ
+```
+
+| Nhóm nghiệp vụ | Nội dung cốt lõi | Dịch vụ tiêu biểu trong SFMS |
+| :--- | :--- | :--- |
+| **Investor Management** | Vòng đời nhà đầu tư: định danh OIDC, hồ sơ, eKYC, tuân thủ AML/PEP, kiểm toán, ví/số dư CCQ, thanh toán (PayOS), thông báo đa kênh | Identity, InvestorProfile, Ekyc, Compliance, Audit, FundBalance, Payment, Notification |
+| **Market & Trading** | Báo giá, bar cuối ngày, benchmark; đặt lệnh, tái cân bằng danh mục, thanh lý lot thuế; dữ liệu thị trường Việt Nam | MarketData, Trading, VnStock |
+| **Accounting / NAV** | Thực thể quỹ/lớp CCQ, đồng bộ vị thế, tính NAV tự động và tra cứu | AccountingService |
+| **AI Intelligence** | Sentiment, RAG, dự báo dòng tiền/giá, crawler, ETL | Sáu microservice Python/.NET chuyên biệt |
+| **Presentation** | Một codebase frontend với route theo vai trò: công khai, xác thực, nhà đầu tư, admin | `smartfund-frontend` (Next.js 16) |
+
+Kiến trúc này phản ánh xu hướng **microservices**: mỗi miền có thể phát triển, triển khai và mở rộng độc lập, giao tiếp qua HTTP đồng bộ (qua gateway) và message bất đồng bộ (RabbitMQ) khi cần lan truyền sự kiện (đăng ký, thanh toán, cảnh báo thị trường, thay đổi sentiment, v.v.).
 
 ---
 
@@ -45,50 +101,76 @@ Một cách tổng quát, NAV được hiểu là bản đo lường giá trị 
 
 ### 2.2.1 Ngôn ngữ lập trình và nền tảng runtime
 
-* **C# trên .NET 10**: phù hợp cho các dịch vụ nghiệp vụ đòi hỏi hiệu năng, kiểu mạnh (strong typing), hệ sinh thái ASP.NET Core phong phú và khả năng triển khai đồng nhất trên Windows/Linux container.
+SFMS sử dụng **đa ngôn ngữ** theo đặc thù từng lớp hệ thống:
 
-* **TypeScript / JavaScript (phía frontend)**: TypeScript giúp giảm lỗi runtime nhờ kiểm tra tĩnh, phù hợp ứng dụng dashboard có nhiều luồng dữ liệu bất đồng bộ.
+| Ngôn ngữ / runtime | Vai trò trong SFMS | Lý do lựa chọn |
+| :--- | :--- | :--- |
+| **C# trên .NET 10** | 12 dịch vụ backend (ABP + Minimal API + gateway) | Hiệu năng, kiểu mạnh, hệ sinh thái ASP.NET Core, triển khai container đồng nhất |
+| **TypeScript** | Toàn bộ frontend | Kiểm tra tĩnh, tooling mạnh, phù hợp dashboard nhiều luồng bất đồng bộ |
+| **Python 3.11+** | Năm dịch vụ AI (FastAPI) | Hệ sinh thái ML/NLP (PyTorch, Transformers, LangChain, scikit-learn) |
 
-* **Python 3.11+ (phía AI services)**: được lựa chọn nhờ hệ sinh thái học máy/NLP (PyTorch, Transformers, LangChain…) và khả năng triển khai API nhanh bằng FastAPI.
+Việc tách runtime không làm mất tính thống nhất ở **lớp biên**: mọi client (trình duyệt) chỉ gọi một **API Gateway**; hợp đồng REST/OpenAPI và JWT giúp các đội phát triển .NET và Python phối hợp mà không expose trực tiếp topology nội bộ.
 
 ### 2.2.2 Backend lõi: ASP.NET Core, ABP Framework và Minimal APIs
 
-**ASP.NET Core** là framework web đa nền tảng của Microsoft, cung cấp pipeline HTTP, dependency injection, middleware (xác thực, logging, exception handling) và tích hợp OpenAPI.
+**ASP.NET Core** là framework web đa nền tảng của Microsoft, cung cấp pipeline HTTP, dependency injection, middleware (xác thực, logging, xử lý ngoại lệ) và tích hợp OpenAPI/Swagger.
 
-**ABP Framework** là framework ứng dụng hướng miền trên ASP.NET Core, hỗ trợ các khối kiến trúc:
+**ABP Framework** (phiên bản 10 trong dự án) là framework ứng dụng hướng miền trên ASP.NET Core, hỗ trợ:
 
-- **Modularization**: tổ chức theo module bounded context;
-- **DDD building blocks**: thực thể (entity), aggregate, repository, domain service, application service;
-- **Cross-cutting**: audit logging, permission, background jobs (tùy cấu hình), đa tenant (multi-tenancy) theo hướng sản phẩm ABP.
+- **Modularization** theo bounded context;
+- **DDD building blocks**: Entity, Aggregate Root, Repository, Domain Service, Application Service;
+- **Cross-cutting**: audit logging, permission, background worker, multi-tenancy (đang mở rộng dần trên toàn nền tảng).
 
-Trong SFMS, các microservice “nặng miền” (ví dụ Identity, Investor Profile, eKYC, Compliance, Audit, Accounting…) phù hợp với mô hình ABP + EF Core.
+Trong SFMS, các microservice “nặng miền” và yêu cầu quản trị danh tính–quyền hạn chuẩn sản phẩm dùng **ABP + Entity Framework Core**: **Identity** (OpenIddict/OIDC), **InvestorProfile**, **Ekyc**, **Compliance**, **Audit**, **Accounting**. Các dịch vụ này phù hợp khi cần entity phức tạp, migration có kiểm soát và tích hợp sẵn audit/permission.
 
-**Minimal APIs** là phong cách khai báo endpoint gọn trên ASP.NET Core, thuận lợi cho các dịch vụ **CRUD/read-heavy** hoặc **proxy nhẹ** tới nguồn dữ liệu thị trường. Trong kiến trúc SFMS, nhóm dịch vụ Minimal API thường gồm các bài toán như **Market Data**, **Trading**, **Fund Balance**, **Payment**, **Notification** (theo bản đồ module trong `index.md`).
+**Minimal APIs** là phong cách khai báo endpoint gọn trên ASP.NET Core, thuận lợi cho dịch vụ **đọc nhiều / CRUD tập trung / tích hợp nguồn ngoài**. SFMS áp dụng cho:
+
+| Dịch vụ | Phong cách | Trách nhiệm chính |
+| :--- | :--- | :--- |
+| **FundBalanceService** | Minimal API | Số dư, chứng chỉ, luồng quỹ phía admin, API đọc NAV |
+| **PaymentService** | Minimal API | Nạp/rút qua cổng thanh toán (PayOS, Stripe), xử lý saga/idempotency |
+| **NotificationService** | Minimal API | Email/SMS/push; consumer sự kiện cảnh báo thị trường |
+| **MarketDataService** | Minimal API | Báo giá, EOD, benchmark, metric realtime |
+| **TradingService** | Minimal API | Lệnh, venue, tái cân bằng, định giá danh mục, thanh lý |
+| **VnStockService** | Minimal API | Adapter dữ liệu chứng khoán Việt Nam (tích hợp thư viện vnstock) |
+
+Một số dịch vụ Minimal API có thể dùng **Dapper** hoặc truy vấn tối ưu trực tiếp khi cần hiệu năng đọc cao, trong khi nhánh ABP ưu tiên EF Core và repository abstraction.
 
 ### 2.2.3 AI services: FastAPI và hệ sinh thái ML/NLP
 
-**FastAPI** là framework web hiện đại của Python, tận dụng type hints và Pydantic để:
+**FastAPI** tận dụng type hints và Pydantic để:
 
-- Tự sinh **OpenAPI/Swagger** phục vụ kiểm thử và tích hợp;
-- Hỗ trợ **async I/O** cho các thao tác I/O-bound (gọi API embedding/LLM, đọc file, truy vấn DB bất đồng bộ).
+- Tự sinh **OpenAPI/Swagger** phục vụ kiểm thử và tích hợp qua gateway;
+- Hỗ trợ **async I/O** cho thao tác I/O-bound (embedding, gọi LLM, truy vấn vector).
 
-Các thành phần AI điển hình trong SFMS:
+Các thành phần điển hình:
 
-- **Transformers + PyTorch**: phục vụ mô hình phân loại văn bản (ví dụ FinBERT cho sentiment tài chính);
-- **LangChain (và tích hợp vector store)**: orchestration cho pipeline RAG (tách chunk, embedding, retrieval, generation);
-- **Celery + Redis** (ở các dịch vụ cần xử lý nền): hàng đợi tác vụ cho ingestion PDF, job phân tích batch, v.v.
+- **Transformers + PyTorch**: mô hình phân loại văn bản (FinBERT cho sentiment tài chính);
+- **LangChain** (và vector store): orchestration pipeline RAG — chunking, embedding, retrieval, generation có grounding;
+- **Celery + Redis** (ở dịch vụ sentiment và các job nền): hàng đợi tác vụ cho phân tích batch, ingestion PDF không chặn request HTTP.
+
+Dịch vụ **ETLPipelineService** (.NET) bổ sung cho pipeline đặc trưng cần tích hợp chặt với hạ tầng .NET hoặc MassTransit, tạo thành “cầu nối” giữa dữ liệu thô và kho feature phục vụ huấn luyện/suy luận.
 
 ### 2.2.4 Frontend: Next.js 16, React 19 và lớp UI
 
-**Next.js (App Router)** cung cấp mô hình định tuyến theo thư mục, hỗ trợ Server Components/Client Components, tối ưu trải nghiệm tải trang và tổ chức layout cho ứng dụng lớn (public site, investor area, admin portal).
+SFMS dùng **một ứng dụng web duy nhất** (`smartfund-frontend`), không tách thành nhiều micro-frontend deploy riêng; phân quyền thể hiện qua **nhóm route** (route groups) của App Router:
 
-**React 19** là nền tảng UI khai báo, phù hợp component hóa dashboard.
+| Nhóm route | Đối tượng | Ví dụ chức năng |
+| :--- | :--- | :--- |
+| `(public)` / `[locale]` | Khách truy cập | Trang giới thiệu, đa ngôn ngữ (next-intl) |
+| `(auth)` | Người dùng chưa đăng nhập | Đăng nhập, đăng ký qua OIDC |
+| `(protected)` | Nhà đầu tư | Dashboard, eKYC, nạp tiền, chứng chỉ, sentiment |
+| `(admin)/admin` | Vận hành quỹ | Quỹ, lệnh, kế toán, rủi ro, AI, kiểm toán, ví, thanh lý |
 
-**Tailwind CSS** và **Radix UI** (theo `project_overview.md`) phục vụ xây dựng giao diện nhất quán, đạt chuẩn UI/UX cho ứng dụng tài chính (spacing, typography, accessibility primitives).
+**Next.js 16 (App Router)** cung cấp định tuyến theo thư mục, Server/Client Components, tối ưu tải và layout lồng nhau cho portal lớn.
 
-**TanStack Query (React Query)** (theo `index.md`) phục vụ quản lý **server state** (cache, refetch, trạng thái loading/error) khi gọi API qua gateway.
+**React 19** là nền tảng UI khai báo, component hóa dashboard và form.
 
-**NextAuth.js** hỗ trợ tích hợp **OAuth2/OIDC** với Identity Service, quản lý phiên và token ở lớp ứng dụng web.
+**Ant Design 5** cung cấp bộ component enterprise (bảng, form, modal, notification) phù hợp console quản trị tài chính; kết hợp **Tailwind CSS 4** cho utility styling và **Lucide** cho icon bổ sung.
+
+**TanStack Query** quản lý **server state** (cache, refetch, stale time, trạng thái loading/error) khi gọi API qua biến môi trường `NEXT_PUBLIC_API_URL` (gateway). **React Hook Form + Zod** validate form phía client; **Recharts** vẽ biểu đồ phân tích trên admin.
+
+**NextAuth.js** tích hợp **OAuth2/OIDC** với Identity Service (OpenIddict trên ABP): quản lý phiên trình duyệt, chuyển access token kèm request API; authority có thể trỏ trực tiếp Identity hoặc qua gateway (`/connect/*`).
 
 ---
 
@@ -96,153 +178,185 @@ Các thành phần AI điển hình trong SFMS:
 
 ### 2.3.1 PostgreSQL và tính chất ACID trong nghiệp vụ tài chính
 
-**PostgreSQL** là hệ quản trị cơ sở dữ liệu quan hệ mã nguồn mở, hỗ trợ **ACID** (Atomicity, Consistency, Isolation, Durability). Đối với SFMS, ACID quan trọng ở các giao dịch “ghi nhận trạng thái” như số dư, lệnh, bút toán kế toán, trạng thái eKYC: cần đảm bảo giao dịch hoặc thành công hoàn toàn hoặc rollback nhất quán.
+**PostgreSQL** là hệ quản trị CSDL quan hệ mã nguồn mở, hỗ trợ **ACID**:
 
-Theo định hướng kiến trúc microservices, SFMS áp dụng tinh thần **tách cơ sở dữ liệu theo dịch vụ** (database-per-service) để giảm coupling và cho phép đội/nhóm phát triển độc lập.
+- **Atomicity**: giao dịch “tất cả hoặc không” — quan trọng khi ghi số dư, trạng thái thanh toán, bút toán NAV;
+- **Consistency**: ràng buộc khóa ngoại, unique, check đảm bảo invariant nghiệp vụ;
+- **Isolation**: mức cô lập transaction tránh đọc bẩn khi nhiều worker cập nhật song song;
+- **Durability**: commit bền vững sau sự cố.
 
-### 2.3.2 ORM và truy cập dữ liệu: Entity Framework Core
+SFMS áp dụng tinh thần **database-per-service**: mỗi microservice sở hữu schema/database riêng trên cùng cluster PostgreSQL (image `pgvector/pgvector` trong môi trường Docker), tránh coupling qua JOIN liên dịch vụ. Ngoại lệ có chủ đích: **Accounting** có thể đọc read-only connection tới database Trading/MarketData khi cần đồng bộ vị thế và giá — đây là trade-off giữa **tách biệt nghiêm ngặt** và **độ trễ đồng bộ** cho batch NAV.
 
-Đối với các dịch vụ .NET theo ABP, **Entity Framework Core (EF Core)** đóng vai trò ORM:
+### 2.3.2 ORM và truy cập dữ liệu: Entity Framework Core và Dapper
 
-- Ánh xạ **mô hình miền** sang schema quan hệ;
-- Hỗ trợ migration theo phiên bản;
-- Tích hợp với unit of work/repository pattern của ABP.
+**Entity Framework Core** trên nhánh ABP:
 
-Lợi ích lý thuyết: giảm SQL thủ công, tăng tốc phát triển; rủi ro cần lưu ý: tối ưu truy vấn (N+1 queries), chỉ mục (indexing), và chiến lược transaction boundary theo aggregate.
+- Ánh xạ mô hình miền sang schema quan hệ;
+- Migration theo phiên bản, tích hợp Unit of Work/Repository của ABP;
+- Phù hợp entity có quan hệ phức tạp (người dùng, quyền, hồ sơ eKYC, bút toán kế toán).
 
-### 2.3.3 Dữ liệu phi cấu trúc và bán cấu trúc: JSON, tài liệu, log
+**Dapper** (hoặc SQL tối ưu) trên một số Minimal API khi cần truy vấn đọc hiệu năng cao, projection phẳng cho dashboard.
 
-- **JSON** được dùng rộng rãi trong payload REST/OpenAPI và cấu hình gateway; phù hợp tích hợp đa dịch vụ.
-- **Tài liệu PDF** (báo cáo quỹ) là dữ liệu phi cấu trúc, cần pipeline trích xuất văn bản/chunking trước khi đưa vào embedding.
-- **Log/trace** (ví dụ Serilog/OpenTelemetry ở gateway) là dữ liệu vận hành, phục vụ quan sát hệ thống.
+Rủi ro cần lưu ý khi dùng ORM: truy vấn N+1, thiếu chỉ mục, ranh giới transaction quá rộng — ảnh hưởng trực tiếp tới thời gian batch NAV và API đọc số dư.
+
+### 2.3.3 Dữ liệu phi cấu trúc và bán cấu trúc
+
+- **JSON** trong payload REST, cấu hình gateway (YARP clusters/routes), và metadata sự kiện message;
+- **PDF báo cáo quỹ**: phi cấu trúc, cần pipeline trích xuất văn bản (OCR/text layer), chunking, embedding trước khi RAG;
+- **Log và trace**: Serilog trên gateway, OpenTelemetry — dữ liệu vận hành phục vụ SRE, không phải nguồn sự thật nghiệp vụ.
 
 ### 2.3.4 Vector database trong PostgreSQL: pgvector và RAG
 
-**pgvector** là extension cho phép lưu **embedding** (vector số thực) và thực hiện truy vấn gần đúng theo khoảng cách (ví dụ cosine/L2 tùy cấu hình). Trong lý thuyết RAG:
+**pgvector** lưu **embedding** (vector số thực) và hỗ trợ truy vấn **tương đồng gần đúng** (cosine, L2, inner product tùy chỉ mục). Pipeline RAG trong SFMS:
 
-1. Văn bản được chia **chunk**;
-2. Mỗi chunk được mã hóa thành vector bởi mô hình embedding;
-3. Truy vấn người dùng được embedding và **retrieval** chọn top-k chunk gần nhất;
-4. LLM sinh câu trả lời dựa trên ngữ cảnh đã truy xuất (**grounding**), kèm trích dẫn nguồn nếu thiết kế yêu cầu.
+1. Upload PDF → lưu metadata tài liệu;
+2. Job nền tách **chunk** văn bản;
+3. Mô hình embedding mã hóa chunk → lưu vector trong PostgreSQL;
+4. Câu hỏi người dùng được embedding → **retrieval** top-k chunk;
+5. LLM sinh câu trả lời dựa ngữ cảnh đã truy xuất, kèm **trích dẫn nguồn** nếu thiết kế yêu cầu minh bạch.
 
-pgvector giúp SFMS **không bắt buộc** một hệ vector riêng biệt ở giai đoạn triển khai ban đầu, nhưng vẫn đạt được vector search trong cùng hạ tầng PostgreSQL.
+Dùng pgvector giúp giai đoạn đầu **không bắt buộc** hệ vector chuyên dụng (Pinecone, Weaviate, …), đồng thời giữ transactional data và vector trong cùng hạ tầng vận hành.
 
-### 2.3.5 Redis: cache, session và hàng đợi tác vụ
+### 2.3.5 Redis: cache, session và hàng đợi
 
-**Redis** là kho lưu trữ key-value in-memory, phổ biến cho:
+**Redis** phục vụ:
 
-- **Cache** dữ liệu đọc nhiều (ví dụ snapshot giá thị trường);
-- **Session / token store** (tùy kiến trúc triển khai);
-- **Broker/result backend** cho Celery trong các dịch vụ AI cần worker.
+- **Cache** dữ liệu đọc nhiều (snapshot giá, NAV gần nhất);
+- **Idempotency key** và rate limiting phía gateway/dịch vụ;
+- **Broker/result backend** cho Celery trong AI;
+- Hỗ trợ session/token tùy cấu hình triển khai.
 
-Redis không thay thế PostgreSQL cho dữ liệu giao dịch “nguồn sự thật” (source of truth), mà đóng vai trò **tăng tốc** và **giảm áp lực** lên DB.
+Redis **không** thay PostgreSQL làm nguồn sự thật cho số dư hay lệnh; vai trò là **tăng tốc** và **giảm áp lực** lên DB.
 
 ---
 
 ## 2.4 Các công nghệ bổ trợ
 
-### 2.4.1 API Gateway với YARP và các chính sách lớp biên
+### 2.4.1 API Gateway với YARP
 
-Theo triển khai thực tế của SFMS (`gateway/ApiGateway.csproj`), gateway sử dụng **YARP (Yet Another Reverse Proxy)** để định tuyến request tới các microservice nội bộ. Vai trò lý thuyết của gateway gồm:
+**YARP (Yet Another Reverse Proxy)** trên ASP.NET Core đóng vai trò **điểm vào duy nhất** (`http://localhost:5000` trong môi trường phát triển). Gateway thực hiện:
 
-- **Reverse proxy / routing**: ẩn topology dịch vụ phía sau một endpoint thống nhất;
-- **Centralized cross-cutting**: JWT bearer authentication, CORS, rate limiting;
-- **Resilience patterns** (theo mô tả kiến trúc dự án): circuit breaker, giới hạn lỗi lan truyền;
-- **Observability**: OpenTelemetry instrumentation cho ASP.NET Core; logging với Serilog.
+| Chức năng | Mô tả | Ví dụ trong SFMS |
+| :--- | :--- | :--- |
+| **Reverse proxy** | Ánh xạ path công khai → cluster nội bộ | `/api/trading/*` → TradingService; `/api/accounting/*` → AccountingService |
+| **JWT Bearer** | Xác thực token trước khi forward | JWKS từ Identity; từ chối request không hợp lệ |
+| **CORS** | Cho phép origin frontend | Next.js `localhost:3000` |
+| **Rate limiting** | Bảo vệ burst, đặc biệt route AI | AspNetCoreRateLimit |
+| **Observability** | Trace/log tập trung | OpenTelemetry, Serilog sinks |
 
-Các gói tham chiếu trong gateway (tiêu biểu): `Yarp.ReverseProxy`, `Microsoft.AspNetCore.Authentication.JwtBearer`, `AspNetCoreRateLimit`, OpenTelemetry exporter/hosting/instrumentation, Serilog sinks.
+Client không cần biết host/port từng microservice; cấu hình cluster đổi theo Docker Compose hoặc VPS mà không đổi contract phía frontend.
 
-### 2.4.2 Xác thực tập trung: OAuth2 / OpenID Connect (OIDC)
+### 2.4.2 Xác thực tập trung: OAuth2 / OpenID Connect
 
-SFMS áp dụng mô hình client (Next.js) lấy token từ **Identity Provider** và gọi API qua gateway. Lý thuyết OIDC/OAuth2 gồm:
+Luồng điển hình:
 
-- **Authorization Code Flow** (kết hợp PKCE trên public client là best practice cho SPA/server apps tùy cấu hình);
-- **Access token** mang quyền truy cập tài nguyên;
-- **Refresh token** (nếu bật) để gia hạn phiên;
-- **Scopes/roles** để phân quyền theo nghiệp vụ (ví dụ finance-admin cho các route AI).
+1. Người dùng đăng nhập qua **Authorization Code Flow** (kết hợp **PKCE** trên public client là best practice);
+2. Identity Service (OpenIddict) cấp **access token** (JWT) và tùy cấu hình **refresh token**;
+3. Frontend gửi `Authorization: Bearer` tới gateway;
+4. Gateway validate chữ ký, issuer, audience, thời hạn; áp policy theo role (ví dụ `finance-admin` cho route analytics/RAG);
+5. Request được forward tới microservice; dịch vụ ABP có thể kiểm permission bổ sung.
+
+Mô hình này tách **xác thực** (ai là người dùng) khỏi **ủy quyền** (được phép làm gì), phù hợp phần mềm tài chính cần audit và phân quyền chi tiết.
 
 ### 2.4.3 RabbitMQ và kiến trúc hướng sự kiện
 
-**RabbitMQ** là message broker AMQP, phục vụ giao tiếp **bất đồng bộ** giữa dịch vụ theo mô hình publish/subscribe hoặc work queue. Lợi ích lý thuyết:
+**RabbitMQ** (AMQP) cho phép publish/subscribe và work queue giữa dịch vụ .NET (MassTransit / ABP distributed events) và consumer Python/.NET. Ví dụ sự kiện nghiệp vụ:
 
-- Giảm coupling thời gian thực (caller không phải chờ toàn bộ chuỗi xử lý);
-- Tăng khả năng chịu tải bằng consumer scale-out;
-- Phù hợp các sự kiện nghiệp vụ dài (ETL, crawl, phân tích batch).
+- Đăng ký nhà đầu tư hoàn tất → kích hoạt notification;
+- Thanh toán thành công → cập nhật số dư, ghi audit;
+- Thay đổi sentiment vượt ngưỡng → Compliance consumer;
+- Cảnh báo thị trường → Notification.
 
-Chi phí cần nhận thức: đảm bảo **idempotency**, xử lý trùng message, quan sát dead-letter queue, và chiến lược versioning schema sự kiện.
+Lợi ích: giảm coupling thời gian thực, scale consumer độc lập. Chi phí: thiết kế **idempotent** handler, xử lý message trùng, dead-letter queue, versioning schema sự kiện.
 
 ### 2.4.4 Container hóa: Docker và Docker Compose
 
-**Docker** chuẩn hóa môi trường chạy (dependencies, port, volume), giúp tái lập triển khai giữa máy dev và CI. **Docker Compose** phù hợp khởi chạy tập container phụ trợ (PostgreSQL, Redis, RabbitMQ) theo tài liệu vận hành của dự án.
+**Docker** chuẩn hóa runtime .NET, Python, Node. **Docker Compose** trong dự án thường chia lớp:
 
-### 2.4.5 OpenAPI (Swagger) và hợp đồng API
+1. `modules/InvestorManagement/docker-compose.yml` — PostgreSQL, Redis, RabbitMQ, profile `apps` cho 11 dịch vụ .NET trên mạng `sfms-network`;
+2. `docker-compose.gateway.yml` — API Gateway;
+3. `modules/Accounting/docker-compose.yml` — Accounting gắn cùng mạng; hoặc `docker-compose.vps.yml` cho stack độc lập trên VPS;
+4. AI services — compose/script riêng từng dịch vụ;
+5. Frontend — container Node hoặc `bun dev` cục bộ.
 
-**OpenAPI** là đặc tả mô tả REST API, hỗ trợ sinh tài liệu và client stub. Trong SFMS, Swagger tại gateway giúp đội phát triển xác minh route và schema nhanh trong môi trường phát triển.
+Cách bố trí này hỗ trợ phát triển cục bộ và triển khai hybrid (một số dịch vụ trên VPS, gateway trỏ cluster address tương ứng).
 
-### 2.4.6 Quản lý mã nguồn và chất lượng kỹ thuật
+### 2.4.5 OpenAPI và hợp đồng API
 
-Theo định hướng đào tạo kỹ sư trong `std_outline.md`, SFMS áp dụng **Git** để quản lý phiên bản, review thay đổi, và (tùy pipeline) kiểm tra **lint/type-check/test** ở mức phù hợp phạm vi đồ án.
+Mỗi dịch vụ .NET expose **OpenAPI/Swagger**; FastAPI tự sinh docs. Gateway có thể aggregate hoặc phục vụ kiểm thử tích hợp. Hợp đồng API ổn định là điều kiện để frontend (TanStack Query) và các dịch vụ gọi chéo (Accounting → MarketData HTTP) phát triển song song.
+
+### 2.4.6 Quản lý mã nguồn và chất lượng
+
+**Git** quản lý phiên bản monorepo `modules/`, `gateway/`, `smartfund-frontend/`. Pipeline chất lượng (tùy môi trường CI) có thể gồm `eslint`, `tsc --noEmit`, `vitest` phía frontend và build/test .NET/Python — đảm bảo refactor an toàn trước khi merge.
 
 ---
 
 ## 2.5 Các mẫu thiết kế (Design Patterns) và họa tiết kiến trúc
 
-Phần này không nhằm liệt kê mọi pattern trong mã nguồn, mà tập trung các họa tiết **có giá trị báo cáo kỹ sư** (đúng tinh thần gợi ý trong `std_outline.md`: sequence, tối ưu, công cụ hiện đại).
+Phần này tập trung các họa tiết **có giá trị báo cáo kỹ sư** và **đã hoặc đang được áp dụng** trong SFMS, không liệt kê toàn bộ pattern trong mã nguồn.
 
 ### 2.5.1 Domain-Driven Design (DDD) và lớp ứng dụng ABP
 
-**DDD** khuyến nghị đặt **miền nghiệp vụ** làm trung tâm thiết kế. Các khối lý thuyết thường dùng:
+**DDD** đặt **ngôn ngữ chung** (ubiquitous language) và **miền nghiệp vụ** làm trung tâm. Khối lý thuyết:
 
-- **Entity / Aggregate Root**: đảm bảo biến đổi trạng thái theo invariant nghiệp vụ;
-- **Repository**: trừu tượng hóa truy cập persistence;
-- **Application Service**: điều phối use case, transaction boundary;
-- **Domain Service**: logic không gắn gọn vào một entity.
+- **Entity / Aggregate Root**: bảo vệ invariant (ví dụ trạng thái eKYC chỉ chuyển theo máy trạng thái hợp lệ);
+- **Repository**: trừu tượng persistence;
+- **Application Service**: điều phối use case, mở/đóng transaction;
+- **Domain Service**: logic không gắn một entity.
 
-Trong SFMS, các microservice ABP thể hiện DDD rõ hơn so với Minimal API “mỏng”.
+Các microservice ABP (Identity, Accounting, …) thể hiện DDD rõ hơn Minimal API “mỏng” tập trung endpoint và integration.
 
 ### 2.5.2 Database per service và bounded context
 
-**Database per service** giảm “chia sẻ DB trực tiếp” — nguyên nhân phổ biến của coupling khó gỡ. Thay vào đó, đồng bộ dữ liệu qua:
+Mỗi dịch vụ sở hữu dữ liệu của mình. Đồng bộ cross-domain qua:
 
-- API đồng bộ (ưu tiên cho query cross-service đơn giản);
-- Sự kiện/message (ưu tiên cho propagation dài hạn).
+- **API đồng bộ** — tra cứu đơn giản, báo cáo tức thời;
+- **Sự kiện** — lan truyền trạng thái dài hạn, eventual consistency chấp nhận được.
 
-### 2.5.3 API Gateway pattern và “single entry point”
+Accounting đọc DB Trading/MarketData là **anti-pattern** nếu lạm dụng; trong SFMS nó được giới hạn cho batch NAV có kiểm soát và read-only.
 
-**API Gateway** tập trung các policy biên (auth, rate limit, routing). Đây là biến thể của **Facade** ở lớp hệ thống: client chỉ biết gateway, không cần biết địa chỉ từng microservice.
+### 2.5.3 API Gateway pattern
 
-### 2.5.4 Strategy / Provider pattern trong AI (điển hình RAG/LLM)
+Gateway là **Facade** ở cấp hệ thống: một URL công khai, nhiều dịch vụ nội bộ. Kết hợp **Backend for Frontend** nhẹ khi cần transform response cho admin (tùy triển khai).
 
-Trong các hệ AI tích hợp nhiều nhà cung cấp, pattern **Strategy** (hoặc **Provider**) cho phép chọn:
+### 2.5.4 Strategy / Provider trong AI
 
-- Nhà cung cấp **LLM** (self-hosted OpenAI-compatible vs managed API);
-- Nhà cung cấp **embedding** (hosted embedding model).
-
-Lợi ích: cô lập phụ thuộc vendor, dễ thử nghiệm và đổi cấu hình theo môi trường (dev/staging) mà không lan tràn điều kiện `if` trong toàn bộ mã nguồn.
+Financial RAG và các dịch vụ AI cho phép chọn **nhà cung cấp LLM** và **embedding** (self-hosted OpenAI-compatible API vs dịch vụ managed) qua cấu hình — pattern **Strategy** cô lập vendor, tránh rải `if/else` khắp codebase.
 
 ### 2.5.5 Resilience: rate limiting, circuit breaker, timeout
 
-Ở lớp gateway và/hoặc client HTTP nội bộ, các họa tiết **rate limiting**, **circuit breaker**, **retry có kiểm soát** giúp:
+Gateway áp dụng rate limit; client HTTP nội bộ nên có timeout và retry có backoff. Mục tiêu: bảo vệ dịch vụ hạ nguồn, tránh retry storm, trả lỗi có cấu trúc (429, 503) thay vì treo request — đặc biệt quan trọng khi gọi mô hình AI chậm hoặc không ổn định.
 
-- Bảo vệ dịch vụ hạ nguồn khỏi burst traffic;
-- Tránh “retry storm” làm sập hệ thống;
-- Cải thiện trải nghiệm người dùng bằng lỗi có cấu trúc (503/429) thay vì treo request.
+### 2.5.6 Background processing
 
-### 2.5.6 Background processing: worker pool / message consumer
+| Tác vụ | Mô hình | Ví dụ SFMS |
+| :--- | :--- | :--- |
+| Tính NAV theo lịch | Hosted worker .NET | `NavAutoCalculationWorker` (Accounting) |
+| Ingest PDF RAG | Queue + worker | Celery hoặc job async FastAPI |
+| Crawl tin | Scheduler + queue | NewsCrawlerService |
+| Phân tích sentiment batch | Celery + Redis | SentimentAnalysisService |
 
-Với tác vụ dài (ingestion PDF, crawl tin, batch sentiment), mô hình **queue + worker** (Celery/Rabbit hoặc consumer .NET tùy dịch vụ) giúp tách **đường đi của request đồng bộ** khỏi **đường đi xử lý nền**, đúng nguyên tắc scale theo loại tải.
+Tách **đường request đồng bộ** khỏi **xử lý nền** giúp API phản hồi nhanh và scale worker độc lập.
 
-### 2.5.7 CQRS nhẹ (read model tối ưu) — ở mức khái niệm
+### 2.5.7 Saga và idempotency (thanh toán)
 
-**CQRS** (Command Query Responsibility Segregation) tách mô hình ghi và đọc. SFMS có thể áp dụng “CQRS nhẹ” ở một số bài toán:
+**PaymentService** xử lý nạp/rút qua cổng bên thứ ba (PayOS): cần **idempotency key** để callback trùng không ghi đôi số dư; **saga** hoặc choreography qua sự kiện đảm bảo các bước (tạo intent → xác nhận → cập nhật ví → thông báo) có bù trừ khi lỗi giữa chừng.
 
-- **Command**: ghi nhận lệnh, cập nhật trạng thái eKYC;
-- **Query**: dashboard đọc nhiều, có cache Redis hoặc projection đơn giản.
+### 2.5.8 CQRS nhẹ
 
-Đồ án không nhất thiết triển khai CQRS đầy đủ event sourcing, nhưng việc nhận thức phân tách đọc/ghi giúp thiết kế API và chỉ mục DB hợp lý.
+**CQRS** tách mô hình ghi và đọc. SFMS áp dụng ở mức khái niệm:
+
+- **Command**: đặt lệnh, duyệt eKYC, chạy tính NAV;
+- **Query**: dashboard admin, báo giá cache Redis, API đọc số dư.
+
+Không triển khai event sourcing đầy đủ, nhưng nhận thức tách đọc/ghi giúp thiết kế chỉ mục và cache hợp lý.
+
+### 2.5.9 Outbox và distributed events (hướng tích hợp)
+
+Khi cần đảm bảo “ghi DB và publish message” nhất quán, pattern **Transactional Outbox** (hỗ trợ trong hệ sinh thái ABP/MassTransit) giảm mất sự kiện — phù hợp lan truyền thanh toán và audit sang nhiều consumer.
 
 ---
 
 ## 2.6 Kết chương
 
-Chương 2 đã củng cố nền tảng lý thuyết cho SFMS: nghiệp vụ quỹ và Fintech (mục 2.1), công nghệ phát triển chính trên .NET/Python/Next.js (2.2), lưu trữ quan hệ + vector + cache (2.3), công nghệ bổ trợ vận hành phân tán và quan sát được (2.4), cùng các họa tiết thiết kế DDD/microservices/gateway/AI provider (2.5). Chương 3 sẽ sử dụng nền tảng này để phân tích yêu cầu, đặc tả use case và thiết kế kiến trúc – luồng xử lý chi tiết của hệ thống.
+Chương 2 đã củng cố nền tảng lý thuyết cho SFMS theo năm trụ cột: **nghiệp vụ quỹ, NAV và Fintech–AI** (mục 2.1); **công nghệ phát triển** đa runtime .NET/Python/TypeScript với ABP, Minimal API, FastAPI và Next.js (2.2); **lưu trữ** quan hệ ACID, pgvector cho RAG, Redis cho cache và hàng đợi (2.3); **hạ tầng phân tán** gateway YARP, OIDC, RabbitMQ, Docker (2.4); và **họa tiết thiết kế** DDD, microservices, gateway, resilience, xử lý nền, saga/idempotency (2.5). Chương 3 sẽ khai thác nền tảng này để phân tích yêu cầu, đặc tả use case, sơ đồ luồng nghiệp vụ/dữ liệu và thiết kế kiến trúc chi tiết của hệ thống SFMS.

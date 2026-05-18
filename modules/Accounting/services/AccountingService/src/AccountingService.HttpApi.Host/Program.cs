@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Volo.Abp;
@@ -24,6 +25,8 @@ public class Program
             });
             var app = builder.Build();
             await app.InitializeApplicationAsync();
+            app.MapGet("/health", () => Results.Ok(new { status = "Healthy" }));
+            app.MapGet("/health-status", () => Results.Ok(new { status = "Healthy" }));
             await app.RunAsync();
             return 0;
         }

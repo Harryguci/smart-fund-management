@@ -30,6 +30,8 @@ public class AccountingServiceHttpApiHostModule : AbpModule
         var configuration = context.Services.GetConfiguration();
 
         context.Services.AddHttpClient();
+        context.Services.AddHttpContextAccessor();
+        context.Services.AddTransient<GatewayDistributedDataClient>();
         context.Services.AddHostedService<HoldingSyncWorker>();
         context.Services.AddHostedService<NavAutoCalculationWorker>();
         ConfigureCors(context, configuration);

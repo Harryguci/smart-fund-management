@@ -6,6 +6,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\AccountingService.Domain\AccountingService.Domain.csproj" />
     <ProjectReference Include="..\AccountingService.Application.Contracts\AccountingService.Application.Contracts.csproj" />
   </ItemGroup>

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { Bell, CircleHelp, Menu, Moon, Plus, Search, Sun } from "lucide-react";
+import { Bell, Menu, Moon, Plus, Sun } from "lucide-react";
 import { Popover } from "antd";
 import { useMarkAllNotificationsRead, useMarkNotificationRead, useMyNotifications, useMyUnreadNotificationCount } from "@/features/investor/queries/use-notifications";
 import { NotificationPopoverContent } from "@/components/layout/notification-popover-content";
@@ -146,33 +146,7 @@ export function TopBar({ pageTitle, userRole, onMenuClick, showLanguageSwitcher 
         </h2>
       </div>
 
-      <div className="hidden xl:flex items-center gap-2 min-w-[360px] max-w-[440px] w-full mx-6">
-        <Search size={14} className="text-[var(--mg-text-muted)]" />
-        <input
-          type="text"
-          placeholder="Search funds, assets, or specialists..."
-          className="w-full bg-transparent text-[13px] text-[var(--mg-text-secondary)] placeholder:text-[var(--mg-text-muted)] outline-none"
-          aria-label="Search"
-        />
-      </div>
-
       <div className="flex items-center gap-4">
-        <div className="hidden md:flex items-center border border-[var(--mg-border-ghost)] rounded-[10px] p-1">
-          {["Performance", "AUM", "Alerts"].map((tab, idx) => (
-            <button
-              key={tab}
-              type="button"
-              className={`px-3 py-1.5 text-xs rounded-[7px] transition-colors ${
-                idx === 0
-                  ? "bg-[var(--mg-surface-hover)] text-[var(--mg-text-primary)]"
-                  : "text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)]"
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
-
         <button
           type="button"
           className="md:hidden inline-flex relative p-2 rounded-lg text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)] hover:bg-[var(--mg-border-ghost)] transition-colors cursor-pointer"
@@ -221,13 +195,6 @@ export function TopBar({ pageTitle, userRole, onMenuClick, showLanguageSwitcher 
             )}
           </button>
         </Popover>
-        <button
-          type="button"
-          className="hidden md:inline-flex p-2 rounded-lg text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)] hover:bg-[var(--mg-border-ghost)] transition-colors"
-          aria-label="Help"
-        >
-          <CircleHelp size={16} />
-        </button>
         {showLanguageSwitcher ? (
           <div className="shrink-0 flex items-center">
             <LanguageSwitcher />

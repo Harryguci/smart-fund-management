@@ -18,21 +18,38 @@ namespace AccountingService.Application.Accounting;
 public class HoldingSyncWorker : BackgroundService, ITransientDependency
 {
     private readonly IConfiguration _configuration;
+    private readonly GatewayDistributedDataClient _gatewayDataClient;
     private readonly ILogger<HoldingSyncWorker> _logger;
     private readonly TimeSpan _period;
+    private readonly bool _enabled;
 
     public HoldingSyncWorker(
         IConfiguration configuration,
+        GatewayDistributedDataClient gatewayDataClient,
         ILogger<HoldingSyncWorker> logger)
     {
         _configuration = configuration;
+        _gatewayDataClient = gatewayDataClient;
         _logger = logger;
         var seconds = configuration.GetValue<int?>("HoldingSync:PeriodSeconds") ?? 60;
         _period = TimeSpan.FromSeconds(seconds);
+        _enabled = configuration.GetValue<bool?>("HoldingSync:Enabled") ?? true;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        if (!_enabled)
+        {
+            _logger.LogInformation("HoldingSyncWorker disabled by configuration.");
+            return;
+        }
+
+        if (_gatewayDataClient.IsConfigured)
+        {
+            _logger.LogInformation("HoldingSyncWorker disabled because distributed HTTP data mode is configured.");
+            return;
+        }
+
         _logger.LogInformation("HoldingSyncWorker started (period: {Period})", _period);
 
         while (!stoppingToken.IsCancellationRequested)

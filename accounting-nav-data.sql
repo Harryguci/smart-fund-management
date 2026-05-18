@@ -1,0 +1,77 @@
+--
+-- PostgreSQL database dump
+--
+
+\restrict AZWNFLOgdNY3gN9eFvZTVZnvBswu6ei3iyiol5W2KJVVA1yBPBFGJfjRawPLVz9
+
+-- Dumped from database version 14.23 (Debian 14.23-1.pgdg12+1)
+-- Dumped by pg_dump version 14.23 (Debian 14.23-1.pgdg12+1)
+
+SET statement_timeout = 0;
+SET lock_timeout = 0;
+SET idle_in_transaction_session_timeout = 0;
+SET client_encoding = 'UTF8';
+SET standard_conforming_strings = on;
+SELECT pg_catalog.set_config('search_path', '', false);
+SET check_function_bodies = false;
+SET xmloption = content;
+SET client_min_messages = warning;
+SET row_security = off;
+
+--
+-- Data for Name: Funds; Type: TABLE DATA; Schema: accounting; Owner: sfms
+--
+
+INSERT INTO accounting."Funds" VALUES ('09483835-6576-eb5c-8813-d12e884ea788', 'VIETNAM-GROWTH-FUND', 'Vietnam Growth Fund', 'VND', true, '{}', 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6', '2026-05-10 07:47:27.063888+00', NULL, NULL, NULL, false, NULL, NULL);
+
+
+--
+-- Data for Name: FundShareClasses; Type: TABLE DATA; Schema: accounting; Owner: sfms
+--
+
+INSERT INTO accounting."FundShareClasses" VALUES ('f1e2d3c4-b5a6-9780-1c2d-3e4f5a6b7c8d', '09483835-6576-eb5c-8813-d12e884ea788', 'CLASS-A', 'Class A Shares', 'VND', 10000.000000, 1000000, '2025-01-01 00:00:00+00', true, '{}', 'c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6', '2026-05-10 07:47:27.073777+00', NULL, NULL, NULL, false, NULL, NULL);
+
+
+--
+-- Data for Name: fund_admin_summaries; Type: TABLE DATA; Schema: fund_balance; Owner: sfms
+--
+
+INSERT INTO fund_balance.fund_admin_summaries VALUES ('VIETNAM-GROWTH-FUND', 'Vietnam Growth Fund', 'VND', 0.0000, '2026-05-10', 0.0000, 0.0000, 0.00, 0, 'active', false, '2026-05-10 05:09:30.851514+00', '3a2105f5-bafe-c3b4-30cf-3df431bb0594', '2026-05-10 05:09:30.851514+00', '3a2105f5-bafe-c3b4-30cf-3df431bb0594', NULL, NULL);
+
+
+--
+-- Data for Name: nav_calculation_runs; Type: TABLE DATA; Schema: fund_balance; Owner: sfms
+--
+
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('96ee9169-e1fa-43e0-a8b3-ac628ba0bec4', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-10 00:00:00+00', 'Completed', 0.000000, 0.000000, 1, 0.000000, '2026-05-10 07:40:53.18368+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('9237c799-4448-4237-9a8d-0071c32dcd22', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-10 00:00:00+00', 'Completed', 50100000000.000000, 0.000000, 1000000, 50100.000000, '2026-05-10 07:48:52.233367+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('f6844648-1c88-40e2-9d27-0684e3c9259e', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-10 00:00:00+00', 'Completed', 50000000000.000000, 0.000000, 1000000, 50000.000000, '2026-05-10 08:14:27.500722+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('16247da9-5d18-4499-9ac6-4cf06debd386', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-10 00:00:00+00', 'Completed', 50000000000.000000, 0.000000, 1000000, 50000.000000, '2026-05-10 08:14:40.633987+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('2f58565a-6920-439b-b663-8b08297be827', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-10 00:00:00+00', 'Completed', 202300.000000, 0.000000, 1000000, 0.202300, '2026-05-10 09:02:03.874728+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('279afe19-b21f-4b50-99a5-ea801ef28fcd', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-10 00:00:00+00', 'Completed', 202400.000000, 0.000000, 1000000, 0.202400, '2026-05-10 09:32:39.228242+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('1bfd9999-ede5-44d1-96f9-c6843a06d93a', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-10 00:00:00+00', 'Completed', 202400.000000, 0.000000, 1000000, 0.202400, '2026-05-10 11:14:44.248183+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('6ecbe051-59fb-40fe-952d-8ac9a04107c9', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-10 00:00:00+00', 'Completed', 202400.000000, 0.000000, 1000000, 0.202400, '2026-05-10 16:59:58.868789+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('b0d35556-1f4b-4d46-ac09-680bbf17fe05', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-10 00:00:00+00', 'Completed', 202400.000000, 0.000000, 1000000, 0.202400, '2026-05-10 17:00:00.006494+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('72b42ce5-5015-4c3a-b855-96132a6488e4', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-11 00:00:00+00', 'Completed', 196350.000000, 0.000000, 1000000, 0.196350, '2026-05-11 15:28:36.256032+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('07018b00-18b1-4a90-bea5-25b75b64a9af', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-11 00:00:00+00', 'Completed', 196350.000000, 0.000000, 1000000, 0.196350, '2026-05-11 15:37:40.399544+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('c37955c8-3189-40ed-ad35-8612be055fe1', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-11 00:00:00+00', 'Completed', 196350.000000, 0.000000, 1000000, 0.196350, '2026-05-11 16:59:59.433952+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('7c111da4-1d48-45f2-9509-a851642d87ab', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-11 00:00:00+00', 'Completed', 196350.000000, 0.000000, 1000000, 0.196350, '2026-05-11 17:00:00.006255+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('e91cca8d-f058-48c0-814a-a4687d239431', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-11 00:00:00+00', 'Completed', 196350.000000, 0.000000, 1000000, 0.196350, '2026-05-11 17:36:33.054569+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('e44c9931-791f-407e-8bc7-46296e858f96', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-12 00:00:00+00', 'Completed', 196350.000000, 0.000000, 200, 981.750000, '2026-05-12 15:01:29.140547+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('837f30f9-a57d-4ffe-9e65-c8fddcce3e1a', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-13 00:00:00+00', 'Completed', 196350.000000, 0.000000, 200, 981.750000, '2026-05-13 12:04:11.91188+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('139de843-218f-40aa-ba61-67267ffd5be3', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-13 00:00:00+00', 'Completed', 6207350.000000, 0.000000, 200, 31036.750000, '2026-05-13 12:19:43.246523+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('f58300f4-e08e-47fe-8fa5-e1b8238b594e', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-13 00:00:00+00', 'Completed', 6914350.000000, 0.000000, 200, 34571.750000, '2026-05-13 17:42:04.994143+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('d29fb48b-7072-47aa-a355-030b0857986b', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-13 00:00:00+00', 'Completed', 16913250.000000, 0.000000, 200, 84566.250000, '2026-05-13 18:28:28.107458+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('c322a195-0f70-42bd-8e25-77b3d6382610', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-14 00:00:00+00', 'Completed', 16913250.000000, 0.000000, 200, 84566.250000, '2026-05-14 16:05:44.068189+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('13f6a476-87da-4518-918a-d5523b6d71aa', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-14 00:00:00+00', 'Completed', 16913250.000000, 0.000000, 200, 84566.250000, '2026-05-14 17:00:00.294076+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('5375546d-538d-4e89-8714-fb8c0ba1f8e6', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-15 00:00:00+00', 'Completed', 16913250.000000, 0.000000, 200, 84566.250000, '2026-05-15 14:51:25.346195+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('8c409ef3-6bef-4685-9406-ffdfe9aeb91f', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-16 00:00:00+00', 'Completed', 16913250.000000, 0.000000, 200, 84566.250000, '2026-05-16 17:00:00.2653+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+INSERT INTO fund_balance.nav_calculation_runs VALUES ('953b6735-5605-4ab6-9099-733136989569', 'VIETNAM-GROWTH-FUND', '09483835-6576-eb5c-8813-d12e884ea788', '2026-05-16 00:00:00+00', 'Completed', 16913250.000000, 0.000000, 200, 84566.250000, '2026-05-16 17:50:57.591769+00', '{"fundCode":"VIETNAM-GROWTH-FUND"}');
+
+
+--
+-- PostgreSQL database dump complete
+--
+
+\unrestrict AZWNFLOgdNY3gN9eFvZTVZnvBswu6ei3iyiol5W2KJVVA1yBPBFGJfjRawPLVz9
+

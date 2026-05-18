@@ -17,10 +17,10 @@ WORKDIR /app
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
     libgssapi-krb5-2 \
+    curl \
     && rm -rf /var/lib/apt/lists/*
 
-ENV ASPNETCORE_ENVIRONMENT=Development
-# Listen on HTTP on port 8080 inside the container
+# Listen on HTTP on port 8080 inside the container (set ASPNETCORE_ENVIRONMENT at runtime)
 ENV ASPNETCORE_URLS=http://+:8080
 
 EXPOSE 8080

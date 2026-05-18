@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
+using AccountingService.Application.Accounting;
 using Npgsql;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.AspNetCore.Mvc;
@@ -17,13 +19,16 @@ namespace AccountingService.HttpApi.Controllers
     public class AccountingNavController : AbpController
     {
         private readonly INavCalculatorService _navCalculatorService;
+        private readonly GatewayDistributedDataClient _gatewayDataClient;
         private readonly string _connectionString;
 
         public AccountingNavController(
             INavCalculatorService navCalculatorService,
+            GatewayDistributedDataClient gatewayDataClient,
             IConfiguration configuration)
         {
             _navCalculatorService = navCalculatorService;
+            _gatewayDataClient = gatewayDataClient;
             _connectionString = configuration.GetConnectionString("AccountingService")
                 ?? throw new InvalidOperationException("Missing connection string: AccountingService");
         }
@@ -198,25 +203,65 @@ LIMIT @take OFFSET @skip",
         [HttpGet("funds")]
         public async Task<ActionResult<List<FundListItemDto>>> GetFunds()
         {
+            if (_gatewayDataClient.IsConfigured)
+            {
+                var remoteFunds = await _gatewayDataClient.GetFundSummariesAsync(HttpContext.RequestAborted);
+                return Ok(remoteFunds
+                    .Where(fund => !string.IsNullOrWhiteSpace(fund.FundId))
+                    .OrderBy(fund => fund.Name)
+                    .ThenBy(fund => fund.FundId)
+                    .Select(fund => new FundListItemDto
+                    {
+                        Id = Guid.Empty,
+                        Code = fund.FundId,
+                        Name = fund.Name
+                    })
+                    .ToList());
+            }
+
             await using var connection = new NpgsqlConnection(_connectionString);
             await connection.OpenAsync();
             const string sql = @"
-SELECT fund_id, name
-FROM fund_balance.fund_admin_summaries
-WHERE is_deleted = false
-ORDER BY name;";
+WITH accounting_funds AS (
+    SELECT
+        ""Id""   AS id,
+        ""Code"" AS code,
+        ""Name"" AS name
+    FROM accounting.""Funds""
+    WHERE COALESCE(""IsDeleted"", FALSE) = FALSE
+),
+summary_funds AS (
+    SELECT
+        NULL::uuid AS id,
+        fund_id    AS code,
+        name       AS name
+    FROM fund_balance.fund_admin_summaries
+    WHERE is_deleted = false
+),
+merged AS (
+    SELECT id, code, name FROM accounting_funds
+    UNION
+    SELECT sf.id, sf.code, sf.name
+    FROM summary_funds sf
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM accounting_funds af
+        WHERE af.code = sf.code
+    )
+)
+SELECT id, code, name
+FROM merged
+ORDER BY name, code;";
             await using var cmd = new NpgsqlCommand(sql, connection);
             await using var reader = await cmd.ExecuteReaderAsync();
             var dtos = new List<FundListItemDto>();
             while (await reader.ReadAsync())
             {
-                var rawId = reader.GetString(0);
                 dtos.Add(new FundListItemDto
                 {
-                    // Fallback to empty GUID if not a valid GUID, the 'Code' property will carry the real ID
-                    Id = Guid.TryParse(rawId, out var parsedId) ? parsedId : Guid.Empty,
-                    Code = rawId,
-                    Name = reader.GetString(1)
+                    Id = reader.IsDBNull(0) ? Guid.Empty : reader.GetGuid(0),
+                    Code = reader.GetString(1),
+                    Name = reader.GetString(2)
                 });
             }
 

@@ -32,10 +32,10 @@ import {
   calculateNav,
   getNavResults,
   CalculateNavRequest,
-  getFunds,
   type NavCalculationDto,
 } from "@/lib/api/accounting";
 import { exportNavReport } from "@/lib/api/admin/funds";
+import { useFundsSummary } from "@/features/admin-ops/queries/use-funds-summary";
 import {
   downloadBlob,
   reportFilename,
@@ -84,11 +84,17 @@ export default function AccountingNavPage() {
   const { data: session } = useSession();
   const [exporting, setExporting] = useState(false);
 
-  // Fetch funds for dropdown
-  const { data: funds, isLoading: fundsLoading } = useQuery({
-    queryKey: ["funds"],
-    queryFn: () => getFunds(),
-  });
+  const fundsQuery = useFundsSummary();
+  const funds = useMemo(
+    () =>
+      (fundsQuery.data ?? []).map((fund) => ({
+        id: fund.fundId,
+        code: fund.fundId,
+        name: fund.name,
+      })),
+    [fundsQuery.data],
+  );
+  const fundsLoading = fundsQuery.isLoading;
 
   // Fetch NAV calculation history (all funds by default; optional fundCode filter)
   const { data: recentCalculations, isLoading: navResultsLoading } = useQuery({

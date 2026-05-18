@@ -16,8 +16,8 @@ import {
   viewNavReport,
 } from "@/lib/api/admin/funds";
 import type { NavReportArtifactFormat, NavReportSummary } from "@/lib/api/nav-reports-types";
-import { getFunds } from "@/lib/api/accounting";
 import { downloadBlob, reportFilename } from "@/lib/export-utils";
+import { useFundsSummary } from "@/features/admin-ops/queries/use-funds-summary";
 
 const PageHeader = dynamic(
   () => import("@/components/layout/page-header").then((m) => m.PageHeader),
@@ -54,10 +54,12 @@ export default function NavReportsPage() {
 
   const accessToken = session?.accessToken;
 
-  const fundsQuery = useQuery({
-    queryKey: ["accounting-funds"],
-    queryFn: () => getFunds(),
-  });
+  const adminFundsQuery = useFundsSummary();
+  const funds = (adminFundsQuery.data ?? []).map((fund) => ({
+    id: fund.fundId,
+    code: fund.fundId,
+    name: fund.name,
+  }));
 
   const reportsQuery = useQuery({
     queryKey: ["navReports", filterFundId, filterStatus, accessToken],
@@ -130,7 +132,7 @@ export default function NavReportsPage() {
             onChange={(event) => setFilterFundId(event.target.value)}
           >
             <option value="">{t("allFunds")}</option>
-            {fundsQuery.data?.map((fund) => (
+            {funds.map((fund) => (
               <option key={fund.code} value={fund.code}>
                 {fund.code}
               </option>
@@ -291,7 +293,7 @@ export default function NavReportsPage() {
                   onChange={(event) => setSelectedFundId(event.target.value)}
                 >
                   <option value="">{t("selectFund")}</option>
-                  {fundsQuery.data?.map((fund) => (
+                  {funds.map((fund) => (
                     <option key={fund.code} value={fund.code}>
                       {fund.code} - {fund.name}
                     </option>

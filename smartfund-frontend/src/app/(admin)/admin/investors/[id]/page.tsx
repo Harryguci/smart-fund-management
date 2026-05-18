@@ -79,10 +79,11 @@ export default function AdminInvestorDetailPage() {
     }),
     [walletCurrency, walletFromDate, walletPage, walletToDate]
   );
-  const walletSummaryQuery = useAdminInvestorWalletSummary(id);
-  const walletTransactionsQuery = useAdminInvestorWalletTransactions(id, walletFilters);
+  const walletOwnerId = investor?.userId;
+  const walletSummaryQuery = useAdminInvestorWalletSummary(walletOwnerId);
+  const walletTransactionsQuery = useAdminInvestorWalletTransactions(walletOwnerId, walletFilters);
   const statusMutation = useAdminInvestorStatusMutation();
-  const walletAdjustmentMutation = useAdminInvestorWalletAdjustmentMutation(id);
+  const walletAdjustmentMutation = useAdminInvestorWalletAdjustmentMutation(walletOwnerId);
   const [modal, contextHolder] = Modal.useModal();
 
   useEffect(() => {
@@ -134,8 +135,8 @@ export default function AdminInvestorDetailPage() {
   };
 
   const handleExportWalletCsv = async () => {
-    if (!session?.accessToken || !investor) return;
-    const blob = await exportAdminInvestorWalletTransactions(session.accessToken, investor.id, {
+    if (!session?.accessToken || !walletOwnerId) return;
+    const blob = await exportAdminInvestorWalletTransactions(session.accessToken, walletOwnerId, {
       fromDate: walletFromDate || undefined,
       toDate: walletToDate || undefined,
       currency: walletCurrency || undefined,

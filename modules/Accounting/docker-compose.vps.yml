@@ -1,0 +1,140 @@
+# Standalone Accounting stack for a VPS (Postgres + Redis + AccountingService).
+# RabbitMQ is omitted — AccountingService does not publish or consume messages.
+#
+# Coexists with News Crawler on the same host: each stack has its own Postgres
+# container, volume, and network. Only the *host* port must differ (default 5433
+# here vs News Crawler's 5432). Containers talk on internal port 5432 via DNS.
+#
+#   cd modules/Accounting
+#   cp .env.vps.example .env
+#   docker compose -f docker-compose.vps.yml up -d --build
+#
+# Verify:
+#   curl http://localhost:5008/health
+#   curl http://localhost:5008/api/accounting/nav/funds
+#
+# Distributed mode:
+#   AccountingService on the VPS reads fund, portfolio, certificate, and quote
+#   data through the API gateway instead of directly from local Postgres copies.
+#   Set DISTRIBUTED_DATA_BEARER_TOKEN if you want background NAV jobs to call
+#   protected admin endpoints without a forwarded user token.
+#
+# Optional demo seed (after first boot):
+#   docker exec -i sfms-accounting-vps-postgres psql -U sfms -d sfms_fund_balance < seed-fund.sql
+#
+# Existing-volume note:
+#   docker-entrypoint-initdb.d only runs on a brand-new Postgres data directory.
+#   The postgres-init service below reruns the SQL idempotently on every deploy so
+#   missing logical databases are recreated even when the volume already exists.
+
+name: sfms-accounting-vps
+
+services:
+  postgres:
+    image: postgres:14-alpine
+    container_name: sfms-accounting-vps-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sfms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_postgres}
+      POSTGRES_DB: postgres
+    ports:
+      - "${POSTGRES_PUBLISH_PORT:-5433}:5432"
+    volumes:
+      - accounting_postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/scripts/init-databases.sql:/docker-entrypoint-initdb.d/01-init-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sfms} -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    networks:
+      - accounting-vps
+
+  postgres-init:
+    image: postgres:14-alpine
+    container_name: sfms-accounting-vps-postgres-init
+    restart: "no"
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-changeme_postgres}
+      POSTGRES_USER: ${POSTGRES_USER:-sfms}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./infrastructure/scripts/init-databases.sql:/work/init-databases.sql:ro
+    command:
+      - sh
+      - -c
+      - psql -h postgres -U ${POSTGRES_USER:-sfms} -d postgres -v ON_ERROR_STOP=1 -f /work/init-databases.sql
+    networks:
+      - accounting-vps
+
+  redis:
+    image: redis:7-alpine
+    container_name: sfms-accounting-vps-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-changeme_redis}
+    ports:
+      - "${REDIS_PUBLISH_PORT:-6380}:6379"
+    volumes:
+      - accounting_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-changeme_redis}", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - accounting-vps
+
+  accounting-service:
+    build:
+      context: ./services/AccountingService
+      dockerfile: Dockerfile
+    image: ${ACCOUNTING_IMAGE:-chuhuy/sfms:accounting-service}
+    container_name: sfms-accounting-vps-service
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      App__CorsOrigins: ${APP_CORS_ORIGINS:-http://localhost:3000,https://localhost:3000}
+      ConnectionStrings__AccountingService: Host=postgres;Port=5432;Database=${ACCOUNTING_DB:-sfms_fund_balance};User ID=${POSTGRES_USER:-sfms};Password=${POSTGRES_PASSWORD:-changeme_postgres};
+      ConnectionStrings__TradingService: Host=postgres;Port=5432;Database=${TRADING_DB:-sfms_trading};User ID=${POSTGRES_USER:-sfms};Password=${POSTGRES_PASSWORD:-changeme_postgres};
+      ConnectionStrings__MarketData: Host=postgres;Port=5432;Database=${MARKET_DATA_DB:-sfms_market_data};User ID=${POSTGRES_USER:-sfms};Password=${POSTGRES_PASSWORD:-changeme_postgres};
+      Redis__Configuration: redis:6379,password=${REDIS_PASSWORD:-changeme_redis}
+      Authentication__JwtBearer__RequireHttpsMetadata: "false"
+      DistributedData__GatewayBaseUrl: ${DISTRIBUTED_DATA_GATEWAY_BASE_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}
+      DistributedData__BearerToken: ${DISTRIBUTED_DATA_BEARER_TOKEN:-}
+      DistributedData__Required: ${DISTRIBUTED_DATA_REQUIRED:-true}
+      NavAuto__Schedule: ${NAV_AUTO_SCHEDULE:-17:00}
+      NavAuto__Enabled: ${NAV_AUTO_ENABLED:-false}
+      HoldingSync__PeriodSeconds: ${HOLDING_SYNC_PERIOD_SECONDS:-60}
+      HoldingSync__Enabled: ${HOLDING_SYNC_ENABLED:-false}
+    ports:
+      - "${ACCOUNTING_HOST_PORT:-5008}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    networks:
+      - accounting-vps
+
+networks:
+  accounting-vps:
+    name: sfms-accounting-vps
+
+volumes:
+  accounting_postgres_data:
+  accounting_redis_data:

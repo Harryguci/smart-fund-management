@@ -1,31 +1,42 @@
+# AccountingService — attach to shared SFMS infra (sfms-network).
+#   cd modules/InvestorManagement && docker compose up -d postgres redis rabbitmq
+#   cd ../Accounting && cp .env.example .env && docker compose up -d
+#
+# Standalone VPS (Postgres + Redis included): use docker-compose.vps.yml instead.
+# See docs/deploys/docker_deploy.md
+
 name: sfms-accounting
 
 services:
-  # AccountingService - Fund Accounting & NAV Calculation
   accounting-service:
     build:
       context: ./services/AccountingService
       dockerfile: Dockerfile
-    image: chuhuy/sfms:accounting-service
+    image: ${ACCOUNTING_IMAGE:-chuhuy/sfms:accounting-service}
     container_name: sfms-accounting-service
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
     environment:
-      ASPNETCORE_ENVIRONMENT: Development
-      App__CorsOrigins: http://152.42.254.211:3000,https://152.42.254.211:3000,http://localhost:3000,https://localhost:3000,http://localhost:3001,https://localhost:3001
-      ConnectionStrings__AccountingService: Host=sfms-postgres;Port=5432;Database=sfms_fund_balance;User ID=sfms;Password=changeme_postgres;
-      ConnectionStrings__TradingService: Host=sfms-postgres;Port=5432;Database=sfms_trading;User ID=sfms;Password=changeme_postgres;
-      MarketDataService__BaseUrl: http://sfms-market-data-service:8080
-      NavAuto__Schedule: "17:00"
-      HoldingSync__PeriodSeconds: "60"
-      RabbitMQ__Connections__Default__HostName: sfms-rabbitmq
-      RabbitMQ__Connections__Default__Port: "5672"
-      RabbitMQ__Connections__Default__UserName: sfms
-      RabbitMQ__Connections__Default__Password: changeme_rabbit
-      Redis__Configuration: sfms-redis:6379,password=changeme_redis
-      Authentication__JwtBearer__Authority: http://localhost:5000
-      Authentication__JwtBearer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      App__CorsOrigins: ${APP_CORS_ORIGINS:-http://localhost:3000,https://localhost:3000,http://localhost:3001,https://localhost:3001}
+      ConnectionStrings__AccountingService: Host=${POSTGRES_HOST:-sfms-postgres};Port=${POSTGRES_PORT:-5432};Database=${ACCOUNTING_DB:-sfms_fund_balance};User ID=${POSTGRES_USER:-sfms};Password=${POSTGRES_PASSWORD:-changeme_postgres};
+      ConnectionStrings__TradingService: Host=${POSTGRES_HOST:-sfms-postgres};Port=${POSTGRES_PORT:-5432};Database=${TRADING_DB:-sfms_trading};User ID=${POSTGRES_USER:-sfms};Password=${POSTGRES_PASSWORD:-changeme_postgres};
+      ConnectionStrings__MarketData: Host=${POSTGRES_HOST:-sfms-postgres};Port=${POSTGRES_PORT:-5432};Database=${MARKET_DATA_DB:-sfms_market_data};User ID=${POSTGRES_USER:-sfms};Password=${POSTGRES_PASSWORD:-changeme_postgres};
+      Redis__Configuration: ${REDIS_HOST:-sfms-redis}:6379,password=${REDIS_PASSWORD:-changeme_redis}
+      Authentication__JwtBearer__MetadataAddress: ${IDENTITY_METADATA_URL:-http://sfms-identity-service:8080/.well-known/openid-configuration}
       Authentication__JwtBearer__RequireHttpsMetadata: "false"
+      NavAuto__Schedule: ${NAV_AUTO_SCHEDULE:-17:00}
+      HoldingSync__PeriodSeconds: ${HOLDING_SYNC_PERIOD_SECONDS:-60}
     ports:
-      - "5008:8080"
+      - "${ACCOUNTING_HOST_PORT:-5008}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
     networks:
       - sfms-network
 

@@ -320,7 +320,7 @@ services:
       Authentication__JwtBearer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
       Authentication__JwtBearer__RequireHttpsMetadata: "false"
       MarketDataService__BaseUrl: http://sfms-market-data-service:8080
-      AccountingService__BaseUrl: http://sfms-accounting-service:8080
+      AccountingService__BaseUrl: ${ACCOUNTING_SERVICE_BASE_URL:-http://152.42.254.211:5008}
       PaymentEvents__Host: sfms-rabbitmq
       PaymentEvents__Port: "5672"
       PaymentEvents__VirtualHost: sfms

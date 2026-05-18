@@ -10,6 +10,8 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       Cors__AllowedOrigins: "http://localhost:3000,https://localhost:3000,http://localhost:3001,https://localhost:3001,http://152.42.254.211:3000,https://152.42.254.211:3000,http://localhost:5000,https://localhost:5000"
+      ServiceAddresses__AccountingService: ${ACCOUNTING_SERVICE_BASE_URL:-http://152.42.254.211:5008}
+      ReverseProxy__Clusters__accounting-service-cluster__Destinations__accounting-service__Address: ${ACCOUNTING_SERVICE_BASE_URL:-http://152.42.254.211:5008/}
     ports:
       - "5000:8080"
     networks:

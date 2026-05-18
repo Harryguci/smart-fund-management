@@ -28,10 +28,10 @@ export default function AdminWalletsPage() {
   const walletSummaries = useQueries({
     queries:
       investorsQuery.data?.items?.map((investor) => ({
-        queryKey: ["adminInvestorWalletSummary", investor.id],
+        queryKey: ["adminInvestorWalletSummary", investor.userId],
         queryFn: async () =>
-          getAdminInvestorWalletSummary(session?.accessToken as string, investor.id),
-        enabled: !!session?.accessToken,
+          getAdminInvestorWalletSummary(session?.accessToken as string, investor.userId),
+        enabled: !!session?.accessToken && !!investor.userId,
       })) ?? [],
   });
 

@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 using Volo.Abp.Application.Services;
 using Volo.Abp.Uow;
 using Volo.Abp;
@@ -22,22 +25,59 @@ namespace AccountingService.Application.Accounting
         private readonly IMarketPriceProvider _priceProvider;
         private readonly ILogger<NavCalculatorService> _logger;
         private readonly string _connectionString;
+        private readonly GatewayDistributedDataClient _gatewayDataClient;
+        private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly bool _requireDistributedData;
 
         public NavCalculatorService(
             IMarketPriceProvider priceProvider,
             ILogger<NavCalculatorService> logger,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            GatewayDistributedDataClient gatewayDataClient,
+            IHttpContextAccessor httpContextAccessor)
         {
             _priceProvider = priceProvider;
             _logger = logger;
             _connectionString = configuration.GetConnectionString("AccountingService")
                 ?? throw new InvalidOperationException("Missing connection string: AccountingService");
+            _gatewayDataClient = gatewayDataClient;
+            _httpContextAccessor = httpContextAccessor;
+            _requireDistributedData = configuration.GetValue<bool?>("DistributedData:Required") ?? true;
         }
 
         [UnitOfWork]
         public async Task<NavCalculationDto> CalculateNavAsync(DateTime tradingDate, Guid? fundId, string? fundCode)
         {
             fundCode = fundCode?.Trim();
+            var cancellationToken = _httpContextAccessor.HttpContext?.RequestAborted ?? CancellationToken.None;
+            var useDistributedSources = _gatewayDataClient.IsConfigured;
+
+            if (!useDistributedSources && _requireDistributedData)
+            {
+                throw new UserFriendlyException(
+                    "DistributedData:GatewayBaseUrl is not configured in AccountingService. Refusing local database fallback for NAV calculation.");
+            }
+
+            if (useDistributedSources)
+            {
+                if (string.IsNullOrWhiteSpace(fundCode))
+                {
+                    throw new UserFriendlyException("FundCode is required when distributed data mode is enabled.");
+                }
+
+                var remoteSnapshot = await TryLoadFromGatewaySummaryAsync(fundCode);
+                if (remoteSnapshot == null)
+                {
+                    throw new UserFriendlyException($"Fund not found from distributed API source: {fundCode}");
+                }
+
+                return await CalculateNavFromDistributedSnapshotAsync(
+                    tradingDate,
+                    remoteSnapshot.Value.Fund,
+                    remoteSnapshot.Value.Nav ?? 0m,
+                    remoteSnapshot.Value.Aum ?? 0m,
+                    cancellationToken);
+            }
 
             var (fund, _, summaryNav, summaryAum) = await ResolveFundViaNpgsqlAsync(fundId, fundCode);
 
@@ -57,7 +97,12 @@ namespace AccountingService.Application.Accounting
                     }
                     else
                     {
-                        var price = await _priceProvider.GetPriceAsync(holding.SecuritySymbol, tradingDate);
+                        var price = holding.UnitPrice;
+                        if (!price.HasValue)
+                        {
+                            price = await _priceProvider.GetPriceAsync(holding.SecuritySymbol, tradingDate);
+                        }
+
                         if (!price.HasValue)
                         {
                             _logger.LogWarning(
@@ -79,14 +124,17 @@ namespace AccountingService.Application.Accounting
                 long outstandingShares = 0;
                 decimal navPerShare = 0m;
 
-                var certTotalUnits = fundCode != null
-                    ? await LoadCertificateTotalUnitsAsync(calcConn, fundCode)
-                    : (long?)null;
+                var certTotalUnits = useDistributedSources && !string.IsNullOrWhiteSpace(fund.Code)
+                    ? await _gatewayDataClient.GetOutstandingSharesAsync(fund.Code, cancellationToken)
+                    : fundCode != null
+                        ? await LoadCertificateTotalUnitsAsync(calcConn, fundCode)
+                        : (long?)null;
 
                 ShareClassRow? shareClass = null;
-                if (!string.IsNullOrEmpty(fundCode))
+                if (!useDistributedSources && !string.IsNullOrEmpty(fundCode))
                     shareClass = await LoadShareClassRowByCodeAsync(calcConn, fundCode, tradingDate);
-                shareClass ??= await LoadShareClassRowByIdAsync(calcConn, resolvedFundId, tradingDate);
+                if (!useDistributedSources)
+                    shareClass ??= await LoadShareClassRowByIdAsync(calcConn, resolvedFundId, tradingDate);
 
                 if (certTotalUnits.HasValue && certTotalUnits.Value > 0)
                 {
@@ -95,14 +143,14 @@ namespace AccountingService.Application.Accounting
                         "Using live certificate position total ({Shares} units) for fund '{FundCode}' on {Date}.",
                         outstandingShares, fundCode ?? "(unknown)", tradingDate.ToString("yyyy-MM-dd"));
                 }
-                else if (shareClass != null && shareClass.OutstandingShares > 0)
+                else if (!useDistributedSources && shareClass != null && shareClass.OutstandingShares > 0)
                 {
                     outstandingShares = shareClass.OutstandingShares;
                     _logger.LogInformation(
                         "No certificate positions; using FundShareClasses.OutstandingShares={Shares} for '{FundCode}'.",
                         outstandingShares, fundCode ?? "(unknown)");
                 }
-                else if (shareClass != null && shareClass.OutstandingShares == 0)
+                else if (!useDistributedSources && shareClass != null && shareClass.OutstandingShares == 0)
                 {
                     // Zero shares issued — use InitialNav as fallback price
                     outstandingShares = 0;
@@ -114,6 +162,12 @@ namespace AccountingService.Application.Accounting
                 }
                 else // no certificate positions, no FundShareClass
                 {
+                    if (useDistributedSources)
+                    {
+                        throw new UserFriendlyException(
+                            $"No remote certificate outstanding shares were found for fund {fund.Code}. NAV calculation was not created.");
+                    }
+
                     if (summaryNav.HasValue && summaryNav.Value > 0)
                     {
                         if (totalAssets == 0m)
@@ -175,11 +229,125 @@ namespace AccountingService.Application.Accounting
             }
         }
 
+        private async Task<NavCalculationDto> CalculateNavFromDistributedSnapshotAsync(
+            DateTime tradingDate,
+            Fund fund,
+            decimal summaryNav,
+            decimal summaryAum,
+            CancellationToken cancellationToken)
+        {
+            if (summaryNav <= 0m)
+            {
+                throw new UserFriendlyException(
+                    $"Distributed fund summary for {fund.Code} does not contain a positive NAV.");
+            }
+
+            if (summaryAum <= 0m)
+            {
+                throw new UserFriendlyException(
+                    $"Distributed fund summary for {fund.Code} does not contain a positive AUM.");
+            }
+
+            var derivedShares = Math.Max(1L, decimal.ToInt64(decimal.Round(summaryAum / summaryNav, 0, MidpointRounding.AwayFromZero)));
+            var remoteCertificateShares = await _gatewayDataClient.GetOutstandingSharesAsync(fund.Code, cancellationToken);
+            var outstandingShares = derivedShares;
+
+            if (remoteCertificateShares.HasValue && remoteCertificateShares.Value > 0 && remoteCertificateShares.Value != derivedShares)
+            {
+                _logger.LogWarning(
+                    "Distributed trading certificate balances for fund {FundCode} returned {RemoteShares}, but summary AUM/NAV implies {DerivedShares}. Using summary-derived shares.",
+                    fund.Code,
+                    remoteCertificateShares.Value,
+                    derivedShares);
+            }
+
+            await using var calcConn = new NpgsqlConnection(_connectionString);
+            await calcConn.OpenAsync(cancellationToken);
+
+            var navCalculation = new NavCalculation(
+                Guid.NewGuid(),
+                fund.Id,
+                tradingDate)
+            {
+                Status = "Completed",
+                TotalAssets = summaryAum,
+                TotalLiabilities = 0m,
+                OutstandingShares = outstandingShares,
+                NavPerShare = summaryNav,
+                CalculatedAt = DateTime.UtcNow,
+                DetailsJson = JsonSerializer.Serialize(new
+                {
+                    fundCode = fund.Code,
+                    source = "gateway:/api/admin/funds/summary",
+                    derivedShares,
+                    remoteCertificateShares
+                })
+            };
+
+            await TryInsertNavCalculationAsync(calcConn, navCalculation, fund.Code);
+
+            return new NavCalculationDto
+            {
+                Id = navCalculation.Id,
+                FundId = navCalculation.FundId,
+                FundCode = fund.Code,
+                CalculationDate = navCalculation.CalculationDate,
+                Status = navCalculation.Status,
+                TotalAssets = navCalculation.TotalAssets,
+                TotalLiabilities = navCalculation.TotalLiabilities,
+                OutstandingShares = navCalculation.OutstandingShares,
+                NavPerShare = navCalculation.NavPerShare,
+                CalculatedAt = navCalculation.CalculatedAt,
+                DetailsJson = navCalculation.DetailsJson ?? string.Empty
+            };
+        }
+
+        private async Task<List<HoldingRow>> LoadDistributedHoldingRowsAsync(string fundCode, CancellationToken cancellationToken)
+        {
+            var positions = await _gatewayDataClient.GetTradingPositionsForFundAsync(fundCode, cancellationToken);
+            if (positions.Count == 0)
+            {
+                return [];
+            }
+
+            var quoteSymbols = positions
+                .Where(static p => !string.Equals(p.AssetClass, "Cash", StringComparison.OrdinalIgnoreCase))
+                .Select(static p => p.Symbol)
+                .ToList();
+            var quotes = await _gatewayDataClient.GetLatestQuotesAsync(quoteSymbols, cancellationToken);
+
+            return positions.Select(position =>
+            {
+                var normalizedAssetClass = string.IsNullOrWhiteSpace(position.AssetClass) ? "Stock" : position.AssetClass.Trim();
+                decimal? unitPrice = null;
+                if (!string.Equals(normalizedAssetClass, "Cash", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!quotes.TryGetValue(position.Symbol.Trim().ToUpperInvariant(), out var price))
+                    {
+                        throw new UserFriendlyException($"Missing remote market price for symbol {position.Symbol}.");
+                    }
+
+                    unitPrice = price;
+                }
+
+                return new HoldingRow
+                {
+                    SecuritySymbol = position.Symbol,
+                    SecurityType = normalizedAssetClass,
+                    Quantity = string.Equals(normalizedAssetClass, "Cash", StringComparison.OrdinalIgnoreCase)
+                        ? position.Quantity
+                        : position.Quantity,
+                    UnitPrice = unitPrice
+                };
+            }).ToList();
+        }
+
         private sealed class HoldingRow
         {
             public string SecuritySymbol { get; init; } = string.Empty;
             public string SecurityType { get; init; } = string.Empty;
             public decimal Quantity { get; init; }
+            public decimal? UnitPrice { get; init; }
         }
 
         private sealed class ShareClassRow
@@ -215,7 +383,8 @@ WHERE ""FundId"" = @fid
                     {
                         SecuritySymbol = reader.GetString(0),
                         SecurityType = reader.IsDBNull(1) ? string.Empty : reader.GetString(1),
-                        Quantity = reader.GetDecimal(2)
+                        Quantity = reader.GetDecimal(2),
+                        UnitPrice = null
                     });
                 }
             }
@@ -371,6 +540,8 @@ WHERE fund_id = @fundCode",
                 await ensureCmd.ExecuteNonQueryAsync();
             }
 
+            await DeleteExistingNavRunsAsync(conn, n.FundId, fundCode, n.CalculationDate);
+
             var now = DateTime.UtcNow;
             var stamp = Guid.NewGuid().ToString("N");
             try
@@ -451,6 +622,38 @@ INSERT INTO fund_balance.nav_calculation_runs (
             }
         }
 
+        private async Task DeleteExistingNavRunsAsync(
+            NpgsqlConnection conn,
+            Guid fundAggregateId,
+            string fundCode,
+            DateTime calculationDate)
+        {
+            try
+            {
+                await using var accountingDelete = new NpgsqlCommand(
+                    @"DELETE FROM accounting.""NavCalculations"" WHERE ""FundId"" = @fundId AND ""CalculationDate"" = @calcDate",
+                    conn);
+                accountingDelete.Parameters.AddWithValue("fundId", fundAggregateId);
+                accountingDelete.Parameters.AddWithValue("calcDate", calculationDate);
+                await accountingDelete.ExecuteNonQueryAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(
+                    ex,
+                    "Optional cleanup of accounting.NavCalculations skipped. FundId={FundId}, Date={CalculationDate}",
+                    fundAggregateId,
+                    calculationDate);
+            }
+
+            await using var historyDelete = new NpgsqlCommand(
+                @"DELETE FROM fund_balance.nav_calculation_runs WHERE fund_id = @fundCode AND calculation_date = @calcDate",
+                conn);
+            historyDelete.Parameters.AddWithValue("fundCode", fundCode);
+            historyDelete.Parameters.AddWithValue("calcDate", calculationDate);
+            await historyDelete.ExecuteNonQueryAsync();
+        }
+
         private static Guid StableGuidFromFundKey(string key)
         {
             var bytes = MD5.HashData(Encoding.UTF8.GetBytes("sfms-accounting-fund:" + key.ToUpperInvariant()));
@@ -461,6 +664,13 @@ INSERT INTO fund_balance.nav_calculation_runs (
             Guid? fundId,
             string? fundCode)
         {
+            if (_gatewayDataClient.IsConfigured && !string.IsNullOrWhiteSpace(fundCode))
+            {
+                var remoteFund = await TryLoadFromGatewaySummaryAsync(fundCode);
+                if (remoteFund != null)
+                    return (remoteFund.Value.Fund, "gateway:/api/admin/funds/summary", remoteFund.Value.Nav, remoteFund.Value.Aum);
+            }
+
             await using var conn = new NpgsqlConnection(_connectionString);
             await conn.OpenAsync();
 
@@ -491,6 +701,21 @@ INSERT INTO fund_balance.nav_calculation_runs (
 
             var hint = !string.IsNullOrEmpty(fundCode) ? fundCode : fundId?.ToString();
             throw new UserFriendlyException($"Fund not found: {hint}");
+        }
+
+        private async Task<(Fund Fund, decimal? Nav, decimal? Aum)?> TryLoadFromGatewaySummaryAsync(string fundCode)
+        {
+            var summaries = await _gatewayDataClient.GetFundSummariesAsync(
+                _httpContextAccessor.HttpContext?.RequestAborted ?? CancellationToken.None);
+            var match = summaries.FirstOrDefault(summary =>
+                string.Equals(summary.FundId, fundCode, StringComparison.OrdinalIgnoreCase));
+            if (match == null)
+                return null;
+
+            return (
+                new Fund(StableGuidFromFundKey(match.FundId), match.FundId, match.Name),
+                match.Nav,
+                match.Aum);
         }
 
         private static async Task<Fund?> TryLoadFromAccountingFundsByIdAsync(NpgsqlConnection conn, Guid id)

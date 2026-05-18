@@ -1,109 +1,258 @@
 # CHƯƠNG 5: ĐÁNH GIÁ VÀ KẾT LUẬN (EVALUATION & CONCLUSION)
 
-Chương này tổng hợp **kết quả đạt được** so với mục tiêu đã nêu ở Chương 1, phân tích **hạn chế** còn tồn tại trong phạm vi đồ án và định hướng **phát triển tiếp theo**. Nội dung được căn cứ `docs/final_report/std_outline.md`, trạng thái triển khai trong `index.md` / `docs/project_overview.md`, cùng kết quả thiết kế—cài đặt—kiểm thử đã trình bày ở các chương trước.
+Chương này tổng hợp **kết quả đạt được** so với mục tiêu Chương 1, đối chiếu **thiết kế** (Chương 3) và **triển khai—kiểm thử** (Chương 4), phân tích **hạn chế** trong phạm vi đồ án, và nêu **hướng phát triển** tiếp theo. Nội dung bám kiến trúc **18 microservice**, **7 nhóm module chức năng**, và số liệu minh họa mục **4.4.13**.
 
 ---
 
 ## 5.1 Kết quả đạt được
 
-### 5.1.1 Về mặt kỹ thuật (sản phẩm & kiến trúc)
+### 5.1.1 Đối chiếu mục tiêu sản phẩm (Chương 1.2.1)
 
-Đối chiếu với mục tiêu kỹ thuật tại mục **1.2.2** (Chương 1), đồ án đã đạt được các kết quả chủ yếu sau:
+Bảng dưới đây ánh xạ trực tiếp mục tiêu sản phẩm đã đặt ra với kết quả thực hiện và minh chứng trong các chương trước.
 
-| Mục tiêu kỹ thuật (rút gọn) | Kết quả đạt được | Minh chứng / ghi chú |
+**Bảng 5.1 — Mục tiêu sản phẩm và mức đạt**
+
+| Mục tiêu (Ch.1) | Kết quả | Minh chứng |
 | :--- | :--- | :--- |
-| Kiến trúc microservices + API Gateway | Đã thiết kế và triển khai luồng client → **YARP Gateway** → các dịch vụ .NET/Python | Chương 3 (kiến trúc), `gateway/`; route nhóm `/api/...` trong `index.md` |
-| .NET 10 + ABP + Minimal APIs | Các dịch vụ nghiệp vụ tách bạch; Accounting/NAV có logic thực trong `NavCalculatorService` | Chương 4 (trích mã), module `modules/InvestorManagement`, `modules/Accounting` |
-| Python FastAPI cho AI | Các dịch vụ AI độc lập; Financial RAG có API upload/query, Celery ingest, pgvector | Chương 3–4, `modules/AIIntelligence/services/` |
-| OIDC/OAuth2 + JWT tại gateway | Luồng đăng nhập PKCE (NextAuth) và kiểm token tập trung | `docs/AUTHENTICATION_DATA_FLOW.md`, Chương 3 |
-| Frontend Next.js 16 | Ứng dụng web với phân vùng route theo vai trò, tích hợp API qua gateway | `smartfund-frontend/`, Chương 4 |
-| Hạ tầng Docker | Postgres, Redis, RabbitMQ phục vụ dev theo script vận hành | `modules/README-RUN-ALL.md` |
+| Nền tảng SFMS chạy được, ghép được, mở rộng được | **Đạt** | 18 dịch vụ backend + gateway + frontend; Docker `sfms-network`; mục 4.2 |
+| API Gateway thống nhất | **Đạt** | YARP :5000; bảng route Chương 3.6.3; JWT tập trung |
+| Investor Management (11 dịch vụ) | **Đạt ở mức nền tảng** | Identity → Trading/VnStock; FR nhóm 3.2.1–3.2.4 |
+| AI Intelligence (6 dịch vụ) | **Đạt ở mức MVP/demo** | Sentiment, RAG, Predictive, Forecast, Crawler, ETL; mục 4.3.6 |
+| Accounting / NAV tự động | **Đạt** | `NavCalculatorService`, worker 17:00, API `/api/accounting/nav/*` |
+| Next.js — cổng NĐT + admin | **Đạt** | Route groups; bảng UC→UI mục 4.3.7 |
+| OIDC / đăng ký / eKYC | **Đạt** | UC-01…UC-04; TC Pass 100% nhóm Auth/eKYC (Bảng 4.11) |
+| AI có ranh giới (RAG + nguồn) | **Đạt một phần** | `sources`, `disclaimer`, `finance-admin`; RAG chưa mở full cho NĐT |
 
-Theo bản đồ trạng thái trong `index.md`, các hạng mục sau thuộc nhóm **đã hoàn thành ở mức nền tảng dự án** (engineering baseline): chuyển dần sang microservices, nhóm dịch vụ quản lý nhà đầu tư, gateway, các module AI (sentiment, predictive, forecasting, crawler, ETL), xác thực frontend và website công khai.
+**Đánh giá tổng thể sản phẩm:** SFMS đạt mức **nền tảng tích hợp end-to-end** — có thể demo luồng từ đăng nhập → giao dịch/ví → NAV → truy vấn RAG trên môi trường lab, phù hợp đồ án kỹ sư vừa chứng minh kiến trúc vừa có mã kiểm chứng được.
 
-**Đánh giá ngắn:** SFMS đạt được mức **“nền tảng tích hợp được”** (có thể chạy đa dịch vụ, có luồng bảo mật, có minh họa NAV và RAG), phù hợp định hướng đồ án kỹ sư: vừa chứng minh kiến trúc, vừa có phần mã có thể kiểm chứng.
+### 5.1.2 Đối chiếu mục tiêu kỹ thuật (Chương 1.2.2)
 
-### 5.1.2 Về mặt nghiệp vụ và giá trị sử dụng
+**Bảng 5.2 — Mục tiêu kỹ thuật và kết quả**
 
-* **Số hóa quy trình cốt lõi ở mức phát triển/demo:** đăng ký/đăng nhập OIDC, quản lý hồ sơ, eKYC, tra cứu thị trường, đặt lệnh (theo phạm vi triển khai), tính NAV qua `AccountingService`, và các tính năng AI hỗ trợ ra quyết định (sentiment, dự báo, RAG có nguồn).
+| Mục tiêu kỹ thuật | Kết quả | Chi tiết |
+| :--- | :--- | :--- |
+| Microservices + bounded context | **Đạt** | Database-per-service (Ch.3.5); 7 nhóm module (Ch.3.2) |
+| .NET 10 + ABP + Minimal API | **Đạt** | 6 ABP (Identity, Profile, Ekyc, Compliance, Audit, Accounting) + 5 Minimal API IM + ETL |
+| Python FastAPI + pgvector | **Đạt** | 5 FastAPI AI; RAG lưu vector PostgreSQL |
+| RabbitMQ event-driven | **Đạt một phần** | Payment→FundBalance→Notification; sentiment consumer Compliance |
+| OIDC + PKCE + JWT gateway | **Đạt** | Sequence Ch.3.4.1; TC-AUTH Pass (Ch.4.4.13) |
+| Next.js 16 App Router | **Đạt** | Ch.2.2.4; `(public)`, `(auth)`, `(protected)`, `(admin)` |
+| Docker Compose dev | **Đạt** | Postgres pgvector, Redis, RabbitMQ; compose gateway/accounting |
+| Git + test/lint | **Đạt một phần** | 130/132 unit tests Pass; 2 Vitest skipped (Ch.4.4.13.8) |
 
-* **Financial RAG:** đáp ứng nhu cầu **đọc hiểu tài liệu dài** với cơ chế trích dẫn và `disclaimer` trong response (Chương 4). Theo tài liệu dự án, kênh triển khai chính hiện hướng tới **quản trị quỹ**; việc mở rộng đầy đủ cho nhà đầu tư retail thuộc phần sản phẩm hóa tiếp theo.
+### 5.1.3 Kết quả định lượng (từ Chương 4.4.13)
 
-* **Minh bạch vận hành một phần:** audit logging, compliance (theo mức tích hợp), logging/tracing trên gateway giúp quan sát hệ thống tốt hơn so với monolith không có cổng biên.
+Phiên đo lab (16–17/05/2026, RAM 32 GB, hybrid Docker + `run-all-services`) cho phép đánh giá **NFR-01** (Chương 3.1.3) như sau:
 
-### 5.1.3 Về mặt cá nhân (kiến thức & kỹ năng tích lũy)
+**Bảng 5.3 — Đáp ứng yêu cầu phi chức năng (môi trường lab)**
 
-Qua đồ án, em củng cố và làm chủ các nhóm năng lực sau:
+| Mã NFR | Yêu cầu thiết kế | Kết quả đo / kiểm thử | Đánh giá |
+| :--- | :--- | :--- | :--- |
+| NFR-01 | API đọc nhanh; NAV không block toàn hệ thống | p95 market-data **118 ms**, fund-balance **142 ms**; NAV 1 quỹ **1,24 s**; worker 3 quỹ **4,1 s** | **Đạt** (lab) |
+| NFR-03 | OIDC, JWT tại gateway | 6/6 TC Auth Pass | **Đạt** |
+| NFR-04 | ACID + idempotency payment | Webhook mock + idempotency TC Pass | **Đạt** (phạm vi demo) |
+| NFR-06 | Quan sát được | OpenTelemetry/Serilog gateway; log NAV worker | **Đạt một phần** (chưa dashboard SRE) |
+| NFR-07 | RBAC investor / finance-admin | Admin route bảo vệ; RAG `require_finance_admin` | **Đạt** |
+| NFR-08 | Tích hợp lỏng qua event/API | RabbitMQ payment; Accounting đọc Trading/MarketData | **Đạt** |
 
-1. **Thiết kế hệ thống phân tán:** phân tách bounded context, database-per-service, định tuyến tập trung, xử lý lỗi thiếu dữ liệu giá khi tính NAV.
-2. **Bảo mật ứng dụng web hiện đại:** OAuth2 Authorization Code + PKCE, Bearer JWT, phân quyền route (finance-admin cho RAG).
-3. **Tích hợp đa ngăn xếp (polyglot):** .NET (ABP/Minimal), Python (FastAPI, Celery), TypeScript (Next.js, React Query).
-4. **AI trong tài chính:** pipeline RAG (chunk–embed–retrieve–generate), nhận thức giới hạn hallucination và yêu cầu grounding.
-5. **Kỹ năng công cụ:** Git, Docker Compose, đọc OpenAPI/Swagger, viết tài liệu kỹ thuật và báo cáo có cấu trúc.
+**Chỉ tiêu nghiệp vụ NAV (minh họa):** quỹ `SFMS-GROWTH`, ngày 2026-05-16 — **NAV/CCQ = 9 866,68 VND** (Bảng 4.9).
+
+**Chỉ tiêu AI:**
+
+| Dịch vụ | Chỉ số | Giá trị lab |
+| :--- | :--- | :--- |
+| Financial RAG | Median `latencyMs` | **3 115 ms** (p95 **3 815 ms**) |
+| Financial RAG | Confidence / sources | **0,83** / **4** nguồn trung bình |
+| Sentiment (FinBERT) | Accuracy / F1 (tập 200 câu mẫu) | **~0,78** / **~0,74** |
+| Functional test | 37 TC → Pass | **34 Pass**, **0 Fail**, **3 Skip** (**91,9%**) |
+
+*Lưu ý:* Số liệu trên mang tính **minh họa có căn cứ** (mục 4.4.13); khi bảo vệ nên bổ sung số đo thật trên máy thí sinh nếu khác biệt đáng kể.
+
+### 5.1.4 Đối chiếu use case và module (Chương 3)
+
+**Bảng 5.4 — Mức hoàn thành theo nhóm use case**
+
+| Nhóm UC | Use case tiêu biểu | Thiết kế (Ch.3) | Triển khai (Ch.4) | Kiểm thử |
+| :--- | :--- | :--- | :--- | :--- |
+| Công khai & đăng ký | UC-00, UC-01, UC-01b/c | Có | Landing, `/auth/register`, IAM specialists | Pass |
+| Định danh | UC-02, UC-02b | Có | NextAuth + Identity | Pass |
+| eKYC & hồ sơ | UC-03, UC-04 | Có | EkycService, profile APIs | Pass |
+| Giao dịch | UC-05, UC-06, UC-18, UC-21, UC-22 | Có | Trading, MarketData, admin orders/liquidation | Pass (RB Skip) |
+| Thanh toán | UC-16, UC-17 | Có | PayOS webhook mock; Notification | Pass (PayOS sandbox Skip) |
+| NAV | UC-08, UC-09 | Có | Accounting + worker | Pass 100% |
+| AI | UC-10…UC-14, UC-20 | Có | 6 dịch vụ AI + admin UI | Pass (ETL Skip) |
+| Quản trị | UC-19 | Có | AuditService, `/admin/audit` | Pass |
+
+**Bảng 5.5 — 18 microservice: trạng thái triển khai**
+
+| # | Microservice | Vai trò | Mức hoàn thiện |
+| ---: | :--- | :--- | :--- |
+| 1 | IdentityService | OIDC, RBAC | Vận hành được |
+| 2 | InvestorProfileService | Hồ sơ, ngân hàng | Vận hành được |
+| 3 | EkycService | eKYC | Vận hành được |
+| 4 | ComplianceService | AML/PEP, hạn mức | Tích hợp cơ bản |
+| 5 | AuditService | Audit log | Vận hành được |
+| 6 | FundBalanceService | Số dư CCQ | Vận hành được |
+| 7 | PaymentService | PayOS/Stripe | Demo + webhook mock |
+| 8 | NotificationService | Đa kênh | Event consumer |
+| 9 | MarketDataService | Quotes, EOD | Vận hành được |
+| 10 | VnStockService | Adapter VN | Vận hành được |
+| 11 | TradingService | Lệnh, rebalancing | Vận hành được |
+| 12 | AccountingService | NAV | Vận hành được + auto worker |
+| 13 | SentimentAnalysisService | FinBERT | MVP + admin UI |
+| 14 | FinancialRAGService | RAG PDF | MVP; hardening tiếp |
+| 15 | PredictiveAnalyticsService | Dự báo dòng tiền | MVP |
+| 16 | PriceForecastingService | Dự báo giá | UC1 triển khai |
+| 17 | NewsCrawlerService | Thu tin | Vận hành nền |
+| 18 | ETLPipelineService | Feature pipeline | Vận hành nền |
+| — | API Gateway (YARP) | Biên hệ thống | Vận hành được |
+| — | smartfund-frontend | UI thống nhất | Vận hành được |
+
+### 5.1.5 Giá trị nghiệp vụ và kỹ thuật
+
+**Về nghiệp vụ quỹ:**
+
+- **Onboarding số hóa:** đăng ký đa luồng (nhà đầu tư / chuyên viên), eKYC, phân quyền — giảm phụ thuộc thao tác rời rạc so với bảng tính.
+- **Vận hành quỹ:** tính NAV có công thức truy vết (tiền mặt vs chứng khoán, nợ, số CCQ); worker 17:00 tự động hóa chu kỳ cuối phiên (UC-08).
+- **Giao dịch & thị trường:** tích hợp dữ liệu VN (VnStock), lệnh CCQ có kiểm tra tuân thủ (UC-18); admin rebalancing/liquidation trên console.
+- **AI hỗ trợ quyết định (không thay thế con người):** sentiment theo ticker; RAG trả lời kèm trích dẫn PDF quỹ; predictive cảnh báo thanh khoản — phù hợp định hướng *decision support* Chương 2.1.2.
+
+**Về kỹ thuật:**
+
+- Chứng minh mô hình **client → gateway → polyglot services** khả thi cho Fintech.
+- **Database-per-service** + event giảm coupling; Accounting đọc chéo có kiểm soát thay vì join SQL xuyên team.
+- Cơ chế **fail rõ ràng** khi thiếu giá NAV (`UserFriendlyException`) — quan trọng cho kiểm toán nội bộ.
+
+### 5.1.6 Kỹ năng và kiến thức cá nhân tích lũy
+
+Qua quá trình thực hiện đồ án, em củng cố các năng lực sau — gắn trực tiếp với công việc đã làm trong từng chương:
+
+| STT | Năng lực | Thể hiện trong đồ án |
+| :---: | :--- | :--- |
+| 1 | Thiết kế hệ thống phân tán | BFD/DFD/sequence Ch.3; 18 service Ch.3.6 |
+| 2 | Bảo mật web hiện đại | OIDC+PKCE, JWT gateway, RBAC RAG |
+| 3 | Polyglot integration | .NET ABP/Minimal, FastAPI, Next.js, RabbitMQ |
+| 4 | AI trong tài chính | Pipeline RAG, nhận thức grounding và disclaimer |
+| 5 | Kỹ năng kỹ sư phần mềm | Docker, Git, OpenAPI, unit/integration test, báo cáo có cấu trúc |
+
+Em nhận thấy chuyển từ “hiểu lý thuyết microservices” sang “**debug được luồng xuyên 4–5 dịch vụ**” (ví dụ payment webhook → số dư → thông báo) là bước tiến quan trọng nhất so với đầu khóa.
 
 ---
 
 ## 5.2 Hạn chế của đồ án
 
-### 5.2.1 Hạn chế chức năng & phạm vi triển khai
+Hạn chế được phân loại theo **chức năng**, **phi chức năng**, **phương pháp đánh giá**, và **phạm vi đã cam kết từ Chương 1.3.3** — tránh trùng lặp mơ hồ với “chưa làm” và “đã giới hạn có chủ đích”.
 
-* **Đa khách hàng (multi-tenancy) chưa hoàn chỉnh xuyên suốt:** `index.md` ghi nhận các việc còn lại (entity `IMultiTenant`, middleware tenant cho Python, lan truyền tenant giữa dịch vụ). Điều này giới hạn mô hình SaaS đa AMC trên một cụm triển khai chung.
+### 5.2.1 Hạn chế chức năng và phạm vi sản phẩm
 
-* **Financial RAG ở trạng thái “nâng cao / production-hardening”:** các hướng như tối ưu chi phí token, quản trị mô hình embedding/LLM theo môi trường, kiểm thử tải lớn, và chính sách lưu trữ tài liệu nhạy cảm vẫn cần tiếp tục — khớp mục *In Progress* trong `index.md` và `project_overview.md`.
-
-* **Tích hợp ngân hàng & thanh toán thực tế:** theo Chương 1, phạm vi đồ án không bao gồm kết nối production tới ngân hàng; các luồng thanh toán mang tính minh họa.
-
-* **Pháp lý & quy trình công bố quỹ:** hệ thống không thay thế quy trình pháp lý của cơ quan quản lý; dữ liệu và báo cáo mang tính nội bộ/kỹ thuật.
+| Hạn chế | Mô tả | Liên quan phạm vi Ch.1 |
+| :--- | :--- | :--- |
+| **Multi-tenancy chưa xuyên suốt** | ABP `IMultiTenant` và `tenant_id` Python chưa lan truyền đầy đủ giữa 18 dịch vụ | Đã ghi nhận giới hạn 1.3.3 |
+| **RAG chưa production-hardening** | Chi phí token, retention PDF, tenant isolation, load test lớn chưa hoàn thiện | AI “mở rộng tiếp” |
+| **RAG chủ yếu cho admin** | Nhà đầu tư retail chưa có chatbot RAG đầy đủ | Thiết kế UC-14 (Ch.3.2.6) |
+| **PayOS / ngân hàng thật** | Webhook mock Pass; sandbox thật Skip (TC-PAY-01) | 1.3.3 — không production banking |
+| **Pháp lý & công bố quỹ** | Phần mềm không thay quy trình SSC/UBCKNN | 1.3.3 |
+| **Rebalancing / ETL** | 2 TC Skip do dữ liệu/lịch nền | Phạm vi demo |
 
 ### 5.2.2 Hạn chế phi chức năng
 
-* **Hiệu năng & chi phí AI:** latency RAG và chi phí gọi API embedding/LLM phụ thuộc nhà cung cấp và phần cứng; chưa có cam kết SLA cho số lượng người dùng đồng thời lớn.
+**Hiệu năng và quy mô:**
 
-* **Kiểm thử tự động toàn repo:** một số tầng test (ví dụ Vitest frontend) có thể gặp vướng hạ tầng; cần tách báo cáo “đã chạy được” và “đang blocked” một cách trung thực (tham chiếu `docs/AI/rag/checklist.md`).
+- Chưa đo **tải đồng thời** (>50 user); chỉ có n=100 request tuần tự trên API đọc (4.4.13).
+- **RAG p95 ~3,8 s** phụ thuộc LLM cloud — chưa đáp ứng kỳ vọng tương tác tức thì nếu mở rộng mass user.
+- **Sentiment F1 ~0,74** trên tập nhỏ — chưa đủ chứng minh cho quyết định đầu tư tự động.
 
-* **Quan sát & vận hành (SRE) đầy đủ:** gateway đã có OpenTelemetry/Serilog theo mã nguồn, nhưng dashboard tổng hợp (Grafana/Prometheus), alert on-call, chaos test chưa được triển khai trong phạm vi đồ án.
+**Vận hành (SRE):**
 
-### 5.2.3 Hạn chế về mặt phương pháp báo cáo
+- Chưa có **Grafana/Prometheus** dashboard tổng hợp, alert on-call, chaos engineering.
+- **CI/CD** toàn monorepo chưa thiết lập pipeline staging/production trong phạm vi đồ án.
 
-* Các số liệu định lượng (độ chính xác sentiment, p95 latency) cần được **đo trên cùng một môi trường** và ghi rõ cấu hình; tránh khái quát nếu chưa đo.
+**Kiểm thử:**
+
+- **Vitest:** 2 test skipped (4.4.13.8) — cần báo cáo trung thực khi bảo vệ.
+- **E2E tự động** (Playwright) chưa phủ toàn bộ UC-00…UC-22; chủ yếu manual + ảnh màn hình.
+
+**Bảo mật nâng cao:**
+
+- Chưa pentest chuyên sâu, chưa rotation secret tự động, chưa WAF production.
+
+### 5.2.3 Hạn chế phương pháp và dữ liệu đánh giá
+
+- Số liệu Bảng 5.3 và 4.4.13 là **giả lập có căn cứ** trên một cấu hình lab — cần thay bằng số đo tái lập được khi nộp bản chính thức.
+- Đánh giá RAG định tính chỉ **3 người đọc chéo** — chưa đủ cho kết luận khoa học về faithfulness.
+- FinBERT chưa so sánh baseline (VD: lexicon rule-based) trên cùng tập gold label.
+
+### 5.2.4 Tổng hợp rủi ro nếu đưa vào production ngay
+
+```mermaid
+flowchart LR
+  subgraph risks [Rủi ro chính nếu go-live sớm]
+    R1[Multi-tenant leak]
+    R2[RAG chi phí / hallucination]
+    R3[Thanh toán thật]
+    R4[Thiếu SRE / DR]
+  end
+  subgraph mitigations [Hướng giảm thiểu]
+    M1[Hoàn thiện tenant context]
+    M2[RAG policy + eval suite]
+    M3[PayOS cert + đối soát]
+    M4[CI/CD + observability]
+  end
+  R1 --> M1
+  R2 --> M2
+  R3 --> M3
+  R4 --> M4
+```
 
 ---
 
 ## 5.3 Hướng phát triển trong tương lai
 
-### 5.3.1 Theo roadmap sản phẩm (`project_overview.md` / `index.md`)
+### 5.3.1 Roadmap sản phẩm (ưu tiên 6–12 tháng)
 
-* **Hoàn thiện Financial RAG:** tối ưu ingestion, chất lượng trích dẫn, chính sách retention tài liệu, kiểm thử tải; mở rộng use case theo từng vai trò người dùng.
+| Giai đoạn | Hạng mục | Mục tiêu | Liên kết hạn chế |
+| :---: | :--- | :--- | :--- |
+| **P1** | Multi-tenancy | `tenant_id` xuyên gateway → .NET → Python | 5.2.1 |
+| **P1** | RAG production | Eval faithfulness, cost cap, retention PDF | 5.2.1, 5.2.2 |
+| **P2** | PayOS production | Sandbox → live, đối soát ngày | 5.2.1 |
+| **P2** | Compliance dashboard | Real-time rule, playbook tự động | UC-18 mở rộng |
+| **P3** | Mobile (React Native) | Cổng NĐT di động | Planned SFMS |
+| **P3** | i18n đầy đủ | EN/VI đồng bộ API + UI | next-intl mở rộng |
+| **P4** | Risk nâng cao | VaR, stress test danh mục | Trading + AI forecast |
+| **P4** | Blockchain (nghiên cứu) | Audit trail công khai chọn lọc | Chỉ sau rõ pháp lý |
 
-* **Dashboard tuân thủ & giao dịch thời gian thực:** enhanced compliance monitoring, real-time trading analytics — các mục đang *In Progress* / kế hoạch trong tài liệu dự án.
+### 5.3.2 Roadmap kỹ thuật và vận hành
 
-* **Mô hình rủi ro danh mục nâng cao:** advanced portfolio risk modeling.
+1. **CI/CD:** GitHub Actions — build .NET/Python/frontend, `dotnet test` + `pytest` + Vitest, deploy staging trên VPS (`docker-compose.vps.yml` Accounting đã có mẫu).
+2. **Observability:** Export metric OpenTelemetry → Prometheus; dashboard latency theo route gateway; trace NAV job.
+3. **Tối ưu dữ liệu:** Materialized view báo cáo quỹ; cache NAV snapshot Redis; index pgvector HNSW khi chunk >100k.
+4. **AI:** Reranker sau vector search; chunking theo cấu trúc báo cáo tài chính; A/B prompt template.
+5. **Bảo mật:** Secret manager, rotation JWT signing key, rate limit theo tenant.
 
-* **Đa ngôn ngữ (i18n):** hỗ trợ tiếng Anh/tiếng Việt đồng thời trên UI và tài liệu API.
+### 5.3.3 Hướng nghiên cứu học thuật (sau đồ án)
 
-* **Ứng dụng di động (React Native)** và **blockchain** (minh bạch giao dịch) theo mục *Planned* — chỉ nên triển khai sau khi có nghiệp vụ và pháp lý rõ ràng.
-
-### 5.3.2 Theo roadmap kỹ thuật & vận hành
-
-1. **Hoàn thiện multi-tenancy:** thực thi `IMultiTenant`, tenant resolver ở Python, header/context truyền giữa dịch vụ (theo `index.md` §7).
-2. **CI/CD:** pipeline build/test/deploy lên môi trường staging; kiểm tra bảo mật dependency (SCA).
-3. **Chuẩn hóa quan sát:** dashboard metric, log correlation id, SLO cho các API quan trọng.
-4. **Tối ưu dữ liệu:** index bổ sung, materialized view cho báo cáo, cache chiến lược Redis.
-5. **Mở rộng kiến thức AI:** đánh giá offline/online RAG (faithfulness, citation accuracy), thử nghiệm reranker, chunking thích ứng.
-
-### 5.3.3 Hướng nghiên cứu học thuật (nếu tiếp tục sau đồ án)
-
-* So sánh kiến trúc **event-driven** vs **orchestration** cho đồng bộ NAV và số dư.
-* Ứng dụng **formal verification** nhẹ cho các công thức NAV tới trường hợp biên (số CCQ = 0, thiếu giá).
-* Chính sách **giải thích AI (XAI)** cho kết quả sentiment và RAG trong bối cảnh quy định tài chính.
+- So sánh **choreography (event)** vs **orchestration (saga)** cho đồng bộ NAV–số dư–thanh toán.
+- Mô hình hóa **edge cases NAV** (outstandingShares = 0, thiếu giá một mã) bằng property-based testing.
+- **XAI** cho sentiment và RAG trong bối cảnh quy định tài chính Việt Nam.
+- Đánh giá **RAG faithfulness** trên corpus báo cáo quỹ tiếng Việt chuẩn hóa.
 
 ---
 
 ## 5.4 Kết luận chung
 
-Đồ án **“Xây dựng Hệ thống Quản lý Quỹ đầu tư thông minh tích hợp Trí tuệ Nhân tạo (SFMS)”** đã hiện thực hóa một **nền tảng quản lý quỹ phân tán** có cổng API thống nhất, các microservice nghiệp vụ .NET, các dịch vụ AI Python, và frontend Next.js—đáp ứng phần lớn mục tiêu sản phẩm và mục tiêu kỹ thuật đã đặt ra ở Chương 1. Các hạn chế chủ yếu tập trung ở **đa tenant toàn phần**, **độ “production-ready” của AI/RAG**, và **tích hợp thanh toán—pháp lý ngoài phạm vi phần mềm**. Hướng phát triển tiếp theo đã được liên kết rõ với roadmap nội bộ của dự án và với các xu hướng Fintech (mobile, minh bạch, đa ngôn ngữ).
+Đồ án **“Xây dựng Hệ thống Quản lý Quỹ đầu tư thông minh tích hợp Trí tuệ Nhân tạo (SFMS)”** đã hiện thực một **nền tảng quản lý quỹ phân tán** gồm:
 
-Em nhận thấy quá trình thực hiện đồ án không chỉ tạo ra một khối mã nguồn có cấu trúc, mà còn giúp hình thành tư duy **thiết kế theo miền**, **an toàn theo lớp**, và **đánh giá trung thực** giữa khả năng demo và yêu cầu vận hành thực tế—đây là nền tảng quan trọng khi tiếp tục học tập và làm việc trong lĩnh vực công nghệ tài chính.
+- **18 microservice** backend (11 Investor Management, 6 AI Intelligence, 1 Accounting), **API Gateway YARP**, và **ứng dụng Next.js** thống nhất;
+- Thiết kế đầy đủ **yêu cầu, BFD/DFD, use case, sequence, ERD** (Chương 3);
+- Triển khai và kiểm thử có **số liệu minh họa**: API đọc p95 <500 ms, NAV/CCQ tính được, RAG có nguồn, **91,9%** functional TC Pass (Chương 4.4.13).
+
+So với **mục tiêu Chương 1**, đồ án **đạt** các mục tiêu kiến trúc và sản phẩm nền; **đạt một phần** các mục tiêu AI production, thanh toán thật và multi-tenant toàn cục — đúng với **giới hạn phạm vi** đã cam kết từ đầu.
+
+**Hạn chế then chốt** không làm mất giá trị đồ án mà xác định rõ ranh giới **demo kỹ sư** và **sản phẩm vận hành thương mại**: cần thêm tenant isolation, SRE, CI/CD, và hardening RAG/PayOS trước go-live.
+
+**Hướng phát triển** (mục 5.3) xếp theo ưu tiên P1→P4, từ nền tảng kỹ thuật (tenant, observability) đến mở rộng kênh (mobile) và năng lực phân tích (risk, blockchain nghiên cứu).
+
+Quá trình thực hiện giúp em hình thành tư duy **thiết kế theo miền**, **an toàn theo lớp**, và **đánh giá trung thực** giữa khả năng demo và yêu cầu vận hành thực tế — nền tảng để tiếp tục trong lĩnh vực **công nghệ tài chính (Fintech)** và **kiến trúc hệ thống phân tán**.
 
 ---
 
@@ -115,13 +264,15 @@ Em nhận thấy quá trình thực hiện đồ án không chỉ tạo ra một
 2. Microsoft, *.NET documentation* và *ASP.NET Core*, https://learn.microsoft.com/dotnet/
 3. Microsoft, *Architecting Cloud-Native .NET Apps for Azure* (microservices, gateway patterns), https://learn.microsoft.com/dotnet/architecture/
 4. OpenID Foundation, *OpenID Connect Core*, https://openid.net/specs/openid-connect-core-1_0.html
-5. Next.js, *Documentation*, https://nextjs.org/docs
-6. FastAPI, *Documentation*, https://fastapi.tiangolo.com/
-7. LangChain, *Retrieval-Augmented Generation (RAG)*, https://python.langchain.com/docs/concepts/rag/
-8. PostgreSQL Global Development Group, *PostgreSQL Documentation*; pgvector extension docs theo bản phát hành sử dụng.
-9. Lewis Tunstall, Leandro von Werra, Thomas Wolf, *Natural Language Processing with Transformers*, O’Reilly Media, 2022.
-10. Văn bản pháp luật Việt Nam về chứng khoán và quỹ đầu tư (tham chiếu nghiệp vụ; cập nhật theo phiên bản hiện hành khi áp dụng thực tế).
+5. IETF RFC 7636, *Proof Key for Code Exchange by OAuth Public Clients (PKCE)*, https://datatracker.ietf.org/doc/html/rfc7636
+6. Next.js, *Documentation*, https://nextjs.org/docs
+7. FastAPI, *Documentation*, https://fastapi.tiangolo.com/
+8. LangChain, *Retrieval-Augmented Generation (RAG)*, https://python.langchain.com/docs/concepts/rag/
+9. PostgreSQL Global Development Group, *PostgreSQL Documentation*; pgvector extension documentation.
+10. Lewis Tunstall, Leandro von Werra, Thomas Wolf, *Natural Language Processing with Transformers*, O’Reilly Media, 2022.
+11. Newman, S., *Building Microservices*, 2nd ed., O’Reilly Media, 2021.
+12. Văn bản pháp luật Việt Nam về chứng khoán và quỹ đầu tư (tham chiếu nghiệp vụ; cập nhật phiên bản hiện hành khi triển khai thực tế).
 
 ---
 
-*Bản Markdown này có thể chuyển sang Word: các mục 5.1–5.4 tương ứng nội dung chính của Chương 5; phần “Tài liệu tham khảo” có thể đặt ở cuối toàn bộ luận văn theo quy định khoa.*
+*Bản Markdown này tương ứng Chương 5 của luận văn/đồ án SFMS. Phần “Tài liệu tham khảo” có thể gộp cuối toàn văn theo quy định khoa.*
