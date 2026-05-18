@@ -1,5 +1,6 @@
 """Repository for working with AI trade recommendation results."""
 
+import json
 from datetime import datetime, timedelta
 from typing import List, Optional, Dict, Any
 from sqlalchemy import Select, select, desc
@@ -210,9 +211,9 @@ class RecommendationRepository:
             "stop_loss_price": recommendation.stop_loss_price,
             "take_profit_price": recommendation.take_profit_price,
             "reasoning_text": recommendation.reasoning_text,
-            "risk_factors": recommendation.risk_factors_json or [],
-            "signal_analysis": recommendation.signal_analysis_json or {},
-            "data_sources": recommendation.data_sources_json or {},
+            "risk_factors": self._normalize_string_list(recommendation.risk_factors_json),
+            "signal_analysis": self._normalize_object_dict(recommendation.signal_analysis_json),
+            "data_sources": self._normalize_object_dict(recommendation.data_sources_json),
             "portfolio_weight": recommendation.portfolio_weight,
             "time_horizon_days": recommendation.time_horizon_days,
             "recommendation_scope": recommendation.recommendation_scope,
@@ -252,3 +253,41 @@ class RecommendationRepository:
             return "EXPIRED", round(realized_return_pct, 2)
 
         return "OPEN", round(realized_return_pct, 2)
+
+    @staticmethod
+    def _normalize_string_list(value: Any) -> List[str]:
+        if value is None:
+            return []
+        if isinstance(value, list):
+            return [str(item) for item in value]
+        if isinstance(value, tuple):
+            return [str(item) for item in value]
+        if isinstance(value, str):
+            raw = value.strip()
+            if not raw:
+                return []
+            try:
+                parsed = json.loads(raw)
+            except json.JSONDecodeError:
+                return [raw]
+            if isinstance(parsed, list):
+                return [str(item) for item in parsed]
+            return [str(parsed)]
+        return [str(value)]
+
+    @staticmethod
+    def _normalize_object_dict(value: Any) -> Dict[str, Any]:
+        if value is None:
+            return {}
+        if isinstance(value, dict):
+            return value
+        if isinstance(value, str):
+            raw = value.strip()
+            if not raw:
+                return {}
+            try:
+                parsed = json.loads(raw)
+            except json.JSONDecodeError:
+                return {"raw": raw}
+            return parsed if isinstance(parsed, dict) else {"raw": parsed}
+        return {"raw": value}

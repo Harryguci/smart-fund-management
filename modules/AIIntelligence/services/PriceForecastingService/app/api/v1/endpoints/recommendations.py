@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import Dict, List, Optional
+import logging
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +28,7 @@ from app.schemas.forecast import (
 )
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 def _map_settings_frontend(data: dict) -> RecommendationSettingsFrontend:
@@ -444,11 +446,28 @@ async def get_recommendation_history(
     try:
         repository = RecommendationRepository(db)
         records = await repository.get_recommendation_history(symbol, limit=days, tenant_id=tenant_id)
-        current_market_price = await recommendation_service._get_current_price(symbol)
-        history = [
-            RecommendationHistoryItemFrontend(**repository.to_dict(record, current_market_price=current_market_price))
-            for record in records
-        ]
+        current_market_price: Optional[float]
+        try:
+            current_market_price = await recommendation_service._get_current_price(symbol)
+        except Exception as exc:
+            logger.warning("Failed to fetch current market price for recommendation history %s: %s", symbol, exc)
+            current_market_price = None
+
+        history: List[RecommendationHistoryItemFrontend] = []
+        for record in records:
+            try:
+                history.append(
+                    RecommendationHistoryItemFrontend(
+                        **repository.to_dict(record, current_market_price=current_market_price)
+                    )
+                )
+            except Exception as exc:
+                logger.warning(
+                    "Skipping malformed recommendation history row for %s (record id=%s): %s",
+                    symbol,
+                    getattr(record, "id", None),
+                    exc,
+                )
         return RecommendationHistoryResponseFrontend(
             symbol=symbol.upper(),
             currentMarketPrice=current_market_price,
