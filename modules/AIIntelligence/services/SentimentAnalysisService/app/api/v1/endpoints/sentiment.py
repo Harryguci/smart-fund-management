@@ -30,6 +30,7 @@ from app.services.providers.provider_factory import NewsProviderFactory, Provide
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+internal_router = APIRouter()
 
 
 def get_sentiment_service() -> SentimentService:
@@ -199,6 +200,84 @@ async def get_ticker_sentiment(
         ) from e
 
 
+@internal_router.get(
+    "/ticker/{ticker}",
+    response_model=TickerSentimentResult,
+    status_code=status.HTTP_200_OK,
+    summary="Internal ticker sentiment endpoint",
+)
+async def get_ticker_sentiment_internal(
+    ticker: str,
+    provider: Optional[str] = Query(
+        default=None,
+        description="Optional provider override (alpha_vantage, newsapi, custom_crawler)",
+    ),
+    lookback_hours: int = Query(
+        default=24,
+        ge=1,
+        le=168,
+        description="How many past hours of news to consider for aggregation",
+    ),
+    limit: int = Query(
+        default=50,
+        ge=1,
+        le=200,
+        description="Maximum number of articles to analyze",
+    ),
+    service: SentimentService = Depends(get_sentiment_service),
+):
+    """
+    Internal service-to-service variant of ticker sentiment without user auth.
+    """
+    try:
+        provider_instance = None
+        if provider:
+            raw = provider.strip().lower()
+            mapping = {
+                "provider_system": ProviderType.PROVIDER_SYSTEM,
+                "alpha_vantage": ProviderType.ALPHA_VANTAGE,
+                "newsapi": ProviderType.NEWSAPI,
+                "custom_crawler": ProviderType.CUSTOM_CRAWLER,
+            }
+            if raw in mapping:
+                provider_instance = NewsProviderFactory.create_provider(mapping[raw])
+
+        logger.info(
+            "Received internal ticker sentiment request for %s (lookback=%sh, limit=%s, provider=%s)",
+            ticker,
+            lookback_hours,
+            limit,
+            provider,
+        )
+        return await service.analyze_ticker(
+            ticker=ticker,
+            lookback_hours=lookback_hours,
+            limit=limit,
+            provider=provider_instance,
+        )
+    except ValueError as e:
+        logger.error("Internal ticker sentiment validation error: %s", e)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        ) from e
+    except KeyError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported provider: {provider}",
+        ) from e
+    except Exception as e:  # pragma: no cover - defensive logging
+        logger.error(
+            "Unexpected error during internal ticker sentiment analysis: %s",
+            e,
+            exc_info=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Internal server error while analyzing ticker sentiment",
+        ) from e
+
+
 @router.get(
     "/news/{ticker}",
     status_code=status.HTTP_200_OK,
@@ -258,6 +337,77 @@ async def get_ticker_history(
     start_ts = end_ts - timedelta(days=days)
     logger.info(
         "Requested ticker sentiment history for %s from %s to %s (days=%s)",
+        ticker,
+        start_ts.isoformat(),
+        end_ts.isoformat(),
+        days,
+    )
+
+    cache_key = f"sentiment:history:{ticker.upper()}:{period_type}:{days}"
+    cached = cache_utils.get_json(cache_key)
+    if cached:
+        return TickerAggregateHistoryResponse(**cached)
+
+    agg_repo = SentimentAggregateRepository(session=db)
+    aggregates = await agg_repo.get_aggregates_for_ticker(
+        ticker=ticker,
+        period_type=period_type,
+        from_ts=start_ts,
+        to_ts=end_ts,
+    )
+
+    points = [
+        TickerAggregatePoint(
+            timestamp=a.period_start,
+            period_type=a.period_type,
+            sentiment=a.sentiment,
+            confidence=a.confidence,
+            bullish_score=a.bullish_score,
+            bearish_score=a.bearish_score,
+            neutral_score=a.neutral_score,
+            article_count=a.article_count,
+        )
+        for a in aggregates
+    ]
+
+    response = TickerAggregateHistoryResponse(
+        ticker=ticker.upper(),
+        period_type=period_type,
+        points=points,
+    )
+    cache_utils.set_json(cache_key, response.model_dump(), ttl_seconds=60 * 30)
+    return response
+
+
+@internal_router.get(
+    "/history/{ticker}",
+    response_model=TickerAggregateHistoryResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Internal ticker sentiment history endpoint",
+)
+async def get_ticker_history_internal(
+    ticker: str,
+    period_type: str = Query(
+        default="daily",
+        description="Aggregation period type: hourly or daily",
+        pattern="^(hourly|daily)$",
+    ),
+    days: int = Query(
+        default=7,
+        ge=1,
+        le=90,
+        description="Number of past days to include in the history window",
+    ),
+    service: SentimentService = Depends(get_sentiment_service),
+    db=Depends(get_db),
+):
+    """
+    Internal service-to-service variant of sentiment history without user auth.
+    """
+    end_ts = datetime.utcnow()
+    start_ts = end_ts - timedelta(days=days)
+    logger.info(
+        "Requested internal ticker sentiment history for %s from %s to %s (days=%s)",
         ticker,
         start_ts.isoformat(),
         end_ts.isoformat(),

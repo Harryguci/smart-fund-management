@@ -19,6 +19,10 @@ class MarketDataClient:
     def __init__(self, base_url: Optional[str] = None):
         self.base_url = base_url or settings.MARKET_DATA_SERVICE_URL
         self.client = httpx.AsyncClient(timeout=30.0)
+
+    def _internal_url(self, path: str) -> str:
+        base = (self.base_url or "").rstrip("/")
+        return f"{base}/api/internal/v1/{path.lstrip('/')}"
     
     async def get_latest_quote(self, symbol: str) -> Dict:
         """
@@ -31,7 +35,7 @@ class MarketDataClient:
             Latest quote data
         """
         try:
-            url = f"{self.base_url}/api/v1/quotes/{symbol}"
+            url = self._internal_url(f"quotes/{symbol}")
             response = await self.client.get(url)
             response.raise_for_status()
             return response.json()
@@ -50,7 +54,7 @@ class MarketDataClient:
             Batch quote data
         """
         try:
-            url = f"{self.base_url}/api/v1/quotes"
+            url = self._internal_url("quotes")
             params = {"symbols": ",".join(symbols)}
             response = await self.client.get(url, params=params)
             response.raise_for_status()
@@ -77,7 +81,7 @@ class MarketDataClient:
             Historical price data
         """
         try:
-            url = f"{self.base_url}/api/v1/history/{symbol}"
+            url = self._internal_url(f"history/{symbol}")
             params = {
                 "from": (datetime.utcnow() - timedelta(days=days)).isoformat(),
                 "to": datetime.utcnow().isoformat()
@@ -87,7 +91,8 @@ class MarketDataClient:
             
             response = await self.client.get(url, params=params)
             response.raise_for_status()
-            return response.json().get("history", [])
+            payload = response.json()
+            return payload.get("points", payload.get("history", []))
         except httpx.HTTPError as e:
             logger.error(f"Failed to get historical data for {symbol}: {e}")
             raise

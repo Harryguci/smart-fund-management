@@ -18,6 +18,10 @@ class SentimentClient:
     def __init__(self, base_url: Optional[str] = None):
         self.base_url = base_url or settings.SENTIMENT_SERVICE_URL
         self.client = httpx.AsyncClient(timeout=30.0)
+
+    def _internal_url(self, path: str) -> str:
+        base = (self.base_url or "").rstrip("/")
+        return f"{base}/api/v1/internal/sentiment/{path.lstrip('/')}"
     
     async def get_ticker_sentiment(
         self, 
@@ -35,8 +39,8 @@ class SentimentClient:
             Sentiment data for the ticker
         """
         try:
-            url = f"{self.base_url}/api/v1/sentiment/ticker/{symbol}"
-            params = {"days": days}
+            url = self._internal_url(f"ticker/{symbol}")
+            params = {"lookback_hours": max(1, days * 24)}
             response = await self.client.get(url, params=params)
             response.raise_for_status()
             return response.json()
@@ -72,7 +76,7 @@ class SentimentClient:
             Historical sentiment data
         """
         try:
-            url = f"{self.base_url}/api/v1/sentiment/history/{symbol}"
+            url = self._internal_url(f"history/{symbol}")
             params = {"days": days, "period_type": period_type}
             response = await self.client.get(url, params=params)
             response.raise_for_status()
