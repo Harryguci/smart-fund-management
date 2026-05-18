@@ -48,40 +48,40 @@ public sealed record UpdateCertificateTypeRequest(
 public sealed class CertificateBalanceDto
 {
     [JsonPropertyName("balanceId")]
-    public Guid BalanceId { get; init; }
+    public Guid BalanceId { get; set; }
 
     [JsonPropertyName("portfolioId")]
-    public Guid PortfolioId { get; init; }
+    public Guid PortfolioId { get; set; }
 
     [JsonPropertyName("certificateTypeId")]
-    public Guid CertificateTypeId { get; init; }
+    public Guid CertificateTypeId { get; set; }
 
     [JsonPropertyName("certificateCode")]
-    public string CertificateCode { get; init; } = string.Empty;
+    public string CertificateCode { get; set; } = string.Empty;
 
     [JsonPropertyName("certificateName")]
-    public string CertificateName { get; init; } = string.Empty;
+    public string CertificateName { get; set; } = string.Empty;
 
     [JsonPropertyName("quantity")]
-    public decimal Quantity { get; init; }
+    public decimal Quantity { get; set; }
 
     [JsonPropertyName("availableQuantity")]
-    public decimal AvailableQuantity { get; init; }
+    public decimal AvailableQuantity { get; set; }
 
     [JsonPropertyName("pendingInQuantity")]
-    public decimal PendingInQuantity { get; init; }
+    public decimal PendingInQuantity { get; set; }
 
     [JsonPropertyName("pendingOutQuantity")]
-    public decimal PendingOutQuantity { get; init; }
+    public decimal PendingOutQuantity { get; set; }
 
     [JsonPropertyName("lastValuationPrice")]
-    public decimal? LastValuationPrice { get; init; }
+    public decimal? LastValuationPrice { get; set; }
 
     [JsonPropertyName("lastValuationDate")]
-    public DateOnly? LastValuationDate { get; init; }
+    public DateOnly? LastValuationDate { get; set; }
 
     [JsonPropertyName("updatedAt")]
-    public DateTime UpdatedAt { get; init; }
+    public DateTime UpdatedAt { get; set; }
 }
 
 public sealed record AdjustCertificateBalanceRequest(
