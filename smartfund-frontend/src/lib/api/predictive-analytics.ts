@@ -1,5 +1,4 @@
 import { apiRequest } from "@/lib/api/http";
-import { getClientEnv } from "@/lib/env/client";
 
 // ─────────────────────────────────────────────
 //  Price Forecast
@@ -163,10 +162,9 @@ export async function downloadAnalysisReportDocx(
   symbol: string,
   accessToken: string,
 ): Promise<Blob> {
-  const env = getClientEnv();
   const correlationId = globalThis.crypto?.randomUUID?.() ?? `cid-${Date.now()}`;
-  const path = `/api/predictive/api/v1/analysis/${encodeURIComponent(symbol)}?format=docx`;
-  const response = await fetch(`${env.NEXT_PUBLIC_API_URL}${path}`, {
+  const path = `/api/predictive/analysis/${encodeURIComponent(symbol)}/docx`;
+  const response = await fetch(path, {
     method: "GET",
     headers: {
       "X-Correlation-Id": correlationId,

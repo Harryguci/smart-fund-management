@@ -148,12 +148,22 @@ class ForecastService:
         rows = []
         
         for bar in sorted(raw_history, key=lambda b: b.get("barDate", b.get("tsUtc", ""))):
-            # Extract OHLCV values with fallbacks
-            open_price = float(bar.get("open", bar.get("lastPrice", 0)))
-            high_price = float(bar.get("high", bar.get("lastPrice", 0)))
-            low_price = float(bar.get("low", bar.get("lastPrice", 0)))
-            close_price = float(bar.get("close", bar.get("lastPrice", 0)))
-            volume = float(bar.get("volume", 0))
+            # Some upstream payloads include explicit nulls rather than omitting fields.
+            last_price = self._coerce_float(bar.get("lastPrice"))
+            open_price = self._coerce_float(bar.get("open"), last_price)
+            high_price = self._coerce_float(bar.get("high"), last_price)
+            low_price = self._coerce_float(bar.get("low"), last_price)
+            close_price = self._coerce_float(bar.get("close"), last_price)
+            volume = self._coerce_float(bar.get("volume"), default=0.0)
+
+            if not any(value is not None for value in (open_price, high_price, low_price, close_price)):
+                continue
+
+            baseline_price = close_price or last_price or 0.0
+            open_price = open_price if open_price is not None else baseline_price
+            high_price = high_price if high_price is not None else baseline_price
+            low_price = low_price if low_price is not None else baseline_price
+            close_price = close_price if close_price is not None else baseline_price
             
             rows.append([open_price, high_price, low_price, close_price, volume])
         
@@ -162,6 +172,17 @@ class ForecastService:
             return np.array([[0, 0, 0, 100, 0]])
         
         return np.array(rows)
+
+    def _coerce_float(self, *values, default: Optional[float] = None) -> Optional[float]:
+        """Return the first numeric-like value converted to float."""
+        for value in values:
+            if value is None or value == "":
+                continue
+            try:
+                return float(value)
+            except (TypeError, ValueError):
+                continue
+        return default
 
     def _create_fallback_forecast(self, symbol: str, horizon: int, current_price: float = 100.0) -> Dict:
         """
