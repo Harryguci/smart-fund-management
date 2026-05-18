@@ -1,4 +1,4 @@
-const protectedPrefixes = ["/dashboard", "/profile", "/ekyc", "/balances", "/deposit", "/admin"];
+const protectedPrefixes = ["/dashboard", "/profile", "/ekyc", "/balances", "/deposit", "/reports", "/admin"];
 
 export function isProtectedPath(pathname: string): boolean {
   return protectedPrefixes.some(

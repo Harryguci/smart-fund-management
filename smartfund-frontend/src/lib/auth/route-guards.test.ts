@@ -10,6 +10,7 @@ describe("isProtectedPath", () => {
   it("returns true for protected nested routes", () => {
     expect(isProtectedPath("/ekyc/review/123")).toBe(true);
     expect(isProtectedPath("/balances/history")).toBe(true);
+    expect(isProtectedPath("/reports/2026")).toBe(true);
   });
 
   it("returns false for public/auth routes", () => {

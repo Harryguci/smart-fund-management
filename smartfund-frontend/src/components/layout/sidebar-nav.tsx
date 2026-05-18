@@ -34,6 +34,7 @@ import {
   ChevronDown,
   ChevronRight,
   ScrollText,
+  FileText,
   Bell,
   Megaphone,
   Building,
@@ -145,6 +146,12 @@ const ADMIN_NAV: NavGroup[] = [
         requiredPermission: "SmartFund.Accounting.Reports",
       },
       {
+        href: "/admin/accounting/reports",
+        label: "Report Library",
+        icon: FileText,
+        requiredPermission: "SmartFund.Accounting.Reports",
+      },
+      {
         href: "/admin/accounting/appraisals",
         label: "Asset Appraisals",
         icon: Building,
@@ -252,6 +259,7 @@ const INVESTOR_NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { href: "/certificates", label: "My Portfolio", icon: Briefcase },
+      { href: "/reports", label: "Reports", icon: FileText },
     ],
   },
   {

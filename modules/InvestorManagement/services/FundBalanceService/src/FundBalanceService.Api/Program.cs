@@ -126,6 +126,7 @@ app.MapAdminFundsEndpoints();
 app.MapInvestorBalancesEndpoints();
 app.MapNavExportEndpoints();
 app.MapNavReportManagementEndpoints();
+app.MapReportManagementEndpoints();
 app.MapInvestorStatementEndpoints();
 
 // Initialize core tables via raw SQL (fund_admin_summaries, fund_flows, wallet tables, etc.)

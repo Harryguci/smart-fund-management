@@ -54,6 +54,29 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         public string? ContentType { get; set; }
     }
 
+    private sealed class ManagedReportRow
+    {
+        public Guid Id { get; set; }
+        public string Title { get; set; } = default!;
+        public string? Summary { get; set; }
+        public Guid CreatedBy { get; set; }
+        public DateTime CreatedAtUtc { get; set; }
+        public int AttachmentCount { get; set; }
+        public int PreviewableAttachmentCount { get; set; }
+    }
+
+    private sealed class ManagedReportAttachmentRow
+    {
+        public Guid Id { get; set; }
+        public Guid ReportId { get; set; }
+        public string FileName { get; set; } = default!;
+        public string ContentType { get; set; } = default!;
+        public string Extension { get; set; } = default!;
+        public long FileSize { get; set; }
+        public byte[]? FileBytes { get; set; }
+        public DateTime CreatedAtUtc { get; set; }
+    }
+
     private readonly Func<NpgsqlConnection> _connectionFactory;
     private readonly CertificateLedgerOptions _ledgerOptions;
 
@@ -240,6 +263,31 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
 
             CREATE UNIQUE INDEX IF NOT EXISTS ux_nav_report_artifacts_report_format
                 ON fund_balance.nav_report_artifacts (report_id, format);
+
+            CREATE TABLE IF NOT EXISTS fund_balance.managed_reports (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                title VARCHAR(255) NOT NULL,
+                summary TEXT NULL,
+                created_by UUID NOT NULL,
+                created_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at_utc TIMESTAMPTZ NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS fund_balance.managed_report_attachments (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                report_id UUID NOT NULL REFERENCES fund_balance.managed_reports(id) ON DELETE CASCADE,
+                file_name VARCHAR(255) NOT NULL,
+                content_type VARCHAR(150) NOT NULL,
+                extension VARCHAR(10) NOT NULL,
+                file_size BIGINT NOT NULL,
+                file_bytes BYTEA NOT NULL,
+                created_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            );
+
+            CREATE INDEX IF NOT EXISTS ix_managed_reports_created
+                ON fund_balance.managed_reports (created_at_utc DESC);
+            CREATE INDEX IF NOT EXISTS ix_managed_report_attachments_report
+                ON fund_balance.managed_report_attachments (report_id, created_at_utc DESC);
             """;
 
         await using var connection = connectionFactory();
@@ -3609,6 +3657,175 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             : await BuildNavReportDetailAsync(connection, master, cancellationToken);
     }
 
+    public async Task<ManagedReportDetailDto> CreateManagedReportAsync(
+        CreateManagedReportRequestDto request,
+        Guid createdBy,
+        CancellationToken cancellationToken)
+    {
+        var normalizedTitle = NormalizeManagedReportTitle(request.Title);
+        var normalizedSummary = NormalizeManagedReportSummary(request.Summary);
+        var attachments = NormalizeManagedReportAttachments(request.Attachments);
+
+        if (attachments.Count == 0)
+        {
+            throw new InvalidOperationException("At least one report attachment is required.");
+        }
+
+        const string insertReportSql = """
+            INSERT INTO fund_balance.managed_reports (
+                id, title, summary, created_by, created_at_utc, updated_at_utc
+            ) VALUES (
+                @Id, @Title, @Summary, @CreatedBy, @CreatedAtUtc, @CreatedAtUtc
+            );
+            """;
+
+        const string insertAttachmentSql = """
+            INSERT INTO fund_balance.managed_report_attachments (
+                id, report_id, file_name, content_type, extension, file_size, file_bytes, created_at_utc
+            ) VALUES (
+                @Id, @ReportId, @FileName, @ContentType, @Extension, @FileSize, @FileBytes, @CreatedAtUtc
+            );
+            """;
+
+        var reportId = Guid.NewGuid();
+        var createdAtUtc = DateTime.UtcNow;
+
+        await using var connection = _connectionFactory();
+        await connection.OpenAsync(cancellationToken);
+        await using var tx = await connection.BeginTransactionAsync(cancellationToken);
+
+        await connection.ExecuteAsync(new CommandDefinition(
+            insertReportSql,
+            new
+            {
+                Id = reportId,
+                Title = normalizedTitle,
+                Summary = normalizedSummary,
+                CreatedBy = createdBy,
+                CreatedAtUtc = createdAtUtc
+            },
+            tx,
+            cancellationToken: cancellationToken));
+
+        foreach (var attachment in attachments)
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                insertAttachmentSql,
+                new
+                {
+                    Id = Guid.NewGuid(),
+                    ReportId = reportId,
+                    attachment.FileName,
+                    attachment.ContentType,
+                    attachment.Extension,
+                    attachment.FileSize,
+                    attachment.FileBytes,
+                    CreatedAtUtc = createdAtUtc
+                },
+                tx,
+                cancellationToken: cancellationToken));
+        }
+
+        var created = await GetManagedReportByIdInternalAsync(connection, tx, reportId, includeFileBytes: false, cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return created ?? throw new InvalidOperationException("Created report could not be loaded.");
+    }
+
+    public async Task<ManagedReportsListResponseDto> GetManagedReportsListAsync(
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        var normalizedPage = page <= 0 ? 1 : page;
+        var normalizedPageSize = pageSize <= 0 ? 20 : Math.Min(pageSize, 100);
+
+        const string listSql = """
+            SELECT
+                r.id as Id,
+                r.title as Title,
+                r.summary as Summary,
+                r.created_by as CreatedBy,
+                r.created_at_utc as CreatedAtUtc,
+                COUNT(a.id)::int as AttachmentCount,
+                COUNT(a.id) FILTER (WHERE lower(a.extension) IN ('.pdf', '.html'))::int as PreviewableAttachmentCount
+            FROM fund_balance.managed_reports r
+            LEFT JOIN fund_balance.managed_report_attachments a ON a.report_id = r.id
+            GROUP BY r.id
+            ORDER BY r.created_at_utc DESC
+            LIMIT @PageSize OFFSET @Offset
+            """;
+
+        const string totalSql = """
+            SELECT COUNT(*) FROM fund_balance.managed_reports
+            """;
+
+        await using var connection = _connectionFactory();
+        var items = (await connection.QueryAsync<ManagedReportRow>(new CommandDefinition(
+            listSql,
+            new
+            {
+                Offset = (normalizedPage - 1) * normalizedPageSize,
+                PageSize = normalizedPageSize
+            },
+            cancellationToken: cancellationToken))).ToList();
+
+        var total = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
+            totalSql,
+            cancellationToken: cancellationToken));
+
+        return new ManagedReportsListResponseDto
+        {
+            Items = items.Select(BuildManagedReportSummary).ToList(),
+            Total = total,
+            Page = normalizedPage,
+            PageSize = normalizedPageSize
+        };
+    }
+
+    public async Task<ManagedReportDetailDto?> GetManagedReportByIdAsync(
+        Guid reportId,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = _connectionFactory();
+        return await GetManagedReportByIdInternalAsync(connection, null, reportId, includeFileBytes: false, cancellationToken);
+    }
+
+    public async Task<ManagedReportAttachmentContentDto?> GetManagedReportAttachmentAsync(
+        Guid reportId,
+        Guid attachmentId,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            SELECT
+                id as Id,
+                report_id as ReportId,
+                file_name as FileName,
+                content_type as ContentType,
+                extension as Extension,
+                file_size as FileSize,
+                file_bytes as FileBytes,
+                created_at_utc as CreatedAtUtc
+            FROM fund_balance.managed_report_attachments
+            WHERE report_id = @ReportId AND id = @AttachmentId
+            """;
+
+        await using var connection = _connectionFactory();
+        var row = await connection.QuerySingleOrDefaultAsync<ManagedReportAttachmentRow>(new CommandDefinition(
+            sql,
+            new { ReportId = reportId, AttachmentId = attachmentId },
+            cancellationToken: cancellationToken));
+
+        return row is null || row.FileBytes is null
+            ? null
+            : new ManagedReportAttachmentContentDto
+            {
+                FileName = row.FileName,
+                ContentType = row.ContentType,
+                FileBytes = row.FileBytes,
+                CanPreview = CanPreviewAttachment(row.Extension)
+            };
+    }
+
     private static string NormalizeArtifactFormat(string format)
     {
         var normalized = format.Trim().ToLowerInvariant();
@@ -3769,6 +3986,174 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                     HasPreview = false,
                 },
             ];
+    }
+
+    private static string NormalizeManagedReportTitle(string title)
+    {
+        var normalized = title?.Trim();
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            throw new InvalidOperationException("Report title is required.");
+        }
+
+        return normalized.Length <= 255 ? normalized : normalized[..255];
+    }
+
+    private static string? NormalizeManagedReportSummary(string? summary)
+    {
+        var normalized = summary?.Trim();
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            return null;
+        }
+
+        return normalized.Length <= 4000 ? normalized : normalized[..4000];
+    }
+
+    private static IReadOnlyList<(string FileName, string ContentType, string Extension, long FileSize, byte[] FileBytes)> NormalizeManagedReportAttachments(
+        IReadOnlyList<CreateManagedReportAttachmentDto> attachments)
+    {
+        var normalized = new List<(string FileName, string ContentType, string Extension, long FileSize, byte[] FileBytes)>(attachments.Count);
+
+        foreach (var attachment in attachments)
+        {
+            var fileName = Path.GetFileName(attachment.FileName?.Trim() ?? string.Empty);
+            if (string.IsNullOrWhiteSpace(fileName))
+            {
+                throw new InvalidOperationException("Attachment file name is required.");
+            }
+
+            var extension = Path.GetExtension(fileName).ToLowerInvariant();
+            if (!IsSupportedManagedReportExtension(extension))
+            {
+                throw new InvalidOperationException($"Unsupported report attachment type '{extension}'.");
+            }
+
+            if (attachment.FileBytes.Length == 0)
+            {
+                throw new InvalidOperationException($"Attachment '{fileName}' is empty.");
+            }
+
+            var contentType = string.IsNullOrWhiteSpace(attachment.ContentType)
+                ? GuessManagedReportContentType(extension)
+                : attachment.ContentType.Trim();
+
+            normalized.Add((fileName, contentType, extension, attachment.FileBytes.LongLength, attachment.FileBytes));
+        }
+
+        return normalized;
+    }
+
+    private static bool IsSupportedManagedReportExtension(string extension)
+    {
+        return extension is ".pdf" or ".docx" or ".xlsx" or ".html";
+    }
+
+    private static bool CanPreviewAttachment(string extension)
+    {
+        return extension is ".pdf" or ".html";
+    }
+
+    private static string GuessManagedReportContentType(string extension)
+    {
+        return extension switch
+        {
+            ".pdf" => "application/pdf",
+            ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            ".html" => "text/html; charset=utf-8",
+            _ => "application/octet-stream",
+        };
+    }
+
+    private static ManagedReportSummaryDto BuildManagedReportSummary(ManagedReportRow row)
+    {
+        return new ManagedReportSummaryDto
+        {
+            Id = row.Id,
+            Title = row.Title,
+            Summary = row.Summary,
+            CreatedBy = row.CreatedBy,
+            CreatedAtUtc = row.CreatedAtUtc,
+            AttachmentCount = row.AttachmentCount,
+            PreviewableAttachmentCount = row.PreviewableAttachmentCount
+        };
+    }
+
+    private static async Task<ManagedReportDetailDto?> GetManagedReportByIdInternalAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        Guid reportId,
+        bool includeFileBytes,
+        CancellationToken cancellationToken)
+    {
+        const string reportSql = """
+            SELECT
+                r.id as Id,
+                r.title as Title,
+                r.summary as Summary,
+                r.created_by as CreatedBy,
+                r.created_at_utc as CreatedAtUtc,
+                COUNT(a.id)::int as AttachmentCount,
+                COUNT(a.id) FILTER (WHERE lower(a.extension) IN ('.pdf', '.html'))::int as PreviewableAttachmentCount
+            FROM fund_balance.managed_reports r
+            LEFT JOIN fund_balance.managed_report_attachments a ON a.report_id = r.id
+            WHERE r.id = @ReportId
+            GROUP BY r.id
+            """;
+
+        const string attachmentSql = """
+            SELECT
+                id as Id,
+                report_id as ReportId,
+                file_name as FileName,
+                content_type as ContentType,
+                extension as Extension,
+                file_size as FileSize,
+                created_at_utc as CreatedAtUtc
+            FROM fund_balance.managed_report_attachments
+            WHERE report_id = @ReportId
+            ORDER BY created_at_utc ASC, file_name ASC
+            """;
+
+        var report = await connection.QuerySingleOrDefaultAsync<ManagedReportRow>(new CommandDefinition(
+            reportSql,
+            new { ReportId = reportId },
+            transaction,
+            cancellationToken: cancellationToken));
+
+        if (report is null)
+        {
+            return null;
+        }
+
+        var attachments = (await connection.QueryAsync<ManagedReportAttachmentRow>(new CommandDefinition(
+            attachmentSql,
+            new { ReportId = reportId },
+            transaction,
+            cancellationToken: cancellationToken))).ToList();
+
+        return new ManagedReportDetailDto
+        {
+            Id = report.Id,
+            Title = report.Title,
+            Summary = report.Summary,
+            CreatedBy = report.CreatedBy,
+            CreatedAtUtc = report.CreatedAtUtc,
+            AttachmentCount = report.AttachmentCount,
+            PreviewableAttachmentCount = report.PreviewableAttachmentCount,
+            Attachments = attachments.Select(row => new ManagedReportAttachmentDto
+            {
+                Id = row.Id,
+                FileName = row.FileName,
+                ContentType = row.ContentType,
+                Extension = row.Extension,
+                FileSize = row.FileSize,
+                CanPreview = CanPreviewAttachment(row.Extension),
+                PreviewKind = CanPreviewAttachment(row.Extension) ? row.Extension.TrimStart('.') : null,
+                CreatedAtUtc = row.CreatedAtUtc
+            }).ToList()
+        };
     }
 
     private static async Task<IReadOnlyDictionary<Guid, IReadOnlyList<NavReportArtifactRow>>> GetArtifactRowsByReportIdAsync(

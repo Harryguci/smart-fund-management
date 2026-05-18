@@ -225,6 +225,25 @@ public interface IFundReadRepository
         string fundId,
         CancellationToken cancellationToken);
 
+    Task<ManagedReportDetailDto> CreateManagedReportAsync(
+        CreateManagedReportRequestDto request,
+        Guid createdBy,
+        CancellationToken cancellationToken);
+
+    Task<ManagedReportsListResponseDto> GetManagedReportsListAsync(
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken);
+
+    Task<ManagedReportDetailDto?> GetManagedReportByIdAsync(
+        Guid reportId,
+        CancellationToken cancellationToken);
+
+    Task<ManagedReportAttachmentContentDto?> GetManagedReportAttachmentAsync(
+        Guid reportId,
+        Guid attachmentId,
+        CancellationToken cancellationToken);
+
     // Fund Flow Analytics
     Task<FundFlowAnalyticsDto> GetFundFlowAnalyticsAsync(
         string fundId,
