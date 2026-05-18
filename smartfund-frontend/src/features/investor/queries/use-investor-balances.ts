@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createInvestorCertificateIssuance,
   createInvestorCertificateRedemption,
+  getInvestorFundSummaries,
   getInvestorCertificateMovements,
   getInvestorCertificatePosition,
   getInvestorCertificatePositionsAllFunds,
@@ -17,6 +18,7 @@ import type {
   InvestorCertificateMovement,
   InvestorCertificatePosition,
   InvestorCertificateRequestSubmit,
+  InvestorFundSummary,
   InvestorWalletSummary,
   InvestorWalletTransactionsFilters,
   InvestorWalletTransactionsResponse,
@@ -30,6 +32,17 @@ export function useInvestorWalletSummary() {
     queryKey: ["investor", "wallet", "summary"],
     enabled: Boolean(accessToken),
     queryFn: () => getInvestorWalletSummary(accessToken ?? ""),
+  });
+}
+
+export function useInvestorFundSummaries() {
+  const { data: session } = useSession();
+  const accessToken = session?.accessToken as string | undefined;
+
+  return useQuery<InvestorFundSummary[]>({
+    queryKey: ["investor", "funds", "summary"],
+    enabled: Boolean(accessToken),
+    queryFn: () => getInvestorFundSummaries(accessToken ?? ""),
   });
 }
 

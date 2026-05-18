@@ -194,22 +194,27 @@ public static class PortfolioReportPdfRenderer
                 }
             });
 
-            // Transactions section
-            if (data.Transactions.Count > 0)
+            // Money-flow section
+            if (data.MoneyFlows.Count > 0)
             {
-                column.Item().PaddingTop(16).Text("Transaction Summary").FontSize(12).Bold().FontColor(Colors.Blue.Darken4);
+                column.Item().PaddingTop(16).Text("Money Flow Summary").FontSize(12).Bold().FontColor(Colors.Blue.Darken4);
 
                 column.Item().PaddingTop(4).Row(row =>
                 {
                     row.RelativeItem().Background(Colors.Green.Lighten5).Padding(8).Column(c =>
                     {
-                        c.Item().Text("Buys").FontSize(7).FontColor(Colors.Grey.Darken1);
-                        c.Item().Text($"{data.BuyCount} trades — {FormatCurrency(data.BuyTotalValue, data.Currency)}").FontSize(10).Bold();
+                        c.Item().Text("Manual In").FontSize(7).FontColor(Colors.Grey.Darken1);
+                        c.Item().Text(FormatCurrency(data.ManualInTotal, data.Currency)).FontSize(10).Bold();
                     });
                     row.RelativeItem().Background(Colors.Red.Lighten5).Padding(8).Column(c =>
                     {
-                        c.Item().Text("Sells").FontSize(7).FontColor(Colors.Grey.Darken1);
-                        c.Item().Text($"{data.SellCount} trades — {FormatCurrency(data.SellTotalValue, data.Currency)}").FontSize(10).Bold();
+                        c.Item().Text("Manual Out").FontSize(7).FontColor(Colors.Grey.Darken1);
+                        c.Item().Text(FormatCurrency(data.ManualOutTotal, data.Currency)).FontSize(10).Bold();
+                    });
+                    row.RelativeItem().Background(Colors.Blue.Lighten5).Padding(8).Column(c =>
+                    {
+                        c.Item().Text("Closing Cash").FontSize(7).FontColor(Colors.Grey.Darken1);
+                        c.Item().Text(FormatCurrency(data.ClosingCashBalance, data.Currency)).FontSize(10).Bold();
                     });
                 });
 
@@ -218,38 +223,38 @@ public static class PortfolioReportPdfRenderer
                     table.ColumnsDefinition(columns =>
                     {
                         columns.RelativeColumn(1.4f); // Date
-                        columns.RelativeColumn(1.4f); // Symbol
-                        columns.RelativeColumn(0.8f); // Side
-                        columns.RelativeColumn(1.2f); // Shares
-                        columns.RelativeColumn(1.2f); // Price
-                        columns.RelativeColumn(1.6f); // Net Value
-                        columns.RelativeColumn(2.4f); // Rationale
+                        columns.RelativeColumn(1.6f); // Type
+                        columns.RelativeColumn(0.9f); // Direction
+                        columns.RelativeColumn(1.6f); // Amount
+                        columns.RelativeColumn(0.9f); // Currency
+                        columns.RelativeColumn(1.0f); // Origin
+                        columns.RelativeColumn(2.6f); // Description
                     });
 
                     var headerBg = Colors.Blue.Darken2;
                     table.Header(header =>
                     {
                         header.Cell().Background(headerBg).Padding(2).Text("Date").FontColor(Colors.White).Bold().FontSize(7);
-                        header.Cell().Background(headerBg).Padding(2).Text("Symbol").FontColor(Colors.White).Bold().FontSize(7);
-                        header.Cell().Background(headerBg).Padding(2).Text("Side").FontColor(Colors.White).Bold().FontSize(7);
-                        header.Cell().Background(headerBg).Padding(2).AlignRight().Text("Shares").FontColor(Colors.White).Bold().FontSize(7);
-                        header.Cell().Background(headerBg).Padding(2).AlignRight().Text("Price").FontColor(Colors.White).Bold().FontSize(7);
-                        header.Cell().Background(headerBg).Padding(2).AlignRight().Text("Net Value").FontColor(Colors.White).Bold().FontSize(7);
-                        header.Cell().Background(headerBg).Padding(2).Text("Notes").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(2).Text("Type").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(2).Text("Dir").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(2).AlignRight().Text("Amount").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(2).Text("CCY").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(2).Text("Origin").FontColor(Colors.White).Bold().FontSize(7);
+                        header.Cell().Background(headerBg).Padding(2).Text("Description").FontColor(Colors.White).Bold().FontSize(7);
                     });
 
                     bool alt2 = false;
-                    foreach (var t in data.Transactions.Take(15))
+                    foreach (var flow in data.MoneyFlows.Take(15))
                     {
                         var bg = alt2 ? Colors.Grey.Lighten4 : Colors.White; alt2 = !alt2;
-                        var isBuy = t.Side.Equals("Buy", StringComparison.OrdinalIgnoreCase);
-                        table.Cell().Background(bg).Padding(2).Text(t.Date.ToString("dd-MMM-yy")).FontSize(7);
-                        table.Cell().Background(bg).Padding(2).Text(t.Symbol).FontSize(7);
-                        table.Cell().Background(bg).Padding(2).Text(t.Side).FontSize(7).FontColor(isBuy ? Colors.Green.Darken2 : Colors.Red.Darken2);
-                        table.Cell().Background(bg).Padding(2).AlignRight().Text(t.Shares.ToString("N0")).FontSize(7);
-                        table.Cell().Background(bg).Padding(2).AlignRight().Text(t.Price.ToString("N2")).FontSize(7);
-                        table.Cell().Background(bg).Padding(2).AlignRight().Text(FormatCurrency(t.NetValue, data.Currency)).FontSize(7);
-                        table.Cell().Background(bg).Padding(2).Text(Truncate(t.Rationale, 30)).FontSize(7);
+                        var isIn = flow.Direction.Equals("In", StringComparison.OrdinalIgnoreCase);
+                        table.Cell().Background(bg).Padding(2).Text(flow.Date.ToString("dd-MMM-yy")).FontSize(7);
+                        table.Cell().Background(bg).Padding(2).Text(flow.EntryType).FontSize(7);
+                        table.Cell().Background(bg).Padding(2).Text(flow.Direction).FontSize(7).FontColor(isIn ? Colors.Green.Darken2 : Colors.Red.Darken2);
+                        table.Cell().Background(bg).Padding(2).AlignRight().Text(FormatCurrency(flow.Amount, flow.Currency)).FontSize(7);
+                        table.Cell().Background(bg).Padding(2).Text(flow.Currency).FontSize(7);
+                        table.Cell().Background(bg).Padding(2).Text(flow.IsSystemGenerated ? "Auto" : "Manual").FontSize(7);
+                        table.Cell().Background(bg).Padding(2).Text(Truncate(flow.Description, 30)).FontSize(7);
                     }
                 });
             }

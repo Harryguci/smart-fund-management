@@ -319,6 +319,101 @@ namespace TradingService.Api.Migrations
                     b.ToTable("cash_ledger", "trading");
                 });
 
+            modelBuilder.Entity("TradingService.Api.Infrastructure.PortfolioMoneyFlow", b =>
+                {
+                    b.Property<Guid>("EntryId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("entry_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("direction");
+
+                    b.Property<string>("EntryType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("entry_type");
+
+                    b.Property<string>("FundId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("fund_id");
+
+                    b.Property<bool>("IsSystemGenerated")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_system_generated");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<Guid>("PortfolioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("portfolio_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("source");
+
+                    b.Property<Guid?>("SourceExecutionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_execution_id");
+
+                    b.Property<Guid?>("SourceOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_order_id");
+
+                    b.HasKey("EntryId");
+
+                    b.HasIndex("PortfolioId", "OccurredAt")
+                        .HasDatabaseName("ix_portfolio_money_flows_portfolio_time");
+
+                    b.HasIndex("SourceExecutionId")
+                        .IsUnique()
+                        .HasFilter("source_execution_id is not null")
+                        .HasDatabaseName("ux_portfolio_money_flows_source_execution");
+
+                    b.HasIndex("SourceOrderId");
+
+                    b.ToTable("portfolio_money_flows", "trading");
+                });
+
             modelBuilder.Entity("TradingService.Api.Infrastructure.Execution", b =>
                 {
                     b.Property<Guid>("ExecutionId")
@@ -2524,6 +2619,25 @@ namespace TradingService.Api.Migrations
                         .WithMany()
                         .HasForeignKey("PortfolioId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TradingService.Api.Infrastructure.PortfolioMoneyFlow", b =>
+                {
+                    b.HasOne("TradingService.Api.Infrastructure.Execution", null)
+                        .WithMany()
+                        .HasForeignKey("SourceExecutionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("TradingService.Api.Infrastructure.Order", null)
+                        .WithMany()
+                        .HasForeignKey("SourceOrderId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("TradingService.Api.Infrastructure.Portfolio", null)
+                        .WithMany()
+                        .HasForeignKey("PortfolioId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

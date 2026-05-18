@@ -28,6 +28,19 @@ public static class InvestorBalancesEndpoints
         })
         .WithName("GetInvestorWalletSummary");
 
+        group.MapGet("/summary", async (
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            var investorId = ResolveInvestorId(httpContext.User);
+            if (investorId is null) return Results.Forbid();
+
+            var summaries = await repo.GetFundSummariesAsync(ct);
+            return Results.Ok(summaries);
+        })
+        .WithName("GetInvestorFundSummaries");
+
         group.MapGet("/balances/transactions", async (
             HttpContext httpContext,
             IFundReadRepository repo,

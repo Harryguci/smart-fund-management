@@ -254,6 +254,77 @@ public static class TradingEndpoints
         })
         .WithName("GetTradingPositions");
 
+        group.MapGet("/portfolios/{portfolioId:guid}/cash-balance", async (
+            Guid portfolioId,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var balance = await repo.GetCashBalanceAsync(portfolioId, ct);
+            return balance is null ? Results.NotFound() : Results.Ok(balance);
+        })
+        .WithName("GetTradingCashBalance");
+
+        group.MapGet("/portfolios/{portfolioId:guid}/money-flows", async (
+            Guid portfolioId,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            var q = httpContext.Request.Query;
+            DateTimeOffset? from = DateTimeOffset.TryParse(q["from"], out var fromParsed) ? fromParsed : null;
+            DateTimeOffset? to = DateTimeOffset.TryParse(q["to"], out var toParsed) ? toParsed : null;
+            PortfolioMoneyFlowType? entryType = Enum.TryParse<PortfolioMoneyFlowType>(q["entryType"], true, out var parsedType)
+                ? parsedType
+                : null;
+            var limit = int.TryParse(q["limit"], out var parsedLimit) ? parsedLimit : 100;
+
+            var rows = await repo.GetPortfolioMoneyFlowsAsync(
+                new PortfolioMoneyFlowQuery(portfolioId, from, to, entryType, limit),
+                ct);
+            return Results.Ok(rows);
+        })
+        .WithName("GetTradingPortfolioMoneyFlows");
+
+        group.MapPost("/portfolios/{portfolioId:guid}/money-flows", [Authorize(Policy = TradingPolicies.SpecialistOrAdmin)] async (
+            Guid portfolioId,
+            CreatePortfolioMoneyFlowRequest request,
+            HttpContext httpContext,
+            ITradingRepository repo,
+            CancellationToken ct) =>
+        {
+            if (request.Amount <= 0)
+            {
+                return Results.BadRequest(new { error = "amount must be > 0" });
+            }
+
+            if (request.EntryType == PortfolioMoneyFlowType.CapitalContribution && string.IsNullOrWhiteSpace(request.Source))
+            {
+                return Results.BadRequest(new { error = "source is required for capital contributions" });
+            }
+
+            if (request.EntryType == PortfolioMoneyFlowType.CapitalWithdrawal && string.IsNullOrWhiteSpace(request.Reason))
+            {
+                return Results.BadRequest(new { error = "reason is required for capital withdrawals" });
+            }
+
+            if (request.EntryType is PortfolioMoneyFlowType.TradeBuy or PortfolioMoneyFlowType.TradeSell)
+            {
+                return Results.BadRequest(new { error = "trade money flow types are system generated" });
+            }
+
+            try
+            {
+                var actor = ResolveActor(httpContext);
+                var created = await repo.CreatePortfolioMoneyFlowAsync(portfolioId, request, actor, ct);
+                return Results.Ok(created);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        })
+        .WithName("CreateTradingPortfolioMoneyFlow");
+
         group.MapPost("/portfolios/{portfolioId:guid}/valuation/preview", async (
             Guid portfolioId,
             HttpContext httpContext,

@@ -7,10 +7,14 @@ import { useTickerSentimentHistory } from "@/features/sentiment/queries/use-tick
 import { TickerSentimentCard } from "@/features/sentiment/components/ticker-sentiment-card";
 import { TickerSentimentHistoryChart } from "@/features/sentiment/components/ticker-sentiment-history-chart";
 import { PageHeader } from "@/components/layout/page-header";
+import {
+  DEFAULT_SENTIMENT_PRESETS,
+  DEFAULT_SENTIMENT_SYMBOL,
+} from "@/features/sentiment/default-symbols";
 
 export default function SentimentPage() {
-  const [ticker, setTicker] = React.useState("AAPL");
-  const [input, setInput] = React.useState("AAPL");
+  const [ticker, setTicker] = React.useState(DEFAULT_SENTIMENT_SYMBOL);
+  const [input, setInput] = React.useState(DEFAULT_SENTIMENT_SYMBOL);
 
   const sentimentQuery = useTickerSentiment({
     ticker,
@@ -51,7 +55,7 @@ export default function SentimentPage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               className="h-10 w-32 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-4 text-sm text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)] transition-all font-bold tracking-wider"
-              placeholder="AAPL"
+              placeholder={DEFAULT_SENTIMENT_SYMBOL}
             />
             <button
               type="submit"
@@ -62,6 +66,26 @@ export default function SentimentPage() {
           </div>
         </div>
       </form>
+
+      <div className="flex flex-wrap gap-2">
+        {DEFAULT_SENTIMENT_PRESETS.map((symbol) => (
+          <button
+            key={symbol}
+            type="button"
+            onClick={() => {
+              setTicker(symbol);
+              setInput(symbol);
+            }}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+              ticker === symbol
+                ? "bg-[var(--mg-accent-start)]/20 text-[var(--mg-accent-start)] border border-[var(--mg-accent-start)]/30"
+                : "bg-[var(--mg-bg-subtle)] text-[var(--mg-text-muted)] border border-[var(--mg-border)] hover:bg-[var(--mg-surface-hover)]"
+            }`}
+          >
+            {symbol}
+          </button>
+        ))}
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-[400px_minmax(0,1fr)]">
         <div className="mg-card h-fit">

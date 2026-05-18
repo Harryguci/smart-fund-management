@@ -17,6 +17,13 @@ internal interface ITradingRepository
     Task<ExecutionDto?> RecordExecutionAsync(Guid orderId, RecordExecutionRequest request, string actor, CancellationToken ct);
     Task<IReadOnlyList<ExecutionDto>> GetExecutionsAsync(Guid orderId, CancellationToken ct);
     Task<IReadOnlyList<PositionDto>> GetPositionsAsync(Guid portfolioId, CancellationToken ct);
+    Task<CashBalanceDto?> GetCashBalanceAsync(Guid portfolioId, CancellationToken ct);
+    Task<IReadOnlyList<PortfolioMoneyFlowDto>> GetPortfolioMoneyFlowsAsync(PortfolioMoneyFlowQuery query, CancellationToken ct);
+    Task<PortfolioMoneyFlowDto> CreatePortfolioMoneyFlowAsync(Guid portfolioId, CreatePortfolioMoneyFlowRequest request, string actor, CancellationToken ct);
+    Task<PortfolioMoneyFlowDto> CreateCertificateSettlementMoneyFlowAsync(
+        CreateCertificateSettlementMoneyFlowRequest request,
+        string actor,
+        CancellationToken ct);
 
     Task<IReadOnlyList<OrderStatusHistoryDto>> GetOrderHistoryAsync(Guid orderId, CancellationToken ct);
 

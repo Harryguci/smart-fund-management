@@ -94,6 +94,12 @@ builder.Services.AddHttpClient<INavTriggerService, NavTriggerService>(client =>
     client.BaseAddress = new Uri(baseUrl.TrimEnd('/'));
     client.Timeout = TimeSpan.FromSeconds(30);
 });
+builder.Services.AddHttpClient<ITradingPortfolioMoneyFlowClient, TradingPortfolioMoneyFlowClient>(client =>
+{
+    var baseUrl = configuration.GetSection("TradingService")["BaseUrl"] ?? "http://localhost:5010";
+    client.BaseAddress = new Uri(baseUrl.TrimEnd('/'));
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
 
 // Event publisher (NAVCalculated)
 builder.Services.AddSingleton<RabbitMqPublisher>();

@@ -8,6 +8,7 @@ import type {
 
 export async function getInvestorReports(
   accessToken: string,
+  filters?: { reportType?: string },
   page = 1,
   pageSize = 20,
 ): Promise<ManagedReportsListResponse> {
@@ -15,6 +16,9 @@ export async function getInvestorReports(
     page: String(page),
     pageSize: String(pageSize),
   });
+  if (filters?.reportType?.trim()) {
+    params.set("reportType", filters.reportType.trim());
+  }
 
   return apiRequest<ManagedReportsListResponse>(`/api/fund-balance/v1/reports?${params}`, {
     accessToken,
@@ -69,6 +73,27 @@ export async function downloadInvestorReportAttachment(
 
   if (!response.ok) {
     throw new Error(`Download investor report attachment failed: ${response.status}`);
+  }
+
+  return response.blob();
+}
+
+export async function downloadInvestorReportBundle(
+  accessToken: string,
+  reportId: string,
+): Promise<Blob> {
+  const baseUrl = getClientEnv().NEXT_PUBLIC_API_URL;
+  const response = await fetch(
+    `${baseUrl}/api/fund-balance/v1/reports/${reportId}/download`,
+    {
+      headers: buildApiFetchHeaders(baseUrl, {
+        Authorization: `Bearer ${accessToken}`,
+      }),
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error(`Download investor report package failed: ${response.status}`);
   }
 
   return response.blob();

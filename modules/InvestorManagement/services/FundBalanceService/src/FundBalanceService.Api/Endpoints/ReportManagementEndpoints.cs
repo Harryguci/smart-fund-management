@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.IO.Compression;
 using FundBalanceService.Api.Contracts;
 using FundBalanceService.Api.Infrastructure;
 
@@ -9,9 +10,9 @@ public static class ReportManagementEndpoints
     private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".pdf",
-        ".docx",
         ".xlsx",
-        ".html"
+        ".html",
+        ".csv"
     };
 
     private static readonly HashSet<string> AdminRoles = new(StringComparer.OrdinalIgnoreCase)
@@ -39,9 +40,15 @@ public static class ReportManagementEndpoints
             }
 
             var form = await request.ReadFormAsync(ct);
+            var reportType = form["reportType"].ToString().Trim();
             var title = form["title"].ToString().Trim();
             var summary = form["summary"].ToString().Trim();
             var files = form.Files;
+
+            if (string.IsNullOrWhiteSpace(reportType))
+            {
+                return Results.BadRequest(new { error = "Report type is required." });
+            }
 
             if (string.IsNullOrWhiteSpace(title))
             {
@@ -63,7 +70,7 @@ public static class ReportManagementEndpoints
                 {
                     return Results.BadRequest(new
                     {
-                        error = $"Unsupported attachment type '{extension}'. Allowed: pdf, docx, xlsx, html."
+                        error = $"Unsupported attachment type '{extension}'. Allowed: pdf, html, xlsx, csv."
                     });
                 }
 
@@ -89,6 +96,7 @@ public static class ReportManagementEndpoints
             var created = await repo.CreateManagedReportAsync(
                 new CreateManagedReportRequestDto
                 {
+                    ReportType = reportType,
                     Title = title,
                     Summary = string.IsNullOrWhiteSpace(summary) ? null : summary,
                     Attachments = attachments
@@ -102,12 +110,14 @@ public static class ReportManagementEndpoints
         adminGroup.MapGet("/", async (
             HttpContext httpContext,
             IFundReadRepository repo,
+            string? reportType,
+            string? status,
             int page = 1,
             int pageSize = 20,
             CancellationToken ct = default) =>
         {
             if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
-            var reports = await repo.GetManagedReportsListAsync(page, pageSize, ct);
+            var reports = await repo.GetManagedReportsListAsync(reportType, status, page, pageSize, publishedOnly: false, ct);
             return Results.Ok(reports);
         }).WithName("ListManagedReports");
 
@@ -118,9 +128,20 @@ public static class ReportManagementEndpoints
             CancellationToken ct) =>
         {
             if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
-            var report = await repo.GetManagedReportByIdAsync(id, ct);
+            var report = await repo.GetManagedReportByIdAsync(id, publishedOnly: false, ct);
             return report is null ? Results.NotFound() : Results.Ok(report);
         }).WithName("GetManagedReport");
+
+        adminGroup.MapPost("/{id:guid}/publish", async (
+            Guid id,
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            var report = await repo.PublishManagedReportAsync(id, GetUserId(httpContext.User), ct);
+            return report is null ? Results.NotFound() : Results.Ok(report);
+        }).WithName("PublishManagedReport");
 
         adminGroup.MapGet("/{id:guid}/attachments/{attachmentId:guid}/view", async (
             Guid id,
@@ -130,7 +151,7 @@ public static class ReportManagementEndpoints
             CancellationToken ct) =>
         {
             if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
-            return await BuildAttachmentPreviewResponseAsync(repo, id, attachmentId, ct);
+            return await BuildAttachmentPreviewResponseAsync(repo, id, attachmentId, publishedOnly: false, ct);
         }).WithName("ViewManagedReportAttachment");
 
         adminGroup.MapGet("/{id:guid}/attachments/{attachmentId:guid}/download", async (
@@ -141,8 +162,18 @@ public static class ReportManagementEndpoints
             CancellationToken ct) =>
         {
             if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
-            return await BuildAttachmentDownloadResponseAsync(repo, id, attachmentId, ct);
+            return await BuildAttachmentDownloadResponseAsync(repo, id, attachmentId, publishedOnly: false, ct);
         }).WithName("DownloadManagedReportAttachment");
+
+        adminGroup.MapGet("/{id:guid}/download", async (
+            Guid id,
+            HttpContext httpContext,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            if (!IsAdminOrSpecialist(httpContext.User)) return Results.Forbid();
+            return await BuildManagedReportArchiveResponseAsync(repo, id, publishedOnly: false, ct);
+        }).WithName("DownloadManagedReport");
 
         MapInvestorGroup(routes, "/api/funds/reports");
         MapInvestorGroup(routes, "/api/investor/reports");
@@ -158,11 +189,12 @@ public static class ReportManagementEndpoints
 
         investorGroup.MapGet("/", async (
             IFundReadRepository repo,
+            string? reportType,
             int page = 1,
             int pageSize = 20,
             CancellationToken ct = default) =>
         {
-            var reports = await repo.GetManagedReportsListAsync(page, pageSize, ct);
+            var reports = await repo.GetManagedReportsListAsync(reportType, "Published", page, pageSize, publishedOnly: true, ct);
             return Results.Ok(reports);
         }).WithName($"InvestorListManagedReports-{pathPrefix}");
 
@@ -171,7 +203,7 @@ public static class ReportManagementEndpoints
             IFundReadRepository repo,
             CancellationToken ct) =>
         {
-            var report = await repo.GetManagedReportByIdAsync(id, ct);
+            var report = await repo.GetManagedReportByIdAsync(id, publishedOnly: true, ct);
             return report is null ? Results.NotFound() : Results.Ok(report);
         }).WithName($"InvestorGetManagedReport-{pathPrefix}");
 
@@ -181,7 +213,7 @@ public static class ReportManagementEndpoints
             IFundReadRepository repo,
             CancellationToken ct) =>
         {
-            return await BuildAttachmentPreviewResponseAsync(repo, id, attachmentId, ct);
+            return await BuildAttachmentPreviewResponseAsync(repo, id, attachmentId, publishedOnly: true, ct);
         }).WithName($"InvestorViewManagedReportAttachment-{pathPrefix}");
 
         investorGroup.MapGet("/{id:guid}/attachments/{attachmentId:guid}/download", async (
@@ -190,17 +222,26 @@ public static class ReportManagementEndpoints
             IFundReadRepository repo,
             CancellationToken ct) =>
         {
-            return await BuildAttachmentDownloadResponseAsync(repo, id, attachmentId, ct);
+            return await BuildAttachmentDownloadResponseAsync(repo, id, attachmentId, publishedOnly: true, ct);
         }).WithName($"InvestorDownloadManagedReportAttachment-{pathPrefix}");
+
+        investorGroup.MapGet("/{id:guid}/download", async (
+            Guid id,
+            IFundReadRepository repo,
+            CancellationToken ct) =>
+        {
+            return await BuildManagedReportArchiveResponseAsync(repo, id, publishedOnly: true, ct);
+        }).WithName($"InvestorDownloadManagedReport-{pathPrefix}");
     }
 
     private static async Task<IResult> BuildAttachmentPreviewResponseAsync(
         IFundReadRepository repo,
         Guid reportId,
         Guid attachmentId,
+        bool publishedOnly,
         CancellationToken ct)
     {
-        var attachment = await repo.GetManagedReportAttachmentAsync(reportId, attachmentId, ct);
+        var attachment = await repo.GetManagedReportAttachmentAsync(reportId, attachmentId, publishedOnly, ct);
         if (attachment is null)
         {
             return Results.NotFound();
@@ -218,12 +259,50 @@ public static class ReportManagementEndpoints
         IFundReadRepository repo,
         Guid reportId,
         Guid attachmentId,
+        bool publishedOnly,
         CancellationToken ct)
     {
-        var attachment = await repo.GetManagedReportAttachmentAsync(reportId, attachmentId, ct);
+        var attachment = await repo.GetManagedReportAttachmentAsync(reportId, attachmentId, publishedOnly, ct);
         return attachment is null
             ? Results.NotFound()
             : Results.File(attachment.FileBytes, attachment.ContentType, attachment.FileName);
+    }
+
+    private static async Task<IResult> BuildManagedReportArchiveResponseAsync(
+        IFundReadRepository repo,
+        Guid reportId,
+        bool publishedOnly,
+        CancellationToken ct)
+    {
+        var report = await repo.GetManagedReportByIdAsync(reportId, publishedOnly, ct);
+        if (report is null)
+        {
+            return Results.NotFound();
+        }
+
+        await using var stream = new MemoryStream();
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var attachmentMeta in report.Attachments)
+            {
+                var attachment = await repo.GetManagedReportAttachmentAsync(report.Id, attachmentMeta.Id, publishedOnly, ct);
+                if (attachment is null)
+                {
+                    continue;
+                }
+
+                var entry = archive.CreateEntry(GetUniqueEntryName(usedNames, attachment.FileName), CompressionLevel.Fastest);
+                await using var entryStream = entry.Open();
+                await entryStream.WriteAsync(attachment.FileBytes, ct);
+            }
+        }
+
+        stream.Position = 0;
+        return Results.File(
+            stream.ToArray(),
+            "application/zip",
+            $"{BuildManagedReportFileSlug(report.ReportType, report.Title)}.zip");
     }
 
     private static string GuessContentType(string extension)
@@ -231,11 +310,36 @@ public static class ReportManagementEndpoints
         return extension.ToLowerInvariant() switch
         {
             ".pdf" => "application/pdf",
-            ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             ".html" => "text/html; charset=utf-8",
+            ".csv" => "text/csv; charset=utf-8",
             _ => "application/octet-stream"
         };
+    }
+
+    private static string BuildManagedReportFileSlug(string reportType, string title)
+    {
+        var source = $"{reportType}-{title}".Trim();
+        var chars = source
+            .Select(ch => char.IsLetterOrDigit(ch) ? char.ToLowerInvariant(ch) : '-')
+            .ToArray();
+        var slug = string.Join("-", new string(chars).Split('-', StringSplitOptions.RemoveEmptyEntries));
+        return string.IsNullOrWhiteSpace(slug) ? "report-package" : slug;
+    }
+
+    private static string GetUniqueEntryName(HashSet<string> usedNames, string fileName)
+    {
+        var baseName = Path.GetFileNameWithoutExtension(fileName);
+        var extension = Path.GetExtension(fileName);
+        var candidate = Path.GetFileName(fileName);
+        var index = 1;
+
+        while (!usedNames.Add(candidate))
+        {
+            candidate = $"{baseName} ({index++}){extension}";
+        }
+
+        return candidate;
     }
 
     private static Guid GetUserId(ClaimsPrincipal user)

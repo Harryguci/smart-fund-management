@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
+import { MoneyInput } from "@/components/money-input";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useSession } from "next-auth/react";
@@ -338,10 +339,17 @@ function AmountField({ form }: { form: ReturnType<typeof useForm<DepositValues>>
       </label>
       <div className="relative">
         <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--mg-text-muted)] font-bold">₫</span>
-        <input
-          {...form.register("amount", { valueAsNumber: true })}
-          type="number"
-          className="h-14 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl pl-10 pr-4 text-lg font-mono text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none"
+        <Controller
+          name="amount"
+          control={form.control}
+          render={({ field }) => (
+            <MoneyInput
+              value={field.value}
+              onChange={(raw) => field.onChange(raw === "" ? 0 : Number(raw))}
+              allowDecimals={false}
+              className="h-14 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl pl-10 pr-4 text-lg font-mono text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none"
+            />
+          )}
         />
       </div>
       {form.formState.errors.amount && (

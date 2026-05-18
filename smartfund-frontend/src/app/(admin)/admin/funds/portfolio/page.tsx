@@ -43,9 +43,16 @@ import { useFundsSummary } from "@/features/admin-ops/queries/use-funds-summary"
 import { useTradingPortfolios } from "@/features/trading/queries/use-trading-portfolios";
 import { useTradingPositions } from "@/features/trading/queries/use-trading-positions";
 import { useTradingPortfolioValuationPreviewMutation } from "@/features/trading/queries/use-trading-valuation";
+import {
+  useCreateTradingMoneyFlowMutation,
+  useTradingCashBalance,
+  useTradingMoneyFlows,
+} from "@/features/trading/queries/use-trading-money";
+import { MoneyInput } from "@/components/money-input";
 import { FundRagPanel } from "@/features/admin-ops/components/fund-rag-panel";
 import type {
   PortfolioValuationPreview,
+  TradingMoneyFlow,
   TradingPosition,
 } from "@/lib/api/admin/types";
 
@@ -87,6 +94,15 @@ function formatCurrency(
 
 function formatPercent(value: number, digits = 2) {
   return `${value.toFixed(digits)}%`;
+}
+
+function formatDateTimeInput(value: Date) {
+  const year = value.getFullYear();
+  const month = `${value.getMonth() + 1}`.padStart(2, "0");
+  const day = `${value.getDate()}`.padStart(2, "0");
+  const hour = `${value.getHours()}`.padStart(2, "0");
+  const minute = `${value.getMinutes()}`.padStart(2, "0");
+  return `${year}-${month}-${day}T${hour}:${minute}`;
 }
 
 function toHoldings(
@@ -169,8 +185,12 @@ export default function AdminFundPortfolioPage() {
     portfolioCount === 1 ? (portfoliosQuery.data?.[0]?.name ?? null) : null;
 
   const positionsQuery = useTradingPositions(portfolioId);
+  const cashBalanceQuery = useTradingCashBalance(portfolioId);
+  const moneyFlowsQuery = useTradingMoneyFlows(portfolioId, { limit: 12 });
   const valuationMutation =
     useTradingPortfolioValuationPreviewMutation(portfolioId);
+  const createMoneyFlowMutation =
+    useCreateTradingMoneyFlowMutation(portfolioId);
   const { mutateAsync: previewValuation } = valuationMutation;
   const [valuation, setValuation] =
     React.useState<PortfolioValuationPreview | null>(null);
@@ -180,6 +200,17 @@ export default function AdminFundPortfolioPage() {
   const [isRefreshing, setIsRefreshing] = React.useState(false);
   const { data: session } = useSession();
   const [isExporting, setIsExporting] = React.useState(false);
+  const [moneyFlowType, setMoneyFlowType] = React.useState<
+    "CapitalContribution" | "CapitalWithdrawal"
+  >("CapitalContribution");
+  const [flowAmount, setFlowAmount] = React.useState("");
+  const [flowDate, setFlowDate] = React.useState(() =>
+    formatDateTimeInput(new Date()),
+  );
+  const [flowSource, setFlowSource] = React.useState("");
+  const [flowReason, setFlowReason] = React.useState("");
+  const [flowNotes, setFlowNotes] = React.useState("");
+  const [flowError, setFlowError] = React.useState<string | null>(null);
 
   const handleExport = async (format: ExportFormat) => {
     if (!portfolioId || !session?.accessToken) return;
@@ -238,6 +269,8 @@ export default function AdminFundPortfolioPage() {
   const portfolioConstraintMessage =
     !fundId || portfoliosQuery.isLoading
       ? null
+      : portfoliosQuery.error
+        ? t("failedPortfolioLookup")
       : portfolioCount === 0
         ? t("noPortfolioForFund")
         : portfolioCount > 1
@@ -258,6 +291,61 @@ export default function AdminFundPortfolioPage() {
   );
   const totalPnL = totalValue - totalCost;
   const staleCount = holdings.filter((h) => h.isStale).length;
+  const cashCurrency =
+    cashBalanceQuery.data?.currency ??
+    portfoliosQuery.data?.[0]?.baseCurrency ??
+    selectedFund?.currency ??
+    "USD";
+  const cashBalance = cashBalanceQuery.data?.balance ?? 0;
+  const recentMoneyFlows = moneyFlowsQuery.data ?? [];
+  const manualInTotal = recentMoneyFlows
+    .filter((flow) => !flow.isSystemGenerated && flow.direction === "In")
+    .reduce((sum, flow) => sum + flow.amount, 0);
+  const manualOutTotal = recentMoneyFlows
+    .filter((flow) => !flow.isSystemGenerated && flow.direction === "Out")
+    .reduce((sum, flow) => sum + flow.amount, 0);
+
+  const handleCreateMoneyFlow = async () => {
+    if (!portfolioId) return;
+
+    const amount = Number(flowAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setFlowError(t("moneyFormInvalidAmount"));
+      return;
+    }
+
+    if (moneyFlowType === "CapitalContribution" && !flowSource.trim()) {
+      setFlowError(t("moneyFormSourceRequired"));
+      return;
+    }
+
+    if (moneyFlowType === "CapitalWithdrawal" && !flowReason.trim()) {
+      setFlowError(t("moneyFormReasonRequired"));
+      return;
+    }
+
+    setFlowError(null);
+    try {
+      await createMoneyFlowMutation.mutateAsync({
+        entryType: moneyFlowType,
+        amount,
+        currency: cashCurrency,
+        occurredAt: new Date(flowDate).toISOString(),
+        source: moneyFlowType === "CapitalContribution" ? flowSource : null,
+        reason: moneyFlowType === "CapitalWithdrawal" ? flowReason : null,
+        notes: flowNotes || null,
+      });
+      setFlowAmount("");
+      setFlowSource("");
+      setFlowReason("");
+      setFlowNotes("");
+      setFlowDate(formatDateTimeInput(new Date()));
+    } catch (error) {
+      setFlowError(
+        error instanceof Error ? error.message : t("moneyFormSubmitFailed"),
+      );
+    }
+  };
   const topFive = holdings.slice(0, 5);
   const othersWeight = Math.max(
     0,
@@ -345,6 +433,10 @@ export default function AdminFundPortfolioPage() {
             <div className="h-10 flex items-center gap-2 w-full min-w-0 bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4">
               {fundId && portfoliosQuery.isLoading ? (
                 <div className="w-4 h-4 rounded-full border-2 border-[var(--mg-border-strong)] border-t-white animate-spin" />
+              ) : fundId && portfoliosQuery.error ? (
+                <span className="text-xs text-rose-400 truncate">
+                  {t("failedPortfolioLookup")}
+                </span>
               ) : portfolioId ? (
                 <>
                   <span className="text-xs text-[var(--mg-text-primary)] font-bold shrink-0">
@@ -439,14 +531,18 @@ export default function AdminFundPortfolioPage() {
 
         {portfolioConstraintMessage && (
           <p
-            className={`text-[10px] ${portfolioCount > 1 ? "text-rose-400" : "text-amber-400"}`}
+            className={`text-[10px] ${
+              portfoliosQuery.error || portfolioCount > 1
+                ? "text-rose-400"
+                : "text-amber-400"
+            }`}
           >
             {portfolioConstraintMessage}
           </p>
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
         <div className="mg-card">
           <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
             {t("totalAum")}
@@ -514,6 +610,22 @@ export default function AdminFundPortfolioPage() {
               : t("freshQuotes")}
           </p>
         </div>
+
+        <div className="mg-card">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
+            {t("cashBalance")}
+          </p>
+          <p className="mt-2 text-3xl font-bold text-[var(--mg-text-primary)] mg-data">
+            {formatCurrency(cashBalance, cashCurrency)}
+          </p>
+          <p className="mt-2 text-xs text-[var(--mg-text-muted)]">
+            {cashBalanceQuery.data?.updatedAt
+              ? t("cashBalanceUpdated", {
+                  time: new Date(cashBalanceQuery.data.updatedAt).toLocaleString(),
+                })
+              : t("cashBalancePending")}
+          </p>
+        </div>
       </div>
 
       {(positionsQuery.error || valuationError) && (
@@ -521,6 +633,256 @@ export default function AdminFundPortfolioPage() {
           {positionsQuery.error ? t("failedPositions") : valuationError}
         </div>
       )}
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[360px_1fr]">
+        <div className="mg-card space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-[var(--mg-text-primary)]">
+                {t("moneyManagement")}
+              </h3>
+              <p className="mt-1 text-xs text-[var(--mg-text-muted)]">
+                {t("moneyManagementHint")}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                moneyFlowType === "CapitalContribution"
+                  ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-300"
+                  : "border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] text-[var(--mg-text-secondary)]"
+              }`}
+              onClick={() => {
+                setMoneyFlowType("CapitalContribution");
+                setFlowError(null);
+              }}
+              type="button"
+            >
+              {t("moneyIn")}
+            </button>
+            <button
+              className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                moneyFlowType === "CapitalWithdrawal"
+                  ? "border-amber-400/40 bg-amber-500/10 text-amber-300"
+                  : "border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] text-[var(--mg-text-secondary)]"
+              }`}
+              onClick={() => {
+                setMoneyFlowType("CapitalWithdrawal");
+                setFlowError(null);
+              }}
+              type="button"
+            >
+              {t("moneyOut")}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3">
+            <label className="space-y-1">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
+                {t("amount")}
+              </span>
+              <MoneyInput
+                className="h-10 w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)] outline-none"
+                value={flowAmount}
+                onChange={setFlowAmount}
+                placeholder="0"
+              />
+            </label>
+
+            <label className="space-y-1">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
+                {t("occurredAt")}
+              </span>
+              <input
+                className="h-10 w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)] outline-none"
+                type="datetime-local"
+                value={flowDate}
+                onChange={(event) => setFlowDate(event.target.value)}
+              />
+            </label>
+
+            {moneyFlowType === "CapitalContribution" ? (
+              <label className="space-y-1">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
+                  {t("source")}
+                </span>
+                <input
+                  className="h-10 w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)] outline-none"
+                  value={flowSource}
+                  onChange={(event) => setFlowSource(event.target.value)}
+                  placeholder={t("sourcePlaceholder")}
+                />
+              </label>
+            ) : (
+              <label className="space-y-1">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
+                  {t("reason")}
+                </span>
+                <input
+                  className="h-10 w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)] outline-none"
+                  value={flowReason}
+                  onChange={(event) => setFlowReason(event.target.value)}
+                  placeholder={t("reasonPlaceholder")}
+                />
+              </label>
+            )}
+
+            <label className="space-y-1">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
+                {t("notes")}
+              </span>
+              <textarea
+                className="min-h-24 w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 py-2 text-sm text-[var(--mg-text-primary)] outline-none"
+                value={flowNotes}
+                onChange={(event) => setFlowNotes(event.target.value)}
+                placeholder={t("notesPlaceholder")}
+              />
+            </label>
+          </div>
+
+          {flowError ? (
+            <p className="text-xs text-rose-400">{flowError}</p>
+          ) : null}
+
+          <button
+            className="mg-button h-10 px-3 text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50"
+            onClick={() => void handleCreateMoneyFlow()}
+            disabled={!portfolioId || createMoneyFlowMutation.isPending}
+            type="button"
+          >
+            {createMoneyFlowMutation.isPending ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Wallet className="w-3.5 h-3.5" />
+            )}
+            {t("saveMoneyFlow")}
+          </button>
+
+          <div className="grid grid-cols-2 gap-3 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] p-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
+                {t("manualIn")}
+              </p>
+              <p className="mt-1 text-sm font-bold text-emerald-300 mg-data">
+                {formatCurrency(manualInTotal, cashCurrency)}
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
+                {t("manualOut")}
+              </p>
+              <p className="mt-1 text-sm font-bold text-amber-300 mg-data">
+                {formatCurrency(manualOutTotal, cashCurrency)}
+              </p>
+            </div>
+          </div>
+
+          <p className="text-[10px] text-[var(--mg-text-muted)]">
+            {t("debtExpenseAnalysis")}
+          </p>
+        </div>
+
+        <div className="mg-card">
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <div>
+              <h3 className="text-sm font-bold text-[var(--mg-text-primary)]">
+                {t("moneyFlowLedger")}
+              </h3>
+              <p className="mt-1 text-xs text-[var(--mg-text-muted)]">
+                {t("moneyFlowLedgerHint")}
+              </p>
+            </div>
+            <span className="text-[10px] font-semibold uppercase tracking-widest text-[var(--mg-text-muted)]">
+              {t("records", { count: recentMoneyFlows.length })}
+            </span>
+          </div>
+
+          {moneyFlowsQuery.isLoading ? (
+            <div className="h-24 w-full animate-pulse rounded-xl bg-[var(--mg-bg-subtle)]" />
+          ) : recentMoneyFlows.length === 0 ? (
+            <p className="py-10 text-center text-sm text-[var(--mg-text-muted)]">
+              {portfolioId ? t("noMoneyFlows") : t("selectFundPortfolioHint")}
+            </p>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-[var(--mg-border)]">
+              <table className="min-w-full divide-y divide-[var(--mg-border-ghost)]">
+                <thead className="bg-[var(--mg-surface-hover)]">
+                  <tr>
+                    <th className="px-4 py-2 text-left text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
+                      {t("date")}
+                    </th>
+                    <th className="px-4 py-2 text-left text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
+                      {t("type")}
+                    </th>
+                    <th className="px-4 py-2 text-right text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
+                      {t("amount")}
+                    </th>
+                    <th className="px-4 py-2 text-left text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
+                      {t("details")}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--mg-border-ghost)] bg-transparent">
+                  {recentMoneyFlows.map((flow) => {
+                    const detail =
+                      flow.entryType === "CapitalContribution"
+                        ? flow.source
+                        : flow.entryType === "CapitalWithdrawal"
+                          ? flow.reason
+                          : flow.notes;
+                    return (
+                      <tr
+                        key={flow.entryId}
+                        className="hover:bg-[var(--mg-surface-hover)] transition-colors"
+                      >
+                        <td className="px-4 py-3 text-xs font-bold text-[var(--mg-text-secondary)] mg-data">
+                          {new Date(flow.occurredAt).toLocaleString()}
+                        </td>
+                        <td className="px-4 py-3 text-xs">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`inline-flex rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wider ${
+                                flow.direction === "In"
+                                  ? "bg-emerald-500/10 text-emerald-300"
+                                  : "bg-amber-500/10 text-amber-300"
+                              }`}
+                            >
+                              {flow.direction}
+                            </span>
+                            <span className="font-bold text-[var(--mg-text-primary)]">
+                              {t(`moneyType.${flow.entryType}`)}
+                            </span>
+                            {flow.isSystemGenerated ? (
+                              <span className="text-[9px] font-semibold uppercase tracking-widest text-cyan-300">
+                                {t("auto")}
+                              </span>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td
+                          className={`px-4 py-3 text-right text-xs font-bold mg-data ${
+                            flow.direction === "In"
+                              ? "text-emerald-300"
+                              : "text-amber-300"
+                          }`}
+                        >
+                          {flow.direction === "In" ? "+" : "-"}
+                          {formatCurrency(flow.amount, flow.currency)}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-[var(--mg-text-secondary)]">
+                          {detail || flow.notes || "—"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <div className="mg-card">

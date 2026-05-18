@@ -10,6 +10,7 @@ from app.services.providers.newsapi_provider import NewsAPIProvider
 from app.services.providers.custom_crawler_provider import CustomCrawlerProvider
 from app.services.providers.provider_system_provider import ProviderSystemNewsProvider
 from app.services.providers.cafef_provider import CafeFProvider
+from app.services.providers.etl_news_db_provider import EtlNewsDbProvider
 
 logger = logging.getLogger(__name__)
 
@@ -17,6 +18,7 @@ logger = logging.getLogger(__name__)
 class ProviderType(str, Enum):
     """Available news provider types."""
 
+    ETL_DB = "etl_db"
     CAFEF = "cafef"            # Vietnamese financial news via NewsCrawlerService
     PROVIDER_SYSTEM = "provider_system"
     ALPHA_VANTAGE = "alpha_vantage"
@@ -54,7 +56,11 @@ class NewsProviderFactory:
         Raises:
             ValueError: If provider type is invalid or API key is missing
         """
-        if provider_type == ProviderType.CAFEF:
+        if provider_type == ProviderType.ETL_DB:
+            logger.info("Creating ETL/news DB provider")
+            return EtlNewsDbProvider()
+
+        elif provider_type == ProviderType.CAFEF:
             base_url = settings.CAFEF_CRAWLER_BASE_URL
             if not base_url:
                 raise ValueError(
@@ -125,6 +131,12 @@ class NewsProviderFactory:
         Returns:
             Default NewsProvider instance
         """
+        # Prefer the in-stack ETL/news database first.
+        try:
+            return NewsProviderFactory.create_provider(ProviderType.ETL_DB)
+        except ValueError:
+            pass
+
         # Try CafeF (Vietnamese news crawler) first — highest priority
         try:
             return NewsProviderFactory.create_provider(ProviderType.CAFEF)

@@ -12,6 +12,7 @@ internal sealed class TradingDbContext : DbContext
     public DbSet<Execution> Executions => Set<Execution>();
     public DbSet<Position> Positions => Set<Position>();
     public DbSet<CashLedger> CashLedger => Set<CashLedger>();
+    public DbSet<PortfolioMoneyFlow> PortfolioMoneyFlows => Set<PortfolioMoneyFlow>();
     public DbSet<AllocationPlan> AllocationPlans => Set<AllocationPlan>();
     public DbSet<AllocationTarget> AllocationTargets => Set<AllocationTarget>();
     public DbSet<AllocationAnalysis> AllocationAnalyses => Set<AllocationAnalysis>();
@@ -172,6 +173,49 @@ internal sealed class TradingDbContext : DbContext
             b.Property(x => x.Currency).HasColumnName("currency").HasMaxLength(10);
             b.Property(x => x.Balance).HasColumnName("balance").HasPrecision(19, 4).IsRequired();
             b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+        });
+
+        modelBuilder.Entity<PortfolioMoneyFlow>(b =>
+        {
+            b.ToTable("portfolio_money_flows");
+            b.HasKey(x => x.EntryId);
+            b.Property(x => x.EntryId).HasColumnName("entry_id");
+            b.Property(x => x.PortfolioId).HasColumnName("portfolio_id").IsRequired();
+            b.Property(x => x.FundId).HasColumnName("fund_id").HasMaxLength(50).IsRequired();
+            b.Property(x => x.EntryType).HasColumnName("entry_type").HasMaxLength(40).IsRequired();
+            b.Property(x => x.Direction).HasColumnName("direction").HasMaxLength(10).IsRequired();
+            b.Property(x => x.Amount).HasColumnName("amount").HasPrecision(19, 4).IsRequired();
+            b.Property(x => x.Currency).HasColumnName("currency").HasMaxLength(10).IsRequired();
+            b.Property(x => x.OccurredAt).HasColumnName("occurred_at").IsRequired();
+            b.Property(x => x.Source).HasColumnName("source").HasMaxLength(255);
+            b.Property(x => x.Reason).HasColumnName("reason").HasMaxLength(255);
+            b.Property(x => x.Notes).HasColumnName("notes");
+            b.Property(x => x.SourceOrderId).HasColumnName("source_order_id");
+            b.Property(x => x.SourceExecutionId).HasColumnName("source_execution_id");
+            b.Property(x => x.IsSystemGenerated).HasColumnName("is_system_generated").IsRequired();
+            b.Property(x => x.CreatedBy).HasColumnName("created_by").HasMaxLength(255).IsRequired();
+            b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+
+            b.HasOne<Portfolio>()
+                .WithMany()
+                .HasForeignKey(x => x.PortfolioId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasOne<Order>()
+                .WithMany()
+                .HasForeignKey(x => x.SourceOrderId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            b.HasOne<Execution>()
+                .WithMany()
+                .HasForeignKey(x => x.SourceExecutionId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            b.HasIndex(x => new { x.PortfolioId, x.OccurredAt }).HasDatabaseName("ix_portfolio_money_flows_portfolio_time");
+            b.HasIndex(x => x.SourceExecutionId)
+                .HasDatabaseName("ux_portfolio_money_flows_source_execution")
+                .IsUnique()
+                .HasFilter("source_execution_id is not null");
         });
 
         modelBuilder.Entity<AllocationPlan>(b =>
@@ -1215,6 +1259,26 @@ internal sealed class CashLedger
     public string Currency { get; set; } = "USD";
     public decimal Balance { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+}
+
+internal sealed class PortfolioMoneyFlow
+{
+    public Guid EntryId { get; set; }
+    public Guid PortfolioId { get; set; }
+    public string FundId { get; set; } = string.Empty;
+    public string EntryType { get; set; } = string.Empty;
+    public string Direction { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "USD";
+    public DateTimeOffset OccurredAt { get; set; }
+    public string? Source { get; set; }
+    public string? Reason { get; set; }
+    public string? Notes { get; set; }
+    public Guid? SourceOrderId { get; set; }
+    public Guid? SourceExecutionId { get; set; }
+    public bool IsSystemGenerated { get; set; }
+    public string CreatedBy { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 internal sealed class AllocationPlan

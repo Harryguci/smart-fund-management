@@ -4,6 +4,9 @@ namespace FundBalanceService.Api.Contracts;
 
 public sealed record CreateManagedReportRequestDto
 {
+    [JsonPropertyName("reportType")]
+    public string ReportType { get; init; } = default!;
+
     [JsonPropertyName("title")]
     public string Title { get; init; } = default!;
 
@@ -58,6 +61,9 @@ public class ManagedReportSummaryDto
     [JsonPropertyName("id")]
     public Guid Id { get; init; }
 
+    [JsonPropertyName("reportType")]
+    public string ReportType { get; init; } = default!;
+
     [JsonPropertyName("title")]
     public string Title { get; init; } = default!;
 
@@ -69,6 +75,15 @@ public class ManagedReportSummaryDto
 
     [JsonPropertyName("createdAtUtc")]
     public DateTime CreatedAtUtc { get; init; }
+
+    [JsonPropertyName("status")]
+    public string Status { get; init; } = "Draft";
+
+    [JsonPropertyName("publishedAtUtc")]
+    public DateTime? PublishedAtUtc { get; init; }
+
+    [JsonPropertyName("publishedBy")]
+    public Guid? PublishedBy { get; init; }
 
     [JsonPropertyName("attachmentCount")]
     public int AttachmentCount { get; init; }

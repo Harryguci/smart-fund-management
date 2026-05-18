@@ -12,6 +12,7 @@ import {
   useAdminInvestorWalletSummary,
   useAdminInvestorWalletTransactions,
 } from "@/features/admin/queries/use-admin-wallets";
+import { MoneyInput } from "@/components/money-input";
 import { PageHeader } from "@/components/layout/page-header";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -683,12 +684,9 @@ export default function AdminInvestorDetailPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1 block">
               <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">Amount</span>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
+              <MoneyInput
                 value={walletAdjustmentAmount}
-                onChange={(e) => setWalletAdjustmentAmount(e.target.value)}
+                onChange={setWalletAdjustmentAmount}
                 className="h-10 w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-4 text-sm text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none"
               />
             </label>

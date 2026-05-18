@@ -2,13 +2,14 @@
 
 import { useTickerSentiment } from "@/features/sentiment/queries/use-ticker-sentiment";
 import { TickerSentimentCard } from "@/features/sentiment/components/ticker-sentiment-card";
+import { DEFAULT_SENTIMENT_SYMBOL } from "@/features/sentiment/default-symbols";
 
 type MarketSentimentPulseProps = {
   tickers: string[];
 };
 
 export function MarketSentimentPulse({ tickers }: MarketSentimentPulseProps) {
-  const primaryTicker = tickers[0] ?? "AAPL";
+  const primaryTicker = tickers[0] ?? DEFAULT_SENTIMENT_SYMBOL;
   const sentimentQuery = useTickerSentiment({
     ticker: primaryTicker,
     lookbackHours: 24,

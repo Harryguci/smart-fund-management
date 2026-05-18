@@ -16,6 +16,7 @@ class NewsArticle(BaseModel):
     author: Optional[str] = None
     published_at: datetime
     ticker: Optional[str] = Field(None, description="Associated stock ticker")
+    topic: Optional[str] = Field(None, description="Matched topic, theme, or market lens")
     relevance_score: Optional[float] = Field(None, ge=0.0, le=1.0)
     language: str = Field(default="en", description="Article language code")
 

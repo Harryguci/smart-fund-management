@@ -13,6 +13,7 @@ import {
   Layers,
   Package,
 } from "lucide-react";
+import { MoneyInput } from "@/components/money-input";
 import { usePermissions } from "@/lib/auth/permissions";
 import {
   createLiquidationPlan,
@@ -1380,26 +1381,29 @@ function CreateLiquidationPlanModal(props: {
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
                 {targetType === "percentage" ? "Target %" : "Target amount"}
               </label>
-              <input
-                type="number"
-                className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
-                value={
-                  targetType === "percentage"
-                    ? targetPercentage === ""
-                      ? ""
-                      : String(targetPercentage)
-                    : targetAmount === ""
-                      ? ""
-                      : String(targetAmount)
-                }
-                onChange={(e) => {
-                  const val =
-                    e.target.value === "" ? "" : Number(e.target.value);
-                  if (targetType === "percentage") setTargetPercentage(val);
-                  else setTargetAmount(val);
-                }}
-                min={0}
-              />
+              {targetType === "percentage" ? (
+                <input
+                  type="number"
+                  className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                  value={
+                    targetPercentage === "" ? "" : String(targetPercentage)
+                  }
+                  onChange={(e) => {
+                    const val =
+                      e.target.value === "" ? "" : Number(e.target.value);
+                    setTargetPercentage(val);
+                  }}
+                  min={0}
+                />
+              ) : (
+                <MoneyInput
+                  className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
+                  value={targetAmount === "" ? "" : targetAmount}
+                  onChange={(raw) => {
+                    setTargetAmount(raw === "" ? "" : Number(raw));
+                  }}
+                />
+              )}
             </div>
           </div>
 

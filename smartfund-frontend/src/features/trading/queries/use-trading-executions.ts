@@ -41,6 +41,9 @@ export function useRecordTradingExecutionMutation(orderId: string | null) {
       queryClient.invalidateQueries({
         queryKey: ["admin", "trading", "orders", orderId, "history"],
       });
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "trading", "portfolios"],
+      });
     },
     onError: () => {
       // Refresh order data on error — the displayed remaining qty may be stale

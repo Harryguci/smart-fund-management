@@ -15,6 +15,10 @@ import {
   PlusCircle,
 } from "lucide-react";
 import {
+  antdMoneyFormatter,
+  antdMoneyParser,
+} from "@/lib/format/money-input";
+import {
   Select,
   InputNumber,
   Input,
@@ -293,6 +297,11 @@ export default function AssetAppraisalsPage() {
                 min={0}
                 value={newPrice}
                 onChange={(val) => setNewPrice(val)}
+                formatter={antdMoneyFormatter}
+                parser={(value) => {
+                  const raw = antdMoneyParser(value);
+                  return raw === "" ? NaN : Number(raw);
+                }}
                 placeholder="0.00"
               />
             </div>

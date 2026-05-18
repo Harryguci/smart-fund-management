@@ -1,5 +1,14 @@
 import { apiRequest } from "@/lib/api/http";
-import type { PortfolioValuationPreview, TradingExecution, TradingOrder, TradingOrderHistoryEntry, TradingPortfolio, TradingPosition } from "@/lib/api/admin/types";
+import type {
+  PortfolioValuationPreview,
+  TradingCashBalance,
+  TradingExecution,
+  TradingMoneyFlow,
+  TradingOrder,
+  TradingOrderHistoryEntry,
+  TradingPortfolio,
+  TradingPosition,
+} from "@/lib/api/admin/types";
 
 export type TradingOrdersFilters = {
   portfolioId?: string;
@@ -109,6 +118,57 @@ export async function recordTradingExecution(
 
 export async function getTradingPositions(accessToken: string, portfolioId: string): Promise<TradingPosition[]> {
   return apiRequest<TradingPosition[]>(`/api/admin/trading/portfolios/${portfolioId}/positions`, { accessToken });
+}
+
+export async function getTradingCashBalance(accessToken: string, portfolioId: string): Promise<TradingCashBalance> {
+  return apiRequest<TradingCashBalance>(`/api/admin/trading/portfolios/${portfolioId}/cash-balance`, { accessToken });
+}
+
+export type TradingMoneyFlowFilters = {
+  from?: string;
+  to?: string;
+  entryType?: string;
+  limit?: number;
+};
+
+export async function getTradingMoneyFlows(
+  accessToken: string,
+  portfolioId: string,
+  filters: TradingMoneyFlowFilters = {},
+): Promise<TradingMoneyFlow[]> {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value == null || value === "") return;
+    params.set(key, String(value));
+  });
+
+  const suffix = params.size ? `?${params.toString()}` : "";
+  return apiRequest<TradingMoneyFlow[]>(
+    `/api/admin/trading/portfolios/${portfolioId}/money-flows${suffix}`,
+    { accessToken },
+  );
+}
+
+export type CreateTradingMoneyFlowRequest = {
+  entryType: "CapitalContribution" | "CapitalWithdrawal";
+  amount: number;
+  currency?: string | null;
+  occurredAt: string;
+  source?: string | null;
+  reason?: string | null;
+  notes?: string | null;
+};
+
+export async function createTradingMoneyFlow(
+  accessToken: string,
+  portfolioId: string,
+  payload: CreateTradingMoneyFlowRequest,
+): Promise<TradingMoneyFlow> {
+  return apiRequest<TradingMoneyFlow>(`/api/admin/trading/portfolios/${portfolioId}/money-flows`, {
+    accessToken,
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function previewTradingPortfolioValuation(accessToken: string, portfolioId: string): Promise<PortfolioValuationPreview> {

@@ -54,6 +54,18 @@ public static class PortfolioReportExcelRenderer
         wsSummary.Cell(15, 1).Value = "Stale Quotes";
         wsSummary.Cell(15, 2).Value = data.StaleQuoteCount;
 
+        wsSummary.Cell(17, 1).Value = "Opening Cash Balance";
+        wsSummary.Cell(17, 2).Value = data.OpeningCashBalance;
+        wsSummary.Cell(17, 2).Style.NumberFormat.Format = "#,##0.00";
+
+        wsSummary.Cell(18, 1).Value = "Closing Cash Balance";
+        wsSummary.Cell(18, 2).Value = data.ClosingCashBalance;
+        wsSummary.Cell(18, 2).Style.NumberFormat.Format = "#,##0.00";
+
+        wsSummary.Cell(19, 1).Value = "Net Money Flow";
+        wsSummary.Cell(19, 2).Value = data.NetMoneyFlow;
+        wsSummary.Cell(19, 2).Style.NumberFormat.Format = "+#,##0.00;-#,##0.00";
+
         wsSummary.Column(1).Width = 30;
         wsSummary.Column(2).Width = 20;
 
@@ -88,6 +100,35 @@ public static class PortfolioReportExcelRenderer
             wsAlloc.Cell(totalRow, 3).Style.Font.Bold = true;
 
             wsAlloc.Columns().AdjustToContents();
+        }
+
+        if (data.MoneyFlows.Count > 0)
+        {
+            var wsFlows = wb.Worksheets.Add("Money Flows");
+            wsFlows.Cell(1, 1).Value = "Date";
+            wsFlows.Cell(1, 2).Value = "Type";
+            wsFlows.Cell(1, 3).Value = "Direction";
+            wsFlows.Cell(1, 4).Value = "Amount";
+            wsFlows.Cell(1, 5).Value = "Currency";
+            wsFlows.Cell(1, 6).Value = "Description";
+            wsFlows.Cell(1, 7).Value = "System Generated";
+            FormatHeaderRow(wsFlows, 1, 7);
+
+            for (int i = 0; i < data.MoneyFlows.Count; i++)
+            {
+                var flow = data.MoneyFlows[i];
+                var row = i + 2;
+                wsFlows.Cell(row, 1).Value = flow.Date.ToString("yyyy-MM-dd");
+                wsFlows.Cell(row, 2).Value = flow.EntryType;
+                wsFlows.Cell(row, 3).Value = flow.Direction;
+                wsFlows.Cell(row, 4).Value = flow.Amount;
+                wsFlows.Cell(row, 4).Style.NumberFormat.Format = "#,##0.00";
+                wsFlows.Cell(row, 5).Value = flow.Currency;
+                wsFlows.Cell(row, 6).Value = flow.Description;
+                wsFlows.Cell(row, 7).Value = flow.IsSystemGenerated ? "Yes" : "No";
+            }
+
+            wsFlows.Columns().AdjustToContents();
         }
 
         // ==================== Holdings sheet ====================

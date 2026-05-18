@@ -110,6 +110,37 @@ internal static class DatabaseInitializer
                 updated_at timestamptz not null default now(),
                 primary key (portfolio_id, currency)
             );
+
+            create table if not exists trading.portfolio_money_flows (
+                entry_id uuid primary key default gen_random_uuid(),
+                portfolio_id uuid not null references trading.portfolios(portfolio_id) on delete cascade,
+                fund_id varchar(50) not null,
+                entry_type varchar(40) not null,
+                direction varchar(10) not null,
+                amount numeric(19,4) not null,
+                currency varchar(10) not null,
+                occurred_at timestamptz not null,
+                source varchar(255),
+                reason varchar(255),
+                notes text,
+                source_order_id uuid null references trading.orders(order_id) on delete set null,
+                source_execution_id uuid null references trading.executions(execution_id) on delete set null,
+                is_system_generated boolean not null default false,
+                created_by varchar(255) not null,
+                created_at timestamptz not null default now(),
+                constraint ck_portfolio_money_flows_amount_positive check (amount > 0),
+                constraint ck_portfolio_money_flows_direction check (direction in ('In', 'Out'))
+            );
+
+            create index if not exists ix_portfolio_money_flows_portfolio_time
+                on trading.portfolio_money_flows(portfolio_id, occurred_at desc);
+
+            create unique index if not exists ux_portfolio_money_flows_source_execution
+                on trading.portfolio_money_flows(source_execution_id)
+                where source_execution_id is not null;
+
+            create index if not exists ix_portfolio_money_flows_source_order_id
+                on trading.portfolio_money_flows(source_order_id);
             """;
 
         await connection.ExecuteAsync(new CommandDefinition(sql, cancellationToken: ct));

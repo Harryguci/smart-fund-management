@@ -151,7 +151,7 @@ body{
         AppendKpiCard(sb, "Fund Return", $"{(data.FundReturnPct >= 0 ? "+" : "")}{data.FundReturnPct:F2}%", "Gross of fees", data.FundReturnPct >= 0 ? "#1A7A4A" : "#A32D2D");
         AppendKpiCard(sb, $"{data.BenchmarkName} Return", $"{(data.BenchmarkReturnPct >= 0 ? "+" : "")}{data.BenchmarkReturnPct:F2}%", "Benchmark", "#1B3A5C");
         AppendKpiCard(sb, "Alpha vs Benchmark", $"{(alpha >= 0 ? "+" : "")}{alpha:F2} pp", "Active return", alpha >= 0 ? "#0F6E56" : "#A32D2D");
-        AppendKpiCard(sb, "Positions", data.PositionCount.ToString(), $"{data.StaleQuoteCount} stale", "#534AB7");
+        AppendKpiCard(sb, "Cash Balance", FormatCurrency(data.ClosingCashBalance, data.Currency), $"Net flow {(data.NetMoneyFlow >= 0 ? "+" : "")}{FormatCurrency(data.NetMoneyFlow, data.Currency)}", "#534AB7");
         sb.AppendLine("</div>");
     }
 
@@ -256,35 +256,33 @@ body{
     private static void AppendTransactionsTab(StringBuilder sb, PortfolioReportData data)
     {
         sb.AppendLine("<div class=\"kpi-grid\" style=\"grid-template-columns:repeat(4,1fr);margin-bottom:.75rem\">");
-        AppendKpiCard(sb, "Buy / Add Trades", data.BuyCount.ToString(), FormatCurrency(data.BuyTotalValue, data.Currency), "#1A7A4A");
-        AppendKpiCard(sb, "Sell / Trim Trades", data.SellCount.ToString(), FormatCurrency(data.SellTotalValue, data.Currency), "#A32D2D");
-        AppendKpiCard(sb, "Net Flow", $"{(data.BuyTotalValue - data.SellTotalValue >= 0 ? "+" : "")}{FormatCurrency(data.BuyTotalValue - data.SellTotalValue, data.Currency)}", "", "#1B3A5C");
-        AppendKpiCard(sb, "Realized P&L", $"{(data.RealizedPnL >= 0 ? "+" : "")}{FormatCurrency(data.RealizedPnL, data.Currency)}", "", data.RealizedPnL >= 0 ? "#0F6E56" : "#A32D2D");
+        AppendKpiCard(sb, "Trade Buys", data.BuyCount.ToString(), FormatCurrency(data.BuyTotalValue, data.Currency), "#1A7A4A");
+        AppendKpiCard(sb, "Trade Sells", data.SellCount.ToString(), FormatCurrency(data.SellTotalValue, data.Currency), "#A32D2D");
+        AppendKpiCard(sb, "Manual In / Out", $"{FormatCurrency(data.ManualInTotal, data.Currency)} / {FormatCurrency(data.ManualOutTotal, data.Currency)}", "", "#1B3A5C");
+        AppendKpiCard(sb, "Opening / Closing Cash", $"{FormatCurrency(data.OpeningCashBalance, data.Currency)} / {FormatCurrency(data.ClosingCashBalance, data.Currency)}", "", "#0F6E56");
         sb.AppendLine("</div>");
 
-        if (data.Transactions.Count == 0)
+        if (data.MoneyFlows.Count == 0)
         {
-            sb.AppendLine("<p style=\"font-size:12px;color:var(--color-text-secondary);padding:1rem;text-align:center\">No transaction data available for this period.</p>");
+            sb.AppendLine("<p style=\"font-size:12px;color:var(--color-text-secondary);padding:1rem;text-align:center\">No money-flow data available for this period.</p>");
             return;
         }
 
         sb.AppendLine("<table class=\"tbl\">");
-        sb.AppendLine("<thead><tr><th>Date</th><th>Symbol</th><th class=\"c\">Action</th><th class=\"r\">Shares</th><th class=\"r\">Price</th><th class=\"r\">Net Value</th><th>Rationale</th></tr></thead>");
+        sb.AppendLine("<thead><tr><th>Date</th><th>Type</th><th class=\"c\">Direction</th><th class=\"r\">Amount</th><th>Currency</th><th class=\"c\">Origin</th><th>Description</th></tr></thead>");
         sb.AppendLine("<tbody>");
 
-        foreach (var t in data.Transactions.Take(20))
+        foreach (var flow in data.MoneyFlows.Take(20))
         {
-            var isBuy = t.Side.Equals("Buy", StringComparison.OrdinalIgnoreCase);
-            var actionClass = isBuy ? "buy" : "sell";
-            var actionLabel = isBuy ? "BUY" : "SELL";
-            sb.AppendLine($"<tr><td>{t.Date:dd-MMM}</td><td>{Escape(t.Symbol)}</td><td class=\"c\"><span class=\"action {actionClass}\">{actionLabel}</span></td><td class=\"r\">{t.Shares:N0}</td><td class=\"r\">{t.Price:N6}</td><td class=\"r\">{FormatCurrency(t.NetValue, data.Currency)}</td><td>{Escape(Truncate(t.Rationale, 40))}</td></tr>");
+            var actionClass = flow.Direction.Equals("In", StringComparison.OrdinalIgnoreCase) ? "buy" : "sell";
+            sb.AppendLine($"<tr><td>{flow.Date:dd-MMM}</td><td>{Escape(flow.EntryType)}</td><td class=\"c\"><span class=\"action {actionClass}\">{Escape(flow.Direction.ToUpperInvariant())}</span></td><td class=\"r\">{FormatCurrency(flow.Amount, flow.Currency)}</td><td>{Escape(flow.Currency)}</td><td class=\"c\">{(flow.IsSystemGenerated ? "AUTO" : "MANUAL")}</td><td>{Escape(Truncate(flow.Description, 40))}</td></tr>");
         }
 
         sb.AppendLine("</tbody></table>");
 
-        if (data.Transactions.Count > 20)
+        if (data.MoneyFlows.Count > 20)
         {
-            sb.AppendLine($"<p style=\"font-size:11px;color:var(--color-text-secondary);margin-top:.5rem\">Showing 20 of {data.Transactions.Count} transactions.</p>");
+            sb.AppendLine($"<p style=\"font-size:11px;color:var(--color-text-secondary);margin-top:.5rem\">Showing 20 of {data.MoneyFlows.Count} money-flow entries.</p>");
         }
     }
 

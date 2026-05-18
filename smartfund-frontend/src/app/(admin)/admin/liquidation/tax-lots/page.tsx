@@ -24,6 +24,7 @@ import {
   useUpdateTaxLotMutation,
 } from "@/features/trading/queries/use-liquidation";
 import type { TaxLot, TaxLotSelectionStrategy } from "@/lib/api/admin/types";
+import { MoneyInput } from "@/components/money-input";
 import { getLiquidationPlanTaxLots } from "@/lib/api/admin/trading";
 
 function formatStrategy(strategy: TaxLotSelectionStrategy) {
@@ -585,34 +586,24 @@ function CreateTaxLotModal(props: {
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
                 Cost Basis *
               </label>
-              <input
-                type="number"
+              <MoneyInput
                 className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
-                value={costBasis === "" ? "" : String(costBasis)}
-                onChange={(e) =>
-                  setCostBasis(
-                    e.target.value === "" ? "" : Number(e.target.value),
-                  )
+                value={costBasis === "" ? "" : costBasis}
+                onChange={(raw) =>
+                  setCostBasis(raw === "" ? "" : Number(raw))
                 }
-                min={0}
-                step={0.01}
               />
             </div>
             <div className="space-y-1.5">
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
                 Cost Per Unit *
               </label>
-              <input
-                type="number"
+              <MoneyInput
                 className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
-                value={costPerUnit === "" ? "" : String(costPerUnit)}
-                onChange={(e) =>
-                  setCostPerUnit(
-                    e.target.value === "" ? "" : Number(e.target.value),
-                  )
+                value={costPerUnit === "" ? "" : costPerUnit}
+                onChange={(raw) =>
+                  setCostPerUnit(raw === "" ? "" : Number(raw))
                 }
-                min={0}
-                step={0.01}
               />
             </div>
           </div>
@@ -795,34 +786,24 @@ function EditTaxLotModal(props: {
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
                 Cost Basis
               </label>
-              <input
-                type="number"
+              <MoneyInput
                 className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
-                value={costBasis === "" ? "" : String(costBasis)}
-                onChange={(e) =>
-                  setCostBasis(
-                    e.target.value === "" ? "" : Number(e.target.value),
-                  )
+                value={costBasis === "" ? "" : costBasis}
+                onChange={(raw) =>
+                  setCostBasis(raw === "" ? "" : Number(raw))
                 }
-                min={0}
-                step={0.01}
               />
             </div>
             <div className="space-y-1.5">
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
                 Cost Per Unit
               </label>
-              <input
-                type="number"
+              <MoneyInput
                 className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
-                value={costPerUnit === "" ? "" : String(costPerUnit)}
-                onChange={(e) =>
-                  setCostPerUnit(
-                    e.target.value === "" ? "" : Number(e.target.value),
-                  )
+                value={costPerUnit === "" ? "" : costPerUnit}
+                onChange={(raw) =>
+                  setCostPerUnit(raw === "" ? "" : Number(raw))
                 }
-                min={0}
-                step={0.01}
               />
             </div>
           </div>

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
+import { createIdempotencyKey } from "@/lib/idempotency";
 import {
   useInvestorCertificateMovements,
   useInvestorCertificatePosition,
@@ -14,6 +15,7 @@ import { useMyDeposits } from "@/features/payment/queries/use-payment-queries";
 import type { CertificateMovementType } from "@/lib/api/investor-balances-types";
 import { PaymentStatus } from "@/lib/api/payment-types";
 import Link from "next/link";
+import { MoneyInput } from "@/components/money-input";
 import { PageHeader } from "@/components/layout/page-header";
 
 const DEFAULT_PAGE_SIZE = 10;
@@ -171,12 +173,10 @@ export default function BalancesPage() {
               placeholder={t("placeholderUnits")}
               className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
             />
-            <input
+            <MoneyInput
               value={certificateAmount}
-              onChange={(e) => setCertificateAmount(e.target.value)}
-              type="number"
-              min="0"
-              step="1"
+              onChange={setCertificateAmount}
+              allowDecimals={false}
               placeholder={t("placeholderAmount")}
               className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
             />
@@ -205,7 +205,7 @@ export default function BalancesPage() {
                   currency: "VND",
                   referenceId: referenceId.trim() || undefined,
                   note: requestNote.trim() || undefined,
-                  idempotencyKey: crypto.randomUUID(),
+                  idempotencyKey: createIdempotencyKey(),
                 })
               }
             >

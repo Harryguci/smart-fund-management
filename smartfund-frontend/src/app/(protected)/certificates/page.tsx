@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
+import { createIdempotencyKey } from "@/lib/idempotency";
 import Link from "next/link";
 import type { Route } from "next";
 import {
@@ -10,6 +11,7 @@ import {
   useSubmitInvestorCertificateRequest,
 } from "@/features/investor/queries/use-investor-balances";
 import type { CertificateMovementType } from "@/lib/api/investor-balances-types";
+import { MoneyInput } from "@/components/money-input";
 import { Briefcase, CirclePlus, TrendingUp, PieChart, Clock, FileText } from "lucide-react";
 
 export default function CertificatesPage() {
@@ -199,12 +201,10 @@ export default function CertificatesPage() {
                 placeholder={t("units")}
                 className="w-full h-9 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
               />
-              <input
+              <MoneyInput
                 value={quickAmount}
-                onChange={(e) => setQuickAmount(e.target.value)}
-                type="number"
-                min="0"
-                step="1"
+                onChange={setQuickAmount}
+                allowDecimals={false}
                 placeholder={t("amount")}
                 className="w-full h-9 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
               />
@@ -219,7 +219,7 @@ export default function CertificatesPage() {
                     units: Number(quickUnits),
                     amount: Number(quickAmount),
                     currency: "VND",
-                    idempotencyKey: crypto.randomUUID(),
+                    idempotencyKey: createIdempotencyKey(),
                   })
                 }
               >

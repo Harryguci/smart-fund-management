@@ -5,14 +5,16 @@ import dynamic from "next/dynamic";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
-import { Download, Eye, FileText, Loader2, Plus, X } from "lucide-react";
+import { Download, Eye, FileText, Loader2, Plus, Send, X } from "lucide-react";
 import { ManagedReportPreviewModal } from "@/components/reports/managed-report-preview-modal";
 import {
   createManagedReport,
   downloadManagedReportAttachment,
+  downloadManagedReportBundle,
   getManagedReportDetail,
   getManagedReportsList,
   previewManagedReportAttachment,
+  publishManagedReport,
 } from "@/lib/api/admin/report-library";
 import type {
   ManagedReportAttachment,
@@ -27,6 +29,15 @@ const PageHeader = dynamic(
 
 const inputClassName =
   "w-full rounded-md border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-[var(--mg-accent-start)]/35";
+
+const reportTypeOptions = [
+  "Fund Performance",
+  "NAV Commentary",
+  "Market Outlook",
+  "Risk & Compliance",
+  "Investor Update",
+  "Operations Review",
+];
 
 function toDisplayDate(value?: string | null) {
   if (!value) return "N/A";
@@ -43,6 +54,11 @@ function formatFileSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function packageFileName(report: ManagedReportDetail) {
+  const safeTitle = report.title.replace(/[^\w\-]+/g, "_");
+  return `${safeTitle || "report"}_package.zip`;
+}
+
 export default function ManagedReportsAdminPage() {
   const t = useTranslations("ManagedReportsAdmin");
   const { data: session } = useSession();
@@ -52,13 +68,23 @@ export default function ManagedReportsAdminPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
   const [selectedAttachmentId, setSelectedAttachmentId] = useState<string | null>(null);
+  const [reportType, setReportType] = useState(reportTypeOptions[0]);
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
   const [files, setFiles] = useState<File[]>([]);
+  const [filterReportType, setFilterReportType] = useState("");
+  const [filterStatus, setFilterStatus] = useState("");
 
   const reportsQuery = useQuery({
-    queryKey: ["managedReportsAdmin", accessToken],
-    queryFn: () => getManagedReportsList(accessToken!),
+    queryKey: ["managedReportsAdmin", accessToken, filterReportType, filterStatus],
+    queryFn: () =>
+      getManagedReportsList(
+        accessToken!,
+        {
+          reportType: filterReportType || undefined,
+          status: filterStatus || undefined,
+        },
+      ),
     enabled: !!accessToken,
   });
 
@@ -69,14 +95,31 @@ export default function ManagedReportsAdminPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: () => createManagedReport(accessToken!, { title, summary, files }),
+    mutationFn: () =>
+      createManagedReport(accessToken!, {
+        reportType,
+        title,
+        summary,
+        files,
+      }),
     onSuccess: async (report) => {
       setShowCreateModal(false);
+      setReportType(reportTypeOptions[0]);
       setTitle("");
       setSummary("");
       setFiles([]);
       setSelectedReportId(report.id);
       await queryClient.invalidateQueries({ queryKey: ["managedReportsAdmin"] });
+    },
+  });
+
+  const publishMutation = useMutation({
+    mutationFn: (reportId: string) => publishManagedReport(accessToken!, reportId),
+    onSuccess: async (_, reportId) => {
+      await queryClient.invalidateQueries({ queryKey: ["managedReportsAdmin"] });
+      await queryClient.invalidateQueries({
+        queryKey: ["managedReportAdminDetail", reportId, accessToken],
+      });
     },
   });
 
@@ -86,6 +129,12 @@ export default function ManagedReportsAdminPage() {
     await downloadBlob(blob, attachment.fileName);
   }
 
+  async function handleBundleDownload(report: ManagedReportDetail) {
+    if (!accessToken) return;
+    const blob = await downloadManagedReportBundle(accessToken, report.id);
+    await downloadBlob(blob, packageFileName(report));
+  }
+
   const selectedReport = detailQuery.data ?? null;
   const items = reportsQuery.data?.items ?? [];
 
@@ -93,16 +142,43 @@ export default function ManagedReportsAdminPage() {
     <div className="space-y-6">
       <PageHeader title={t("title")} description={t("description")} />
 
-      <div className="mg-card flex items-center justify-between gap-3 p-4">
-        <p className="text-sm text-[var(--mg-text-secondary)]">{t("uploadHelp")}</p>
-        <button
-          type="button"
-          onClick={() => setShowCreateModal(true)}
-          className="mg-btn-primary inline-flex items-center gap-2"
-        >
-          <Plus className="h-4 w-4" />
-          {t("createReport")}
-        </button>
+      <datalist id="managed-report-type-options">
+        {reportTypeOptions.map((option) => (
+          <option key={option} value={option} />
+        ))}
+      </datalist>
+
+      <div className="mg-card space-y-4 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-[var(--mg-text-secondary)]">{t("uploadHelp")}</p>
+          <button
+            type="button"
+            onClick={() => setShowCreateModal(true)}
+            className="mg-btn-primary inline-flex items-center gap-2"
+          >
+            <Plus className="h-4 w-4" />
+            {t("createReport")}
+          </button>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px]">
+          <input
+            list="managed-report-type-options"
+            className={inputClassName}
+            value={filterReportType}
+            onChange={(event) => setFilterReportType(event.target.value)}
+            placeholder={t("filterTypePlaceholder")}
+          />
+          <select
+            className={inputClassName}
+            value={filterStatus}
+            onChange={(event) => setFilterStatus(event.target.value)}
+          >
+            <option value="">{t("allStatuses")}</option>
+            <option value="Draft">{t("draft")}</option>
+            <option value="Published">{t("published")}</option>
+          </select>
+        </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -121,7 +197,21 @@ export default function ManagedReportsAdminPage() {
             <article key={report.id} className="mg-card space-y-4 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h2 className="truncate text-lg font-semibold text-[var(--mg-text-primary)]">
+                  <div className="flex flex-wrap gap-2">
+                    <span className="rounded-full border border-[var(--mg-border)] px-2.5 py-1 text-xs text-[var(--mg-text-secondary)]">
+                      {report.reportType}
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-xs ${
+                        report.status === "Published"
+                          ? "bg-emerald-500/15 text-emerald-700"
+                          : "bg-amber-500/15 text-amber-700"
+                      }`}
+                    >
+                      {report.status === "Published" ? t("published") : t("draft")}
+                    </span>
+                  </div>
+                  <h2 className="mt-3 truncate text-lg font-semibold text-[var(--mg-text-primary)]">
                     {report.title}
                   </h2>
                   <p className="mt-1 text-sm text-[var(--mg-text-secondary)]">
@@ -136,6 +226,9 @@ export default function ManagedReportsAdminPage() {
               <div className="flex flex-wrap gap-3 text-xs text-[var(--mg-text-muted)]">
                 <span>{t("createdAt", { date: toDisplayDate(report.createdAtUtc) })}</span>
                 <span>{t("previewable", { count: report.previewableAttachmentCount })}</span>
+                {report.publishedAtUtc ? (
+                  <span>{t("publishedAt", { date: toDisplayDate(report.publishedAtUtc) })}</span>
+                ) : null}
               </div>
 
               <div className="flex flex-wrap gap-2">
@@ -147,6 +240,21 @@ export default function ManagedReportsAdminPage() {
                   <Eye className="h-4 w-4" />
                   {t("viewDetails")}
                 </button>
+                {report.status === "Draft" ? (
+                  <button
+                    type="button"
+                    onClick={() => publishMutation.mutate(report.id)}
+                    disabled={publishMutation.isPending}
+                    className="mg-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm"
+                  >
+                    {publishMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Send className="h-4 w-4" />
+                    )}
+                    {t("publish")}
+                  </button>
+                ) : null}
               </div>
             </article>
           ))
@@ -164,7 +272,21 @@ export default function ManagedReportsAdminPage() {
           >
             <div className="flex items-start justify-between gap-4 border-b border-[var(--mg-border)] px-5 py-4">
               <div className="min-w-0">
-                <h3 className="truncate text-lg font-semibold text-[var(--mg-text-primary)]">
+                <div className="flex flex-wrap gap-2">
+                  <span className="rounded-full border border-[var(--mg-border)] px-2.5 py-1 text-xs text-[var(--mg-text-secondary)]">
+                    {selectedReport?.reportType ?? ""}
+                  </span>
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-xs ${
+                      selectedReport?.status === "Published"
+                        ? "bg-emerald-500/15 text-emerald-700"
+                        : "bg-amber-500/15 text-amber-700"
+                    }`}
+                  >
+                    {selectedReport?.status === "Published" ? t("published") : t("draft")}
+                  </span>
+                </div>
+                <h3 className="mt-3 truncate text-lg font-semibold text-[var(--mg-text-primary)]">
                   {selectedReport?.title ?? t("loading")}
                 </h3>
                 <p className="mt-1 text-sm text-[var(--mg-text-secondary)]">
@@ -188,7 +310,33 @@ export default function ManagedReportsAdminPage() {
                   {t("loadingDetails")}
                 </div>
               ) : selectedReport ? (
-                <div className="space-y-3">
+                <div className="space-y-4">
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleBundleDownload(selectedReport)}
+                      className="mg-btn-secondary inline-flex items-center gap-2 px-4 py-2 text-sm"
+                    >
+                      <Download className="h-4 w-4" />
+                      {t("downloadPackage")}
+                    </button>
+                    {selectedReport.status === "Draft" ? (
+                      <button
+                        type="button"
+                        onClick={() => publishMutation.mutate(selectedReport.id)}
+                        disabled={publishMutation.isPending}
+                        className="mg-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm"
+                      >
+                        {publishMutation.isPending ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Send className="h-4 w-4" />
+                        )}
+                        {t("publish")}
+                      </button>
+                    ) : null}
+                  </div>
+
                   {selectedReport.attachments.map((attachment) => (
                     <div
                       key={attachment.id}
@@ -247,6 +395,16 @@ export default function ManagedReportsAdminPage() {
 
             <div className="mt-5 space-y-4">
               <div>
+                <label className="mb-1 block text-sm font-medium">{t("reportType")}</label>
+                <input
+                  list="managed-report-type-options"
+                  className={inputClassName}
+                  value={reportType}
+                  onChange={(event) => setReportType(event.target.value)}
+                  placeholder={t("reportTypePlaceholder")}
+                />
+              </div>
+              <div>
                 <label className="mb-1 block text-sm font-medium">{t("reportTitle")}</label>
                 <input
                   className={inputClassName}
@@ -268,7 +426,7 @@ export default function ManagedReportsAdminPage() {
                 <label className="mb-1 block text-sm font-medium">{t("attachmentsLabel")}</label>
                 <input
                   type="file"
-                  accept=".pdf,.docx,.xlsx,.html"
+                  accept=".pdf,.html,.xlsx,.csv"
                   multiple
                   onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
                   className={inputClassName}
@@ -300,7 +458,7 @@ export default function ManagedReportsAdminPage() {
               <button
                 type="button"
                 onClick={() => createMutation.mutate()}
-                disabled={!title.trim() || files.length === 0 || createMutation.isPending}
+                disabled={!reportType.trim() || !title.trim() || files.length === 0 || createMutation.isPending}
                 className="mg-btn-primary inline-flex items-center gap-2 px-4 py-2"
               >
                 {createMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
@@ -317,8 +475,8 @@ export default function ManagedReportsAdminPage() {
         selectedAttachmentId={selectedAttachmentId}
         onClose={() => setSelectedAttachmentId(null)}
         onSelectAttachment={(attachmentId) => setSelectedAttachmentId(attachmentId)}
-        loadPreview={(reportId, attachmentId) =>
-          previewManagedReportAttachment(accessToken!, reportId, attachmentId)
+        loadPreview={(selectedId, attachmentId) =>
+          previewManagedReportAttachment(accessToken!, selectedId, attachmentId)
         }
         onDownload={handleDownload}
         labels={{

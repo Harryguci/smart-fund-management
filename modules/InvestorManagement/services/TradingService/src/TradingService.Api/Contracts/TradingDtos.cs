@@ -96,6 +96,15 @@ public enum SettlementDirection
     Pay
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum PortfolioMoneyFlowType
+{
+    CapitalContribution,
+    CapitalWithdrawal,
+    TradeBuy,
+    TradeSell
+}
+
 public sealed record CreatePortfolioRequest(
     [property: JsonPropertyName("fundId")] string FundId,
     [property: JsonPropertyName("name")] string Name,
@@ -491,6 +500,97 @@ public sealed class PositionDto
 
     [JsonPropertyName("updatedAt")]
     public DateTime UpdatedAt { get; set; }
+}
+
+public sealed class CashBalanceDto
+{
+    [JsonPropertyName("portfolioId")]
+    public Guid PortfolioId { get; set; }
+
+    [JsonPropertyName("currency")]
+    public string Currency { get; set; } = "USD";
+
+    [JsonPropertyName("balance")]
+    public decimal Balance { get; set; }
+
+    [JsonPropertyName("updatedAt")]
+    public DateTime UpdatedAt { get; set; }
+}
+
+public sealed record CreatePortfolioMoneyFlowRequest(
+    [property: JsonPropertyName("entryType")] PortfolioMoneyFlowType EntryType,
+    [property: JsonPropertyName("amount")] decimal Amount,
+    [property: JsonPropertyName("currency")] string? Currency,
+    [property: JsonPropertyName("occurredAt")] DateTimeOffset OccurredAt,
+    [property: JsonPropertyName("source")] string? Source,
+    [property: JsonPropertyName("reason")] string? Reason,
+    [property: JsonPropertyName("notes")] string? Notes);
+
+public sealed record CreateCertificateSettlementMoneyFlowRequest(
+    [property: JsonPropertyName("fundId")] string FundId,
+    [property: JsonPropertyName("settlementKey")] string SettlementKey,
+    [property: JsonPropertyName("movementType")] string MovementType,
+    [property: JsonPropertyName("amount")] decimal Amount,
+    [property: JsonPropertyName("currency")] string Currency,
+    [property: JsonPropertyName("investorId")] Guid InvestorId,
+    [property: JsonPropertyName("referenceId")] string? ReferenceId = null);
+
+public sealed record PortfolioMoneyFlowQuery(
+    [property: JsonPropertyName("portfolioId")] Guid PortfolioId,
+    [property: JsonPropertyName("from")] DateTimeOffset? From,
+    [property: JsonPropertyName("to")] DateTimeOffset? To,
+    [property: JsonPropertyName("entryType")] PortfolioMoneyFlowType? EntryType,
+    [property: JsonPropertyName("limit")] int? Limit = null);
+
+public sealed class PortfolioMoneyFlowDto
+{
+    [JsonPropertyName("entryId")]
+    public Guid EntryId { get; set; }
+
+    [JsonPropertyName("portfolioId")]
+    public Guid PortfolioId { get; set; }
+
+    [JsonPropertyName("fundId")]
+    public string FundId { get; set; } = string.Empty;
+
+    [JsonPropertyName("entryType")]
+    public string EntryType { get; set; } = string.Empty;
+
+    [JsonPropertyName("direction")]
+    public string Direction { get; set; } = string.Empty;
+
+    [JsonPropertyName("amount")]
+    public decimal Amount { get; set; }
+
+    [JsonPropertyName("currency")]
+    public string Currency { get; set; } = "USD";
+
+    [JsonPropertyName("occurredAt")]
+    public DateTime OccurredAt { get; set; }
+
+    [JsonPropertyName("source")]
+    public string? Source { get; set; }
+
+    [JsonPropertyName("reason")]
+    public string? Reason { get; set; }
+
+    [JsonPropertyName("notes")]
+    public string? Notes { get; set; }
+
+    [JsonPropertyName("sourceOrderId")]
+    public Guid? SourceOrderId { get; set; }
+
+    [JsonPropertyName("sourceExecutionId")]
+    public Guid? SourceExecutionId { get; set; }
+
+    [JsonPropertyName("isSystemGenerated")]
+    public bool IsSystemGenerated { get; set; }
+
+    [JsonPropertyName("createdBy")]
+    public string CreatedBy { get; set; } = string.Empty;
+
+    [JsonPropertyName("createdAt")]
+    public DateTime CreatedAt { get; set; }
 }
 
 public sealed class OrderStatusHistoryDto

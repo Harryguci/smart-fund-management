@@ -4,6 +4,19 @@ export type InvestorWalletBalanceItem = {
   updatedAtUtc: string;
 };
 
+export type InvestorFundSummary = {
+  fundId: string;
+  name: string;
+  currency: string;
+  nav: number;
+  navDate: string;
+  aum: number;
+  aumChange1d?: number | null;
+  cashPercentage?: number | null;
+  investorCount?: number | null;
+  status: string;
+};
+
 export type InvestorWalletSummary = {
   investorId: string;
   totalBalance: number;

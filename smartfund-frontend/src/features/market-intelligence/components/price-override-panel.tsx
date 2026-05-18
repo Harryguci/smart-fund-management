@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useSession } from "next-auth/react";
 import { ApiError } from "@/lib/api/errors";
+import { MoneyInput } from "@/components/money-input";
 import { upsertPriceOverride } from "@/lib/api/market-data";
 
 export function PriceOverridePanel() {
@@ -24,7 +25,7 @@ export function PriceOverridePanel() {
       return;
     }
     const sym = ticker.trim().toUpperCase();
-    const p = Number.parseFloat(price.replace(/,/g, ""));
+    const p = Number.parseFloat(price);
     if (!sym) {
       setError("Instrument ticker is required.");
       return;
@@ -74,9 +75,9 @@ export function PriceOverridePanel() {
           </label>
           <label className="space-y-1 block">
             <span className="text-[9px] font-bold text-[var(--mg-text-muted)] uppercase tracking-wider">Override price</span>
-            <input
+            <MoneyInput
               value={price}
-              onChange={(e) => setPrice(e.target.value)}
+              onChange={setPrice}
               placeholder="0.0000"
               className="w-full rounded-md bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] px-3 py-2 text-sm text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:outline-none focus:ring-1 focus:ring-emerald-500/50"
             />

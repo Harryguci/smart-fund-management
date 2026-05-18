@@ -10,11 +10,27 @@ export type SentimentScore = {
 
 export type TickerSentimentResult = SentimentScore & {
   ticker: string;
+  topic?: string | null;
   article_count: number;
   from_timestamp: string;
   to_timestamp: string;
   provider_used: string;
   cache_hit: boolean;
+};
+
+export type SentimentNewsItem = {
+  title: string;
+  url: string;
+  summary?: string | null;
+  source: string;
+  published_at?: string | null;
+  tickers: string[];
+  topic?: string | null;
+  sentiment: "bullish" | "bearish" | "neutral";
+  confidence: number;
+  bullish_score?: number;
+  bearish_score?: number;
+  neutral_score?: number;
 };
 
 export type TickerAggregatePoint = {
@@ -112,5 +128,14 @@ export async function getTickerSentimentHistoryRaw(
     query ? `?${query}` : ""
   }`;
   return apiRequest<TickerSentimentHistoryResponse>(path, { accessToken });
+}
+
+export async function getTickerNewsWithSentiment(
+  ticker: string,
+  accessToken: string,
+  limit = 8,
+): Promise<SentimentNewsItem[]> {
+  const path = `/api/sentiment/v1/news/${encodeURIComponent(ticker)}?limit=${limit}`;
+  return apiRequest<SentimentNewsItem[]>(path, { accessToken });
 }
 

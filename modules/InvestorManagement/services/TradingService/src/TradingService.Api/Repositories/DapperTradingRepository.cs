@@ -13,6 +13,8 @@ internal sealed class DapperTradingRepository : ITradingRepository
     private sealed record ExecutionOrderSnapshot(
         Guid OrderId,
         Guid PortfolioId,
+        string FundId,
+        string BaseCurrency,
         string Side,
         string Symbol,
         string AssetClass,
@@ -668,7 +670,9 @@ internal sealed class DapperTradingRepository : ITradingRepository
         const string lockOrderSql = """
             select
                 order_id as OrderId,
-                portfolio_id as PortfolioId,
+                o.portfolio_id as PortfolioId,
+                p.fund_id as FundId,
+                p.base_currency as BaseCurrency,
                 side as Side,
                 symbol as Symbol,
                 asset_class as AssetClass,
@@ -676,7 +680,8 @@ internal sealed class DapperTradingRepository : ITradingRepository
                 status as Status,
                 executed_quantity as ExecutedQuantity,
                 executed_notional as ExecutedNotional
-            from trading.orders
+            from trading.orders o
+            join trading.portfolios p on p.portfolio_id = o.portfolio_id
             where order_id = @orderId
             for update;
             """;
@@ -828,6 +833,26 @@ internal sealed class DapperTradingRepository : ITradingRepository
             newAvgCost
         }, transaction: tx, cancellationToken: ct));
 
+        var cashDelta = request.ExecutedQty * request.ExecutedPrice;
+        await ApplyCashFlowEntryAsync(
+            conn,
+            tx,
+            portfolioId,
+            order.FundId,
+            order.BaseCurrency,
+            string.Equals(side, "Buy", StringComparison.OrdinalIgnoreCase) ? "TradeBuy" : "TradeSell",
+            string.Equals(side, "Buy", StringComparison.OrdinalIgnoreCase) ? "Out" : "In",
+            cashDelta,
+            request.ExecutedAt,
+            actor,
+            sourceOrderId: orderId,
+            sourceExecutionId: execution.ExecutionId,
+            source: null,
+            reason: null,
+            notes: $"Auto cash update from {side} execution for {symbol}",
+            isSystemGenerated: true,
+            ct: ct);
+
         if (!string.Equals(status, newStatus, StringComparison.OrdinalIgnoreCase))
         {
             await conn.ExecuteAsync(new CommandDefinition(historySql, new
@@ -886,6 +911,277 @@ internal sealed class DapperTradingRepository : ITradingRepository
         return rows.ToList();
     }
 
+    public async Task<CashBalanceDto?> GetCashBalanceAsync(Guid portfolioId, CancellationToken ct)
+    {
+        const string sql = """
+            select
+                l.portfolio_id as PortfolioId,
+                l.currency as Currency,
+                l.balance as Balance,
+                l.updated_at as UpdatedAt
+            from trading.cash_ledger l
+            where l.portfolio_id = @portfolioId
+            order by l.updated_at desc
+            limit 1;
+            """;
+
+        await using var conn = _connectionFactory();
+        var balance = await conn.QuerySingleOrDefaultAsync<CashBalanceDto>(
+            new CommandDefinition(sql, new { portfolioId }, cancellationToken: ct));
+        if (balance is not null)
+        {
+            return balance;
+        }
+
+        var portfolio = await conn.QuerySingleOrDefaultAsync<PortfolioSnapshot>(
+            new CommandDefinition("""
+                select
+                    portfolio_id as PortfolioId,
+                    fund_id as FundId,
+                    base_currency as BaseCurrency
+                from trading.portfolios
+                where portfolio_id = @portfolioId;
+                """, new { portfolioId }, cancellationToken: ct));
+
+        return portfolio is null
+            ? null
+            : new CashBalanceDto
+            {
+                PortfolioId = portfolio.PortfolioId,
+                Currency = portfolio.BaseCurrency,
+                Balance = 0m,
+                UpdatedAt = DateTime.UtcNow
+            };
+    }
+
+    public async Task<IReadOnlyList<PortfolioMoneyFlowDto>> GetPortfolioMoneyFlowsAsync(PortfolioMoneyFlowQuery query, CancellationToken ct)
+    {
+        var sql = new StringBuilder("""
+            select
+                f.entry_id as EntryId,
+                f.portfolio_id as PortfolioId,
+                f.fund_id as FundId,
+                f.entry_type as EntryType,
+                f.direction as Direction,
+                f.amount as Amount,
+                f.currency as Currency,
+                f.occurred_at as OccurredAt,
+                f.source as Source,
+                f.reason as Reason,
+                f.notes as Notes,
+                f.source_order_id as SourceOrderId,
+                f.source_execution_id as SourceExecutionId,
+                f.is_system_generated as IsSystemGenerated,
+                f.created_by as CreatedBy,
+                f.created_at as CreatedAt
+            from trading.portfolio_money_flows f
+            where f.portfolio_id = @portfolioId
+            """);
+
+        var args = new DynamicParameters();
+        args.Add("portfolioId", query.PortfolioId);
+        if (query.From is not null)
+        {
+            sql.AppendLine("and f.occurred_at >= @fromTs");
+            args.Add("fromTs", query.From);
+        }
+
+        if (query.To is not null)
+        {
+            sql.AppendLine("and f.occurred_at <= @toTs");
+            args.Add("toTs", query.To);
+        }
+
+        if (query.EntryType is not null)
+        {
+            sql.AppendLine("and f.entry_type = @entryType");
+            args.Add("entryType", query.EntryType.ToString());
+        }
+
+        sql.AppendLine("order by f.occurred_at desc, f.created_at desc");
+        if (query.Limit is > 0)
+        {
+            sql.AppendLine("limit @limit");
+            args.Add("limit", query.Limit.Value);
+        }
+
+        await using var conn = _connectionFactory();
+        var rows = await conn.QueryAsync<PortfolioMoneyFlowDto>(
+            new CommandDefinition(NormalizeSql(sql), args, cancellationToken: ct));
+        return rows.ToList();
+    }
+
+    public async Task<PortfolioMoneyFlowDto> CreatePortfolioMoneyFlowAsync(Guid portfolioId, CreatePortfolioMoneyFlowRequest request, string actor, CancellationToken ct)
+    {
+        if (request.Amount <= 0)
+        {
+            throw new InvalidOperationException("Amount must be greater than zero.");
+        }
+
+        await using var conn = _connectionFactory();
+        await conn.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        var portfolio = await GetPortfolioSnapshotAsync(conn, tx, portfolioId, ct)
+            ?? throw new InvalidOperationException("Portfolio not found.");
+
+        var entryType = request.EntryType.ToString();
+        if (entryType is "TradeBuy" or "TradeSell")
+        {
+            throw new InvalidOperationException("Trade cash flow entries are system generated.");
+        }
+
+        if (request.EntryType == PortfolioMoneyFlowType.CapitalContribution && string.IsNullOrWhiteSpace(request.Source))
+        {
+            throw new InvalidOperationException("Source is required for capital contributions.");
+        }
+
+        if (request.EntryType == PortfolioMoneyFlowType.CapitalWithdrawal && string.IsNullOrWhiteSpace(request.Reason))
+        {
+            throw new InvalidOperationException("Reason is required for capital withdrawals.");
+        }
+
+        var direction = request.EntryType == PortfolioMoneyFlowType.CapitalContribution ? "In" : "Out";
+
+        var created = await ApplyCashFlowEntryAsync(
+            conn,
+            tx,
+            portfolioId,
+            portfolio.FundId,
+            string.IsNullOrWhiteSpace(request.Currency) ? portfolio.BaseCurrency : request.Currency!,
+            entryType,
+            direction,
+            request.Amount,
+            request.OccurredAt,
+            actor,
+            sourceOrderId: null,
+            sourceExecutionId: null,
+            source: request.Source,
+            reason: request.Reason,
+            notes: request.Notes,
+            isSystemGenerated: false,
+            ct: ct);
+
+        await tx.CommitAsync(ct);
+        return created;
+    }
+
+    public async Task<PortfolioMoneyFlowDto> CreateCertificateSettlementMoneyFlowAsync(
+        CreateCertificateSettlementMoneyFlowRequest request,
+        string actor,
+        CancellationToken ct)
+    {
+        if (request.Amount <= 0)
+        {
+            throw new InvalidOperationException("Amount must be greater than zero.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.FundId))
+        {
+            throw new InvalidOperationException("Fund id is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.SettlementKey))
+        {
+            throw new InvalidOperationException("Settlement key is required.");
+        }
+
+        var settlementNote = $"certificate-settlement:{request.SettlementKey.Trim()}";
+        var isIssuance = string.Equals(request.MovementType, "Issuance", StringComparison.OrdinalIgnoreCase);
+        var isRedemption = string.Equals(request.MovementType, "Redemption", StringComparison.OrdinalIgnoreCase);
+        if (!isIssuance && !isRedemption)
+        {
+            throw new InvalidOperationException("Movement type must be Issuance or Redemption.");
+        }
+
+        const string existingSql = """
+            select
+                entry_id as EntryId,
+                portfolio_id as PortfolioId,
+                fund_id as FundId,
+                entry_type as EntryType,
+                direction as Direction,
+                amount as Amount,
+                currency as Currency,
+                occurred_at as OccurredAt,
+                source as Source,
+                reason as Reason,
+                notes as Notes,
+                source_order_id as SourceOrderId,
+                source_execution_id as SourceExecutionId,
+                is_system_generated as IsSystemGenerated,
+                created_by as CreatedBy,
+                created_at as CreatedAt
+            from trading.portfolio_money_flows
+            where notes = @settlementNote
+            limit 1;
+            """;
+
+        await using var conn = _connectionFactory();
+        await conn.OpenAsync(ct);
+
+        var existing = await conn.QuerySingleOrDefaultAsync<PortfolioMoneyFlowDto>(
+            new CommandDefinition(existingSql, new { settlementNote }, cancellationToken: ct));
+        if (existing is not null)
+        {
+            return existing;
+        }
+
+        var portfolios = await GetPortfoliosAsync(request.FundId.Trim(), ct);
+        var portfolio = portfolios.FirstOrDefault()
+            ?? throw new InvalidOperationException($"No portfolio found for fund '{request.FundId}'.");
+
+        var currency = string.IsNullOrWhiteSpace(request.Currency)
+            ? portfolio.BaseCurrency
+            : request.Currency.Trim().ToUpperInvariant();
+        var investorLabel = request.InvestorId.ToString();
+        var referenceSuffix = string.IsNullOrWhiteSpace(request.ReferenceId)
+            ? string.Empty
+            : $" ref {request.ReferenceId.Trim()}";
+
+        string entryType;
+        string direction;
+        string? source;
+        string? reason;
+        if (isIssuance)
+        {
+            entryType = PortfolioMoneyFlowType.CapitalContribution.ToString();
+            direction = "In";
+            source = $"Certificate issuance (investor {investorLabel}){referenceSuffix}";
+            reason = null;
+        }
+        else
+        {
+            entryType = PortfolioMoneyFlowType.CapitalWithdrawal.ToString();
+            direction = "Out";
+            source = null;
+            reason = $"Certificate redemption (investor {investorLabel}){referenceSuffix}";
+        }
+
+        await using var tx = await conn.BeginTransactionAsync(ct);
+        var created = await ApplyCashFlowEntryAsync(
+            conn,
+            tx,
+            portfolio.PortfolioId,
+            portfolio.FundId,
+            currency,
+            entryType,
+            direction,
+            request.Amount,
+            DateTimeOffset.UtcNow,
+            actor,
+            sourceOrderId: null,
+            sourceExecutionId: null,
+            source,
+            reason,
+            settlementNote,
+            isSystemGenerated: true,
+            ct);
+
+        await tx.CommitAsync(ct);
+        return created;
+    }
+
     private async Task<string?> GetFundIdForPortfolioAsync(Guid portfolioId, CancellationToken ct)
     {
         const string sql = """
@@ -898,6 +1194,117 @@ internal sealed class DapperTradingRepository : ITradingRepository
         var result = await conn.QuerySingleOrDefaultAsync<string>(
             new CommandDefinition(sql, new { portfolioId }, cancellationToken: ct));
         return result;
+    }
+
+    private sealed record PortfolioSnapshot(Guid PortfolioId, string FundId, string BaseCurrency);
+
+    private static async Task<PortfolioSnapshot?> GetPortfolioSnapshotAsync(
+        NpgsqlConnection conn,
+        NpgsqlTransaction tx,
+        Guid portfolioId,
+        CancellationToken ct)
+    {
+        const string sql = """
+            select
+                portfolio_id as PortfolioId,
+                fund_id as FundId,
+                base_currency as BaseCurrency
+            from trading.portfolios
+            where portfolio_id = @portfolioId
+            for update;
+            """;
+
+        return await conn.QuerySingleOrDefaultAsync<PortfolioSnapshot>(
+            new CommandDefinition(sql, new { portfolioId }, transaction: tx, cancellationToken: ct));
+    }
+
+    private static async Task<PortfolioMoneyFlowDto> ApplyCashFlowEntryAsync(
+        NpgsqlConnection conn,
+        NpgsqlTransaction tx,
+        Guid portfolioId,
+        string fundId,
+        string currency,
+        string entryType,
+        string direction,
+        decimal amount,
+        DateTimeOffset occurredAt,
+        string actor,
+        Guid? sourceOrderId,
+        Guid? sourceExecutionId,
+        string? source,
+        string? reason,
+        string? notes,
+        bool isSystemGenerated,
+        CancellationToken ct)
+    {
+        const string insertFlowSql = """
+            insert into trading.portfolio_money_flows (
+                entry_id, portfolio_id, fund_id, entry_type, direction, amount, currency, occurred_at,
+                source, reason, notes, source_order_id, source_execution_id, is_system_generated, created_by, created_at
+            )
+            values (
+                gen_random_uuid(), @portfolioId, @fundId, @entryType, @direction, @amount, @currency, @occurredAt,
+                @source, @reason, @notes, @sourceOrderId, @sourceExecutionId, @isSystemGenerated, @actor, now()
+            )
+            returning
+                entry_id as EntryId,
+                portfolio_id as PortfolioId,
+                fund_id as FundId,
+                entry_type as EntryType,
+                direction as Direction,
+                amount as Amount,
+                currency as Currency,
+                occurred_at as OccurredAt,
+                source as Source,
+                reason as Reason,
+                notes as Notes,
+                source_order_id as SourceOrderId,
+                source_execution_id as SourceExecutionId,
+                is_system_generated as IsSystemGenerated,
+                created_by as CreatedBy,
+                created_at as CreatedAt;
+            """;
+
+        const string upsertCashLedgerSql = """
+            insert into trading.cash_ledger (portfolio_id, currency, balance, updated_at)
+            values (@portfolioId, @currency, @signedAmount, now())
+            on conflict (portfolio_id, currency)
+            do update set
+                balance = trading.cash_ledger.balance + @signedAmount,
+                updated_at = now();
+            """;
+
+        var signedAmount = string.Equals(direction, "In", StringComparison.OrdinalIgnoreCase)
+            ? amount
+            : -amount;
+
+        var created = await conn.QuerySingleAsync<PortfolioMoneyFlowDto>(
+            new CommandDefinition(insertFlowSql, new
+            {
+                portfolioId,
+                fundId,
+                entryType,
+                direction,
+                amount,
+                currency,
+                occurredAt,
+                source,
+                reason,
+                notes,
+                sourceOrderId,
+                sourceExecutionId,
+                isSystemGenerated,
+                actor
+            }, transaction: tx, cancellationToken: ct));
+
+        await conn.ExecuteAsync(new CommandDefinition(upsertCashLedgerSql, new
+        {
+            portfolioId,
+            currency,
+            signedAmount
+        }, transaction: tx, cancellationToken: ct));
+
+        return created;
     }
 
     private async Task<OrderDto?> TransitionAsync(
@@ -5922,4 +6329,7 @@ internal sealed class DapperTradingRepository : ITradingRepository
             new CommandDefinition(sql, cancellationToken: ct));
         return rows.ToList();
     }
+
+    private static string NormalizeSql(StringBuilder sql) =>
+        sql.ToString().Replace("\r", string.Empty, StringComparison.Ordinal);
 }

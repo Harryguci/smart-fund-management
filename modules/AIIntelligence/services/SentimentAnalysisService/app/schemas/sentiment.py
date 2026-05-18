@@ -129,6 +129,7 @@ class TickerSentimentResult(SentimentScore):
     """Aggregated sentiment result for a ticker over a time window."""
 
     ticker: str = Field(..., description="Stock ticker symbol, e.g., AAPL")
+    topic: Optional[str] = Field(default=None, description="Optional matched market topic or asset theme")
     article_count: int = Field(
         ...,
         ge=0,

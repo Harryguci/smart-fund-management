@@ -8,6 +8,7 @@ import type {
   InvestorCertificatePosition,
   InvestorCertificateRequestRecord,
   InvestorCertificateRequestSubmit,
+  InvestorFundSummary,
   NavReportArtifactFormat,
   NavReportDetail,
   NavReportPreviewResponse,
@@ -56,6 +57,13 @@ function normalizeCertificateRequest(item: InvestorCertificateRequestRecord): In
 
 export async function getInvestorWalletSummary(accessToken: string): Promise<InvestorWalletSummary> {
   return apiRequest<InvestorWalletSummary>("/api/fund-balance/v1/balances/summary", {
+    method: "GET",
+    accessToken,
+  });
+}
+
+export async function getInvestorFundSummaries(accessToken: string): Promise<InvestorFundSummary[]> {
+  return apiRequest<InvestorFundSummary[]>("/api/fund-balance/v1/summary", {
     method: "GET",
     accessToken,
   });

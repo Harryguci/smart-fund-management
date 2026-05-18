@@ -4,8 +4,9 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useTickerSentiment } from "@/features/sentiment/queries/use-ticker-sentiment";
 import { TickerSentimentCard } from "@/features/sentiment/components/ticker-sentiment-card";
+import { DEFAULT_SENTIMENT_SYMBOL } from "@/features/sentiment/default-symbols";
 
-const PRIMARY_TICKER = "SPY";
+const PRIMARY_TICKER = DEFAULT_SENTIMENT_SYMBOL;
 
 export function SentimentRail() {
   const sentimentQuery = useTickerSentiment({

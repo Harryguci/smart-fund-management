@@ -156,6 +156,7 @@ async def get_ticker_sentiment(
         if provider:
             raw = provider.strip().lower()
             mapping = {
+                "etl_db": ProviderType.ETL_DB,
                 "provider_system": ProviderType.PROVIDER_SYSTEM,
                 "alpha_vantage": ProviderType.ALPHA_VANTAGE,
                 "newsapi": ProviderType.NEWSAPI,
@@ -234,6 +235,7 @@ async def get_ticker_sentiment_internal(
         if provider:
             raw = provider.strip().lower()
             mapping = {
+                "etl_db": ProviderType.ETL_DB,
                 "provider_system": ProviderType.PROVIDER_SYSTEM,
                 "alpha_vantage": ProviderType.ALPHA_VANTAGE,
                 "newsapi": ProviderType.NEWSAPI,

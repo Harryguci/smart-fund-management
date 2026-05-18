@@ -17,6 +17,8 @@ import { useFundsSummary } from "@/features/admin-ops/queries/use-funds-summary"
 import { useAdminInvestors } from "@/features/admin/queries/use-admin-investors";
 import { ApiError, mapApiError } from "@/lib/api/errors";
 import type { AdminCertificateRequestStatus, FundCapTableResponse } from "@/lib/api/admin/certificates";
+import { MoneyInput } from "@/components/money-input";
+import { createIdempotencyKey } from "@/lib/idempotency";
 
 const GUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -646,13 +648,11 @@ export default function AdminFundCertificatesPage() {
               </label>
               <label className="flex flex-col gap-1">
                 <span className="text-xs font-semibold text-[var(--mg-text-secondary)]">{t("labelAmountVnd")}</span>
-                <input
+                <MoneyInput
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  onChange={setAmount}
                   onBlur={() => setFormTouched(true)}
-                  type="number"
-                  min="0"
-                  step="1"
+                  allowDecimals={false}
                   placeholder="0"
                   className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
                 />
@@ -701,7 +701,7 @@ export default function AdminFundCertificatesPage() {
                       currency: "VND",
                       note: note.trim() || undefined,
                       referenceId: createReferenceId.trim() || undefined,
-                      idempotencyKey: crypto.randomUUID(),
+                      idempotencyKey: createIdempotencyKey(),
                     },
                     {
                       onSuccess: () => setIsCreateModalOpen(false),

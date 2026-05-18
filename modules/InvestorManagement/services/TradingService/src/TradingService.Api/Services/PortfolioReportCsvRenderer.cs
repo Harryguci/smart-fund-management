@@ -68,6 +68,24 @@ public static class PortfolioReportCsvRenderer
             }
         }
 
+        if (data.MoneyFlows.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("=== MONEY FLOWS ===");
+            sb.AppendLine("Date,Type,Direction,Amount,Currency,Description,System Generated");
+            foreach (var flow in data.MoneyFlows)
+            {
+                sb.AppendLine(string.Join(",",
+                    flow.Date.ToString("yyyy-MM-dd"),
+                    flow.EntryType,
+                    flow.Direction,
+                    flow.Amount.ToString("F2", CultureInfo.InvariantCulture),
+                    flow.Currency,
+                    EscapeCsv(flow.Description),
+                    flow.IsSystemGenerated ? "Yes" : "No"));
+            }
+        }
+
         // --- Summary footer ---
         sb.AppendLine();
         sb.AppendLine("=== SUMMARY ===");
@@ -82,6 +100,11 @@ public static class PortfolioReportCsvRenderer
         sb.AppendLine($"Sell Count,{data.SellCount}");
         sb.AppendLine($"Buy Total,{data.BuyTotalValue.ToString("F2", CultureInfo.InvariantCulture)}");
         sb.AppendLine($"Sell Total,{data.SellTotalValue.ToString("F2", CultureInfo.InvariantCulture)}");
+        sb.AppendLine($"Manual In Total,{data.ManualInTotal.ToString("F2", CultureInfo.InvariantCulture)}");
+        sb.AppendLine($"Manual Out Total,{data.ManualOutTotal.ToString("F2", CultureInfo.InvariantCulture)}");
+        sb.AppendLine($"Net Money Flow,{data.NetMoneyFlow.ToString("F2", CultureInfo.InvariantCulture)}");
+        sb.AppendLine($"Opening Cash Balance,{data.OpeningCashBalance.ToString("F2", CultureInfo.InvariantCulture)}");
+        sb.AppendLine($"Closing Cash Balance,{data.ClosingCashBalance.ToString("F2", CultureInfo.InvariantCulture)}");
 
         return Encoding.UTF8.GetBytes(sb.ToString());
     }

@@ -8,10 +8,11 @@ import type {
 
 export async function createManagedReport(
   accessToken: string,
-  payload: { title: string; summary?: string; files: File[] },
+  payload: { reportType: string; title: string; summary?: string; files: File[] },
 ): Promise<ManagedReportDetail> {
   const baseUrl = getClientEnv().NEXT_PUBLIC_API_URL;
   const formData = new FormData();
+  formData.append("reportType", payload.reportType);
   formData.append("title", payload.title);
   if (payload.summary?.trim()) {
     formData.append("summary", payload.summary.trim());
@@ -38,6 +39,7 @@ export async function createManagedReport(
 
 export async function getManagedReportsList(
   accessToken: string,
+  filters?: { reportType?: string; status?: string },
   page = 1,
   pageSize = 20,
 ): Promise<ManagedReportsListResponse> {
@@ -45,6 +47,12 @@ export async function getManagedReportsList(
     page: String(page),
     pageSize: String(pageSize),
   });
+  if (filters?.reportType?.trim()) {
+    params.set("reportType", filters.reportType.trim());
+  }
+  if (filters?.status?.trim()) {
+    params.set("status", filters.status.trim());
+  }
 
   return apiRequest<ManagedReportsListResponse>(`/api/admin/funds/report-library?${params}`, {
     accessToken,
@@ -99,6 +107,37 @@ export async function downloadManagedReportAttachment(
 
   if (!response.ok) {
     throw new Error(`Download report attachment failed: ${response.status}`);
+  }
+
+  return response.blob();
+}
+
+export async function publishManagedReport(
+  accessToken: string,
+  reportId: string,
+): Promise<ManagedReportDetail> {
+  return apiRequest<ManagedReportDetail>(`/api/admin/funds/report-library/${reportId}/publish`, {
+    accessToken,
+    method: "POST",
+  });
+}
+
+export async function downloadManagedReportBundle(
+  accessToken: string,
+  reportId: string,
+): Promise<Blob> {
+  const baseUrl = getClientEnv().NEXT_PUBLIC_API_URL;
+  const response = await fetch(
+    `${baseUrl}/api/admin/funds/report-library/${reportId}/download`,
+    {
+      headers: buildApiFetchHeaders(baseUrl, {
+        Authorization: `Bearer ${accessToken}`,
+      }),
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error(`Download report package failed: ${response.status}`);
   }
 
   return response.blob();

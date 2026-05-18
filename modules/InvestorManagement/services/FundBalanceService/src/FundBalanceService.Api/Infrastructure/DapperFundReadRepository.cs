@@ -6,6 +6,7 @@ using FundBalanceService.Api.Services;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 
 namespace FundBalanceService.Api.Infrastructure;
@@ -57,10 +58,14 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
     private sealed class ManagedReportRow
     {
         public Guid Id { get; set; }
+        public string ReportType { get; set; } = default!;
         public string Title { get; set; } = default!;
         public string? Summary { get; set; }
         public Guid CreatedBy { get; set; }
         public DateTime CreatedAtUtc { get; set; }
+        public string Status { get; set; } = "Draft";
+        public DateTime? PublishedAtUtc { get; set; }
+        public Guid? PublishedBy { get; set; }
         public int AttachmentCount { get; set; }
         public int PreviewableAttachmentCount { get; set; }
     }
@@ -79,13 +84,16 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
 
     private readonly Func<NpgsqlConnection> _connectionFactory;
     private readonly CertificateLedgerOptions _ledgerOptions;
+    private readonly ITradingPortfolioMoneyFlowClient _tradingMoneyFlowClient;
 
     public DapperFundReadRepository(
         Func<NpgsqlConnection> connectionFactory,
-        IOptions<CertificateLedgerOptions> ledgerOptions)
+        IOptions<CertificateLedgerOptions> ledgerOptions,
+        ITradingPortfolioMoneyFlowClient tradingMoneyFlowClient)
     {
         _connectionFactory = connectionFactory;
         _ledgerOptions = ledgerOptions.Value;
+        _tradingMoneyFlowClient = tradingMoneyFlowClient;
     }
 
     public static async Task InitializeSchemaAsync(Func<NpgsqlConnection> connectionFactory)
@@ -266,12 +274,25 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
 
             CREATE TABLE IF NOT EXISTS fund_balance.managed_reports (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                report_type VARCHAR(100) NOT NULL DEFAULT 'General',
                 title VARCHAR(255) NOT NULL,
                 summary TEXT NULL,
+                status VARCHAR(20) NOT NULL DEFAULT 'Draft',
+                published_at_utc TIMESTAMPTZ NULL,
+                published_by UUID NULL,
                 created_by UUID NOT NULL,
                 created_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                 updated_at_utc TIMESTAMPTZ NULL
             );
+
+            ALTER TABLE fund_balance.managed_reports
+                ADD COLUMN IF NOT EXISTS report_type VARCHAR(100) NOT NULL DEFAULT 'General';
+            ALTER TABLE fund_balance.managed_reports
+                ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'Draft';
+            ALTER TABLE fund_balance.managed_reports
+                ADD COLUMN IF NOT EXISTS published_at_utc TIMESTAMPTZ NULL;
+            ALTER TABLE fund_balance.managed_reports
+                ADD COLUMN IF NOT EXISTS published_by UUID NULL;
 
             CREATE TABLE IF NOT EXISTS fund_balance.managed_report_attachments (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -286,6 +307,10 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
 
             CREATE INDEX IF NOT EXISTS ix_managed_reports_created
                 ON fund_balance.managed_reports (created_at_utc DESC);
+            CREATE INDEX IF NOT EXISTS ix_managed_reports_status_created
+                ON fund_balance.managed_reports (status, created_at_utc DESC);
+            CREATE INDEX IF NOT EXISTS ix_managed_reports_type_created
+                ON fund_balance.managed_reports (report_type, created_at_utc DESC);
             CREATE INDEX IF NOT EXISTS ix_managed_report_attachments_report
                 ON fund_balance.managed_report_attachments (report_id, created_at_utc DESC);
             """;
@@ -1411,6 +1436,16 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         if (existing is not null)
         {
             await tx.CommitAsync(cancellationToken);
+            await SyncCertificateMoneyFlowAsync(
+                fundId,
+                $"certificate-movement:{idempotencyKey}",
+                type,
+                amount,
+                currency,
+                investorId,
+                referenceId,
+                investorId.ToString(),
+                cancellationToken);
             return existing;
         }
 
@@ -1453,6 +1488,18 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             new CommandDefinition(selectByIdempotencySql, new { idempotencyKey }, tx, cancellationToken: cancellationToken));
 
         await tx.CommitAsync(cancellationToken);
+
+        await SyncCertificateMoneyFlowAsync(
+            fundId,
+            $"certificate-movement:{idempotencyKey}",
+            type,
+            amount,
+            currency,
+            investorId,
+            referenceId,
+            investorId.ToString(),
+            cancellationToken);
+
         return created;
     }
 
@@ -1731,6 +1778,10 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         if (request.Status == CertificateRequestStatus.Executed)
         {
             await tx.CommitAsync(cancellationToken);
+            var executedReference = string.IsNullOrWhiteSpace(request.ReferenceId)
+                ? request.Note
+                : request.ReferenceId;
+            await SyncCertificateMoneyFlowForRequestAsync(request, executorId, executedReference, cancellationToken);
             return request;
         }
 
@@ -1780,6 +1831,8 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             movementReference,
             $"execution:{request.RequestId}",
             cancellationToken);
+
+        await SyncCertificateMoneyFlowForRequestAsync(request, executorId, movementReference, cancellationToken);
 
         await connection.ExecuteAsync(
             new CommandDefinition(markExecutedSql, new { requestId, movementId = movement.MovementId, note }, tx, cancellationToken: cancellationToken));
@@ -1973,8 +2026,114 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 transaction,
                 cancellationToken: cancellationToken));
 
+        await ApplyWalletImpactForCertificateMovementAsync(
+            connection,
+            transaction,
+            investorId,
+            fundId,
+            type,
+            amount,
+            currency,
+            referenceId,
+            idempotencyKey,
+            cancellationToken);
+
         return await connection.QuerySingleAsync<InvestorCertificateMovementDto>(
             new CommandDefinition(selectByIdempotencySql, new { idempotencyKey }, transaction, cancellationToken: cancellationToken));
+    }
+
+    private static async Task ApplyWalletImpactForCertificateMovementAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid investorId,
+        string fundId,
+        CertificateMovementType type,
+        decimal amount,
+        string currency,
+        string? referenceId,
+        string idempotencyKey,
+        CancellationToken cancellationToken)
+    {
+        if (amount <= 0)
+        {
+            throw new InvalidOperationException("Certificate movement amount must be greater than zero.");
+        }
+
+        const string walletBalanceSql = """
+            select coalesce(balance, 0)
+            from fund_balance.investor_wallet_balances
+            where investor_id = @investorId and upper(currency) = upper(@currency)
+            """;
+
+        const string insertWalletEntrySql = """
+            insert into fund_balance.investor_wallet_credits (
+                transaction_id, investor_id, amount, currency, provider, method, note, reference_id, occurred_at_utc, credited_at_utc, idempotency_key
+            ) values (
+                @transactionId, @investorId, @amount, @currency, @provider, @method, @note, @referenceId, now(), now(), @walletIdempotencyKey
+            );
+            """;
+
+        const string upsertWalletBalanceSql = """
+            insert into fund_balance.investor_wallet_balances (investor_id, currency, balance, updated_at_utc)
+            values (@investorId, @currency, @amount, now())
+            on conflict (investor_id, currency)
+            do update set
+                balance = fund_balance.investor_wallet_balances.balance + excluded.balance,
+                updated_at_utc = now();
+            """;
+
+        var signedAmount = type == CertificateMovementType.Issuance ? -amount : amount;
+        if (signedAmount < 0)
+        {
+            var walletBalance = await connection.ExecuteScalarAsync<decimal?>(
+                new CommandDefinition(
+                    walletBalanceSql,
+                    new { investorId, currency },
+                    transaction,
+                    cancellationToken: cancellationToken)) ?? 0m;
+
+            if (walletBalance < amount)
+            {
+                throw new InvalidOperationException("Insufficient wallet balance to complete this certificate purchase.");
+            }
+        }
+
+        var provider = "CertificateTrade";
+        var method = type == CertificateMovementType.Issuance ? "Debit" : "Credit";
+        var note = type == CertificateMovementType.Issuance
+            ? $"Certificate purchase for fund {fundId}"
+            : $"Certificate sale for fund {fundId}";
+        var walletIdempotencyKey = $"wallet:{idempotencyKey}";
+
+        await connection.ExecuteAsync(
+            new CommandDefinition(
+                insertWalletEntrySql,
+                new
+                {
+                    transactionId = Guid.NewGuid(),
+                    investorId,
+                    amount = signedAmount,
+                    currency,
+                    provider,
+                    method,
+                    note,
+                    referenceId,
+                    walletIdempotencyKey
+                },
+                transaction,
+                cancellationToken: cancellationToken));
+
+        await connection.ExecuteAsync(
+            new CommandDefinition(
+                upsertWalletBalanceSql,
+                new
+                {
+                    investorId,
+                    currency,
+                    amount = signedAmount
+                },
+                transaction,
+                cancellationToken: cancellationToken));
     }
 
     // Investor Voting Methods Implementation
@@ -3495,8 +3654,8 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
     {
         var sql = new System.Text.StringBuilder("""
             SELECT
-                id as Id, fund_id as FundId, fund_name as FundName, valuation_date as ValuationDate,
-                from_date as FromDate, to_date as ToDate, format as Format, status as Status,
+                id as Id, fund_id as FundId, fund_name as FundName, valuation_date::timestamp as ValuationDate,
+                from_date::timestamp as FromDate, to_date::timestamp as ToDate, format as Format, status as Status,
                 title as Title, created_by as CreatedBy, created_at_utc as CreatedAtUtc,
                 published_at_utc as PublishedAtUtc, published_by as PublishedBy
             FROM fund_balance.nav_reports WHERE 1=1
@@ -3550,8 +3709,8 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
     {
         const string sql = """
             SELECT
-                id as Id, fund_id as FundId, fund_name as FundName, valuation_date as ValuationDate,
-                from_date as FromDate, to_date as ToDate, format as Format, status as Status,
+                id as Id, fund_id as FundId, fund_name as FundName, valuation_date::timestamp as ValuationDate,
+                from_date::timestamp as FromDate, to_date::timestamp as ToDate, format as Format, status as Status,
                 title as Title, created_by as CreatedBy, created_at_utc as CreatedAtUtc,
                 published_at_utc as PublishedAtUtc, published_by as PublishedBy,
                 file_bytes as FileBytes, content_type as ContentType
@@ -3662,6 +3821,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         Guid createdBy,
         CancellationToken cancellationToken)
     {
+        var normalizedReportType = NormalizeManagedReportType(request.ReportType);
         var normalizedTitle = NormalizeManagedReportTitle(request.Title);
         var normalizedSummary = NormalizeManagedReportSummary(request.Summary);
         var attachments = NormalizeManagedReportAttachments(request.Attachments);
@@ -3673,9 +3833,9 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
 
         const string insertReportSql = """
             INSERT INTO fund_balance.managed_reports (
-                id, title, summary, created_by, created_at_utc, updated_at_utc
+                id, report_type, title, summary, status, created_by, created_at_utc, updated_at_utc
             ) VALUES (
-                @Id, @Title, @Summary, @CreatedBy, @CreatedAtUtc, @CreatedAtUtc
+                @Id, @ReportType, @Title, @Summary, @Status, @CreatedBy, @CreatedAtUtc, @CreatedAtUtc
             );
             """;
 
@@ -3699,8 +3859,10 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             new
             {
                 Id = reportId,
+                ReportType = normalizedReportType,
                 Title = normalizedTitle,
                 Summary = normalizedSummary,
+                Status = "Draft",
                 CreatedBy = createdBy,
                 CreatedAtUtc = createdAtUtc
             },
@@ -3726,51 +3888,111 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 cancellationToken: cancellationToken));
         }
 
-        var created = await GetManagedReportByIdInternalAsync(connection, tx, reportId, includeFileBytes: false, cancellationToken);
+        var created = await GetManagedReportByIdInternalAsync(connection, tx, reportId, publishedOnly: false, cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return created ?? throw new InvalidOperationException("Created report could not be loaded.");
     }
 
+    public async Task<ManagedReportDetailDto?> PublishManagedReportAsync(
+        Guid reportId,
+        Guid publishedBy,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            UPDATE fund_balance.managed_reports
+            SET status = 'Published',
+                published_at_utc = @PublishedAtUtc,
+                published_by = @PublishedBy,
+                updated_at_utc = @PublishedAtUtc
+            WHERE id = @ReportId AND status <> 'Published'
+            """;
+
+        await using var connection = _connectionFactory();
+        var publishedAtUtc = DateTime.UtcNow;
+        await connection.ExecuteAsync(new CommandDefinition(
+            sql,
+            new
+            {
+                ReportId = reportId,
+                PublishedBy = publishedBy,
+                PublishedAtUtc = publishedAtUtc
+            },
+            cancellationToken: cancellationToken));
+
+        return await GetManagedReportByIdInternalAsync(connection, null, reportId, publishedOnly: false, cancellationToken);
+    }
+
     public async Task<ManagedReportsListResponseDto> GetManagedReportsListAsync(
+        string? reportType,
+        string? status,
         int page,
         int pageSize,
+        bool publishedOnly,
         CancellationToken cancellationToken)
     {
         var normalizedPage = page <= 0 ? 1 : page;
         var normalizedPageSize = pageSize <= 0 ? 20 : Math.Min(pageSize, 100);
 
-        const string listSql = """
+        var sql = new StringBuilder("""
             SELECT
                 r.id as Id,
+                r.report_type as ReportType,
                 r.title as Title,
                 r.summary as Summary,
+                r.status as Status,
+                r.published_at_utc as PublishedAtUtc,
+                r.published_by as PublishedBy,
                 r.created_by as CreatedBy,
                 r.created_at_utc as CreatedAtUtc,
                 COUNT(a.id)::int as AttachmentCount,
                 COUNT(a.id) FILTER (WHERE lower(a.extension) IN ('.pdf', '.html'))::int as PreviewableAttachmentCount
             FROM fund_balance.managed_reports r
             LEFT JOIN fund_balance.managed_report_attachments a ON a.report_id = r.id
-            GROUP BY r.id
-            ORDER BY r.created_at_utc DESC
-            LIMIT @PageSize OFFSET @Offset
-            """;
+            """);
+        var totalSql = new StringBuilder("""
+            SELECT COUNT(*) FROM fund_balance.managed_reports r
+            WHERE 1 = 1
+            """);
+        var parameters = new DynamicParameters();
 
-        const string totalSql = """
-            SELECT COUNT(*) FROM fund_balance.managed_reports
-            """;
+        sql.AppendLine(" WHERE 1 = 1");
+        if (publishedOnly)
+        {
+            sql.AppendLine(" AND r.status = 'Published'");
+            totalSql.AppendLine("AND r.status = 'Published'");
+        }
+
+        var normalizedStatus = NormalizeManagedReportStatusFilter(status);
+        if (!string.IsNullOrWhiteSpace(normalizedStatus))
+        {
+            sql.AppendLine(" AND r.status = @Status");
+            totalSql.AppendLine("AND r.status = @Status");
+            parameters.Add("Status", normalizedStatus);
+        }
+
+        var normalizedReportType = NormalizeManagedReportTypeFilter(reportType);
+        if (!string.IsNullOrWhiteSpace(normalizedReportType))
+        {
+            sql.AppendLine(" AND r.report_type = @ReportType");
+            totalSql.AppendLine("AND r.report_type = @ReportType");
+            parameters.Add("ReportType", normalizedReportType);
+        }
+
+        sql.AppendLine(" GROUP BY r.id");
+        sql.AppendLine(" ORDER BY COALESCE(r.published_at_utc, r.created_at_utc) DESC");
+        sql.AppendLine(" LIMIT @PageSize OFFSET @Offset");
+        parameters.Add("Offset", (normalizedPage - 1) * normalizedPageSize);
+        parameters.Add("PageSize", normalizedPageSize);
 
         await using var connection = _connectionFactory();
         var items = (await connection.QueryAsync<ManagedReportRow>(new CommandDefinition(
-            listSql,
-            new
-            {
-                Offset = (normalizedPage - 1) * normalizedPageSize,
-                PageSize = normalizedPageSize
-            },
+            sql.ToString(),
+            parameters,
             cancellationToken: cancellationToken))).ToList();
 
         var total = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
-            totalSql,
+            totalSql.ToString(),
+            parameters,
             cancellationToken: cancellationToken));
 
         return new ManagedReportsListResponseDto
@@ -3784,17 +4006,28 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
 
     public async Task<ManagedReportDetailDto?> GetManagedReportByIdAsync(
         Guid reportId,
+        bool publishedOnly,
         CancellationToken cancellationToken)
     {
         await using var connection = _connectionFactory();
-        return await GetManagedReportByIdInternalAsync(connection, null, reportId, includeFileBytes: false, cancellationToken);
+        return await GetManagedReportByIdInternalAsync(connection, null, reportId, publishedOnly, cancellationToken);
     }
 
     public async Task<ManagedReportAttachmentContentDto?> GetManagedReportAttachmentAsync(
         Guid reportId,
         Guid attachmentId,
+        bool publishedOnly,
         CancellationToken cancellationToken)
     {
+        if (publishedOnly)
+        {
+            var report = await GetManagedReportByIdAsync(reportId, publishedOnly: true, cancellationToken);
+            if (report is null)
+            {
+                return null;
+            }
+        }
+
         const string sql = """
             SELECT
                 id as Id,
@@ -4046,7 +4279,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
 
     private static bool IsSupportedManagedReportExtension(string extension)
     {
-        return extension is ".pdf" or ".docx" or ".xlsx" or ".html";
+        return extension is ".pdf" or ".docx" or ".xlsx" or ".html" or ".csv";
     }
 
     private static bool CanPreviewAttachment(string extension)
@@ -4062,6 +4295,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             ".html" => "text/html; charset=utf-8",
+            ".csv" => "text/csv; charset=utf-8",
             _ => "application/octet-stream",
         };
     }
@@ -4071,10 +4305,14 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         return new ManagedReportSummaryDto
         {
             Id = row.Id,
+            ReportType = row.ReportType,
             Title = row.Title,
             Summary = row.Summary,
             CreatedBy = row.CreatedBy,
             CreatedAtUtc = row.CreatedAtUtc,
+            Status = row.Status,
+            PublishedAtUtc = row.PublishedAtUtc,
+            PublishedBy = row.PublishedBy,
             AttachmentCount = row.AttachmentCount,
             PreviewableAttachmentCount = row.PreviewableAttachmentCount
         };
@@ -4084,23 +4322,31 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         NpgsqlConnection connection,
         NpgsqlTransaction? transaction,
         Guid reportId,
-        bool includeFileBytes,
+        bool publishedOnly,
         CancellationToken cancellationToken)
     {
-        const string reportSql = """
+        var reportSql = new StringBuilder("""
             SELECT
                 r.id as Id,
+                r.report_type as ReportType,
                 r.title as Title,
                 r.summary as Summary,
+                r.status as Status,
+                r.published_at_utc as PublishedAtUtc,
+                r.published_by as PublishedBy,
                 r.created_by as CreatedBy,
                 r.created_at_utc as CreatedAtUtc,
                 COUNT(a.id)::int as AttachmentCount,
                 COUNT(a.id) FILTER (WHERE lower(a.extension) IN ('.pdf', '.html'))::int as PreviewableAttachmentCount
             FROM fund_balance.managed_reports r
             LEFT JOIN fund_balance.managed_report_attachments a ON a.report_id = r.id
-            WHERE r.id = @ReportId
-            GROUP BY r.id
-            """;
+            """);
+        reportSql.AppendLine(" WHERE r.id = @ReportId");
+        if (publishedOnly)
+        {
+            reportSql.AppendLine(" AND r.status = 'Published'");
+        }
+        reportSql.AppendLine(" GROUP BY r.id");
 
         const string attachmentSql = """
             SELECT
@@ -4117,7 +4363,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             """;
 
         var report = await connection.QuerySingleOrDefaultAsync<ManagedReportRow>(new CommandDefinition(
-            reportSql,
+            reportSql.ToString(),
             new { ReportId = reportId },
             transaction,
             cancellationToken: cancellationToken));
@@ -4136,10 +4382,14 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         return new ManagedReportDetailDto
         {
             Id = report.Id,
+            ReportType = report.ReportType,
             Title = report.Title,
             Summary = report.Summary,
             CreatedBy = report.CreatedBy,
             CreatedAtUtc = report.CreatedAtUtc,
+            Status = report.Status,
+            PublishedAtUtc = report.PublishedAtUtc,
+            PublishedBy = report.PublishedBy,
             AttachmentCount = report.AttachmentCount,
             PreviewableAttachmentCount = report.PreviewableAttachmentCount,
             Attachments = attachments.Select(row => new ManagedReportAttachmentDto
@@ -4153,6 +4403,38 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 PreviewKind = CanPreviewAttachment(row.Extension) ? row.Extension.TrimStart('.') : null,
                 CreatedAtUtc = row.CreatedAtUtc
             }).ToList()
+        };
+    }
+
+    private static string NormalizeManagedReportType(string reportType)
+    {
+        var normalized = reportType?.Trim();
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            throw new InvalidOperationException("Report type is required.");
+        }
+
+        return normalized.Length <= 100 ? normalized : normalized[..100];
+    }
+
+    private static string? NormalizeManagedReportTypeFilter(string? reportType)
+    {
+        var normalized = reportType?.Trim();
+        return string.IsNullOrWhiteSpace(normalized) ? null : normalized;
+    }
+
+    private static string? NormalizeManagedReportStatusFilter(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status))
+        {
+            return null;
+        }
+
+        return status.Trim() switch
+        {
+            "Draft" => "Draft",
+            "Published" => "Published",
+            _ => throw new InvalidOperationException($"Unsupported report status '{status}'.")
         };
     }
 
@@ -4325,6 +4607,43 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
 
         return Array.Empty<DashboardChartDataPointDto>();
     }
+
+    private Task SyncCertificateMoneyFlowForRequestAsync(
+        AdminCertificateRequestDto request,
+        Guid actorId,
+        string? referenceId,
+        CancellationToken cancellationToken) =>
+        SyncCertificateMoneyFlowAsync(
+            request.FundId,
+            $"certificate-request:{request.RequestId}",
+            request.Type,
+            request.Amount,
+            request.Currency,
+            request.InvestorId,
+            referenceId ?? request.ReferenceId,
+            actorId.ToString(),
+            cancellationToken);
+
+    private Task SyncCertificateMoneyFlowAsync(
+        string fundId,
+        string settlementKey,
+        CertificateMovementType movementType,
+        decimal amount,
+        string currency,
+        Guid investorId,
+        string? referenceId,
+        string actor,
+        CancellationToken cancellationToken) =>
+        _tradingMoneyFlowClient.RecordCertificateSettlementAsync(
+            fundId,
+            settlementKey,
+            movementType,
+            amount,
+            currency,
+            investorId,
+            referenceId,
+            actor,
+            cancellationToken);
 }
 
 

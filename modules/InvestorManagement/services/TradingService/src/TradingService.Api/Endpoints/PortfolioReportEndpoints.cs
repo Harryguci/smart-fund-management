@@ -40,6 +40,17 @@ public class PortfolioReportTransactionRow
     public string Rationale { get; set; } = string.Empty;
 }
 
+public class PortfolioReportMoneyFlowRow
+{
+    public DateTime Date { get; set; }
+    public string EntryType { get; set; } = string.Empty;
+    public string Direction { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "USD";
+    public string Description { get; set; } = string.Empty;
+    public bool IsSystemGenerated { get; set; }
+}
+
 public class PortfolioReportData
 {
     public Guid PortfolioId { get; set; }
@@ -60,10 +71,16 @@ public class PortfolioReportData
     public List<PortfolioReportHoldingRow> Holdings { get; set; } = new();
     public List<PortfolioReportAllocationRow> Allocations { get; set; } = new();
     public List<PortfolioReportTransactionRow> Transactions { get; set; } = new();
+    public List<PortfolioReportMoneyFlowRow> MoneyFlows { get; set; } = new();
     public int BuyCount { get; set; }
     public int SellCount { get; set; }
     public decimal BuyTotalValue { get; set; }
     public decimal SellTotalValue { get; set; }
+    public decimal ManualInTotal { get; set; }
+    public decimal ManualOutTotal { get; set; }
+    public decimal NetMoneyFlow { get; set; }
+    public decimal OpeningCashBalance { get; set; }
+    public decimal ClosingCashBalance { get; set; }
     public decimal RealizedPnL { get; set; }
 }
 
@@ -164,52 +181,89 @@ public static class PortfolioReportEndpoints
                 .OrderByDescending(a => a.MarketValue)
                 .ToList();
 
-            // --- Build transactions from orders + executions ---
-            var orderQuery = new OrderQuery(
-                PortfolioId: portfolioId,
-                Status: null,
-                Symbol: null,
-                From: fromDate.HasValue ? new DateTimeOffset(fromDate.Value, TimeSpan.Zero) : null,
-                To: toDate.HasValue ? new DateTimeOffset(toDate.Value, TimeSpan.Zero) : null,
-                Page: 1,
-                PageSize: 200);
+            // --- Build money flows from ledger ---
+            var flowQuery = new PortfolioMoneyFlowQuery(
+                portfolioId,
+                fromDate.HasValue ? new DateTimeOffset(fromDate.Value, TimeSpan.Zero) : null,
+                toDate.HasValue ? new DateTimeOffset(toDate.Value, TimeSpan.Zero) : null,
+                null,
+                null);
 
-            var orders = await repo.GetOrdersAsync(orderQuery, ct);
+            var ledgerFlows = await repo.GetPortfolioMoneyFlowsAsync(flowQuery, ct);
+            var cashBalance = await repo.GetCashBalanceAsync(portfolioId, ct);
             var transactions = new List<PortfolioReportTransactionRow>();
+            var moneyFlows = new List<PortfolioReportMoneyFlowRow>();
             int buyCount = 0, sellCount = 0;
-            decimal buyTotal = 0m, sellTotal = 0m, realizedPnL = 0m;
+            decimal buyTotal = 0m, sellTotal = 0m, realizedPnL = 0m, manualInTotal = 0m, manualOutTotal = 0m;
 
-            foreach (var order in orders.Where(o => o.Status == "Completed" || o.Status == "PartiallyExecuted"))
+            foreach (var flow in ledgerFlows.OrderBy(f => f.OccurredAt))
             {
-                var executions = await repo.GetExecutionsAsync(order.OrderId, ct);
-                foreach (var exec in executions)
+                var description = flow.EntryType switch
                 {
-                    var netValue = exec.ExecutedQty * exec.ExecutedPrice;
-                    var isBuy = order.Side.Equals("Buy", StringComparison.OrdinalIgnoreCase);
-                    if (isBuy) { buyCount++; buyTotal += netValue; }
-                    else { sellCount++; sellTotal += netValue; }
+                    "CapitalContribution" => flow.Source ?? "Capital contribution",
+                    "CapitalWithdrawal" => flow.Reason ?? "Capital withdrawal",
+                    "TradeBuy" => flow.Notes ?? "Trade buy execution",
+                    "TradeSell" => flow.Notes ?? "Trade sell execution",
+                    _ => flow.Notes ?? flow.EntryType
+                };
 
+                moneyFlows.Add(new PortfolioReportMoneyFlowRow
+                {
+                    Date = flow.OccurredAt,
+                    EntryType = flow.EntryType,
+                    Direction = flow.Direction,
+                    Amount = flow.Amount,
+                    Currency = flow.Currency,
+                    Description = description,
+                    IsSystemGenerated = flow.IsSystemGenerated
+                });
+
+                if (string.Equals(flow.EntryType, "TradeBuy", StringComparison.OrdinalIgnoreCase))
+                {
+                    buyCount++;
+                    buyTotal += flow.Amount;
                     transactions.Add(new PortfolioReportTransactionRow
                     {
-                        Date = exec.ExecutedAt,
-                        Symbol = order.Symbol,
-                        Side = order.Side,
-                        Shares = exec.ExecutedQty,
-                        Price = exec.ExecutedPrice,
-                        NetValue = netValue,
-                        Rationale = order.Notes ?? string.Empty
+                        Date = flow.OccurredAt,
+                        Symbol = "CASH",
+                        Side = "Buy",
+                        Shares = 0,
+                        Price = 0,
+                        NetValue = flow.Amount,
+                        Rationale = description
                     });
                 }
-
-                // Estimate realized P&L for sells
-                if (order.Side.Equals("Sell", StringComparison.OrdinalIgnoreCase) && order.ExecutedNotional > 0)
+                else if (string.Equals(flow.EntryType, "TradeSell", StringComparison.OrdinalIgnoreCase))
                 {
-                    // Approximate: use executed notional minus an estimated cost basis
-                    // More precise calculation would need tax lot data
+                    sellCount++;
+                    sellTotal += flow.Amount;
+                    transactions.Add(new PortfolioReportTransactionRow
+                    {
+                        Date = flow.OccurredAt,
+                        Symbol = "CASH",
+                        Side = "Sell",
+                        Shares = 0,
+                        Price = 0,
+                        NetValue = flow.Amount,
+                        Rationale = description
+                    });
+                }
+                else if (string.Equals(flow.Direction, "In", StringComparison.OrdinalIgnoreCase))
+                {
+                    manualInTotal += flow.Amount;
+                }
+                else
+                {
+                    manualOutTotal += flow.Amount;
                 }
             }
 
             transactions = transactions.OrderBy(t => t.Date).ToList();
+            moneyFlows = moneyFlows.OrderBy(t => t.Date).ToList();
+            var netMoneyFlow = moneyFlows.Sum(flow =>
+                string.Equals(flow.Direction, "In", StringComparison.OrdinalIgnoreCase) ? flow.Amount : -flow.Amount);
+            var closingCashBalance = cashBalance?.Balance ?? 0m;
+            var openingCashBalance = closingCashBalance - netMoneyFlow;
 
             // --- NAV per certificate (placeholder - would come from FundBalanceService) ---
             var navPerCert = totalValue > 0 && positions.Count > 0 ? 10_000m : 0m;
@@ -239,10 +293,16 @@ public static class PortfolioReportEndpoints
                 Holdings = holdings,
                 Allocations = allocations,
                 Transactions = transactions,
+                MoneyFlows = moneyFlows,
                 BuyCount = buyCount,
                 SellCount = sellCount,
                 BuyTotalValue = buyTotal,
                 SellTotalValue = sellTotal,
+                ManualInTotal = manualInTotal,
+                ManualOutTotal = manualOutTotal,
+                NetMoneyFlow = netMoneyFlow,
+                OpeningCashBalance = openingCashBalance,
+                ClosingCashBalance = closingCashBalance,
                 RealizedPnL = realizedPnL
             };
 

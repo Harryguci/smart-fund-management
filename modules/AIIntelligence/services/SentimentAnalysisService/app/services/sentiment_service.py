@@ -140,6 +140,7 @@ class SentimentService:
                 bearish_score=0.0,
                 neutral_score=1.0,
                 ticker=normalized_ticker,
+                topic=normalized_ticker,
                 article_count=0,
                 from_timestamp=from_ts,
                 to_timestamp=to_ts,
@@ -206,6 +207,7 @@ class SentimentService:
             bearish_score=base_score.bearish_score,
             neutral_score=base_score.neutral_score,
             ticker=normalized_ticker,
+            topic=normalized_ticker,
             article_count=analyzed_count,
             from_timestamp=from_ts,
             to_timestamp=to_ts,
@@ -241,11 +243,13 @@ class SentimentService:
                 
                 return {
                     "sentiment": sentiment,
-                    "confidence": abs(feature.sentiment_score),
-                    "bullish_score": max(0, feature.sentiment_score),
-                    "bearish_score": max(0, -feature.sentiment_score),
-                    "neutral_score": 1.0 - abs(feature.sentiment_score),
+                    "confidence": min(1.0, abs(feature.sentiment_score)),
+                    "bullish_score": min(1.0, max(0.0, feature.sentiment_score)),
+                    "bearish_score": min(1.0, max(0.0, -feature.sentiment_score)),
+                    "neutral_score": max(0.0, 1.0 - min(1.0, abs(feature.sentiment_score))),
                     "ticker": ticker.upper(),
+                    "topic": ticker.upper(),
+                    "article_count": 0,
                     "from_timestamp": datetime.combine(feature.date, datetime.min.time()),
                     "to_timestamp": datetime.combine(feature.date, datetime.max.time()),
                     "provider_used": "feature_store",
@@ -298,7 +302,8 @@ class SentimentService:
                 "summary": article.summary,
                 "source": article.source,
                 "published_at": article.published_at.isoformat() if article.published_at else None,
-                "tickers": article.tickers,
+                "tickers": [article.ticker] if article.ticker else [],
+                "topic": article.topic,
                 **sentiment_data
             })
 

@@ -3,12 +3,16 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.Extensions.Options;
+using System.Data;
 using Dapper;
 using Npgsql;
 using TradingService.Api;
 using TradingService.Api.Infrastructure;
 using TradingService.Api.Repositories;
 using System.Linq;
+
+SqlMapper.AddTypeHandler(new DateOnlyTypeHandler());
+SqlMapper.AddTypeMap(typeof(DateOnly), DbType.Date);
 
 var builder = WebApplication.CreateBuilder(args);
 var configuration = builder.Configuration;
@@ -144,6 +148,11 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
     await db.Database.MigrateAsync();
+
+    var connFactory = scope.ServiceProvider.GetRequiredService<Func<NpgsqlConnection>>();
+    await using var conn = connFactory();
+    await conn.OpenAsync(CancellationToken.None);
+    await DatabaseInitializer.EnsureCreatedAsync(conn, CancellationToken.None);
 }
 
 // Auto-seed trading.portfolios for funds that exist in fund_balance.fund_admin_summaries
@@ -189,6 +198,7 @@ using (var scope = app.Services.CreateScope())
 
 // API endpoints
 app.MapTradingEndpoints();
+app.MapCertificateSettlementEndpoints();
 app.MapPortfolioReportEndpoints();
 
 // SignalR Hub endpoint

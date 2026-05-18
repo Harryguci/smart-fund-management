@@ -11,10 +11,14 @@ export type ManagedReportAttachment = {
 
 export type ManagedReportSummary = {
   id: string;
+  reportType: string;
   title: string;
   summary?: string | null;
   createdBy: string;
   createdAtUtc: string;
+  status: "Draft" | "Published";
+  publishedAtUtc?: string | null;
+  publishedBy?: string | null;
   attachmentCount: number;
   previewableAttachmentCount: number;
 };

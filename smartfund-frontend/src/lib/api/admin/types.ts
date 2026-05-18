@@ -280,6 +280,11 @@ export type TimeInForce = "Day" | "GTC" | "IOC" | "FOK";
 
 // Phase 5: Asset Class Support
 export type AssetClass = "Stock" | "Bond" | "Cash" | "ETF" | "RealEstate" | "Other";
+export type PortfolioMoneyFlowType =
+  | "CapitalContribution"
+  | "CapitalWithdrawal"
+  | "TradeBuy"
+  | "TradeSell";
 
 // Phase 4: Amendment Type
 export type AmendmentType =
@@ -430,6 +435,32 @@ export type TradingPosition = {
   quantity: number;
   avgCost: number;
   updatedAt: string;
+};
+
+export type TradingCashBalance = {
+  portfolioId: string;
+  currency: string;
+  balance: number;
+  updatedAt: string;
+};
+
+export type TradingMoneyFlow = {
+  entryId: string;
+  portfolioId: string;
+  fundId: string;
+  entryType: PortfolioMoneyFlowType;
+  direction: "In" | "Out";
+  amount: number;
+  currency: string;
+  occurredAt: string;
+  source?: string | null;
+  reason?: string | null;
+  notes?: string | null;
+  sourceOrderId?: string | null;
+  sourceExecutionId?: string | null;
+  isSystemGenerated: boolean;
+  createdBy: string;
+  createdAt: string;
 };
 
 export type PortfolioValuationPosition = {

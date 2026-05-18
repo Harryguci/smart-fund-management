@@ -20,6 +20,7 @@ import {
   LineChart,
   Package,
 } from "lucide-react";
+import { MoneyInput } from "@/components/money-input";
 import { usePermissions } from "@/lib/auth/permissions";
 import {
   amendTradingOrder,
@@ -1631,6 +1632,9 @@ function CreateOrderModal(props: {
   const portfolioConstraintMessage =
     !fundId || portfoliosQuery.isLoading
       ? null
+      : portfoliosQuery.error
+        ? (t("failedPortfoliosFund") ??
+          "Could not load portfolios for this fund.")
       : portfolioCount === 0
         ? (t("noPortfoliosFund") ?? "This fund does not have a portfolio.")
         : portfolioCount > 1
@@ -1695,6 +1699,11 @@ function CreateOrderModal(props: {
               <div className="h-10 flex items-center gap-2 w-full min-w-0 bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4">
                 {fundId && portfoliosQuery.isLoading ? (
                   <div className="w-4 h-4 rounded-full border-2 border-[var(--mg-border-strong)] border-t-white animate-spin" />
+                ) : fundId && portfoliosQuery.error ? (
+                  <span className="text-xs text-rose-400 truncate">
+                    {t("failedPortfoliosFund") ??
+                      "Could not load portfolios for this fund."}
+                  </span>
                 ) : selectedPortfolioId ? (
                   <>
                     <span className="text-xs text-[var(--mg-text-primary)] font-bold shrink-0">
@@ -1712,7 +1721,11 @@ function CreateOrderModal(props: {
               </div>
               {portfolioConstraintMessage && (
                 <p
-                  className={`text-[10px] mt-1 ${portfolioCount > 1 ? "text-rose-400" : "text-amber-400"}`}
+                  className={`text-[10px] mt-1 ${
+                    portfoliosQuery.error || portfolioCount > 1
+                      ? "text-rose-400"
+                      : "text-amber-400"
+                  }`}
                 >
                   {portfolioConstraintMessage}
                 </p>
@@ -1821,17 +1834,12 @@ function CreateOrderModal(props: {
                 <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
                   {t("limitPrice")}
                 </label>
-                <input
-                  type="number"
+                <MoneyInput
                   className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
-                  value={limitPrice === "" ? "" : String(limitPrice)}
-                  onChange={(e) =>
-                    setLimitPrice(
-                      e.target.value === "" ? "" : Number(e.target.value),
-                    )
+                  value={limitPrice === "" ? "" : limitPrice}
+                  onChange={(raw) =>
+                    setLimitPrice(raw === "" ? "" : Number(raw))
                   }
-                  min={0}
-                  step={0.01}
                 />
               </div>
             )}
@@ -1840,17 +1848,12 @@ function CreateOrderModal(props: {
                 <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
                   {t("stopPrice") ?? "Stop Price"}
                 </label>
-                <input
-                  type="number"
+                <MoneyInput
                   className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
-                  value={stopPrice === "" ? "" : String(stopPrice)}
-                  onChange={(e) =>
-                    setStopPrice(
-                      e.target.value === "" ? "" : Number(e.target.value),
-                    )
+                  value={stopPrice === "" ? "" : stopPrice}
+                  onChange={(raw) =>
+                    setStopPrice(raw === "" ? "" : Number(raw))
                   }
-                  min={0}
-                  step={0.01}
                 />
               </div>
             )}
@@ -2101,17 +2104,12 @@ function AmendOrderModal(props: {
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
                 {t("limitPrice")}
               </label>
-              <input
-                type="number"
+              <MoneyInput
                 className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
-                value={newLimitPrice === "" ? "" : String(newLimitPrice)}
-                onChange={(e) =>
-                  setNewLimitPrice(
-                    e.target.value === "" ? "" : Number(e.target.value),
-                  )
+                value={newLimitPrice === "" ? "" : newLimitPrice}
+                onChange={(raw) =>
+                  setNewLimitPrice(raw === "" ? "" : Number(raw))
                 }
-                min={0}
-                step={0.01}
               />
               {order.limitPrice != null && (
                 <p className="text-[10px] text-[var(--mg-text-muted)]">
@@ -2127,17 +2125,12 @@ function AmendOrderModal(props: {
               <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
                 {t("stopPrice") ?? "Stop Price"}
               </label>
-              <input
-                type="number"
+              <MoneyInput
                 className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
-                value={newStopPrice === "" ? "" : String(newStopPrice)}
-                onChange={(e) =>
-                  setNewStopPrice(
-                    e.target.value === "" ? "" : Number(e.target.value),
-                  )
+                value={newStopPrice === "" ? "" : newStopPrice}
+                onChange={(raw) =>
+                  setNewStopPrice(raw === "" ? "" : Number(raw))
                 }
-                min={0}
-                step={0.01}
               />
               {order.stopPrice != null && (
                 <p className="text-[10px] text-[var(--mg-text-muted)]">
@@ -2326,13 +2319,10 @@ function AddCommissionModal(props: {
             <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest">
               {t("amount") ?? "Amount"} <span className="text-rose-400">*</span>
             </label>
-            <input
-              type="number"
+            <MoneyInput
               className="h-10 w-full bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] rounded-xl px-4 text-xs text-[var(--mg-text-primary)] focus:border-[var(--mg-accent-start)] focus:outline-none transition-all"
               value={amount || ""}
-              onChange={(e) => setAmount(Number(e.target.value))}
-              min={0}
-              step={0.01}
+              onChange={(raw) => setAmount(raw === "" ? 0 : Number(raw))}
             />
           </div>
 
