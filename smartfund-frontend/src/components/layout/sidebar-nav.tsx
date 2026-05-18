@@ -56,6 +56,12 @@ type NavGroup = {
   items: NavItem[];
 };
 
+/** Re-enable when liquidation admin UI is production-ready. */
+const LIQUIDATION_NAV_ENABLED = false;
+
+/** Re-enable when cash flows admin UI is production-ready. */
+const FLOWS_NAV_ENABLED = false;
+
 const ADMIN_NAV: NavGroup[] = [
   {
     label: null,
@@ -117,12 +123,16 @@ const ADMIN_NAV: NavGroup[] = [
         icon: ArrowLeftRight,
         requiredPermission: "SmartFund.Portfolio.Orders",
       },
-      {
-        href: "/admin/liquidation",
-        label: "Liquidation Plans",
-        icon: Zap,
-        requiredPermission: "SmartFund.Portfolio.Orders",
-      },
+      ...(LIQUIDATION_NAV_ENABLED
+        ? [
+            {
+              href: "/admin/liquidation",
+              label: "Liquidation Plans",
+              icon: Zap,
+              requiredPermission: "SmartFund.Portfolio.Orders",
+            },
+          ]
+        : []),
       {
         href: "/admin/market",
         label: "Market Data",
@@ -158,12 +168,16 @@ const ADMIN_NAV: NavGroup[] = [
         icon: Building,
         requiredPermission: "SmartFund.Accounting.Nav",
       },
-      {
-        href: "/admin/flows",
-        label: "Cash Flows",
-        icon: Banknote,
-        requiredPermission: "SmartFund.Accounting.Flows",
-      },
+      ...(FLOWS_NAV_ENABLED
+        ? [
+            {
+              href: "/admin/flows",
+              label: "Cash Flows",
+              icon: Banknote,
+              requiredPermission: "SmartFund.Accounting.Flows",
+            },
+          ]
+        : []),
       {
         href: "/admin/payments",
         label: "Deposit Approvals",

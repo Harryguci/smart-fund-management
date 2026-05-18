@@ -230,6 +230,24 @@ public static class PaymentEndpoints
         adminGroup.MapGet("/deposits/pending-review", GetPendingReviewDeposits)
             .WithName("GetPendingReviewDeposits");
 
+        adminGroup.MapGet("/deposits/history", async (
+            [FromQuery] PaymentStatus? status,
+            [FromQuery] DateTime? fromUtc,
+            [FromQuery] DateTime? toUtc,
+            [FromQuery] int? page,
+            [FromQuery] int? pageSize,
+            [FromServices] IPaymentIntegrationService paymentService) =>
+        {
+            var history = await paymentService.GetAdminDepositsAsync(
+                status,
+                fromUtc,
+                toUtc,
+                page ?? 1,
+                pageSize ?? 50);
+            return Results.Ok(history);
+        })
+        .WithName("GetAdminDepositHistory");
+
         adminGroup.MapPost("/manual-deposits/{transactionId:guid}/confirm", async (
             Guid transactionId,
             [FromBody] ManualDepositReviewRequest request,

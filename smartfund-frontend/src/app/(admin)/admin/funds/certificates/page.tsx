@@ -17,10 +17,47 @@ import { useFundsSummary } from "@/features/admin-ops/queries/use-funds-summary"
 import { useAdminInvestors } from "@/features/admin/queries/use-admin-investors";
 import { ApiError, mapApiError } from "@/lib/api/errors";
 import type { AdminCertificateRequestStatus, FundCapTableResponse } from "@/lib/api/admin/certificates";
+import type { InvestorDto } from "@/lib/api/investor-types";
 import { MoneyInput } from "@/components/money-input";
 import { createIdempotencyKey } from "@/lib/idempotency";
 
 const GUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function resolveCertificateInvestorId(id: string, userId: string): string | null {
+  if (GUID_REGEX.test(id)) return id;
+  if (GUID_REGEX.test(userId)) return userId;
+  return null;
+}
+
+function buildInvestorLookup(items: InvestorDto[]): Map<string, InvestorDto> {
+  const lookup = new Map<string, InvestorDto>();
+  for (const investor of items) {
+    const id = String(investor.id).trim();
+    const userId = String(investor.userId).trim();
+    const certificateId = resolveCertificateInvestorId(id, userId);
+    if (id) lookup.set(id.toLowerCase(), investor);
+    if (userId) lookup.set(userId.toLowerCase(), investor);
+    if (certificateId) lookup.set(certificateId.toLowerCase(), investor);
+  }
+  return lookup;
+}
+
+function investorSecondaryLabel(investor: InvestorDto): string {
+  const email = investor.email?.trim();
+  if (email) return email;
+  return investor.identityNumber?.trim() ?? "";
+}
+
+function formatInvestorDisplay(investor: InvestorDto): string {
+  const name = investor.fullName?.trim() || "—";
+  const secondary = investorSecondaryLabel(investor);
+  return secondary ? `${name} (${secondary})` : name;
+}
+
+function formatInvestorDisplayById(investorId: string, lookup: Map<string, InvestorDto>): string {
+  const investor = lookup.get(investorId.trim().toLowerCase());
+  return investor ? formatInvestorDisplay(investor) : investorId;
+}
 
 function downloadCapTableCsv(data: FundCapTableResponse) {
   const lines = [
@@ -53,7 +90,16 @@ export default function AdminFundCertificatesPage() {
       if (error instanceof ApiError) {
         if (error.status === 404) return t("errors.api404");
         if (error.status === 403) return t("errors.forbidden");
+        if (
+          error.message &&
+          !error.message.startsWith("API request failed")
+        ) {
+          return error.message;
+        }
         return mapApiError(error.status, error.code);
+      }
+      if (error instanceof Error && error.message) {
+        return error.message;
       }
       return t("errors.unexpected");
     },
@@ -73,6 +119,11 @@ export default function AdminFundCertificatesPage() {
   const [currentActionRequestId, setCurrentActionRequestId] = useState<string | null>(null);
   const [formTouched, setFormTouched] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [actionFeedback, setActionFeedback] = useState<{
+    type: "error";
+    requestId: string;
+    message: string;
+  } | null>(null);
 
   const fundsSummaryQuery = useFundsSummary();
   const availableFunds = fundsSummaryQuery.data ?? [];
@@ -91,8 +142,11 @@ export default function AdminFundCertificatesPage() {
 
   const requestsQuery = useAdminCertificateRequests(requestFilters);
   const investorsQuery = useAdminInvestors({ skipCount: 0, maxResultCount: 200, sorting: "fullName ASC" });
-  const positionQuery = useAdminCertificatePosition(selectedInvestorId || undefined, effectiveFundId);
-  const movementsQuery = useAdminCertificateMovements(selectedInvestorId || undefined, effectiveFundId, 1, 20);
+  const selectedRequest = (requestsQuery.data ?? []).find((r) => r.requestId === selectedRequestId) ?? null;
+  const effectiveInvestorId =
+    selectedInvestorId.trim() || selectedRequest?.investorId?.trim() || "";
+  const positionQuery = useAdminCertificatePosition(effectiveInvestorId || undefined, effectiveFundId);
+  const movementsQuery = useAdminCertificateMovements(effectiveInvestorId || undefined, effectiveFundId, 1, 20);
   const capTableQuery = useFundCertificateCapTable(effectiveFundId, 1, 200);
   const ledgerReconciliationQuery = useCertificateLedgerReconciliation(undefined);
 
@@ -103,9 +157,9 @@ export default function AdminFundCertificatesPage() {
   const selectedInvestor = (investorsQuery.data?.items ?? []).find(
     (investor) => String(investor.id).trim() === investorId.trim()
   );
-  const resolvedInvestorGuid =
-    (selectedInvestor?.id && GUID_REGEX.test(selectedInvestor.id) ? selectedInvestor.id : null) ??
-    (selectedInvestor?.userId && GUID_REGEX.test(selectedInvestor.userId) ? selectedInvestor.userId : null);
+  const resolvedInvestorGuid = selectedInvestor
+    ? resolveCertificateInvestorId(String(selectedInvestor.id), String(selectedInvestor.userId))
+    : null;
   const createUnits = toPositiveNumber(units);
   const createAmount = toPositiveNumber(amount);
   const isInvestorIdValid = investorId.trim().length > 0;
@@ -123,8 +177,29 @@ export default function AdminFundCertificatesPage() {
     };
   }, [requestsQuery.data]);
 
-  const selectedRequest = (requestsQuery.data ?? []).find((r) => r.requestId === selectedRequestId) ?? null;
   const currentQueueError = requestsQuery.error ? getCertificatesErrorMessage(requestsQuery.error) : null;
+  const investorLookup = useMemo(
+    () => buildInvestorLookup(investorsQuery.data?.items ?? []),
+    [investorsQuery.data?.items]
+  );
+  const formatInvestorById = useCallback(
+    (id: string) => formatInvestorDisplayById(id, investorLookup),
+    [investorLookup]
+  );
+  const selectedInvestorLabel = effectiveInvestorId ? formatInvestorById(effectiveInvestorId) : null;
+
+  const reportActionError = useCallback(
+    (requestId: string, error: unknown) => {
+      setActionFeedback({
+        type: "error",
+        requestId,
+        message: getCertificatesErrorMessage(error),
+      });
+    },
+    [getCertificatesErrorMessage],
+  );
+
+  const clearActionFeedback = useCallback(() => setActionFeedback(null), []);
 
   const statusClasses: Record<AdminCertificateRequestStatus, string> = {
     Submitted: "bg-amber-500/15 text-amber-300 border border-amber-500/30",
@@ -164,6 +239,28 @@ export default function AdminFundCertificatesPage() {
         </div>
       </div>
 
+      {actionFeedback ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0 space-y-1">
+              <p className="font-semibold text-rose-300">{t("errors.actionFailed")}</p>
+              <p className="break-words text-rose-200/95">{actionFeedback.message}</p>
+              <p className="font-mono text-[10px] text-rose-300/80">{actionFeedback.requestId}</p>
+            </div>
+            <button
+              type="button"
+              className="shrink-0 text-xs font-semibold uppercase tracking-wider text-rose-300 hover:text-rose-100"
+              onClick={clearActionFeedback}
+            >
+              {tc("close")}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <div className="grid gap-4 lg:grid-cols-5">
         <div className="mg-card space-y-4 lg:col-span-3">
           <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">{t("requestOps")}</h3>
@@ -184,12 +281,20 @@ export default function AdminFundCertificatesPage() {
         <div className="mg-card lg:col-span-2 space-y-3">
           <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">{t("investorPosition")}</h3>
           <p className="text-xs text-[var(--mg-text-muted)]">
-            {selectedInvestorId ? t("investorLabel", { id: selectedInvestorId }) : t("selectInvestorHint")}
+            {effectiveInvestorId
+              ? t("investorLabel", { id: selectedInvestorLabel ?? effectiveInvestorId })
+              : t("selectInvestorHint")}
           </p>
-          <p className="text-3xl font-bold text-[var(--mg-text-primary)]">
-            {positionQuery.data ? positionQuery.data.unitsBalance.toLocaleString("en-US") : "--"}
-          </p>
-          {positionQuery.data && (
+          {!effectiveInvestorId ? (
+            <p className="text-sm text-[var(--mg-text-muted)]">{t("selectInvestorHint")}</p>
+          ) : positionQuery.isLoading ? (
+            <p className="text-sm text-[var(--mg-text-muted)]">{t("loadingShort")}</p>
+          ) : (
+            <p className="text-3xl font-bold text-[var(--mg-text-primary)]">
+              {(positionQuery.data?.unitsBalance ?? 0).toLocaleString("en-US")}
+            </p>
+          )}
+          {effectiveInvestorId && positionQuery.data && (
             <div className="grid grid-cols-2 gap-2 text-xs text-[var(--mg-text-secondary)]">
               <span>{t("totalFundUnits")}</span>
               <span className="text-right text-[var(--mg-text-primary)] font-semibold">
@@ -201,8 +306,10 @@ export default function AdminFundCertificatesPage() {
               </span>
             </div>
           )}
-          {positionQuery.error && <p className="text-xs text-rose-400">{getCertificatesErrorMessage(positionQuery.error)}</p>}
-          {positionQuery.data && (
+          {effectiveInvestorId && positionQuery.error && (
+            <p className="text-xs text-rose-400">{getCertificatesErrorMessage(positionQuery.error)}</p>
+          )}
+          {effectiveInvestorId && positionQuery.data && (
             <p className="text-xs text-[var(--mg-text-secondary)]">
               {t("updated", { time: new Date(positionQuery.data.updatedAtUtc).toLocaleString() })}
             </p>
@@ -248,7 +355,13 @@ export default function AdminFundCertificatesPage() {
                   </tr>
                 )}
                 {capTableQuery.data.items.map((row) => (
-                  <tr key={row.investorId} className="border-b border-[var(--mg-border-ghost)]">
+                  <tr
+                    key={row.investorId}
+                    className={`border-b border-[var(--mg-border-ghost)] cursor-pointer hover:bg-[var(--mg-bg-subtle)] ${
+                      effectiveInvestorId === row.investorId ? "bg-[var(--mg-bg-subtle)]" : ""
+                    }`}
+                    onClick={() => setSelectedInvestorId(row.investorId)}
+                  >
                     <td className="py-2 pr-4 font-mono text-xs text-[var(--mg-text-primary)]">{row.investorId}</td>
                     <td className="py-2 pr-4 text-[var(--mg-text-primary)]">{row.unitsBalance.toLocaleString("en-US")}</td>
                     <td className="py-2 pr-4 text-[var(--mg-text-primary)]">{row.totalFundUnitsOutstanding.toLocaleString("en-US")}</td>
@@ -316,17 +429,27 @@ export default function AdminFundCertificatesPage() {
             className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
           >
             <option value="">{t("filterAllStatuses")}</option>
-            <option value="Submitted">Submitted</option>
-            <option value="Approved">Approved</option>
-            <option value="Rejected">Rejected</option>
-            <option value="Executed">Executed</option>
+            <option value="Submitted">{t("statusSubmitted")}</option>
+            <option value="Approved">{t("statusApproved")}</option>
+            <option value="Rejected">{t("statusRejected")}</option>
+            <option value="Executed">{t("statusExecuted")}</option>
           </select>
-          <input
+          <select
             value={selectedInvestorId}
             onChange={(e) => setSelectedInvestorId(e.target.value)}
-            placeholder={t("filterInvestorPlaceholder")}
             className="h-10 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 text-sm text-[var(--mg-text-primary)]"
-          />
+          >
+            <option value="">{t("filterAllInvestors")}</option>
+            {(investorsQuery.data?.items ?? []).map((investor) => {
+              const investorKey =
+                resolveCertificateInvestorId(String(investor.id), String(investor.userId)) ?? String(investor.id);
+              return (
+                <option key={investorKey} value={investorKey}>
+                  {formatInvestorDisplay(investor)}
+                </option>
+              );
+            })}
+          </select>
         </div>
 
         {currentQueueError && (
@@ -378,10 +501,15 @@ export default function AdminFundCertificatesPage() {
                 <tr
                   key={r.requestId}
                   className={`border-b border-[var(--mg-border-ghost)] ${selectedRequestId === r.requestId ? "bg-[var(--mg-bg-subtle)]" : ""}`}
-                  onClick={() => setSelectedRequestId(r.requestId)}
+                  onClick={() => {
+                    setSelectedRequestId(r.requestId);
+                    setSelectedInvestorId(r.investorId);
+                  }}
                 >
                   <td className="py-3 pr-4 font-mono text-xs text-[var(--mg-text-primary)]">{r.requestId}</td>
-                  <td className="py-3 pr-4 font-mono text-xs text-[var(--mg-text-primary)]">{r.investorId}</td>
+                  <td className="py-3 pr-4 text-sm text-[var(--mg-text-primary)]" title={r.investorId}>
+                    {formatInvestorById(r.investorId)}
+                  </td>
                   <td className="py-3 pr-4 text-[var(--mg-text-primary)]">{r.type}</td>
                   <td className="py-3 pr-4 text-[var(--mg-text-primary)]">{r.units.toLocaleString("en-US")}</td>
                   <td className="py-3 pr-4 text-[var(--mg-text-primary)]">
@@ -418,8 +546,9 @@ export default function AdminFundCertificatesPage() {
                       <span className="text-xs text-[var(--mg-text-secondary)]">{r.note || "-"}</span>
                     )}
                   </td>
-                  <td className="py-3 pr-4">
+                  <td className="py-3 pr-4 align-top">
                     {r.status === "Submitted" ? (
+                      <div className="flex flex-col gap-2">
                       <div className="flex gap-2">
                         <button
                           className="mg-btn-primary px-3 py-1.5 text-xs"
@@ -436,7 +565,8 @@ export default function AdminFundCertificatesPage() {
                               { requestId: r.requestId, payload: { note: (decisionNotesByRequest[r.requestId] || "").trim() || undefined } },
                               {
                                 onSettled: () => setCurrentActionRequestId(null),
-                                onError: (err) => console.error('Approve error:', err),
+                                onSuccess: () => clearActionFeedback(),
+                                onError: (err) => reportActionError(r.requestId, err),
                               }
                             );
                           }}
@@ -459,7 +589,8 @@ export default function AdminFundCertificatesPage() {
                               { requestId: r.requestId, payload: { note: (decisionNotesByRequest[r.requestId] || "").trim() } },
                               {
                                 onSettled: () => setCurrentActionRequestId(null),
-                                onError: (err) => console.error('Reject error:', err),
+                                onSuccess: () => clearActionFeedback(),
+                                onError: (err) => reportActionError(r.requestId, err),
                               }
                             );
                           }}
@@ -467,7 +598,14 @@ export default function AdminFundCertificatesPage() {
                           {currentActionRequestId === r.requestId && rejectMutation.isPending ? t("rejecting") : t("reject")}
                         </button>
                       </div>
+                      {actionFeedback?.requestId === r.requestId && (
+                        <p className="max-w-[280px] text-[10px] leading-snug text-rose-400">
+                          {actionFeedback.message}
+                        </p>
+                      )}
+                      </div>
                     ) : r.status === "Approved" ? (
+                      <div className="flex flex-col gap-2">
                       <button
                         className="mg-btn-primary px-3 py-1.5 text-xs"
                         disabled={
@@ -486,13 +624,20 @@ export default function AdminFundCertificatesPage() {
                             },
                             {
                               onSettled: () => setCurrentActionRequestId(null),
-                              onError: (err) => console.error('Execute error:', err),
+                              onSuccess: () => clearActionFeedback(),
+                              onError: (err) => reportActionError(r.requestId, err),
                             }
                           );
                         }}
                       >
                         {currentActionRequestId === r.requestId && executeMutation.isPending ? t("executing") : t("execute")}
                       </button>
+                      {actionFeedback?.requestId === r.requestId && (
+                        <p className="max-w-[280px] text-[10px] leading-snug text-rose-400">
+                          {actionFeedback.message}
+                        </p>
+                      )}
+                      </div>
                     ) : (
                       <span className="text-xs text-[var(--mg-text-muted)]">-</span>
                     )}
@@ -509,10 +654,20 @@ export default function AdminFundCertificatesPage() {
         {!selectedRequest && (
           <p className="mt-3 text-sm text-[var(--mg-text-muted)]">{t("selectRowHint")}</p>
         )}
+        {selectedRequest && actionFeedback?.requestId === selectedRequest.requestId && (
+          <p className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+            {actionFeedback.message}
+          </p>
+        )}
         {selectedRequest && (
           <div className="mt-3 grid gap-3 md:grid-cols-2 text-xs">
             <p className="text-[var(--mg-text-secondary)]">{t("labelRequest")} <span className="text-[var(--mg-text-primary)] font-mono">{selectedRequest.requestId}</span></p>
-            <p className="text-[var(--mg-text-secondary)]">{t("labelInvestor")} <span className="text-[var(--mg-text-primary)] font-mono">{selectedRequest.investorId}</span></p>
+            <p className="text-[var(--mg-text-secondary)]">
+              {t("labelInvestor")}{" "}
+              <span className="text-[var(--mg-text-primary)]" title={selectedRequest.investorId}>
+                {formatInvestorById(selectedRequest.investorId)}
+              </span>
+            </p>
             <p className="text-[var(--mg-text-secondary)]">{t("labelSubmittedBy")} <span className="text-[var(--mg-text-primary)] font-mono">{selectedRequest.submittedBy}</span></p>
             <p className="text-[var(--mg-text-secondary)]">{t("labelReviewedBy")} <span className="text-[var(--mg-text-primary)] font-mono">{selectedRequest.reviewedBy || "-"}</span></p>
             <p className="text-[var(--mg-text-secondary)]">{t("labelExecutedMovement")} <span className="text-[var(--mg-text-primary)] font-mono">{selectedRequest.executedMovementId || "-"}</span></p>
@@ -523,13 +678,13 @@ export default function AdminFundCertificatesPage() {
 
       <div className="mg-card">
         <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">{t("movementTitle")}</h3>
-        {!selectedInvestorId && (
+        {!effectiveInvestorId && (
           <p className="mt-3 text-sm text-[var(--mg-text-muted)]">{t("setInvestorFilter")}</p>
         )}
-        {selectedInvestorId && movementsQuery.error && (
+        {effectiveInvestorId && movementsQuery.error && (
           <p className="mt-3 text-sm text-rose-400">{getCertificatesErrorMessage(movementsQuery.error)}</p>
         )}
-        {selectedInvestorId && !movementsQuery.error && (
+        {effectiveInvestorId && !movementsQuery.error && (
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[900px] text-sm">
               <thead>

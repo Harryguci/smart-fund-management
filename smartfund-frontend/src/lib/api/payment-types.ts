@@ -82,6 +82,7 @@ export type PaymentTransaction = {
   transferReference?: string | null;
   depositFlow?: string | null;
   requiresManualReview?: boolean;
+  providerRawStatus?: string | null;
 };
 
 export type ManualDepositReviewRequest = {

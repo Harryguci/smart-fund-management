@@ -16,6 +16,12 @@ public interface IPaymentTransactionRepository
     Task<PaymentTransaction?> GetByPayOsOrderCodeAsync(long payOsOrderCode);
     Task<IReadOnlyList<PaymentTransaction>> GetPendingManualDepositsAsync(int limit);
     Task<IReadOnlyList<PaymentTransaction>> GetPendingReviewDepositsAsync(int limit);
+    Task<IReadOnlyList<PaymentTransaction>> GetAdminDepositsAsync(
+        PaymentStatus? status,
+        DateTime? fromUtc,
+        DateTime? toUtc,
+        int page,
+        int pageSize);
     Task<IReadOnlyList<PaymentTransaction>> GetInvestorDepositsAsync(
         Guid investorId,
         PaymentStatus? status,
@@ -88,10 +94,12 @@ public class PaymentTransactionRepository : IPaymentTransactionRepository
         const string sql = @"
             SELECT * FROM ""PaymentTransactions""
             WHERE ""Type"" = @Type
-              AND ""Status"" = @Status
               AND (
-                    ""Provider"" = @ManualProvider
-                 OR ""RequiresManualReview"" = TRUE
+                    (""Status"" = @PendingStatus AND (
+                        ""Provider"" = @ManualProvider
+                     OR ""RequiresManualReview"" = TRUE
+                    ))
+                 OR (""Status"" = @ProcessingStatus AND ""RequiresManualReview"" = TRUE)
               )
             ORDER BY ""InitiatedAt"" ASC
             LIMIT @Limit;
@@ -101,9 +109,45 @@ public class PaymentTransactionRepository : IPaymentTransactionRepository
         var rows = await connection.QueryAsync<PaymentTransaction>(sql, new
         {
             Type = TransactionType.Deposit,
-            Status = PaymentStatus.Pending,
+            PendingStatus = PaymentStatus.Pending,
+            ProcessingStatus = PaymentStatus.Processing,
             ManualProvider = PaymentProviderType.ManualBankTransfer,
             Limit = Math.Max(1, limit)
+        });
+        return rows.AsList();
+    }
+
+    public async Task<IReadOnlyList<PaymentTransaction>> GetAdminDepositsAsync(
+        PaymentStatus? status,
+        DateTime? fromUtc,
+        DateTime? toUtc,
+        int page,
+        int pageSize)
+    {
+        const string sql = @"
+            SELECT * FROM ""PaymentTransactions""
+            WHERE ""Type"" = @Type
+              AND (@Status::text IS NULL OR ""Status"" = @Status)
+              AND (@FromUtc::timestamptz IS NULL OR ""InitiatedAt"" >= @FromUtc)
+              AND (@ToUtc::timestamptz IS NULL OR ""InitiatedAt"" <= @ToUtc)
+            ORDER BY ""InitiatedAt"" DESC
+            OFFSET @Offset
+            LIMIT @Limit;
+        ";
+
+        var normalizedPage = Math.Max(1, page);
+        var normalizedPageSize = Math.Clamp(pageSize, 1, 200);
+        var offset = (normalizedPage - 1) * normalizedPageSize;
+
+        await using var connection = _connectionFactory();
+        var rows = await connection.QueryAsync<PaymentTransaction>(sql, new
+        {
+            Type = TransactionType.Deposit,
+            Status = status,
+            FromUtc = fromUtc,
+            ToUtc = toUtc,
+            Offset = offset,
+            Limit = normalizedPageSize
         });
         return rows.AsList();
     }

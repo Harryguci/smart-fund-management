@@ -80,6 +80,36 @@ export async function rejectManualDeposit(
   });
 }
 
+export type AdminDepositsQuery = {
+  status?: PaymentStatus;
+  fromUtc?: string;
+  toUtc?: string;
+  page?: number;
+  pageSize?: number;
+};
+
+export async function getAdminDepositHistory(
+  accessToken: string,
+  query: AdminDepositsQuery = {}
+): Promise<PaymentTransaction[]> {
+  const params = new URLSearchParams();
+  if (query.status) params.set("status", query.status as PaymentStatus);
+  if (query.fromUtc) params.set("fromUtc", query.fromUtc);
+  if (query.toUtc) params.set("toUtc", query.toUtc);
+  if (query.page) params.set("page", String(query.page));
+  if (query.pageSize) params.set("pageSize", String(query.pageSize));
+
+  const suffix = params.toString();
+  const url = suffix
+    ? `/api/payments/v1/admin/deposits/history?${suffix}`
+    : "/api/payments/v1/admin/deposits/history";
+
+  return apiRequest<PaymentTransaction[]>(url, {
+    method: "GET",
+    accessToken,
+  });
+}
+
 export async function getMyDeposits(
   accessToken: string,
   query: MyDepositsQuery = {}

@@ -956,7 +956,7 @@ internal sealed class DapperTradingRepository : ITradingRepository
 
     public async Task<IReadOnlyList<PortfolioMoneyFlowDto>> GetPortfolioMoneyFlowsAsync(PortfolioMoneyFlowQuery query, CancellationToken ct)
     {
-        var sql = new StringBuilder("""
+        const string sql = """
             select
                 f.entry_id as EntryId,
                 f.portfolio_id as PortfolioId,
@@ -976,38 +976,26 @@ internal sealed class DapperTradingRepository : ITradingRepository
                 f.created_at as CreatedAt
             from trading.portfolio_money_flows f
             where f.portfolio_id = @portfolioId
-            """);
+              and (@fromTs is null or f.occurred_at >= @fromTs)
+              and (@toTs is null or f.occurred_at <= @toTs)
+              and (@entryType is null or f.entry_type = @entryType)
+            order by f.occurred_at desc, f.created_at desc
+            limit @take
+            """;
 
-        var args = new DynamicParameters();
-        args.Add("portfolioId", query.PortfolioId);
-        if (query.From is not null)
+        var take = query.Limit is > 0 ? query.Limit.Value : 100;
+        var args = new
         {
-            sql.AppendLine("and f.occurred_at >= @fromTs");
-            args.Add("fromTs", query.From);
-        }
-
-        if (query.To is not null)
-        {
-            sql.AppendLine("and f.occurred_at <= @toTs");
-            args.Add("toTs", query.To);
-        }
-
-        if (query.EntryType is not null)
-        {
-            sql.AppendLine("and f.entry_type = @entryType");
-            args.Add("entryType", query.EntryType.ToString());
-        }
-
-        sql.AppendLine("order by f.occurred_at desc, f.created_at desc");
-        if (query.Limit is > 0)
-        {
-            sql.AppendLine("limit @limit");
-            args.Add("limit", query.Limit.Value);
-        }
+            portfolioId = query.PortfolioId,
+            fromTs = query.From,
+            toTs = query.To,
+            entryType = query.EntryType?.ToString(),
+            take,
+        };
 
         await using var conn = _connectionFactory();
         var rows = await conn.QueryAsync<PortfolioMoneyFlowDto>(
-            new CommandDefinition(NormalizeSql(sql), args, cancellationToken: ct));
+            new CommandDefinition(sql, args, cancellationToken: ct));
         return rows.ToList();
     }
 

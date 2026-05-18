@@ -485,8 +485,15 @@ public static class AdminFundsEndpoints
             var reviewerId = ResolveUserId(httpContext.User);
             if (reviewerId is null) return Results.Forbid();
 
-            var updated = await repo.ApproveCertificateRequestAsync(requestId, reviewerId.Value, request.Note?.Trim(), ct);
-            return updated is null ? Results.NotFound() : Results.Ok(updated);
+            try
+            {
+                var updated = await repo.ApproveCertificateRequestAsync(requestId, reviewerId.Value, request.Note?.Trim(), ct);
+                return updated is null ? Results.NotFound() : Results.Ok(updated);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
         })
         .WithName("ApproveAdminCertificateRequest");
 
@@ -521,8 +528,15 @@ public static class AdminFundsEndpoints
             var executorId = ResolveUserId(httpContext.User);
             if (executorId is null) return Results.Forbid();
 
-            var updated = await repo.ExecuteCertificateRequestAsync(requestId, executorId.Value, request.Note?.Trim(), ct);
-            return updated is null ? Results.NotFound() : Results.Ok(updated);
+            try
+            {
+                var updated = await repo.ExecuteCertificateRequestAsync(requestId, executorId.Value, request.Note?.Trim(), ct);
+                return updated is null ? Results.NotFound() : Results.Ok(updated);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
         })
         .WithName("ExecuteAdminCertificateRequest");
 

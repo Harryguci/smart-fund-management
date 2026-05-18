@@ -28,6 +28,12 @@ public interface IPaymentIntegrationService
     Task<PaymentInitializationResponse> InitiateDepositAsync(PaymentRequestDto request);
     Task<PaymentTransaction?> GetTransactionStatusAsync(Guid transactionId);
     Task<IReadOnlyList<PaymentTransaction>> GetPendingManualDepositsAsync(int limit);
+    Task<IReadOnlyList<PaymentTransaction>> GetAdminDepositsAsync(
+        PaymentStatus? status,
+        DateTime? fromUtc,
+        DateTime? toUtc,
+        int page,
+        int pageSize);
     Task<IReadOnlyList<PaymentTransaction>> GetInvestorDepositsAsync(
         Guid investorId,
         PaymentStatus? status,
@@ -158,6 +164,16 @@ public class PaymentIntegrationService : IPaymentIntegrationService
     public Task<IReadOnlyList<PaymentTransaction>> GetPendingManualDepositsAsync(int limit)
     {
         return _repository.GetPendingReviewDepositsAsync(limit);
+    }
+
+    public Task<IReadOnlyList<PaymentTransaction>> GetAdminDepositsAsync(
+        PaymentStatus? status,
+        DateTime? fromUtc,
+        DateTime? toUtc,
+        int page,
+        int pageSize)
+    {
+        return _repository.GetAdminDepositsAsync(status, fromUtc, toUtc, page, pageSize);
     }
 
     public Task<IReadOnlyList<PaymentTransaction>> GetInvestorDepositsAsync(
@@ -291,7 +307,13 @@ public class PaymentIntegrationService : IPaymentIntegrationService
         var result = await payOsGateway.TryResolveStatusFromProviderAsync(transaction);
         if (result is null || !result.IsValid)
         {
-            return transaction;
+            if (transaction.Status is PaymentStatus.Pending or PaymentStatus.Processing)
+            {
+                transaction.RequiresManualReview = true;
+                await _repository.UpdateAsync(transaction);
+            }
+
+            return await _repository.GetByIdAsync(transactionId);
         }
 
         result.InternalTransactionId = transaction.TransactionId;
@@ -428,12 +450,23 @@ public class PaymentIntegrationService : IPaymentIntegrationService
 
     private static bool CanSpecialistReview(PaymentTransaction transaction)
     {
-        if (transaction.Type != TransactionType.Deposit || transaction.Status != PaymentStatus.Pending)
+        if (transaction.Type != TransactionType.Deposit)
         {
             return false;
         }
 
-        return transaction.Provider == PaymentProviderType.ManualBankTransfer || transaction.RequiresManualReview;
+        if (transaction.Status == PaymentStatus.Processing)
+        {
+            return transaction.RequiresManualReview;
+        }
+
+        if (transaction.Status != PaymentStatus.Pending)
+        {
+            return false;
+        }
+
+        return transaction.Provider == PaymentProviderType.ManualBankTransfer
+            || transaction.RequiresManualReview;
     }
 
     private static string? NormalizeDepositFlow(string? depositFlow, PaymentProviderType provider)

@@ -7,8 +7,10 @@ import {
   getPendingManualDeposits,
   confirmManualDeposit,
   rejectManualDeposit,
+  getAdminDepositHistory,
   getMyDeposits,
 } from "@/lib/api/payment";
+import type { AdminDepositsQuery } from "@/lib/api/payment";
 import { ManualDepositReviewRequest, MyDepositsQuery, PaymentRequestDto, PaymentStatus } from "@/lib/api/payment-types";
 
 export function useInitiateDeposit() {
@@ -77,6 +79,7 @@ export function useConfirmManualDeposit() {
       confirmManualDeposit(transactionId, payload, session?.accessToken as string),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["adminPendingManualDeposits"] });
+      queryClient.invalidateQueries({ queryKey: ["adminDepositHistory"] });
     },
   });
 }
@@ -90,7 +93,19 @@ export function useRejectManualDeposit() {
       rejectManualDeposit(transactionId, payload, session?.accessToken as string),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["adminPendingManualDeposits"] });
+      queryClient.invalidateQueries({ queryKey: ["adminDepositHistory"] });
     },
+  });
+}
+
+export function useAdminDepositHistory(query: AdminDepositsQuery = {}) {
+  const { data: session } = useSession();
+
+  return useQuery({
+    queryKey: ["adminDepositHistory", query],
+    queryFn: () => getAdminDepositHistory(session?.accessToken as string, query),
+    enabled: !!session?.accessToken,
+    refetchInterval: 15000,
   });
 }
 
