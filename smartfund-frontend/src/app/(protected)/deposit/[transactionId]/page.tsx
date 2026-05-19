@@ -50,7 +50,16 @@ export default function TransactionStatusPage({ params }: { params: Promise<{ tr
     }
   };
 
+  const isAwaitingSpecialist =
+    transaction.status === PaymentStatus.Processing &&
+    transaction.requiresManualReview &&
+    transaction.depositFlow?.toLowerCase() === "vietqr";
+
   const getStatusText = () => {
+    if (isAwaitingSpecialist) {
+      return { title: t("awaitingSpecialistTitle"), desc: t("awaitingSpecialistDesc") };
+    }
+
     switch (transaction.status) {
       case PaymentStatus.Completed:
         return { title: t("successTitle"), desc: t("successDesc") };

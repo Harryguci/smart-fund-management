@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using PaymentService.Api.Auth;
 using PaymentService.Api.Models.Enums;
 using PaymentService.Api.Services;
 
@@ -71,8 +72,7 @@ public static class PaymentEndpoints
                 return Results.NotFound();
             }
 
-            var isAdmin = httpContext.User.IsInRole("admin") || httpContext.User.IsInRole("specialist");
-            if (isAdmin)
+            if (PaymentAuthRoles.IsFinanceStaff(httpContext.User))
             {
                 return Results.Ok(transaction);
             }
@@ -230,23 +230,72 @@ public static class PaymentEndpoints
         adminGroup.MapGet("/deposits/pending-review", GetPendingReviewDeposits)
             .WithName("GetPendingReviewDeposits");
 
-        adminGroup.MapGet("/deposits/history", async (
-            [FromQuery] PaymentStatus? status,
-            [FromQuery] DateTime? fromUtc,
-            [FromQuery] DateTime? toUtc,
-            [FromQuery] int? page,
-            [FromQuery] int? pageSize,
-            [FromServices] IPaymentIntegrationService paymentService) =>
+        async Task<IResult> GetAdminDepositHistory(
+            PaymentStatus? status,
+            string? depositFlow,
+            DateTime? fromUtc,
+            DateTime? toUtc,
+            int? page,
+            int? pageSize,
+            IPaymentIntegrationService paymentService)
         {
             var history = await paymentService.GetAdminDepositsAsync(
                 status,
+                depositFlow,
                 fromUtc,
                 toUtc,
                 page ?? 1,
                 pageSize ?? 50);
             return Results.Ok(history);
-        })
+        }
+
+        adminGroup.MapGet("/deposits/history", async (
+            [FromQuery] PaymentStatus? status,
+            [FromQuery] string? depositFlow,
+            [FromQuery] DateTime? fromUtc,
+            [FromQuery] DateTime? toUtc,
+            [FromQuery] int? page,
+            [FromQuery] int? pageSize,
+            [FromServices] IPaymentIntegrationService paymentService) =>
+            await GetAdminDepositHistory(status, depositFlow, fromUtc, toUtc, page, pageSize, paymentService))
         .WithName("GetAdminDepositHistory");
+
+        adminGroup.MapGet("/manual-deposits/history", async (
+            [FromQuery] PaymentStatus? status,
+            [FromQuery] string? depositFlow,
+            [FromQuery] DateTime? fromUtc,
+            [FromQuery] DateTime? toUtc,
+            [FromQuery] int? page,
+            [FromQuery] int? pageSize,
+            [FromServices] IPaymentIntegrationService paymentService) =>
+            await GetAdminDepositHistory(status, depositFlow, fromUtc, toUtc, page, pageSize, paymentService))
+        .WithName("GetAdminDepositHistoryAlias");
+
+        adminGroup.MapPost("/deposits/offline", async (
+            [FromBody] RecordOfflineDepositDto request,
+            HttpContext httpContext,
+            [FromServices] IPaymentIntegrationService paymentService) =>
+        {
+            var specialistIdClaim =
+                httpContext.User.FindFirst("sub")?.Value ??
+                httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (!Guid.TryParse(specialistIdClaim, out var specialistId))
+            {
+                return Results.BadRequest(new { error = "Unable to resolve specialist identity." });
+            }
+
+            try
+            {
+                var tx = await paymentService.RecordOfflineDepositAsync(request, specialistId);
+                return Results.Ok(tx);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        })
+        .WithName("RecordOfflineDeposit");
 
         adminGroup.MapPost("/manual-deposits/{transactionId:guid}/confirm", async (
             Guid transactionId,

@@ -18,6 +18,7 @@ public interface IPaymentTransactionRepository
     Task<IReadOnlyList<PaymentTransaction>> GetPendingReviewDepositsAsync(int limit);
     Task<IReadOnlyList<PaymentTransaction>> GetAdminDepositsAsync(
         PaymentStatus? status,
+        string? depositFlow,
         DateTime? fromUtc,
         DateTime? toUtc,
         int page,
@@ -119,6 +120,7 @@ public class PaymentTransactionRepository : IPaymentTransactionRepository
 
     public async Task<IReadOnlyList<PaymentTransaction>> GetAdminDepositsAsync(
         PaymentStatus? status,
+        string? depositFlow,
         DateTime? fromUtc,
         DateTime? toUtc,
         int page,
@@ -128,6 +130,7 @@ public class PaymentTransactionRepository : IPaymentTransactionRepository
             SELECT * FROM ""PaymentTransactions""
             WHERE ""Type"" = @Type
               AND (@Status::text IS NULL OR ""Status"" = @Status)
+              AND (@DepositFlow::text IS NULL OR LOWER(""DepositFlow"") = LOWER(@DepositFlow))
               AND (@FromUtc::timestamptz IS NULL OR ""InitiatedAt"" >= @FromUtc)
               AND (@ToUtc::timestamptz IS NULL OR ""InitiatedAt"" <= @ToUtc)
             ORDER BY ""InitiatedAt"" DESC
@@ -144,6 +147,7 @@ public class PaymentTransactionRepository : IPaymentTransactionRepository
         {
             Type = TransactionType.Deposit,
             Status = status,
+            DepositFlow = depositFlow,
             FromUtc = fromUtc,
             ToUtc = toUtc,
             Offset = offset,

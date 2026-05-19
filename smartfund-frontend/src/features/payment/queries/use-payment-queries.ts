@@ -9,9 +9,16 @@ import {
   rejectManualDeposit,
   getAdminDepositHistory,
   getMyDeposits,
+  recordOfflineDeposit,
 } from "@/lib/api/payment";
 import type { AdminDepositsQuery } from "@/lib/api/payment";
-import { ManualDepositReviewRequest, MyDepositsQuery, PaymentRequestDto, PaymentStatus } from "@/lib/api/payment-types";
+import {
+  ManualDepositReviewRequest,
+  MyDepositsQuery,
+  PaymentRequestDto,
+  PaymentStatus,
+  RecordOfflineDepositRequest,
+} from "@/lib/api/payment-types";
 
 export function useInitiateDeposit() {
   const { data: session } = useSession();
@@ -98,14 +105,28 @@ export function useRejectManualDeposit() {
   });
 }
 
-export function useAdminDepositHistory(query: AdminDepositsQuery = {}) {
+export function useRecordOfflineDeposit() {
+  const { data: session } = useSession();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: RecordOfflineDepositRequest) =>
+      recordOfflineDeposit(payload, session?.accessToken as string),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["adminPendingManualDeposits"] });
+      queryClient.invalidateQueries({ queryKey: ["adminDepositHistory"] });
+    },
+  });
+}
+
+export function useAdminDepositHistory(query: AdminDepositsQuery = {}, enabled: boolean = true) {
   const { data: session } = useSession();
 
   return useQuery({
     queryKey: ["adminDepositHistory", query],
     queryFn: () => getAdminDepositHistory(session?.accessToken as string, query),
-    enabled: !!session?.accessToken,
-    refetchInterval: 15000,
+    enabled: !!session?.accessToken && enabled,
+    refetchInterval: enabled ? 15000 : false,
   });
 }
 

@@ -216,6 +216,18 @@ public class InvestorRegistrationInternalAppService : InvestorProfileServiceAppS
         }
     }
 
+    public virtual async Task<InvestorDto> GetProfileByUserIdForInternalAsync(Guid userId)
+    {
+        var investor = await _investorRepository.FindByUserIdAsync(userId);
+        if (investor is null)
+        {
+            throw new BusinessException("InvestorProfileService:InvestorNotFound")
+                .WithData("UserId", userId);
+        }
+
+        return ObjectMapper.Map<Investor, InvestorDto>(investor);
+    }
+
     private static bool TryMapUniqueConstraint(
         Exception ex,
         string email,

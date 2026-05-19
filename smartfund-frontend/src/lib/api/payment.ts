@@ -6,6 +6,7 @@ import {
   PaymentRequestDto,
   PaymentStatus,
   PaymentTransaction,
+  RecordOfflineDepositRequest,
 } from "./payment-types";
 
 /**
@@ -82,11 +83,23 @@ export async function rejectManualDeposit(
 
 export type AdminDepositsQuery = {
   status?: PaymentStatus;
+  depositFlow?: string;
   fromUtc?: string;
   toUtc?: string;
   page?: number;
   pageSize?: number;
 };
+
+export async function recordOfflineDeposit(
+  payload: RecordOfflineDepositRequest,
+  accessToken: string,
+): Promise<PaymentTransaction> {
+  return apiRequest<PaymentTransaction>("/api/payments/v1/admin/deposits/offline", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    accessToken,
+  });
+}
 
 export async function getAdminDepositHistory(
   accessToken: string,
@@ -94,6 +107,7 @@ export async function getAdminDepositHistory(
 ): Promise<PaymentTransaction[]> {
   const params = new URLSearchParams();
   if (query.status) params.set("status", query.status as PaymentStatus);
+  if (query.depositFlow) params.set("depositFlow", query.depositFlow);
   if (query.fromUtc) params.set("fromUtc", query.fromUtc);
   if (query.toUtc) params.set("toUtc", query.toUtc);
   if (query.page) params.set("page", String(query.page));
@@ -101,8 +115,8 @@ export async function getAdminDepositHistory(
 
   const suffix = params.toString();
   const url = suffix
-    ? `/api/payments/v1/admin/deposits/history?${suffix}`
-    : "/api/payments/v1/admin/deposits/history";
+    ? `/api/payments/v1/admin/manual-deposits/history?${suffix}`
+    : "/api/payments/v1/admin/manual-deposits/history";
 
   return apiRequest<PaymentTransaction[]>(url, {
     method: "GET",

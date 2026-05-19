@@ -1,5 +1,13 @@
 name: sfms-gateway
 
+# YARP routes live in gateway/appsettings.json (baked into the image on build).
+# After route changes (e.g. investors-internal-service, payment-service-v1), rebuild:
+#   docker compose -f docker-compose.gateway.yml up -d --build
+#
+# Service-to-service: PaymentService → http://sfms-api-gateway:8080/api/internal/investors/...
+# The gateway does not use INTERNAL_API_KEY; PaymentService and InvestorProfileService must
+# share the same key (see x-sfms-internal-api-key in modules/InvestorManagement/docker-compose.yml).
+
 services:
   api-gateway:
     build:
@@ -7,6 +15,7 @@ services:
       dockerfile: Dockerfile
     image: chuhuy/sfms:api-gateway
     container_name: sfms-api-gateway
+    restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       Cors__AllowedOrigins: "http://localhost:3000,https://localhost:3000,http://localhost:3001,https://localhost:3001,http://152.42.254.211:3000,https://152.42.254.211:3000,http://localhost:5000,https://localhost:5000"

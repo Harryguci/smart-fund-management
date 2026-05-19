@@ -1,5 +1,9 @@
 name: sfms-investor-management
 
+# Shared secret for InvestorProfile internal APIs (X-Internal-Api-Key).
+# Used by identity-service, investor-profile-service, and payment-service (edit here to rotate).
+x-sfms-internal-api-key: &sfms_internal_api_key REDACTED_INTERNAL_API_KEY
+
 # Infra (postgres, redis, rabbitmq) start by default:
 #   docker compose up -d
 # Full application stack:
@@ -179,6 +183,7 @@ services:
       ForwardedHeaders__AllowedHosts: "localhost:5000,152.42.254.211:5000"
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
       RemoteServices__InvestorProfile__BaseUrl: http://sfms-investor-profile-service:8080
+      Registration__InternalApiKey: *sfms_internal_api_key
       DocumentAgent__BaseUrl: http://sfms-etl-pipeline-service:5202
     ports:
       - "44301:8080"
@@ -211,6 +216,7 @@ services:
       AuthServer__RequireHttpsMetadata: "false"
       AuthServer__ValidateIssuer: "false"
       AuthServer__ValidateAudience: "false"
+      Registration__InternalApiKey: *sfms_internal_api_key
     ports:
       - "44302:8080"
     depends_on:
@@ -338,7 +344,7 @@ services:
     networks:
       - sfms-network
 
-  # PaymentService - Payment Processing
+  # PaymentService - PayOS checkout (auto), VietQR + offline deposits (specialist review)
   payment-service:
     profiles: ["apps"]
     build:
@@ -349,7 +355,13 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Default: Host=postgres;Port=5432;Database=sfms_payment;User ID=sfms;Password=changeme_postgres;
-      # RabbitMqPublisher reads RabbitMQ:Host or RabbitMQ:Connections:Default:HostName (see PaymentService.Api).
+      # RabbitMqPublisher: flat RabbitMQ:* or Connections:Default (see PaymentService.Api Infrastructure).
+      RabbitMQ__Host: sfms-rabbitmq
+      RabbitMQ__Port: "5672"
+      RabbitMQ__VirtualHost: sfms
+      RabbitMQ__Username: sfms
+      RabbitMQ__Password: changeme_rabbit
+      RabbitMQ__Exchange: SFMS.Payments
       RabbitMQ__Connections__Default__HostName: sfms-rabbitmq
       RabbitMQ__Connections__Default__Port: "5672"
       RabbitMQ__Connections__Default__UserName: sfms
@@ -357,20 +369,34 @@ services:
       RabbitMQ__Connections__Default__VirtualHost: sfms
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
       Authentication__JwtBearer__Authority: http://sfms-identity-service:8080
+      Authentication__JwtBearer__Audience: SmartFundManagementSystemApplication
       Authentication__JwtBearer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
       Authentication__JwtBearer__RequireHttpsMetadata: "false"
-      # PayOS credentials: appsettings.json in image, or optional PAYOS_* in .env (do not set empty env vars).
-      # Webhook must be public HTTPS; register PAYOS_WEBHOOK_URL in PayOS merchant dashboard.
+      Authentication__JwtBearer__ValidateIssuer: "false"
+      Authentication__JwtBearer__ValidateAudience: "false"
+      # Offline deposit validation via api-gateway (forwards to investor-profile internal API).
+      InvestorProfile__BaseUrl: http://sfms-api-gateway:8080
+      InvestorProfile__InternalApiKey: *sfms_internal_api_key
+      # PayOS: set PAYOS_* in .env for secrets; webhook must reach gateway or a public tunnel.
       PaymentProviders__UseMocks: "${PAYMENT_USE_MOCKS:-false}"
       PaymentProviders__PayOS__ReturnUrl: "${FRONTEND_URL:-http://152.42.254.211:3000}/deposit/return"
       PaymentProviders__PayOS__CancelUrl: "${FRONTEND_URL:-http://152.42.254.211:3000}/deposit/cancel"
+      # Public URL PayOS calls (via api-gateway or ngrok). Example:
+      # PAYOS_WEBHOOK_URL=https://your-tunnel/api/payments/webhook/PayOS
       PaymentProviders__PayOS__WebhookUrl: ${PAYOS_WEBHOOK_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev/api/payments/webhook/PayOS}
     ports:
       - "5007:8080"
     depends_on:
-      - postgres
-      - rabbitmq
-      - redis
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      identity-service:
+        condition: service_started
+      investor-profile-service:
+        condition: service_started
     networks:
       - sfms-network
 

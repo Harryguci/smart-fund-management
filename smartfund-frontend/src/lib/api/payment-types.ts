@@ -90,6 +90,16 @@ export type ManualDepositReviewRequest = {
   evidenceReference?: string;
 };
 
+export type RecordOfflineDepositRequest = {
+  investorId: string;
+  amount: number;
+  currency?: string;
+  reviewNote?: string;
+  evidenceReference?: string;
+  receivedAtUtc?: string;
+  bankReference?: string;
+};
+
 export type MyDepositsQuery = {
   status?: PaymentStatus;
   fromUtc?: string;

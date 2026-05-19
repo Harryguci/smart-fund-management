@@ -3,7 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
+using PaymentService.Api.Auth;
 using PaymentService.Api.Providers.PayOS;
+using PaymentService.Api.Services;
 using System.Linq;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -32,7 +34,7 @@ builder.Services
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("SpecialistOnly", policy =>
-        policy.RequireRole("admin", "specialist"));
+        policy.RequireRole(PaymentAuthRoles.FinanceStaffRoles));
 });
 
 var corsOrigins = configuration["App:CorsOrigins"]?
@@ -85,7 +87,10 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Json.JsonOptions>(options =
 });
 
 builder.Services.Configure<PayOsOptions>(configuration.GetSection(PayOsOptions.SectionName));
+builder.Services.Configure<InvestorProfileOptions>(configuration.GetSection(InvestorProfileOptions.SectionName));
 builder.Services.AddHostedService<PayOsWebhookRegistrationHostedService>();
+
+builder.Services.AddHttpClient<IInvestorProfileValidator, InvestorProfileValidator>();
 
 var useMocks = configuration.GetValue<bool>("PaymentProviders:UseMocks");
 

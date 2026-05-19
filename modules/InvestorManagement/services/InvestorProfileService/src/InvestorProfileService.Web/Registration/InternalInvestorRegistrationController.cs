@@ -55,4 +55,10 @@ public class InternalInvestorRegistrationController : AbpControllerBase
     {
         return _registrationInternalAppService.DeleteProfileForRollbackAsync(investorId);
     }
+
+    [HttpGet("profiles/by-user/{userId:guid}")]
+    public Task<InvestorDto> GetProfileByUserIdAsync(Guid userId)
+    {
+        return _registrationInternalAppService.GetProfileByUserIdForInternalAsync(userId);
+    }
 }

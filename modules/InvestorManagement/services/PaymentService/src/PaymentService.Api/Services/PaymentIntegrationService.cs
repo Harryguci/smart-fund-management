@@ -23,6 +23,17 @@ public class PaymentRequestDto
     public string? DepositFlow { get; set; }
 }
 
+public sealed class RecordOfflineDepositDto
+{
+    public Guid InvestorId { get; set; }
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "VND";
+    public string? ReviewNote { get; set; }
+    public string? EvidenceReference { get; set; }
+    public DateTime? ReceivedAtUtc { get; set; }
+    public string? BankReference { get; set; }
+}
+
 public interface IPaymentIntegrationService
 {
     Task<PaymentInitializationResponse> InitiateDepositAsync(PaymentRequestDto request);
@@ -30,10 +41,12 @@ public interface IPaymentIntegrationService
     Task<IReadOnlyList<PaymentTransaction>> GetPendingManualDepositsAsync(int limit);
     Task<IReadOnlyList<PaymentTransaction>> GetAdminDepositsAsync(
         PaymentStatus? status,
+        string? depositFlow,
         DateTime? fromUtc,
         DateTime? toUtc,
         int page,
         int pageSize);
+    Task<PaymentTransaction> RecordOfflineDepositAsync(RecordOfflineDepositDto request, Guid specialistId);
     Task<IReadOnlyList<PaymentTransaction>> GetInvestorDepositsAsync(
         Guid investorId,
         PaymentStatus? status,
@@ -54,6 +67,7 @@ public class PaymentIntegrationService : IPaymentIntegrationService
     private readonly IPaymentTransactionRepository _repository;
     private readonly IPaymentGatewayFactory _gatewayFactory;
     private readonly RabbitMqPublisher _publisher;
+    private readonly IInvestorProfileValidator _investorProfileValidator;
     private readonly PayOsOptions _payOsOptions;
     private readonly ILogger<PaymentIntegrationService> _logger;
 
@@ -61,12 +75,14 @@ public class PaymentIntegrationService : IPaymentIntegrationService
         IPaymentTransactionRepository repository,
         IPaymentGatewayFactory gatewayFactory,
         RabbitMqPublisher publisher,
+        IInvestorProfileValidator investorProfileValidator,
         IOptions<PayOsOptions> payOsOptions,
         ILogger<PaymentIntegrationService> logger)
     {
         _repository = repository;
         _gatewayFactory = gatewayFactory;
         _publisher = publisher;
+        _investorProfileValidator = investorProfileValidator;
         _payOsOptions = payOsOptions.Value;
         _logger = logger;
     }
@@ -168,12 +184,62 @@ public class PaymentIntegrationService : IPaymentIntegrationService
 
     public Task<IReadOnlyList<PaymentTransaction>> GetAdminDepositsAsync(
         PaymentStatus? status,
+        string? depositFlow,
         DateTime? fromUtc,
         DateTime? toUtc,
         int page,
         int pageSize)
     {
-        return _repository.GetAdminDepositsAsync(status, fromUtc, toUtc, page, pageSize);
+        return _repository.GetAdminDepositsAsync(status, depositFlow, fromUtc, toUtc, page, pageSize);
+    }
+
+    public async Task<PaymentTransaction> RecordOfflineDepositAsync(RecordOfflineDepositDto request, Guid specialistId)
+    {
+        if (request.Amount <= 0)
+        {
+            throw new InvalidOperationException("Deposit amount must be greater than zero.");
+        }
+
+        var validation = await _investorProfileValidator.ValidateForDepositAsync(request.InvestorId);
+        if (!validation.IsValid)
+        {
+            throw new InvalidOperationException(validation.ErrorMessage ?? "Investor is not eligible for deposits.");
+        }
+
+        var investorUserId = validation.UserId ?? request.InvestorId;
+        var transactionId = Guid.NewGuid();
+        var transferReference = !string.IsNullOrWhiteSpace(request.BankReference)
+            ? request.BankReference.Trim()
+            : $"SF-{transactionId.ToString("N")[..8].ToUpperInvariant()}";
+
+        var transaction = new PaymentTransaction
+        {
+            TransactionId = transactionId,
+            InvestorId = investorUserId,
+            Type = TransactionType.Deposit,
+            Amount = request.Amount,
+            Currency = string.IsNullOrWhiteSpace(request.Currency) ? "VND" : request.Currency,
+            Status = PaymentStatus.Pending,
+            Method = PaymentMethod.BankTransfer,
+            Provider = PaymentProviderType.ManualBankTransfer,
+            InitiatedAt = request.ReceivedAtUtc ?? DateTime.UtcNow,
+            DepositFlow = "offline",
+            TransferReference = transferReference,
+            RequiresManualReview = true,
+            ReviewNote = request.ReviewNote,
+            EvidenceReference = request.EvidenceReference,
+            ProviderRawStatus = "OfflineDepositRecorded"
+        };
+
+        await _repository.InsertAsync(transaction);
+
+        _logger.LogInformation(
+            "Recorded offline deposit {TransactionId} for investor {InvestorId} by specialist {SpecialistId}",
+            transaction.TransactionId,
+            transaction.InvestorId,
+            specialistId);
+
+        return transaction;
     }
 
     public Task<IReadOnlyList<PaymentTransaction>> GetInvestorDepositsAsync(
@@ -307,12 +373,6 @@ public class PaymentIntegrationService : IPaymentIntegrationService
         var result = await payOsGateway.TryResolveStatusFromProviderAsync(transaction);
         if (result is null || !result.IsValid)
         {
-            if (transaction.Status is PaymentStatus.Pending or PaymentStatus.Processing)
-            {
-                transaction.RequiresManualReview = true;
-                await _repository.UpdateAsync(transaction);
-            }
-
             return await _repository.GetByIdAsync(transactionId);
         }
 
@@ -399,7 +459,28 @@ public class PaymentIntegrationService : IPaymentIntegrationService
 
             transaction.Status = PaymentStatus.Processing;
             transaction.RequiresManualReview = true;
+            transaction.ProviderRawStatus = "AmountMismatch";
             await _repository.UpdateAsync(transaction);
+            return true;
+        }
+
+        if (result.Status == PaymentStatus.Completed &&
+            DepositFlowRules.ShouldDeferWalletCreditOnProviderPaid(transaction))
+        {
+            transaction.Status = PaymentStatus.Processing;
+            transaction.RequiresManualReview = true;
+            transaction.ProviderRawStatus = DepositFlowRules.PaidAwaitingSpecialistReview;
+            transaction.CompletedAt = null;
+
+            if (!string.IsNullOrWhiteSpace(result.ExternalReferenceId))
+            {
+                transaction.ExternalTransactionId = result.ExternalReferenceId;
+            }
+
+            await _repository.UpdateAsync(transaction);
+            _logger.LogInformation(
+                "PayOS VietQR payment received for {TransactionId}; awaiting specialist confirmation",
+                transaction.TransactionId);
             return true;
         }
 
@@ -419,7 +500,7 @@ public class PaymentIntegrationService : IPaymentIntegrationService
 
         await _repository.UpdateAsync(transaction);
 
-        if (result.Status == PaymentStatus.Completed)
+        if (DepositFlowRules.ShouldPublishWalletCredit(transaction, transaction.Status))
         {
             await PublishConfirmedEventAsync(transaction);
         }
