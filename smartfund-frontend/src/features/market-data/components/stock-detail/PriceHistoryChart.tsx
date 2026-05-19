@@ -799,21 +799,31 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                 ))}
               </Bar>
 
-              {showForecast && (
-                <>
-                  <Line
-                    xAxisId="body"
-                    data={forecastHistoryPoints}
-                    type="linear"
-                    dataKey="historicalForecastPrice"
-                    stroke="var(--mg-text-muted)"
-                    strokeWidth={2}
-                    dot={false}
-                    strokeDasharray="3 4"
-                    connectNulls
-                    isAnimationActive={false}
-                  />
-                </>
+              {showForecast && forecastTrailPoints.length > 0 && (
+                <Line
+                  xAxisId="body"
+                  type="linear"
+                  dataKey="liveForecastPrice"
+                  stroke="var(--mg-info)"
+                  strokeWidth={2}
+                  dot={false}
+                  connectNulls
+                  isAnimationActive={false}
+                />
+              )}
+
+              {showForecast && forecastHistoryPoints.length > 0 && (
+                <Line
+                  xAxisId="body"
+                  type="linear"
+                  dataKey="historicalForecastPrice"
+                  stroke="var(--mg-text-muted)"
+                  strokeWidth={2}
+                  dot={false}
+                  strokeDasharray="3 4"
+                  connectNulls
+                  isAnimationActive={false}
+                />
               )}
 
               <Brush
