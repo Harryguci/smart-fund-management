@@ -1363,8 +1363,11 @@
     "subtitle": "FinBERT-based AI analysis of news and social data for specific tickers.",
     "labelTicker": "Enter Ticker Symbol",
     "analyze": "Analyze",
+    "presets": "Quick:",
     "snapshot": "Current Snapshot",
-    "failedLoad": "Failed to load sentiment for {ticker}."
+    "historicalTrend": "Historical Trend (30d)",
+    "failedLoad": "Failed to load sentiment for {ticker}.",
+    "failedHistory": "Historical data unavailable for {ticker}."
   },
   "MarketData": {
     "aiAnalysisTitle": "AI Market Analysis",
@@ -1493,7 +1496,11 @@
       "balances": "Balances",
       "sentiment": "Market Sentiment",
       "notifications": "Notifications",
-      "bankAccounts": "Bank Accounts"
+      "bankAccounts": "Bank Accounts",
+      "deposit": "Deposit",
+      "news": "News",
+      "certificates": "Fund Certificates",
+      "reports": "Reports"
     }
   },
   "Sidebar": {

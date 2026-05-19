@@ -13,11 +13,11 @@ export default async function InvestorNewsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-slate-900">
-          <Newspaper className="text-blue-600" />
+        <h1 className="flex items-center gap-2 text-[22px] font-bold tracking-tight text-[var(--mg-text-primary)]">
+          <Newspaper className="text-[var(--mg-accent-start)]" />
           {t("investorPageTitle")}
         </h1>
-        <p className="mt-1 text-sm text-slate-500">{t("investorPageSubtitle")}</p>
+        <p className="mt-1.5 text-[13px] text-[var(--mg-text-secondary)]">{t("investorPageSubtitle")}</p>
       </div>
 
       <NewsBrowser />

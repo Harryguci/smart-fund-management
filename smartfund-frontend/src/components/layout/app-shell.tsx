@@ -19,9 +19,10 @@ export function AppShell({ children }: AppShellProps) {
         onClose={() => setIsSidebarOpen(false)} 
       />
       <div className="mg-main">
-        <TopBar 
-          userRole="investor" 
-          onMenuClick={() => setIsSidebarOpen(true)} 
+        <TopBar
+          userRole="investor"
+          onMenuClick={() => setIsSidebarOpen(true)}
+          showLanguageSwitcher
         />
         <main className="mg-content">{children}</main>
       </div>

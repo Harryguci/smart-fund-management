@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useTranslations } from "next-intl";
 
 import { useTickerSentiment } from "@/features/sentiment/queries/use-ticker-sentiment";
 import { useTickerSentimentHistory } from "@/features/sentiment/queries/use-ticker-sentiment-history";
@@ -13,6 +14,7 @@ import {
 } from "@/features/sentiment/default-symbols";
 
 export default function SentimentPage() {
+  const t = useTranslations("Sentiment");
   const [ticker, setTicker] = React.useState(DEFAULT_SENTIMENT_SYMBOL);
   const [input, setInput] = React.useState(DEFAULT_SENTIMENT_SYMBOL);
 
@@ -38,15 +40,12 @@ export default function SentimentPage() {
 
   return (
     <section className="space-y-8">
-      <PageHeader
-        title="Market Sentiment"
-        description="Finance-specific AI analysis of news and social data for specific tickers."
-      />
+      <PageHeader title={t("title")} description={t("subtitle")} />
 
       <form onSubmit={handleSubmit} className="flex flex-wrap items-center gap-4 bg-[var(--mg-bg-subtle)] p-4 rounded-2xl border border-[var(--mg-border-ghost)]">
         <div className="flex flex-col gap-1.5">
           <label className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-widest pl-1" htmlFor="ticker">
-            Enter Ticker Symbol
+            {t("labelTicker")}
           </label>
           <div className="flex items-center gap-2">
             <input
@@ -61,13 +60,14 @@ export default function SentimentPage() {
               type="submit"
               className="mg-btn-primary h-10 px-6 flex items-center justify-center text-xs"
             >
-              Analyze
+              {t("analyze")}
             </button>
           </div>
         </div>
       </form>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider">{t("presets")}</span>
         {DEFAULT_SENTIMENT_PRESETS.map((symbol) => (
           <button
             key={symbol}
@@ -89,26 +89,26 @@ export default function SentimentPage() {
 
       <div className="grid gap-6 lg:grid-cols-[400px_minmax(0,1fr)]">
         <div className="mg-card h-fit">
-          <p className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-4">Current Snapshot</p>
+          <p className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-4">{t("snapshot")}</p>
           {sentimentQuery.isLoading && (
             <div className="h-48 w-full animate-pulse rounded-2xl bg-[var(--mg-bg-subtle)]" />
           )}
           {sentimentQuery.error && (
             <p className="text-xs text-rose-400">
-              Failed to load sentiment for <span className="font-bold">{ticker}</span>.
+              {t("failedLoad", { ticker })}
             </p>
           )}
           {sentimentQuery.data && <TickerSentimentCard data={sentimentQuery.data} />}
         </div>
 
         <div className="mg-card">
-          <p className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-4">Historical Trend (30d)</p>
+          <p className="text-xs font-semibold text-[var(--mg-text-muted)] uppercase tracking-wider mb-4">{t("historicalTrend")}</p>
           {historyQuery.isLoading && (
             <div className="h-64 w-full animate-pulse rounded-2xl bg-[var(--mg-bg-subtle)]" />
           )}
           {historyQuery.error && (
             <p className="text-xs text-rose-400">
-              Historical data unavailable for <span className="font-bold">{ticker}</span>.
+              {t("failedHistory", { ticker })}
             </p>
           )}
           {historyQuery.data && (

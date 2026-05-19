@@ -1367,8 +1367,11 @@
     "subtitle": "Phân tích AI FinBERT về tin tức và dữ liệu mạng xã hội cho từng mã.",
     "labelTicker": "Nhập mã chứng khoán",
     "analyze": "Phân tích",
+    "presets": "Nhanh:",
     "snapshot": "Ảnh chụp hiện tại",
-    "failedLoad": "Không tải được tâm lý cho {ticker}."
+    "historicalTrend": "Xu hướng lịch sử (30 ngày)",
+    "failedLoad": "Không tải được tâm lý cho {ticker}.",
+    "failedHistory": "Dữ liệu lịch sử không khả dụng cho {ticker}."
   },
   "MarketData": {
     "aiAnalysisTitle": "Phân tích AI Thị trường",
@@ -1497,7 +1500,11 @@
       "balances": "Số dư",
       "sentiment": "Tâm lý thị trường",
       "notifications": "Thông báo",
-      "bankAccounts": "Tài khoản ngân hàng"
+      "bankAccounts": "Tài khoản ngân hàng",
+      "deposit": "Nạp tiền",
+      "news": "Tin tức",
+      "certificates": "Chứng chỉ quỹ",
+      "reports": "Báo cáo"
     }
   },
   "Sidebar": {

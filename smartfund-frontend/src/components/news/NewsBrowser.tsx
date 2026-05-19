@@ -12,6 +12,9 @@ interface NewsBrowserProps {
   hideFilters?: boolean;
 }
 
+const inputClassName =
+  "w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-4 py-2 text-sm text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] transition-all focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)] disabled:cursor-not-allowed disabled:opacity-60";
+
 export function NewsBrowser({ initialTicker, initialSource, hideFilters = false }: NewsBrowserProps) {
   const t = useTranslations("News");
   const { data: session } = useSession();
@@ -22,7 +25,6 @@ export function NewsBrowser({ initialTicker, initialSource, hideFilters = false 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Filters state
   const [keyword, setKeyword] = useState("");
   const [ticker, setTicker] = useState(initialTicker || "");
   const [source, setSource] = useState(initialSource || "");
@@ -60,7 +62,7 @@ export function NewsBrowser({ initialTicker, initialSource, hideFilters = false 
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    setPage(1); // Reset to first page on search
+    setPage(1);
     fetchNews();
   };
 
@@ -75,26 +77,28 @@ export function NewsBrowser({ initialTicker, initialSource, hideFilters = false 
 
   return (
     <div className="flex flex-col space-y-6">
-      {/* Filters */}
       {!hideFilters && (
-        <form onSubmit={handleSearch} className="flex flex-wrap gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex-1 min-w-[200px]">
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+        <form
+          onSubmit={handleSearch}
+          className="flex flex-wrap gap-4 rounded-2xl border border-[var(--mg-border-ghost)] bg-[var(--mg-bg-subtle)] p-4"
+        >
+          <div className="min-w-[200px] flex-1">
+            <label className="mb-1 block pl-1 text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
               {t("searchKeyword")}
             </label>
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--mg-text-muted)]" size={16} />
               <input
                 type="text"
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
                 placeholder={t("searchPlaceholder")}
-                className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-4 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className={`${inputClassName} py-2 pl-9 pr-4`}
               />
             </div>
           </div>
           <div className="w-full sm:w-48">
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <label className="mb-1 block pl-1 text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
               {t("filterTicker")}
             </label>
             <input
@@ -103,11 +107,11 @@ export function NewsBrowser({ initialTicker, initialSource, hideFilters = false 
               onChange={(e) => setTicker(e.target.value.toUpperCase())}
               placeholder="e.g. HPG"
               disabled={!!initialTicker}
-              className="w-full rounded-lg border border-slate-300 px-4 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className={inputClassName}
             />
           </div>
           <div className="w-full sm:w-48">
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <label className="mb-1 block pl-1 text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
               {t("filterSource")}
             </label>
             <input
@@ -116,49 +120,40 @@ export function NewsBrowser({ initialTicker, initialSource, hideFilters = false 
               onChange={(e) => setSource(e.target.value)}
               placeholder="e.g. cafef"
               disabled={!!initialSource}
-              className="w-full rounded-lg border border-slate-300 px-4 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className={inputClassName}
             />
           </div>
           <div className="flex items-end gap-2">
-            <button
-              type="submit"
-              className="flex h-[38px] items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1"
-            >
+            <button type="submit" className="mg-btn-primary flex h-10 items-center gap-2 px-4 text-sm">
               {isLoading ? <RefreshCw className="animate-spin" size={16} /> : <Search size={16} />}
               {t("searchBtn")}
             </button>
-            <button
-              type="button"
-              onClick={handleReset}
-              className="flex h-[38px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-500 focus:ring-offset-1"
-            >
+            <button type="button" onClick={handleReset} className="mg-btn-secondary flex h-10 items-center gap-2 px-4 text-sm">
               <FilterX size={16} />
             </button>
           </div>
         </form>
       )}
 
-      {/* Error State */}
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div className="rounded-xl border border-[var(--mg-danger)]/40 bg-[var(--mg-danger)]/10 p-4 text-sm text-[var(--mg-danger)]">
           {error}
         </div>
       )}
 
-      {/* Results List */}
       <div className="relative min-h-[400px]">
         {isLoading && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/50 backdrop-blur-sm">
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-[var(--mg-overlay)] backdrop-blur-sm">
             <div className="flex flex-col items-center gap-2">
-              <RefreshCw className="animate-spin text-blue-600" size={32} />
-              <span className="text-sm font-medium text-slate-600">{t("loading")}</span>
+              <RefreshCw className="animate-spin text-[var(--mg-accent-start)]" size={32} />
+              <span className="text-sm font-medium text-[var(--mg-text-secondary)]">{t("loading")}</span>
             </div>
           </div>
         )}
 
         {!isLoading && articles.length === 0 && !error ? (
-          <div className="flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50">
-            <span className="text-slate-500">{t("noResults")}</span>
+          <div className="flex h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--mg-border)] bg-[var(--mg-bg-subtle)]">
+            <span className="text-[var(--mg-text-muted)]">{t("noResults")}</span>
           </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -168,30 +163,28 @@ export function NewsBrowser({ initialTicker, initialSource, hideFilters = false 
                 href={article.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:border-blue-300 hover:shadow-md"
+                className="mg-card group flex flex-col justify-between !p-5 transition-all hover:border-[var(--mg-accent-start)]/40"
               >
                 <div>
-                  <div className="mb-3 flex items-center justify-between text-xs text-slate-500">
-                    <span className="rounded-full bg-blue-50 px-2.5 py-1 font-medium text-blue-700">
+                  <div className="mb-3 flex items-center justify-between text-xs text-[var(--mg-text-muted)]">
+                    <span className="rounded-full bg-[var(--mg-accent-start)]/15 px-2.5 py-1 font-medium text-[var(--mg-accent-start)]">
                       {article.source}
                     </span>
                     {article.ticker && (
-                      <span className="font-semibold text-slate-700">{article.ticker}</span>
+                      <span className="font-semibold text-[var(--mg-text-secondary)]">{article.ticker}</span>
                     )}
                   </div>
-                  <h3 className="mb-2 line-clamp-2 text-base font-semibold leading-snug text-slate-900 group-hover:text-blue-600">
+                  <h3 className="mb-2 line-clamp-2 text-base font-semibold leading-snug text-[var(--mg-text-primary)] transition-colors group-hover:text-[var(--mg-accent-start)]">
                     {article.title}
                   </h3>
-                  <p className="mb-4 line-clamp-3 text-sm text-slate-600">
-                    {article.content}
-                  </p>
+                  <p className="mb-4 line-clamp-3 text-sm text-[var(--mg-text-secondary)]">{article.content}</p>
                 </div>
-                <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+                <div className="flex items-center justify-between border-t border-[var(--mg-border-ghost)] pt-3 text-xs text-[var(--mg-text-muted)]">
                   <div className="flex items-center gap-1.5">
                     <Calendar size={14} />
                     {new Date(article.published_at).toLocaleDateString()}
                   </div>
-                  <div className="flex items-center gap-1 font-medium text-blue-600 opacity-0 transition-opacity group-hover:opacity-100">
+                  <div className="flex items-center gap-1 font-medium text-[var(--mg-accent-start)] opacity-0 transition-opacity group-hover:opacity-100">
                     {t("readMore")} <ExternalLink size={14} />
                   </div>
                 </div>
@@ -201,27 +194,28 @@ export function NewsBrowser({ initialTicker, initialSource, hideFilters = false 
         )}
       </div>
 
-      {/* Pagination */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between border-t border-slate-200 pt-4 text-sm">
-          <span className="text-slate-600">
-            {t("showing")} <span className="font-medium">{(page - 1) * limit + 1}</span> -{" "}
-            <span className="font-medium">{Math.min(page * limit, total)}</span> {t("of")}{" "}
-            <span className="font-medium">{total}</span> {t("results")}
+        <div className="flex items-center justify-between border-t border-[var(--mg-border-ghost)] pt-4 text-sm">
+          <span className="text-[var(--mg-text-secondary)]">
+            {t("showing")} <span className="font-medium text-[var(--mg-text-primary)]">{(page - 1) * limit + 1}</span> -{" "}
+            <span className="font-medium text-[var(--mg-text-primary)]">{Math.min(page * limit, total)}</span> {t("of")}{" "}
+            <span className="font-medium text-[var(--mg-text-primary)]">{total}</span> {t("results")}
           </span>
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page === 1}
-              className="rounded-md border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="mg-btn-secondary px-3 py-1.5 text-xs disabled:opacity-50"
             >
               {t("prev")}
             </button>
-            <span className="px-2 font-medium text-slate-900">{page}</span>
+            <span className="px-2 font-medium text-[var(--mg-text-primary)]">{page}</span>
             <button
+              type="button"
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page === totalPages}
-              className="rounded-md border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="mg-btn-secondary px-3 py-1.5 text-xs disabled:opacity-50"
             >
               {t("next")}
             </button>

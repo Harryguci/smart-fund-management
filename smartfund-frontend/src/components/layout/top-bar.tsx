@@ -51,6 +51,10 @@ function deriveTitle(pathname: string, labels: Record<string, string>): string {
     sentiment: labels.sentiment,
     notifications: labels.notifications,
     "bank-accounts": labels.bankAccounts,
+    deposit: labels.deposit,
+    news: labels.news,
+    certificates: labels.certificates,
+    reports: labels.reports,
   };
 
   return labelMap[last] ?? last.charAt(0).toUpperCase() + last.slice(1);
@@ -95,6 +99,10 @@ export function TopBar({ pageTitle, userRole, onMenuClick, showLanguageSwitcher 
     sentiment: t("route.sentiment"),
     notifications: t("route.notifications"),
     bankAccounts: t("route.bankAccounts"),
+    deposit: t("route.deposit"),
+    news: t("route.news"),
+    certificates: t("route.certificates"),
+    reports: t("route.reports"),
   });
   const { data: session } = useSession();
   const unread = useMyUnreadNotificationCount();
