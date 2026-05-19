@@ -1,5 +1,5 @@
 fastapi
 uvicorn[standard]
-vnstock
+vnstock>=4.0.1
 pandas
 yfinance

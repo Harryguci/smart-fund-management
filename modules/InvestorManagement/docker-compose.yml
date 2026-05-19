@@ -546,6 +546,8 @@ services:
       dockerfile: Dockerfile
     image: chuhuy/sfms:vnstock-service
     container_name: sfms-vnstock-service
+    environment:
+      VNSTOCK_API_KEY: REDACTED_VNSTOCK_KEY
     ports:
       - "5050:5050"
     healthcheck:

@@ -5,6 +5,7 @@ import { Search, Calendar, ExternalLink, RefreshCw, FilterX } from "lucide-react
 import { useTranslations } from "next-intl";
 import { useSession } from "next-auth/react";
 import { getArticles, type ArticleResponse, type GetArticlesParams } from "@/lib/api/news";
+import { SymbolAutocompleteInput } from "@/features/market-data/components/symbol-autocomplete-input";
 
 interface NewsBrowserProps {
   initialTicker?: string;
@@ -101,13 +102,13 @@ export function NewsBrowser({ initialTicker, initialSource, hideFilters = false 
             <label className="mb-1 block pl-1 text-[10px] font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
               {t("filterTicker")}
             </label>
-            <input
-              type="text"
+            <SymbolAutocompleteInput
               value={ticker}
-              onChange={(e) => setTicker(e.target.value.toUpperCase())}
+              onChange={setTicker}
               placeholder="e.g. HPG"
               disabled={!!initialTicker}
               className={inputClassName}
+              noResultsLabel={t("noSymbolMatches")}
             />
           </div>
           <div className="w-full sm:w-48">

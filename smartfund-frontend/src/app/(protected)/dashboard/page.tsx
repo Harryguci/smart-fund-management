@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { StockBoard } from "@/features/market-data/components/stock-board";
+import { InvestorMarketBoard } from "@/features/investor/components/investor-market-board";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { MarketBenchmarksBar } from "@/features/investor/components/market-benchmarks-bar";
 import { PortfolioKpiCards } from "@/features/investor/components/portfolio-kpi-cards";
@@ -67,8 +67,8 @@ export default async function DashboardPage() {
       {/* Fund holdings table */}
       <FundPositionsTable />
 
-      {/* Live market watchlist */}
-      <StockBoard />
+      {/* Live market board */}
+      <InvestorMarketBoard />
     </section>
   );
 }

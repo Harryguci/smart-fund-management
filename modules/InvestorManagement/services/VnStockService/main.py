@@ -1,9 +1,11 @@
-from fastapi import FastAPI, Query
-from vnstock import Quote
-from datetime import datetime, timedelta
-import math
 import logging
+import math
+import os
+from datetime import datetime, timedelta
 from typing import Optional
+
+from fastapi import FastAPI, Query
+from vnstock import Market, register_user
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -13,26 +15,49 @@ app = FastAPI(title="VnStock Microservice")
 # Global indices support using yfinance
 try:
     import yfinance as yf
+
     YFINANCE_AVAILABLE = True
     logger.info("yfinance is available for global indices")
 except ImportError:
     YFINANCE_AVAILABLE = False
-    logger.warning("yfinance not installed. Global indices (Dow, NASDAQ, Nikkei, Gold) will not be available.")
+    logger.warning(
+        "yfinance not installed. Global indices (Dow, NASDAQ, Nikkei, Gold) will not be available."
+    )
 
+
+def init_vnstock_api_key() -> bool:
+    """Register vnstock API key from VNSTOCK_API_KEY (see https://vnstocks.com/docs)."""
+    api_key = os.environ.get("VNSTOCK_API_KEY", "").strip()
+    if not api_key:
+        logger.warning("VNSTOCK_API_KEY is not set; vnstock may use free-tier rate limits")
+        return False
+
+    os.environ["VNSTOCK_API_KEY"] = api_key
+    try:
+        register_user(api_key=api_key)
+        logger.info("vnstock API key registered successfully")
+        return True
+    except Exception as exc:
+        # register_user may fail on some consoles; env var is still honored by the SDK
+        logger.warning("vnstock register_user failed, using VNSTOCK_API_KEY from env: %s", exc)
+        return True
+
+
+VNSTOCK_API_CONFIGURED = init_vnstock_api_key()
+market = Market()
 
 # Mapping of our symbol names -> yfinance tickers
 GLOBAL_SYMBOL_MAP = {
-    "DJI": "^DJI",       # Dow Jones Industrial Average
-    "IXIC": "^IXIC",     # NASDAQ Composite
-    "N225": "^N225",     # Nikkei 225
-    "GOLD": "GC=F",      # Gold Futures
-    "XAUUSD": "XAUUSD=X", # Gold spot (alternative)
-    "SPX": "^GSPC",      # S&P 500
-    "NDX": "^NDX",       # NASDAQ 100
+    "DJI": "^DJI",  # Dow Jones Industrial Average
+    "IXIC": "^IXIC",  # NASDAQ Composite
+    "N225": "^N225",  # Nikkei 225
+    "GOLD": "GC=F",  # Gold Futures
+    "XAUUSD": "XAUUSD=X",  # Gold spot (alternative)
+    "SPX": "^GSPC",  # S&P 500
+    "NDX": "^NDX",  # NASDAQ 100
 }
 
-# Canonical API symbols -> vnstock Quote symbol (when they differ)
-VN_INDEX_API_SYMBOLS = frozenset({"VNINDEX", "VN30", "VN30F1M", "HNXINDEX", "HNX-INDEX"})
+# Canonical API symbols -> vnstock index symbol (when they differ)
 VN_INDEX_VNSTOCK_SYMBOL = {
     "VNINDEX": "VNINDEX",
     "VN30": "VN30",
@@ -77,6 +102,171 @@ GLOBAL_FALLBACK_PRICES = {
 def fallback_price(symbol: str) -> float:
     upper = symbol.upper().strip()
     return GLOBAL_FALLBACK_PRICES.get(upper, 100.0)
+
+
+def parse_vnstock_time(time_val) -> str:
+    """Normalize vnstock time values to ISO date (YYYY-MM-DDT00:00:00Z)."""
+    now = datetime.now()
+    if time_val is None or (isinstance(time_val, float) and math.isnan(time_val)):
+        return now.strftime("%Y-%m-%dT00:00:00Z")
+
+    if isinstance(time_val, (int, float)):
+        # Millisecond epoch from live quote board
+        seconds = time_val / 1000 if time_val > 1e12 else time_val
+        return datetime.fromtimestamp(seconds).strftime("%Y-%m-%dT00:00:00Z")
+
+    if isinstance(time_val, str):
+        for fmt in ("%Y-%m-%d", "%Y-%m-%d %H:%M:%S"):
+            try:
+                return datetime.strptime(time_val, fmt).strftime("%Y-%m-%dT00:00:00Z")
+            except ValueError:
+                continue
+        return now.strftime("%Y-%m-%dT00:00:00Z")
+
+    if hasattr(time_val, "strftime"):
+        return time_val.strftime("%Y-%m-%dT00:00:00Z")
+
+    return now.strftime("%Y-%m-%dT00:00:00Z")
+
+
+def quote_price_from_row(row) -> Optional[float]:
+    for col in ("close_price", "close", "average_price", "reference_price"):
+        if col not in row.index:
+            continue
+        val = row[col]
+        if val is None or (isinstance(val, float) and math.isnan(val)):
+            continue
+        try:
+            return float(val)
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
+def ohlcv_to_history(df, currency: str = "VND") -> list[dict]:
+    if df is None or df.empty:
+        return []
+
+    cols = df.columns.tolist()
+    history = []
+    for index, row in df.iterrows():
+        if "time" in cols:
+            date_val = row["time"]
+        elif "date" in cols:
+            date_val = row["date"]
+        else:
+            date_val = index
+
+        if isinstance(date_val, str):
+            date_str = date_val.split()[0]
+        elif hasattr(date_val, "strftime"):
+            date_str = date_val.strftime("%Y-%m-%d")
+        else:
+            date_str = str(date_val).split()[0]
+
+        def get_val(col_names, default=0.0):
+            for col_name in col_names:
+                if col_name in cols:
+                    return float(row[col_name])
+            return default
+
+        history.append(
+            {
+                "barDate": date_str,
+                "open": get_val(["open", "Open"]),
+                "high": get_val(["high", "High"]),
+                "low": get_val(["low", "Low"]),
+                "close": get_val(["close", "Close", "index", "Index"]),
+                "volume": int(get_val(["volume", "Volume"])),
+                "currency": currency,
+            }
+        )
+
+    return history
+
+
+def fetch_vn_equity_ohlcv(symbol: str, start_str: str, end_str: str):
+    return market.equity(symbol).ohlcv(start=start_str, end=end_str, interval="1D")
+
+
+def fetch_vn_index_ohlcv(api_symbol: str, start_str: str, end_str: str):
+    vnstock_sym = vnstock_index_symbol(api_symbol)
+    return market.index(vnstock_sym).ohlcv(start=start_str, end=end_str, interval="1D")
+
+
+def fetch_vn_quotes(symbols: list[str]) -> list[dict]:
+    """Fetch live quotes for Vietnamese equities via Market.quote()."""
+    if not symbols:
+        return []
+
+    results = []
+    try:
+        quote_df = market.quote(symbols)
+        if quote_df is None or quote_df.empty:
+            logger.warning("vnstock quote returned no data for %s", symbols)
+            return results
+
+        for _, row in quote_df.iterrows():
+            sym = str(row.get("symbol", "")).upper().strip()
+            if not sym:
+                continue
+            price_val = quote_price_from_row(row)
+            if price_val is None:
+                logger.warning("No price in quote row for %s", sym)
+                continue
+            results.append(
+                {
+                    "symbol": sym,
+                    "price": price_val,
+                    "timestamp": parse_vnstock_time(row.get("time")),
+                }
+            )
+            logger.info("Quote fetched %s: %s", sym, price_val)
+    except Exception as exc:
+        logger.error("vnstock batch quote failed: %s", exc, exc_info=True)
+
+    return results
+
+
+def fetch_vn_index_quotes(symbols: list[str]) -> list[dict]:
+    """Indices are not in the price board; use latest daily OHLCV close."""
+    end_date = datetime.now()
+    start_date = end_date - timedelta(days=30)
+    start_str = start_date.strftime("%Y-%m-%d")
+    end_str = end_date.strftime("%Y-%m-%d")
+    results = []
+
+    for sym in symbols:
+        try:
+            vnstock_sym = vnstock_index_symbol(sym)
+            logger.info("Fetching VN index OHLCV for %s (vnstock symbol=%s)", sym, vnstock_sym)
+            df = fetch_vn_index_ohlcv(sym, start_str, end_str)
+            if df is None or df.empty:
+                logger.warning("No OHLCV data for index %s", sym)
+                continue
+
+            last_row = df.iloc[-1]
+            price_val = quote_price_from_row(last_row)
+            if price_val is None and "close" in df.columns:
+                price_val = float(last_row["close"])
+
+            if price_val is None:
+                logger.warning("Could not resolve close price for index %s", sym)
+                continue
+
+            time_val = last_row["time"] if "time" in df.columns else end_date
+            results.append(
+                {
+                    "symbol": sym,
+                    "price": price_val,
+                    "timestamp": parse_vnstock_time(time_val),
+                }
+            )
+            logger.info("Index quote fetched %s: %s", sym, price_val)
+        except Exception as exc:
+            logger.error("Error fetching index %s: %s", sym, exc, exc_info=True)
+
+    return results
 
 
 def synthetic_global_history(symbol: str, start_str: str, end_str: str) -> list[dict]:
@@ -129,7 +319,6 @@ async def fetch_yfinance_quotes(symbols: list[str]) -> list[dict]:
             if upper
         ]
 
-    # Map incoming symbols to yfinance tickers
     yf_symbols = []
     symbol_mapping = {}
     for sym in symbols:
@@ -139,12 +328,10 @@ async def fetch_yfinance_quotes(symbols: list[str]) -> list[dict]:
             yf_symbols.append(yf_ticker)
             symbol_mapping[yf_ticker] = upper
         else:
-            # Try as-is (e.g. SPY, QQQ, etc.)
             yf_symbols.append(upper)
             symbol_mapping[upper] = upper
 
     try:
-        # Download once in batch (most efficient)
         df = yf.download(
             yf_symbols,
             period="2d",
@@ -155,7 +342,6 @@ async def fetch_yfinance_quotes(symbols: list[str]) -> list[dict]:
         )
     except Exception as e:
         logger.error(f"yfinance batch download failed: {e}")
-        # Fallback: fetch one by one
         return await fetch_yfinance_quotes_fallback(symbols, symbol_mapping)
 
     results = []
@@ -163,7 +349,6 @@ async def fetch_yfinance_quotes(symbols: list[str]) -> list[dict]:
 
     for yf_ticker, original_symbol in symbol_mapping.items():
         try:
-            # yfinance returns multi-level columns when multiple tickers
             if len(yf_symbols) == 1:
                 ticker_df = df
             else:
@@ -179,11 +364,13 @@ async def fetch_yfinance_quotes(symbols: list[str]) -> list[dict]:
                 close_price = float(ticker_df.iloc[-2].get("Close", ticker_df.iloc[-2].get("close", 0)))
 
             timestamp = now.strftime("%Y-%m-%dT00:00:00Z")
-            results.append({
-                "symbol": original_symbol,
-                "price": close_price,
-                "timestamp": timestamp
-            })
+            results.append(
+                {
+                    "symbol": original_symbol,
+                    "price": close_price,
+                    "timestamp": timestamp,
+                }
+            )
             logger.info(f"Successfully fetched {original_symbol}: {close_price}")
         except Exception as e:
             logger.error(f"Error processing {original_symbol} (ticker: {yf_ticker}): {e}")
@@ -205,7 +392,7 @@ async def fetch_yfinance_quotes(symbols: list[str]) -> list[dict]:
 
 async def fetch_yfinance_quotes_fallback(
     symbols: list[str],
-    symbol_mapping: dict[str, str]
+    symbol_mapping: dict[str, str],
 ) -> list[dict]:
     """Fallback: fetch each symbol individually."""
     results = []
@@ -223,11 +410,13 @@ async def fetch_yfinance_quotes_fallback(
             if close_price == 0 and len(hist) > 1:
                 close_price = float(hist["Close"].iloc[-2])
 
-            results.append({
-                "symbol": original_symbol,
-                "price": close_price,
-                "timestamp": now.strftime("%Y-%m-%dT00:00:00Z")
-            })
+            results.append(
+                {
+                    "symbol": original_symbol,
+                    "price": close_price,
+                    "timestamp": now.strftime("%Y-%m-%dT00:00:00Z"),
+                }
+            )
             logger.info(f"Fallback fetched {original_symbol}: {close_price}")
         except Exception as e:
             logger.error(f"Fallback error for {original_symbol}: {e}")
@@ -268,16 +457,18 @@ async def fetch_yfinance_history(
 
         history = []
         for idx, row in df.iterrows():
-            date_str = idx.strftime("%Y-%m-%d") if hasattr(idx, 'strftime') else str(idx)[:10]
-            history.append({
-                "barDate": date_str,
-                "open": float(row.get("Open", row.get("open", 0))),
-                "high": float(row.get("High", row.get("high", 0))),
-                "low": float(row.get("Low", row.get("low", 0))),
-                "close": float(row.get("Close", row.get("close", 0))),
-                "volume": int(row.get("Volume", row.get("volume", 0))),
-                "currency": "USD"
-            })
+            date_str = idx.strftime("%Y-%m-%d") if hasattr(idx, "strftime") else str(idx)[:10]
+            history.append(
+                {
+                    "barDate": date_str,
+                    "open": float(row.get("Open", row.get("open", 0))),
+                    "high": float(row.get("High", row.get("high", 0))),
+                    "low": float(row.get("Low", row.get("low", 0))),
+                    "close": float(row.get("Close", row.get("close", 0))),
+                    "volume": int(row.get("Volume", row.get("volume", 0))),
+                    "currency": "USD",
+                }
+            )
 
         return history
     except Exception as e:
@@ -293,13 +484,11 @@ async def get_quotes(symbols: str = Query(..., description="Comma-separated list
     symbol_list = [s.strip().upper() for s in symbols.split(",") if s.strip()]
     results = []
 
-    # Separate Vietnamese stocks vs global indices
     vn_symbols = []
     global_symbols = []
     vn_index_symbols = []
 
     for sym in symbol_list:
-        # Check if it's a known global index or ETF
         if sym in GLOBAL_SYMBOL_MAP or sym in ("SPY", "QQQ", "IEF", "GLD", "DIA"):
             global_symbols.append(sym)
         elif is_vn_index_symbol(sym):
@@ -307,100 +496,17 @@ async def get_quotes(symbols: str = Query(..., description="Comma-separated list
         else:
             vn_symbols.append(sym)
 
-    # Fetch global indices via yfinance
     if global_symbols:
         logger.info(f"Fetching global indices: {global_symbols}")
-        global_results = await fetch_yfinance_quotes(global_symbols)
-        results.extend(global_results)
+        results.extend(await fetch_yfinance_quotes(global_symbols))
 
-    # Fetch VN indices via vnstock
     if vn_index_symbols:
         logger.info(f"Fetching VN indices: {vn_index_symbols}")
-        for sym in vn_index_symbols:
-            try:
-                vnstock_sym = vnstock_index_symbol(sym)
-                logger.info(f"Fetching VN index for {sym} (vnstock symbol={vnstock_sym})")
-                quote = Quote(source="vci", symbol=vnstock_sym)
-                end_date = datetime.now()
-                start_date = end_date - timedelta(days=30)
-                df = quote.history(start=start_date.strftime("%Y-%m-%d"), end=end_date.strftime("%Y-%m-%d"), interval="1D")
+        results.extend(fetch_vn_index_quotes(vn_index_symbols))
 
-                if df is not None and not df.empty:
-                    last_row = df.iloc[-1]
-                    price_val = None
-                    if 'close' in df.columns:
-                        price_val = float(last_row['close'])
-                    elif 'index' in df.columns:
-                        price_val = float(last_row['index'])
-
-                    if price_val is not None:
-                        results.append({
-                            "symbol": sym,
-                            "price": price_val,
-                            "timestamp": end_date.strftime("%Y-%m-%dT00:00:00Z")
-                        })
-                        logger.info(f"Successfully added {sym} to results")
-                else:
-                    logger.warning(f"No data returned for {sym}")
-            except Exception as e:
-                logger.error(f"Error fetching data for {sym}: {e}", exc_info=True)
-
-    # Fetch Vietnamese stocks via vnstock
     if vn_symbols:
-        end_date = datetime.now()
-        start_date = end_date - timedelta(days=30)
-        start_str = start_date.strftime("%Y-%m-%d")
-        end_str = end_date.strftime("%Y-%m-%d")
-
-        for sym in vn_symbols:
-            try:
-                logger.info(f"Fetching data for {sym}")
-                quote = Quote(source="vci", symbol=sym)
-                df = quote.history(start=start_str, end=end_str, interval="1D")
-
-                if df is not None and not df.empty:
-                    last_row = df.iloc[-1]
-                    time_val = None
-                    if 'time' in df.columns:
-                        time_val = last_row['time']
-                    elif 'date' in df.columns:
-                        time_val = last_row['date']
-                    elif df.index.name in ['time', 'date', 'DateTime']:
-                        time_val = last_row.name
-
-                    price_val = None
-                    if 'close' in df.columns:
-                        price_val = float(last_row['close'])
-
-                    if time_val is not None and price_val is not None:
-                        if isinstance(time_val, str):
-                            try:
-                                for fmt in ["%Y-%m-%d", "%Y-%m-%d %H:%M:%S"]:
-                                    try:
-                                        dt = datetime.strptime(time_val, fmt)
-                                        timestamp = dt.strftime("%Y-%m-%dT00:00:00Z")
-                                        break
-                                    except ValueError:
-                                        continue
-                                else:
-                                    timestamp = end_date.strftime("%Y-%m-%dT00:00:00Z")
-                            except Exception:
-                                timestamp = end_date.strftime("%Y-%m-%dT00:00:00Z")
-                        else:
-                            timestamp = time_val.strftime("%Y-%m-%dT00:00:00Z") if hasattr(time_val, 'strftime') else end_date.strftime("%Y-%m-%dT00:00:00Z")
-
-                        results.append({
-                            "symbol": sym,
-                            "price": price_val,
-                            "timestamp": timestamp
-                        })
-                        logger.info(f"Successfully added {sym} to results")
-                    else:
-                        logger.warning(f"Could not find required fields for {sym}")
-                else:
-                    logger.warning(f"No data returned for {sym}")
-            except Exception as e:
-                logger.error(f"Error fetching data for {sym}: {e}", exc_info=True)
+        logger.info(f"Fetching VN equities via vnstock Market.quote: {vn_symbols}")
+        results.extend(fetch_vn_quotes(vn_symbols))
 
     return results
 
@@ -409,7 +515,7 @@ async def get_quotes(symbols: str = Query(..., description="Comma-separated list
 async def get_history(
     symbol: str,
     start: Optional[str] = Query(None, description="Start date YYYY-MM-DD"),
-    end: Optional[str] = Query(None, description="End date YYYY-MM-DD")
+    end: Optional[str] = Query(None, description="End date YYYY-MM-DD"),
 ):
     sym = symbol.strip().upper()
     now = datetime.now()
@@ -422,122 +528,31 @@ async def get_history(
 
     logger.info(f"Fetching history for {sym} from {start_str} to {end_str}")
 
-    # Check if it's a global index
     if sym in GLOBAL_SYMBOL_MAP or sym in ("SPY", "QQQ", "IEF", "GLD", "DIA"):
         return await fetch_yfinance_history(sym, start_str, end_str)
 
-    # Check if it's a VN index
     if is_vn_index_symbol(sym):
         api_sym = normalize_vn_index_symbol(sym)
-        vnstock_sym = vnstock_index_symbol(api_sym)
         try:
-            sources = ["vci", "kbs"]
-            df = None
-            for src in sources:
-                try:
-                    logger.info(f"Trying source: {src} for VN index {api_sym} (vnstock symbol={vnstock_sym})")
-                    quote = Quote(source=src, symbol=vnstock_sym)
-                    df = quote.history(start=start_str, end=end_str, interval="1D")
-                    if df is not None and not df.empty:
-                        logger.info(f"Successfully fetched data from {src}")
-                        break
-                except Exception as e:
-                    logger.warning(f"Source {src} failed: {e}")
-
+            df = fetch_vn_index_ohlcv(api_sym, start_str, end_str)
             if df is None or df.empty:
-                logger.error(f"All sources failed to return data for {sym}")
+                logger.error(f"No index OHLCV data for {sym}")
                 return []
-
-            cols = df.columns.tolist()
-            history = []
-            for index, row in df.iterrows():
-                if 'time' in cols:
-                    date_val = row['time']
-                elif 'date' in cols:
-                    date_val = row['date']
-                else:
-                    date_val = index
-
-                if isinstance(date_val, str):
-                    date_str = date_val.split()[0]
-                else:
-                    date_str = date_val.strftime("%Y-%m-%d") if hasattr(date_val, 'strftime') else str(date_val)
-
-                def get_val(col_names, default=0.0):
-                    for c in col_names:
-                        if c in cols:
-                            return float(row[c])
-                    return default
-
-                history.append({
-                    "barDate": date_str,
-                    "open": get_val(['open', 'Open']),
-                    "high": get_val(['high', 'High']),
-                    "low": get_val(['low', 'Low']),
-                    "close": get_val(['close', 'Close', 'index', 'Index']),
-                    "volume": int(get_val(['volume', 'Volume'])),
-                    "currency": "VND"
-                })
-
-            return history
+            logger.info(f"Index OHLCV received: {len(df)} rows for {sym}")
+            return ohlcv_to_history(df, currency="VND")
         except Exception as e:
-            logger.error(f"Error fetching history for {sym}: {e}", exc_info=True)
+            logger.error(f"Error fetching index history for {sym}: {e}", exc_info=True)
             return []
 
-    # Fallback: try vnstock for regular Vietnamese stocks
     try:
-        sources = ["vci", "kbs", "dnse"]
-        df = None
-        for src in sources:
-            try:
-                logger.info(f"Trying source: {src}")
-                quote = Quote(source=src, symbol=sym)
-                df = quote.history(start=start_str, end=end_str, interval="1D")
-                if df is not None and not df.empty:
-                    logger.info(f"Successfully fetched data from {src}")
-                    break
-            except Exception as e:
-                logger.warning(f"Source {src} failed: {e}")
-
+        df = fetch_vn_equity_ohlcv(sym, start_str, end_str)
         if df is None or df.empty:
-            logger.error(f"All sources failed to return data for {sym}")
+            logger.error(f"No equity OHLCV data for {sym}")
             return []
-
-        logger.info(f"Data received: {len(df)} rows. Columns: {df.columns.tolist()}")
-        cols = df.columns.tolist()
-        history = []
-        for index, row in df.iterrows():
-            if 'time' in cols:
-                date_val = row['time']
-            elif 'date' in cols:
-                date_val = row['date']
-            else:
-                date_val = index
-
-            if isinstance(date_val, str):
-                date_str = date_val.split()[0]
-            else:
-                date_str = date_val.strftime("%Y-%m-%d") if hasattr(date_val, 'strftime') else str(date_val)
-
-            def get_val(col_names, default=0.0):
-                for c in col_names:
-                    if c in cols:
-                        return float(row[c])
-                return default
-
-            history.append({
-                "barDate": date_str,
-                "open": get_val(['open', 'Open']),
-                "high": get_val(['high', 'High']),
-                "low": get_val(['low', 'Low']),
-                "close": get_val(['close', 'Close']),
-                "volume": int(get_val(['volume', 'Volume'])),
-                "currency": "VND"
-            })
-
-        return history
+        logger.info(f"Equity OHLCV received: {len(df)} rows for {sym}")
+        return ohlcv_to_history(df, currency="VND")
     except Exception as e:
-        logger.error(f"Error fetching history for {sym}: {e}", exc_info=True)
+        logger.error(f"Error fetching equity history for {sym}: {e}", exc_info=True)
         return []
 
 
@@ -545,5 +560,6 @@ async def get_history(
 def health_check():
     return {
         "status": "Healthy",
-        "yfinance_available": YFINANCE_AVAILABLE
+        "yfinance_available": YFINANCE_AVAILABLE,
+        "vnstock_api_configured": VNSTOCK_API_CONFIGURED,
     }
