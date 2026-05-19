@@ -23,7 +23,7 @@ function SkeletonRow() {
 
 export function RecentTransactions({ limit = 8 }: RecentTransactionsProps) {
   const t = useTranslations("Dashboard");
-  const { data: movements, isLoading, error } = useInvestorCertificateMovements({ pageSize: limit });
+  const { data: movements, isPending, error } = useInvestorCertificateMovements({ page: 1, pageSize: limit });
 
   return (
     <div className="mg-card overflow-hidden h-full flex flex-col">
@@ -53,7 +53,7 @@ export function RecentTransactions({ limit = 8 }: RecentTransactionsProps) {
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--mg-border-ghost)]">
-            {isLoading && [0, 1, 2, 3].map((i) => <SkeletonRow key={i} />)}
+            {isPending && [0, 1, 2, 3].map((i) => <SkeletonRow key={i} />)}
 
             {error && (
               <tr>
@@ -63,7 +63,7 @@ export function RecentTransactions({ limit = 8 }: RecentTransactionsProps) {
               </tr>
             )}
 
-            {!isLoading && !error && (movements ?? []).length === 0 && (
+            {!isPending && !error && (movements ?? []).length === 0 && (
               <tr>
                 <td colSpan={5} className="px-4 py-10 text-center">
                   <div className="flex flex-col items-center gap-2">
@@ -77,7 +77,7 @@ export function RecentTransactions({ limit = 8 }: RecentTransactionsProps) {
               </tr>
             )}
 
-            {!isLoading && !error && (movements ?? []).map((m) => {
+            {!isPending && !error && (movements ?? []).map((m) => {
               const isIssuance = m.type === "Issuance";
               const occurredAt = new Date(m.occurredAtUtc);
 

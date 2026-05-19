@@ -51,7 +51,7 @@ public interface IFundReadRepository
 
     Task<IReadOnlyList<InvestorCertificateMovementDto>> GetInvestorCertificateMovementsAsync(
         Guid investorId,
-        string fundId,
+        string? fundId,
         int page,
         int pageSize,
         CancellationToken cancellationToken);

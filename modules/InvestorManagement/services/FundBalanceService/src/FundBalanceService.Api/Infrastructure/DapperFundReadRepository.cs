@@ -1340,7 +1340,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
 
     public async Task<IReadOnlyList<InvestorCertificateMovementDto>> GetInvestorCertificateMovementsAsync(
         Guid investorId,
-        string fundId,
+        string? fundId,
         int page,
         int pageSize,
         CancellationToken cancellationToken)
@@ -1361,7 +1361,8 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 idempotency_key as IdempotencyKey,
                 occurred_at_utc as OccurredAtUtc
             from fund_balance.certificate_movements
-            where investor_id = @investorId and fund_id = @fundId
+            where investor_id = @investorId
+              and (@fundId::text is null or fund_id = @fundId::text)
             order by occurred_at_utc desc, movement_id desc
             limit @limit offset @offset
             """;
@@ -1369,12 +1370,13 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         var normalizedPage = Math.Max(1, page);
         var normalizedPageSize = Math.Clamp(pageSize, 1, 100);
         var offset = (normalizedPage - 1) * normalizedPageSize;
+        var normalizedFundId = string.IsNullOrWhiteSpace(fundId) ? null : fundId.Trim();
 
         await using var connection = _connectionFactory();
         var rows = await connection.QueryAsync<InvestorCertificateMovementDto>(
             new CommandDefinition(
                 sql,
-                new { investorId, fundId, limit = normalizedPageSize, offset },
+                new { investorId, fundId = normalizedFundId, limit = normalizedPageSize, offset },
                 cancellationToken: cancellationToken));
         return rows.ToList();
     }

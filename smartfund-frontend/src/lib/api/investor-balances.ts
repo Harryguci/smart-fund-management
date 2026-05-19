@@ -127,7 +127,7 @@ export async function getInvestorCertificateMovements(
   options: { fundId?: string; page?: number; pageSize?: number } = {}
 ): Promise<InvestorCertificateMovement[]> {
   const search = new URLSearchParams();
-  search.set("fundId", options.fundId ?? "default-fund");
+  if (options.fundId) search.set("fundId", options.fundId);
   if (options.page) search.set("page", String(options.page));
   if (options.pageSize) search.set("pageSize", String(options.pageSize));
   const query = search.toString();

@@ -201,9 +201,10 @@ public static class InvestorBalancesEndpoints
         {
             var investorId = ResolveInvestorId(httpContext.User);
             if (investorId is null) return Results.Forbid();
-            var fundId = string.IsNullOrWhiteSpace(httpContext.Request.Query["fundId"])
-                ? "default-fund"
-                : httpContext.Request.Query["fundId"].ToString().Trim();
+            var fundId = httpContext.Request.Query.TryGetValue("fundId", out var fundIdValues)
+                && !string.IsNullOrWhiteSpace(fundIdValues.ToString())
+                    ? fundIdValues.ToString().Trim()
+                    : null;
             var page = int.TryParse(httpContext.Request.Query["page"], out var parsedPage) ? parsedPage : 1;
             var pageSize = int.TryParse(httpContext.Request.Query["pageSize"], out var parsedPageSize) ? parsedPageSize : 20;
             var movements = await repo.GetInvestorCertificateMovementsAsync(investorId.Value, fundId, page, pageSize, ct);
