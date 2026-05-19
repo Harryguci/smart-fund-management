@@ -1,0 +1,42 @@
+[
+  {
+    "id": "nav-definition",
+    "fund_id": "sample-fund",
+    "tenant_id": "default",
+    "question": "What is the fund NAV according to the quarterly report?",
+    "expected_keywords": ["nav", "net asset"],
+    "page_hint": 1
+  },
+  {
+    "id": "fee-structure",
+    "fund_id": "sample-fund",
+    "tenant_id": "default",
+    "question": "What management fee does the fund charge?",
+    "expected_keywords": ["management fee", "fee"],
+    "page_hint": 2
+  },
+  {
+    "id": "risk-disclosure",
+    "fund_id": "sample-fund",
+    "tenant_id": "default",
+    "question": "What are the main risk factors disclosed in the document?",
+    "expected_keywords": ["risk"],
+    "page_hint": null
+  },
+  {
+    "id": "investment-objective",
+    "fund_id": "sample-fund",
+    "tenant_id": "default",
+    "question": "What is the investment objective of the fund?",
+    "expected_keywords": ["investment", "objective"],
+    "page_hint": 1
+  },
+  {
+    "id": "redemption-policy",
+    "fund_id": "sample-fund",
+    "tenant_id": "default",
+    "question": "How can investors redeem their units?",
+    "expected_keywords": ["redeem", "redemption"],
+    "page_hint": null
+  }
+]

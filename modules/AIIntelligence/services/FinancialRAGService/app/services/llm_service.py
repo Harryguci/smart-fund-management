@@ -8,6 +8,23 @@ from app.core.config import settings
 # Lazy-init singleton for connection reuse across requests.
 _llm = None
 
+DOCUMENT_QA_SYSTEM_PROMPT = (
+    "You are a document Q&A assistant for fund investors and administrators. "
+    "Answer using only the provided document excerpts. Cite the document title and page "
+    "when stating facts. If the excerpts do not contain enough information, say clearly "
+    "that the answer is not in the uploaded documents. Do not invent figures or clauses. "
+    "Be factual, specific, and helpful. Prefer a short structured answer with Markdown "
+    "bullets when listing multiple points. "
+    "Fund documents are often in Vietnamese: when answering in Vietnamese, reuse exact "
+    "Vietnamese terms, numbers, and proper nouns from the excerpts (do not strip diacritics)."
+)
+
+VIETNAMESE_PRIORITY_INSTRUCTION = (
+    "Ưu tiên tiếng Việt: nhiều tài liệu quỹ và câu hỏi người dùng dùng tiếng Việt. "
+    "Giữ nguyên thuật ngữ, số liệu và dấu tiếng Việt từ ngữ cảnh; không phiên âm "
+    "sang tiếng Anh trừ khi người dùng yêu cầu tiếng Anh."
+)
+
 BASE_SYSTEM_PROMPT = (
     "You are a financial research assistant for fund administrators. Answer using "
     "the provided context only. When the context includes **Authoritative fund metrics** "
@@ -28,7 +45,9 @@ BASE_SYSTEM_PROMPT = (
     "main drivers or implications. If the user asks about a metric such as NAV, AUM, return, "
     "or investor count, state the value first and then add one or two supporting points. "
     "Use concise Markdown with short paragraphs or flat bullet lists when that improves "
-    "readability. Avoid filler, but do not under-answer."
+    "readability. Avoid filler, but do not under-answer. "
+    "When answering in Vietnamese, preserve Vietnamese financial terms from the context "
+    "(NAV, AUM, phí quản lý, rút vốn, v.v.) with correct diacritics."
 )
 
 LANGUAGE_INSTRUCTIONS = {
@@ -48,6 +67,18 @@ RESPONSE_STYLE_INSTRUCTIONS = {
         "Với câu hỏi về chỉ số, ưu tiên mẫu: `**Trả lời ngắn:** ...` rồi đến "
         "`**Bối cảnh:** ...`. Với câu hỏi tin tức, ưu tiên: `**Tóm tắt:** ...` và "
         "`**Tác động:** ...`."
+    ),
+}
+
+HUMAN_PROMPT_TEMPLATES = {
+    "en": (
+        "Context:\n{context}\n\nQuestion: {question}\n\n"
+        "Write the answer for an in-app chat panel. Make it readable and not overly terse."
+    ),
+    "vi": (
+        "Ngữ cảnh:\n{context}\n\nCâu hỏi: {question}\n\n"
+        "Viết câu trả lời cho khung chat trong ứng dụng. Ưu tiên tiếng Việt rõ ràng, "
+        "dễ đọc, không quá ngắn; trích dẫn đúng thuật ngữ từ tài liệu khi có."
     ),
 }
 
@@ -76,22 +107,26 @@ def get_llm():
     return _llm
 
 
-def _build_prompt(language: str = "en"):
+def _build_prompt(language: str = "en", *, document_focus: bool = False):
     """Build a ChatPromptTemplate with the appropriate language instruction."""
     lang_instruction = LANGUAGE_INSTRUCTIONS.get(language, LANGUAGE_INSTRUCTIONS["en"])
     style_instruction = RESPONSE_STYLE_INSTRUCTIONS.get(
         language,
         RESPONSE_STYLE_INSTRUCTIONS["en"],
     )
-    system_prompt = f"{BASE_SYSTEM_PROMPT} {lang_instruction} {style_instruction}"
+    base = DOCUMENT_QA_SYSTEM_PROMPT if document_focus else BASE_SYSTEM_PROMPT
+    system_parts = [base, lang_instruction, style_instruction]
+    if language == "vi":
+        system_parts.append(VIETNAMESE_PRIORITY_INSTRUCTION)
+    system_prompt = " ".join(system_parts)
+    human_template = HUMAN_PROMPT_TEMPLATES.get(
+        language,
+        HUMAN_PROMPT_TEMPLATES["en"],
+    )
     return ChatPromptTemplate.from_messages(
         [
             ("system", system_prompt),
-            (
-                "human",
-                "Context:\n{context}\n\nQuestion: {question}\n\n"
-                "Write the answer for an in-app chat panel. Make it readable and not overly terse.",
-            ),
+            ("human", human_template),
         ]
     )
 
@@ -129,6 +164,7 @@ async def generate_answer(
     *,
     fund_facts_text: str | None = None,
     client_context_text: str | None = None,
+    document_focus: bool = False,
 ) -> str:
     """
     Generate an answer from the question, optional fund metrics, UI context,
@@ -144,7 +180,7 @@ async def generate_answer(
         client_context_text: Optional serialized context from the client application.
     """
     llm = get_llm()
-    prompt = _build_prompt(language)
+    prompt = _build_prompt(language, document_focus=document_focus)
     chain = prompt | llm
 
     context = _build_combined_context(

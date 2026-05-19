@@ -110,6 +110,47 @@ function formatPercent(value?: number | null): string {
   return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
 }
 
+function isValidPrice(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+function collectCandlePrices(point: ChartPoint): number[] {
+  if (!point.bodyRange) return [];
+  return [point.actualOpen, point.actualLow, point.actualHigh, point.actualClose].filter(
+    isValidPrice,
+  );
+}
+
+function collectForecastLinePrices(point: ChartPoint): number[] {
+  return [
+    point.liveForecastPrice,
+    point.historicalForecastPrice,
+    point.liveForecastLower,
+    point.liveForecastUpper,
+    point.historicalForecastLower,
+    point.historicalForecastUpper,
+  ].filter(isValidPrice);
+}
+
+function computePriceExtents(points: ChartPoint[]): { minLow: number; maxHigh: number } {
+  const values = points.flatMap((point) => [
+    ...collectCandlePrices(point),
+    ...collectForecastLinePrices(point),
+  ]);
+  if (values.length === 0) return { minLow: 0, maxHigh: 0 };
+  return {
+    minLow: Math.min(...values),
+    maxHigh: Math.max(...values),
+  };
+}
+
+function formatChartDateLabel(dateLabel: string, includeYear: boolean): string {
+  const parts = String(dateLabel).split("-");
+  if (parts.length < 3) return dateLabel;
+  if (includeYear) return `${parts[1]}/${parts[2]}/${parts[0].slice(2)}`;
+  return `${parts[1]}/${parts[2]}`;
+}
+
 function mapHistoryToPoints(
   rows: ForecastHistoryRecord[] | undefined,
   actualByDate: Map<string, number>,
@@ -315,7 +356,7 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
 
   React.useEffect(() => {
     setZoomRange({});
-  }, [selectedRange]);
+  }, [selectedRange, showForecast]);
 
   const actualPoints = React.useMemo(() => {
     if (!rawData) return [];
@@ -379,7 +420,9 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
     const forecast = liveForecastQuery.data as PriceForecastResponse | undefined;
     if (!forecast?.predictions?.length) return [];
 
-    return forecast.predictions.map((p) => ({
+    return forecast.predictions
+      .filter((p) => p.date.length >= 10)
+      .map((p) => ({
       dateLabel: p.date.slice(0, 10),
       liveForecastPrice: p.predictedPrice,
       liveForecastLower: p.confidenceLower ?? null,
@@ -398,6 +441,7 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
     }
 
     const lastActual = actualPoints[actualPoints.length - 1];
+    const lastActualDate = lastActual.dateLabel;
     const anchorPrice =
       lastActual?.actualClose ?? forecast.currentPrice ?? null;
 
@@ -405,9 +449,13 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
       return liveForecastPoints;
     }
 
+    const futurePoints = liveForecastPoints.filter(
+      (point) => point.dateLabel > lastActualDate,
+    );
+
     return [
       {
-        dateLabel: lastActual.dateLabel,
+        dateLabel: lastActualDate,
         liveForecastPrice: anchorPrice,
         liveForecastLower: anchorPrice,
         liveForecastUpper: anchorPrice,
@@ -415,28 +463,35 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
         liveForecastModel: forecast.modelVersion,
         liveForecastConfidence: forecast.confidenceScore,
       },
-      ...liveForecastPoints,
+      ...futurePoints,
     ];
   }, [actualPoints, isIntraday, liveForecastPoints, liveForecastQuery.data]);
 
   const forecastHistoryPoints = React.useMemo(() => {
     const history = forecastHistoryQuery.data?.history ?? [];
-    return mapHistoryToPoints(history, actualByDate);
+    return mapHistoryToPoints(history, actualByDate).filter((point) =>
+      actualByDate.has(point.dateLabel),
+    );
   }, [actualByDate, forecastHistoryQuery.data]);
 
-  const combinedData = React.useMemo(() => {
+  const historicalChartData = React.useMemo(() => {
     return mergePoints([
       ...actualPoints,
       ...(showForecast && !isIntraday ? forecastHistoryPoints : []),
-      ...(showForecast && !isIntraday ? forecastTrailPoints : []),
     ]);
-  }, [actualPoints, forecastHistoryPoints, forecastTrailPoints, showForecast, isIntraday]);
+  }, [actualPoints, forecastHistoryPoints, showForecast, isIntraday]);
 
   const chartData = React.useMemo(() => {
-    if (!isIntraday) return combinedData;
+    if (isIntraday) {
+      return historicalChartData.length > 0 ? historicalChartData : actualPoints;
+    }
 
-    return combinedData.length > 0 ? combinedData : actualPoints;
-  }, [actualPoints, combinedData, isIntraday]);
+    if (!showForecast || forecastTrailPoints.length === 0) {
+      return historicalChartData;
+    }
+
+    return mergePoints([...historicalChartData, ...forecastTrailPoints]);
+  }, [actualPoints, forecastTrailPoints, historicalChartData, isIntraday, showForecast]);
 
   const displayData = React.useMemo(() => {
     if (!isIntraday && zoomRange.start !== undefined && zoomRange.end !== undefined) {
@@ -445,22 +500,34 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
     return chartData;
   }, [chartData, isIntraday, zoomRange.end, zoomRange.start]);
 
+  const xAxisIncludesYear = React.useMemo(() => {
+    if (displayData.length === 0) return false;
+
+    const years = new Set(
+      displayData
+        .map((point) => point.dateLabel.slice(0, 4))
+        .filter((year) => /^\d{4}$/.test(year)),
+    );
+
+    return years.size > 1 || (showForecast && forecastTrailPoints.length > 0);
+  }, [displayData, forecastTrailPoints.length, showForecast]);
+
   const visibleLowHigh = React.useMemo(() => {
-    const visibleData = displayData;
-    if (visibleData.length === 0) return { minLow: 0, maxHigh: 0 };
+    const visibleDates = new Set(displayData.map((point) => point.dateLabel));
+    const candles = displayData.filter((point) => point.bodyRange);
+    const visibleLiveForecast = showForecast
+      ? forecastTrailPoints.filter((point) => visibleDates.has(point.dateLabel))
+      : [];
+    const visibleHistoricalForecast = showForecast
+      ? forecastHistoryPoints.filter((point) => visibleDates.has(point.dateLabel))
+      : [];
 
-    const lows = visibleData.map((b: any) =>
-      b.historicalForecastLower ?? b.liveForecastLower ?? b.actualLow ?? b.actualClose ?? 0,
-    );
-    const highs = visibleData.map((b: any) =>
-      b.historicalForecastUpper ?? b.liveForecastUpper ?? b.actualHigh ?? b.actualClose ?? 0,
-    );
-
-    return {
-      minLow: Math.min(...lows),
-      maxHigh: Math.max(...highs),
-    };
-  }, [displayData]);
+    return computePriceExtents([
+      ...candles,
+      ...visibleLiveForecast,
+      ...visibleHistoricalForecast,
+    ]);
+  }, [displayData, forecastHistoryPoints, forecastTrailPoints, showForecast]);
 
   const forecastMetrics = React.useMemo(() => {
     const compared = forecastHistoryPoints.filter(
@@ -581,7 +648,10 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
     );
   }
 
-  const padding = (visibleLowHigh.maxHigh - visibleLowHigh.minLow) * 0.15;
+  const priceSpan = visibleLowHigh.maxHigh - visibleLowHigh.minLow;
+  const padding = Math.max(priceSpan * 0.08, visibleLowHigh.maxHigh * 0.01, 1);
+  const yDomainMin = Math.max(0, visibleLowHigh.minLow - padding);
+  const yDomainMax = visibleLowHigh.maxHigh + padding;
 
   return (
     <div className="w-full mg-card p-4 flex flex-col gap-4">
@@ -712,10 +782,7 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                 }}
               />
               <YAxis
-                domain={[
-                  visibleLowHigh.minLow - padding,
-                  visibleLowHigh.maxHigh + padding,
-                ]}
+                domain={[yDomainMin, yDomainMax]}
                 stroke="var(--mg-text-muted)"
                 fontSize={10}
                 tickFormatter={(v) => v.toLocaleString()}
@@ -744,7 +811,7 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
               />
             </AreaChart>
           ) : (
-            <ComposedChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+            <ComposedChart data={displayData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--mg-border)" vertical={false} />
               <XAxis xAxisId="wick" dataKey="dateLabel" hide />
               <XAxis
@@ -753,16 +820,12 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                 stroke="var(--mg-text-muted)"
                 fontSize={10}
                 tickMargin={8}
-                tickFormatter={(v) => {
-                  const parts = String(v).split("-");
-                  return selectedRange.limit > 300 ? parts[0] : `${parts[1]}/${parts[2]}`;
-                }}
+                tickFormatter={(v) =>
+                  formatChartDateLabel(String(v), xAxisIncludesYear)
+                }
               />
               <YAxis
-                domain={[
-                  visibleLowHigh.minLow - padding,
-                  visibleLowHigh.maxHigh + padding,
-                ]}
+                domain={[yDomainMin, yDomainMax]}
                 stroke="var(--mg-text-muted)"
                 fontSize={10}
                 tickFormatter={(v) => v.toLocaleString()}
@@ -777,12 +840,18 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                 barSize={1}
                 isAnimationActive={false}
               >
-                {chartData.map((entry, index) => (
-                  <Cell
-                    key={`wick-${index}`}
-                    fill={(entry.actualClose ?? 0) >= (entry.actualOpen ?? 0) ? "#10b981" : "#ef4444"}
-                  />
-                ))}
+                {displayData.map((entry, index) => {
+                  if (!entry.wickRange) {
+                    return <Cell key={`wick-${index}`} fill="transparent" />;
+                  }
+                  const bullish = (entry.actualClose ?? 0) >= (entry.actualOpen ?? 0);
+                  return (
+                    <Cell
+                      key={`wick-${index}`}
+                      fill={bullish ? "#10b981" : "#ef4444"}
+                    />
+                  );
+                })}
               </Bar>
 
               <Bar
@@ -791,18 +860,25 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                 barSize={selectedRange.limit > 500 ? 2 : 8}
                 isAnimationActive={false}
               >
-                {chartData.map((entry, index) => (
-                  <Cell
-                    key={`body-${index}`}
-                    fill={(entry.actualClose ?? 0) >= (entry.actualOpen ?? 0) ? "#10b981" : "#ef4444"}
-                  />
-                ))}
+                {displayData.map((entry, index) => {
+                  if (!entry.bodyRange) {
+                    return <Cell key={`body-${index}`} fill="transparent" />;
+                  }
+                  const bullish = (entry.actualClose ?? 0) >= (entry.actualOpen ?? 0);
+                  return (
+                    <Cell
+                      key={`body-${index}`}
+                      fill={bullish ? "#10b981" : "#ef4444"}
+                    />
+                  );
+                })}
               </Bar>
 
               {showForecast && forecastTrailPoints.length > 0 && (
                 <Line
                   xAxisId="body"
-                  type="linear"
+                  data={forecastTrailPoints}
+                  type="monotone"
                   dataKey="liveForecastPrice"
                   stroke="var(--mg-info)"
                   strokeWidth={2}
@@ -815,7 +891,8 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
               {showForecast && forecastHistoryPoints.length > 0 && (
                 <Line
                   xAxisId="body"
-                  type="linear"
+                  data={forecastHistoryPoints}
+                  type="monotone"
                   dataKey="historicalForecastPrice"
                   stroke="var(--mg-text-muted)"
                   strokeWidth={2}
@@ -851,7 +928,7 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
                 Forecast outlook
               </p>
               <p className="text-[11px] text-[var(--mg-text-secondary)]">
-                Live prediction is shown in a separate chart for readability.
+                Detailed trajectory and confidence bands below.
               </p>
             </div>
             {forecastRegion && (

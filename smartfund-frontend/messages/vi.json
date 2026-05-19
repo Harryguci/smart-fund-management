@@ -453,6 +453,23 @@
       "subtitle": "Ảnh chụp chỉ số toàn cầu"
     }
   },
+  "InvestorRag": {
+    "fabLabel": "Hỏi trợ lý quỹ",
+    "drawerTitle": "Trợ lý quỹ",
+    "drawerSubtitle": "Đặt câu hỏi về quỹ, tài liệu và danh mục của bạn.",
+    "fundLabel": "Quỹ",
+    "newChat": "Hội thoại mới",
+    "newConversation": "Hội thoại mới",
+    "close": "Đóng",
+    "yourDocuments": "Tài liệu bạn đã tải lên",
+    "deleteDocument": "Xóa tài liệu",
+    "emptyTitle": "Tôi có thể giúp gì?",
+    "emptyHint": "Hỏi về tài liệu quỹ, chứng chỉ quỹ, NAV, hoặc tải PDF riêng để ghi chú cá nhân.",
+    "thinking": "Đang xử lý…",
+    "disclaimer": "Nội dung do AI tạo không phải lời khuyên đầu tư. Hãy đối chiếu nguồn trích dẫn trước khi quyết định.",
+    "queryError": "Không thể xử lý câu hỏi. Vui lòng thử lại.",
+    "fundAccessError": "Không tải được vị thế quỹ của bạn."
+  },
   "Balances": {
     "title": "Số dư ví",
     "subtitle": "Xem số dư khả dụng và lịch sử nạp tiền.",

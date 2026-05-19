@@ -25,7 +25,7 @@ class _FakeChunkRepository:
         self.session = session
 
     async def search_similar(self, **kwargs):
-        return [(_FakeChunk("Local facts about fund performance."), _FakeDoc(), 0.91)]
+        return [(_FakeChunk("Local facts about fund performance."), _FakeDoc(), 0.15)]
 
 
 class _EmptyChunkRepository:
@@ -78,9 +78,7 @@ async def test_query_fund_can_merge_local_and_web_sources(monkeypatch: pytest.Mo
         question: str,
         context_chunks: list[str],
         language: str = "en",
-        *,
-        fund_facts_text: str | None = None,
-        client_context_text: str | None = None,
+        **kwargs,
     ):
         assert any("Local fund document" in chunk for chunk in context_chunks)
         assert any("Web search result" in chunk for chunk in context_chunks)
@@ -127,9 +125,7 @@ async def test_query_fund_uses_web_sources_when_local_is_empty(monkeypatch: pyte
         question: str,
         context_chunks: list[str],
         language: str = "en",
-        *,
-        fund_facts_text: str | None = None,
-        client_context_text: str | None = None,
+        **kwargs,
     ):
         assert len(context_chunks) == 1
         return "Web only answer"
@@ -155,3 +151,69 @@ async def test_query_fund_uses_web_sources_when_local_is_empty(monkeypatch: pyte
     assert len(sources) == 1
     assert sources[0]["sourceType"] == "web"
     assert fake_search_client.calls[0]["query"] == "Alpha Fund latest news"
+
+
+@pytest.mark.anyio
+async def test_query_fund_reports_similarity_not_distance(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(rag_service, "ChunkRepository", _FakeChunkRepository)
+
+    async def _fake_embed_text(question: str):
+        return [0.1, 0.2, 0.3]
+
+    async def _fake_generate_answer(question, context_chunks, language="en", **kwargs):
+        return "Answer"
+
+    monkeypatch.setattr(rag_service, "embed_text", _fake_embed_text)
+    monkeypatch.setattr(rag_service, "generate_answer", _fake_generate_answer)
+
+    _answer, _confidence, sources = await rag_service.query_fund(
+        fund_id="fund-a",
+        tenant_id="tenant-a",
+        question="Performance?",
+        session=object(),
+    )
+
+    assert sources[0]["score"] == 0.85
+    assert sources[0]["distance"] == 0.15
+
+
+@pytest.mark.anyio
+async def test_query_fund_skips_etl_when_document_focus(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(settings, "ETL_DATABASE_URL", "postgresql://example")
+    monkeypatch.setattr(rag_service, "ChunkRepository", _FakeChunkRepository)
+
+    etl_called = False
+
+    async def _fake_structured_context(**kwargs):
+        nonlocal etl_called
+        etl_called = True
+        return (["[Structured ETL]"], [{"sourceType": "structured"}])
+
+    async def _fake_embed_text(question: str):
+        return [0.1, 0.2, 0.3]
+
+    async def _fake_generate_answer(question, context_chunks, language="en", **kwargs):
+        assert kwargs.get("document_focus") is True
+        return "Doc answer"
+
+    monkeypatch.setattr(rag_service, "build_structured_context", _fake_structured_context)
+    monkeypatch.setattr(rag_service, "embed_text", _fake_embed_text)
+    monkeypatch.setattr(rag_service, "generate_answer", _fake_generate_answer)
+
+    answer, _confidence, sources = await rag_service.query_fund(
+        fund_id="fund-a",
+        tenant_id="tenant-a",
+        question="What does the prospectus say about fees?",
+        session=object(),
+        document_focus=True,
+    )
+
+    assert answer == "Doc answer"
+    assert etl_called is False
+    assert len(sources) == 1
+
+
+def test_is_document_focus_reads_context_flags():
+    assert rag_service.is_document_focus({"focus": "documents"}) is True
+    assert rag_service.is_document_focus({"documentOnly": True}) is True
+    assert rag_service.is_document_focus({"focus": "hybrid"}) is False

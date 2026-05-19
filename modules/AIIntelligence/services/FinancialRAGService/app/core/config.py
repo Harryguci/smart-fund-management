@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     # Blob storage (local path for PDF files)
     STORAGE_BASE_PATH: str = "./data/documents"
 
+    # Distributed ingestion: worker fetches PDFs from the API host when set
+    RAG_INTERNAL_API_BASE_URL: Optional[str] = None
+    RAG_INTERNAL_SERVICE_KEY: Optional[str] = None
+    RAG_INTERNAL_API_TIMEOUT_SECONDS: float = 120.0
+
     # ──────────────────────────────────────────────────
     # AI provider configuration
     # ──────────────────────────────────────────────────
@@ -45,7 +50,7 @@ class Settings(BaseSettings):
 
     # Gemini (direct API)
     GEMINI_API_KEY: str = ""
-    GEMINI_LLM_MODEL: str = "gemini-1.5-pro"
+    GEMINI_LLM_MODEL: str = "gemini-2.5-flash"
 
     # Hosted embeddings (VoyageAI)
     VOYAGE_API_KEY: str = ""
@@ -55,7 +60,7 @@ class Settings(BaseSettings):
     # Self-hosted embeddings (OpenAI-compatible)
     SELF_HOSTED_EMBEDDING_BASE_URL: str = "http://localhost:8002/v1"
     SELF_HOSTED_EMBEDDING_API_KEY: str = "EMPTY"
-    SELF_HOSTED_EMBEDDING_MODEL: str = "BAAI/bge-large-en-v1.5"
+    SELF_HOSTED_EMBEDDING_MODEL: str = "BAAI/bge-m3"
 
     # Backward compatibility aliases (legacy vLLM/OpenAI-compatible naming)
     VLLM_EMBEDDING_BASE_URL: str = "http://localhost:8002/v1"
@@ -68,10 +73,21 @@ class Settings(BaseSettings):
     RAG_LLM_TEMPERATURE: float = 0.1
     RAG_LLM_MAX_TOKENS: int = 2048
 
-    # Chunking
-    RAG_CHUNK_SIZE: int = 512
-    RAG_CHUNK_OVERLAP: int = 50
-    RAG_TOP_K: int = 5
+    # Chunking (token counts when tiktoken splitter is used)
+    RAG_CHUNK_SIZE: int = 400
+    RAG_CHUNK_OVERLAP: int = 80
+    RAG_MIN_CHUNK_CHARS: int = 80
+    RAG_PDF_EXTRACTION_MODE: Literal["text", "blocks"] = "text"
+
+    # Retrieval
+    RAG_RETRIEVE_K: int = 20
+    RAG_TOP_K: int = 8
+    RAG_MAX_DISTANCE: float = 0.40
+    RAG_MAX_CHUNKS_PER_DOCUMENT: int = 2
+    RAG_MAX_CONTEXT_CHARS: int = 28000
+
+    # Language (Vietnamese-first for SmartFund VN documents and users)
+    RAG_DEFAULT_LANGUAGE: str = "vi"
 
     # Web search augmentation for fresh data
     WEB_SEARCH_PROVIDER: Literal["none", "duckduckgo", "brave"] = "duckduckgo"
@@ -115,6 +131,9 @@ class Settings(BaseSettings):
     # so live NAV/AUM/investor counts can augment answers alongside PDF chunks.
     FUND_ADMIN_API_BASE_URL: Optional[str] = None
     FUND_ADMIN_API_TIMEOUT_SECONDS: float = 10.0
+    # Gateway or FundBalance base URL for investor certificate positions / wallet.
+    FUND_BALANCE_API_BASE_URL: Optional[str] = None
+    FUND_BALANCE_API_TIMEOUT_SECONDS: float = 10.0
     TRADING_API_BASE_URL: Optional[str] = None
     TRADING_API_TIMEOUT_SECONDS: float = 10.0
     MARKET_DATA_API_BASE_URL: Optional[str] = None

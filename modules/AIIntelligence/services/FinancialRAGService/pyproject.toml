@@ -31,6 +31,7 @@ langchain-google-genai = "^2.0.0"
 langchain-postgres = "^0.0.17"
 langchain-text-splitters = "^0.3.0"
 langchain-voyageai = "^0.1.0"
+tiktoken = "^0.7.0"
 
 # Sync PostgreSQL driver (required by PGVector / LangChain for vector store connection)
 psycopg2-binary = "^2.9.9"

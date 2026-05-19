@@ -11,6 +11,7 @@ from uuid import uuid4
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.v1.endpoints import internal
 from app.api.v1.router import api_router
 from app.core.config import settings
 
@@ -24,7 +25,7 @@ _ai_startup_ready = False
 
 async def _warm_ai_clients() -> bool:
     """Warm provider clients and wait for self-hosted embeddings to accept requests."""
-    from app.services.embedding_service import embed_text, get_embeddings
+    from app.services.embedding_service import get_embeddings
     from app.services.llm_service import get_llm
 
     logger.info(
@@ -36,36 +37,42 @@ async def _warm_ai_clients() -> bool:
     emb = get_embeddings()
     llm = get_llm()
 
+    from app.services.embedding_service import validate_embedding_dimension
+
     if settings.EMBEDDING_PROVIDER == "self_hosted":
         deadline = time.monotonic() + max(0.0, settings.AI_STARTUP_MAX_WAIT_SECONDS)
         attempt = 0
-        last_error: Exception | None = None
+        last_error: str | None = None
 
         while time.monotonic() <= deadline:
             attempt += 1
-            try:
-                vector = await embed_text("startup readiness probe")
+            ok, err = await validate_embedding_dimension()
+            if ok:
                 logger.info(
-                    "Self-hosted embedding backend ready after %d attempt(s); vector_dim=%d",
+                    "Self-hosted embedding backend ready after %d attempt(s); dim=%d",
                     attempt,
-                    len(vector or []),
+                    settings.EMBEDDING_DIMENSION,
                 )
                 logger.info("AI clients ready: embeddings=%s llm=%s", emb is not None, llm is not None)
                 return True
-            except Exception as exc:
-                last_error = exc
-                logger.info(
-                    "Waiting for self-hosted embedding backend (attempt=%d): %s",
-                    attempt,
-                    exc,
-                )
-                await asyncio.sleep(max(0.5, settings.AI_STARTUP_POLL_SECONDS))
+            last_error = err
+            logger.info(
+                "Waiting for self-hosted embedding backend (attempt=%d): %s",
+                attempt,
+                err,
+            )
+            await asyncio.sleep(max(0.5, settings.AI_STARTUP_POLL_SECONDS))
 
         logger.warning(
             "Self-hosted embedding backend did not become ready within %.1f seconds: %s",
             settings.AI_STARTUP_MAX_WAIT_SECONDS,
             last_error,
         )
+        return False
+
+    ok, err = await validate_embedding_dimension()
+    if not ok:
+        logger.warning("Embedding dimension validation failed: %s", err)
         return False
 
     logger.info("AI clients ready: embeddings=%s llm=%s", emb is not None, llm is not None)
@@ -158,6 +165,7 @@ async def request_trace_middleware(request, call_next):
     return response
 
 app.include_router(api_router, prefix="/api/v1")
+app.include_router(internal.router, prefix="/internal/v1")
 
 
 @app.get("/health", tags=["health"])

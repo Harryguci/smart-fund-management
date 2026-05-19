@@ -1,9 +1,10 @@
 """Repository for RAG chunks with vector search."""
 
-from sqlalchemy import select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import RagChunk, RagDocument
+from app.services.investor_fund_access_client import INVESTOR_PRIVATE_DOC_TYPE
 
 
 class ChunkRepository:
@@ -33,6 +34,13 @@ class ChunkRepository:
             self._session.add(chunk)
         await self._session.commit()
 
+    async def delete_by_document_id(self, document_id: str) -> int:
+        """Remove all chunks for a document (used before re-ingestion)."""
+        stmt = delete(RagChunk).where(RagChunk.document_id == document_id)
+        result = await self._session.execute(stmt)
+        await self._session.commit()
+        return result.rowcount or 0
+
     async def search_similar(
         self,
         *,
@@ -40,6 +48,7 @@ class ChunkRepository:
         tenant_id: str,
         query_embedding: list[float],
         top_k: int = 5,
+        investor_user_id: str | None = None,
     ) -> list[tuple[RagChunk, RagDocument, float]]:
         """
         Return top_k chunks most similar to query_embedding for the fund.
@@ -53,7 +62,16 @@ class ChunkRepository:
             .where(RagDocument.tenant_id == tenant_id)
             .where(RagDocument.status == "ready")
             .where(RagChunk.embedding.isnot(None))
-            .order_by(RagChunk.embedding.cosine_distance(query_embedding))
+        )
+        if investor_user_id:
+            stmt = stmt.where(
+                or_(
+                    RagDocument.doc_type != INVESTOR_PRIVATE_DOC_TYPE,
+                    RagDocument.uploaded_by == investor_user_id,
+                )
+            )
+        stmt = (
+            stmt.order_by(RagChunk.embedding.cosine_distance(query_embedding))
             .limit(top_k)
         )
         result = await self._session.execute(stmt)

@@ -1,3 +1,9 @@
+# All-in-one stack for local dev (single host, external sfms-network).
+# For production split deploy, use:
+#   docker-compose.gpu.yml  — embedding-api + rag-worker (GPU VPS)
+#   docker-compose.api.yml  — financial-rag-api (app host)
+# See docs/DEPLOYMENT-DISTRIBUTED.md
+
 version: "3.8"
 
 services:

@@ -45,3 +45,28 @@ async def embed_texts(texts: list[str]) -> list[list[float]]:
         return []
     emb = get_embeddings()
     return await emb.aembed_documents(texts)
+
+
+async def validate_embedding_dimension() -> tuple[bool, str | None]:
+    """
+    Probe the embedding backend and verify vector dimension matches configuration.
+    Returns (ok, error_message).
+    """
+    from app.core.config import settings
+
+    try:
+        vector = await embed_text("healthcheck")
+    except Exception as exc:
+        return False, f"embedding probe failed: {exc}"
+
+    if not vector:
+        return False, "embedding probe returned empty vector"
+
+    actual = len(vector)
+    expected = settings.EMBEDDING_DIMENSION
+    if actual != expected:
+        return (
+            False,
+            f"embedding dimension mismatch: expected {expected}, got {actual}",
+        )
+    return True, None

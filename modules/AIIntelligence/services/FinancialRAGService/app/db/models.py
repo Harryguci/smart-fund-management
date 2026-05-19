@@ -9,10 +9,17 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from pgvector.sqlalchemy import Vector
 
+from app.core.config import settings
 from app.db.session import Base
 
-# BAAI/bge-m3 output dimension (Multilingual, replaces bge-large-en)
-EMBEDDING_DIM = 1024
+
+def embedding_dimension() -> int:
+    """Vector dimension for pgvector column (must match embedding model output)."""
+    return settings.EMBEDDING_DIMENSION
+
+
+# Backward-compatible alias used by migrations and imports
+EMBEDDING_DIM = embedding_dimension()
 
 
 class RagDocument(Base):

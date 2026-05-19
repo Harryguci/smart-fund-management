@@ -8,6 +8,7 @@ from jose import jwt
 from app.api.v1.endpoints import rag
 from app.core.config import Settings, settings
 from app.main import app
+from app.schemas.rag import RagAnswerResponse, RagSourceItem
 
 
 def _make_token(payload: dict) -> str:
@@ -113,23 +114,29 @@ def test_query_returns_answer_and_sources_when_query_succeeds(client: TestClient
     monkeypatch.setattr(settings, "RAG_LLM_MODEL", "mistralai/Mistral-7B-Instruct-v0.3")
     monkeypatch.setattr(rag, "get_async_session_local", lambda: _FakeSessionFactory())
 
-    async def _fake_query_fund(*, fund_id: str, tenant_id: str, question: str, session, **kwargs):
-        assert fund_id == "fund-a"
-        assert tenant_id == "tenant-a"
-        assert question == "Summarize risk profile"
-        return (
-            "Risk is moderate due to sector concentration.",
-            0.873,
-            [
-                ("doc-1", "Q1 Report", 3, "Sector allocation is concentrated...", 0.91, "chunk-1"),
+    async def _fake_execute_fund_query(**kwargs):
+        assert kwargs["fund_id"] == "fund-a"
+        assert kwargs["tenant_id"] == "tenant-a"
+        assert kwargs["body"].question == "Summarize risk profile"
+        return RagAnswerResponse(
+            answer="Risk is moderate due to sector concentration.",
+            confidence=0.87,
+            conversationId="conv-1",
+            latencyMs=12.5,
+            disclaimer="AI-generated answer. Verify with cited sources before acting.",
+            sources=[
+                RagSourceItem(
+                    documentId="doc-1",
+                    title="Q1 Report",
+                    page=3,
+                    snippet="Sector allocation is concentrated...",
+                    score=0.91,
+                    chunkId="chunk-1",
+                )
             ],
         )
 
-    async def _fake_publish_rag_query_completed(**kwargs):
-        return None
-
-    monkeypatch.setattr(rag, "query_fund", _fake_query_fund)
-    monkeypatch.setattr(rag, "publish_rag_query_completed", _fake_publish_rag_query_completed)
+    monkeypatch.setattr(rag, "execute_fund_query", _fake_execute_fund_query)
 
     response = client.post(
         "/api/v1/funds/fund-a/query",
@@ -159,6 +166,14 @@ def test_query_includes_live_portfolio_context_when_available(client: TestClient
     monkeypatch.setattr(settings, "RAG_LLM_MODEL", "mistralai/Mistral-7B-Instruct-v0.3")
     monkeypatch.setattr(rag, "get_async_session_local", lambda: _FakeSessionFactory())
 
+    import app.services.query_orchestrator as orchestrator
+
+    async def _fake_fetch_portfolio_context_text(*args, **kwargs):
+        return "[Live portfolio context]\nCurrent unrealized profit/loss (priced positions): 123.45"
+
+    async def _noop_async(*args, **kwargs):
+        return None
+
     async def _fake_query_fund(*, client_context_text: str | None = None, **kwargs):
         assert client_context_text is not None
         assert "Live portfolio profit/loss context from Trading Service" in client_context_text
@@ -168,12 +183,16 @@ def test_query_includes_live_portfolio_context_when_available(client: TestClient
     async def _fake_publish_rag_query_completed(**kwargs):
         return None
 
-    async def _fake_fetch_portfolio_context_text(*args, **kwargs):
-        return "[Live portfolio context]\nCurrent unrealized profit/loss (priced positions): 123.45"
+    monkeypatch.setattr(orchestrator, "fetch_portfolio_context_text", _fake_fetch_portfolio_context_text)
+    async def _noop_list(*args, **kwargs):
+        return []
 
-    monkeypatch.setattr(rag, "query_fund", _fake_query_fund)
-    monkeypatch.setattr(rag, "publish_rag_query_completed", _fake_publish_rag_query_completed)
-    monkeypatch.setattr(rag, "fetch_portfolio_context_text", _fake_fetch_portfolio_context_text)
+    monkeypatch.setattr(orchestrator, "fetch_fund_facts_summary_text", _noop_async)
+    monkeypatch.setattr(orchestrator, "fetch_market_context_texts", _noop_list)
+    monkeypatch.setattr(orchestrator, "fetch_news_context_texts", _noop_list)
+    monkeypatch.setattr(orchestrator, "query_fund", _fake_query_fund)
+    monkeypatch.setattr(orchestrator, "publish_rag_query_completed", _fake_publish_rag_query_completed)
+    monkeypatch.setattr(orchestrator, "QueryLogRepository", lambda session: type("L", (), {"create": _noop_async})())
 
     response = client.post(
         "/api/v1/funds/fund-a/query",
@@ -265,6 +284,8 @@ def test_full_user_flow_upload_process_query_with_logging(client: TestClient, mo
             state["query_logs"].append(kwargs)
             return kwargs
 
+    import app.services.query_orchestrator as orchestrator
+
     async def _fake_query_fund(*, fund_id: str, tenant_id: str, question: str, session, **kwargs):
         assert fund_id == "fund-a"
         assert tenant_id == "tenant-a"
@@ -277,12 +298,22 @@ def test_full_user_flow_upload_process_query_with_logging(client: TestClient, mo
     async def _fake_publish_rag_query_completed(**kwargs):
         return None
 
+    async def _noop_none(*args, **kwargs):
+        return None
+
+    async def _noop_list(*args, **kwargs):
+        return []
+
     monkeypatch.setattr(rag, "DocumentRepository", _FakeDocumentRepository)
     monkeypatch.setattr(rag, "ingestion_queue", _FakeIngestionQueue())
     monkeypatch.setattr(rag, "save_document", lambda *args, **kwargs: ("doc-123", "tenant-a/fund-a/doc-123.pdf"))
-    monkeypatch.setattr(rag, "query_fund", _fake_query_fund)
-    monkeypatch.setattr(rag, "QueryLogRepository", _FakeQueryLogRepository)
-    monkeypatch.setattr(rag, "publish_rag_query_completed", _fake_publish_rag_query_completed)
+    monkeypatch.setattr(orchestrator, "fetch_fund_facts_summary_text", _noop_none)
+    monkeypatch.setattr(orchestrator, "fetch_portfolio_context_text", _noop_none)
+    monkeypatch.setattr(orchestrator, "fetch_market_context_texts", _noop_list)
+    monkeypatch.setattr(orchestrator, "fetch_news_context_texts", _noop_list)
+    monkeypatch.setattr(orchestrator, "query_fund", _fake_query_fund)
+    monkeypatch.setattr(orchestrator, "QueryLogRepository", _FakeQueryLogRepository)
+    monkeypatch.setattr(orchestrator, "publish_rag_query_completed", _fake_publish_rag_query_completed)
 
     upload_response = client.post(
         "/api/v1/funds/fund-a/documents",

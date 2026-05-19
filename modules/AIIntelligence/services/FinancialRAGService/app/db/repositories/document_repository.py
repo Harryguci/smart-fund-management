@@ -2,10 +2,11 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import RagDocument
+from app.services.investor_fund_access_client import INVESTOR_PRIVATE_DOC_TYPE
 
 
 class DocumentRepository:
@@ -50,13 +51,27 @@ class DocumentRepository:
         )
         return result.scalar_one_or_none()
 
-    async def list_by_fund(self, fund_id: str, *, tenant_id: str) -> list[RagDocument]:
-        result = await self._session.execute(
+    async def list_by_fund(
+        self,
+        fund_id: str,
+        *,
+        tenant_id: str,
+        investor_user_id: str | None = None,
+    ) -> list[RagDocument]:
+        stmt = (
             select(RagDocument)
             .where(RagDocument.fund_id == fund_id)
             .where(RagDocument.tenant_id == tenant_id)
-            .order_by(RagDocument.uploaded_at.desc())
         )
+        if investor_user_id:
+            stmt = stmt.where(
+                or_(
+                    RagDocument.doc_type != INVESTOR_PRIVATE_DOC_TYPE,
+                    RagDocument.uploaded_by == investor_user_id,
+                )
+            )
+        stmt = stmt.order_by(RagDocument.uploaded_at.desc())
+        result = await self._session.execute(stmt)
         return list(result.scalars().all())
 
     async def mark_ready(self, doc_id: str) -> None:

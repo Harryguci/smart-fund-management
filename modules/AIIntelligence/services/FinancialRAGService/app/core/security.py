@@ -114,6 +114,7 @@ async def get_current_user(
 
 
 _FINANCE_ADMIN_ROLES = {"FinanceSpecialist", "Backoffice", "Admin"}
+_INVESTOR_ROLES = {"Investor"}
 
 
 async def require_finance_admin(user: UserContext = Depends(get_current_user)) -> UserContext:
@@ -122,5 +123,15 @@ async def require_finance_admin(user: UserContext = Depends(get_current_user)) -
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Insufficient permissions for finance admin operations",
+        )
+    return user
+
+
+async def require_investor(user: UserContext = Depends(get_current_user)) -> UserContext:
+    """Ensure the current user has the Investor role."""
+    if not any(role in _INVESTOR_ROLES for role in user.roles):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Insufficient permissions for investor operations",
         )
     return user

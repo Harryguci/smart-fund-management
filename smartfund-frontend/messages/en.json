@@ -453,6 +453,23 @@
       "subtitle": "Global index snapshot"
     }
   },
+  "InvestorRag": {
+    "fabLabel": "Ask fund assistant",
+    "drawerTitle": "Fund assistant",
+    "drawerSubtitle": "Ask questions about your funds, documents, and holdings.",
+    "fundLabel": "Fund",
+    "newChat": "New chat",
+    "newConversation": "New conversation",
+    "close": "Close",
+    "yourDocuments": "Your uploaded documents",
+    "deleteDocument": "Delete document",
+    "emptyTitle": "How can I help?",
+    "emptyHint": "Ask about fund documents, your certificate holdings, NAV, or upload a private PDF for personal notes.",
+    "thinking": "Thinking…",
+    "disclaimer": "AI-generated content is not investment advice. Verify answers with cited sources before acting.",
+    "queryError": "Sorry, I could not process your question. Please try again.",
+    "fundAccessError": "Could not load your fund positions."
+  },
   "Balances": {
     "title": "Wallet Balances",
     "subtitle": "View your available balances and deposit transactions.",

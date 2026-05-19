@@ -21,7 +21,7 @@ class RagQueryRequest(BaseModel):
     useWebSearch: bool = False
     webSearchFreshness: Optional[str] = None
     webSearchMaxResults: Optional[int] = None
-    language: str = "en"
+    language: str = "vi"
 
 
 class RagSourceItem(BaseModel):

@@ -13,14 +13,43 @@ from app.core.config import settings
 from app.db.repositories.chunk_repository import ChunkRepository
 from app.services.embedding_service import embed_text
 from app.services.llm_service import generate_answer
+from app.services.retrieval_utils import (
+    cosine_distance_to_similarity,
+    filter_and_dedupe_chunks,
+)
 from app.services.structured_context_service import build_structured_context
 from app.services.web_search_service import get_web_search_client
 
 logger = logging.getLogger(__name__)
 
 
+def is_document_focus(query_context: dict[str, Any] | None) -> bool:
+    """True when the client requests document-only Q&A (skip ETL and live APIs)."""
+    if not isinstance(query_context, dict):
+        return False
+    focus = query_context.get("focus")
+    if isinstance(focus, str) and focus.lower() == "documents":
+        return True
+    return bool(query_context.get("documentOnly"))
+
+
 def _safe_preview(text: str, limit: int = 200) -> str:
     return text[: limit - 3] + "..." if len(text) > limit else text
+
+
+def _truncate_context_chunks(chunks: list[str], max_chars: int) -> list[str]:
+    """Keep chunks in order until the character budget is exhausted."""
+    kept: list[str] = []
+    used = 0
+    for chunk in chunks:
+        if used + len(chunk) > max_chars and kept:
+            break
+        if len(chunk) > max_chars and not kept:
+            kept.append(chunk[:max_chars])
+            break
+        kept.append(chunk)
+        used += len(chunk) + 2
+    return kept
 
 
 def _build_local_context(
@@ -29,7 +58,8 @@ def _build_local_context(
     context_chunks: list[str] = []
     sources: list[dict[str, Any]] = []
 
-    for chunk, doc, score in results:
+    for chunk, doc, distance in results:
+        similarity = cosine_distance_to_similarity(distance)
         snippet = _safe_preview(chunk.content)
         context_chunks.append(
             "\n".join(
@@ -38,7 +68,7 @@ def _build_local_context(
                     f"Title: {doc.title}",
                     f"Document ID: {doc.id}",
                     f"Page: {chunk.page}",
-                    f"Similarity: {round(float(score), 4)}",
+                    f"Similarity: {similarity}",
                     "Content:",
                     chunk.content,
                 ]
@@ -50,7 +80,8 @@ def _build_local_context(
                 "title": doc.title,
                 "page": chunk.page,
                 "snippet": snippet,
-                "score": round(float(score), 4),
+                "score": similarity,
+                "distance": round(float(distance), 4),
                 "chunkId": chunk.id,
                 "sourceType": "document",
                 "url": None,
@@ -152,6 +183,36 @@ def _confidence_score(local_count: int, web_count: int) -> float:
     return min(0.95, score)
 
 
+def _log_retrieval_metrics(
+    *,
+    fund_id: str,
+    tenant_id: str,
+    question: str,
+    raw_results: list[tuple[Any, Any, float]],
+    filtered_results: list[tuple[Any, Any, float]],
+    document_focus: bool,
+) -> None:
+    logger.info(
+        "RAG retrieval fund=%s tenant=%s document_focus=%s question_len=%d "
+        "candidates=%d selected=%d top_chunks=%s",
+        fund_id,
+        tenant_id,
+        document_focus,
+        len(question or ""),
+        len(raw_results),
+        len(filtered_results),
+        [
+            {
+                "chunk_id": chunk.id,
+                "document_id": doc.id,
+                "distance": round(float(dist), 4),
+                "similarity": cosine_distance_to_similarity(dist),
+            }
+            for chunk, doc, dist in filtered_results[: settings.RAG_TOP_K]
+        ],
+    )
+
+
 async def query_fund(
     *,
     fund_id: str,
@@ -166,6 +227,8 @@ async def query_fund(
     web_search_max_results: int | None = None,
     fund_facts_text: str | None = None,
     client_context_text: str | None = None,
+    investor_user_id: str | None = None,
+    document_focus: bool = False,
 ) -> tuple[str, float, list[dict[str, Any]]]:
     """
     Run hybrid RAG: retrieve local chunks, optionally add fresh web search results,
@@ -186,11 +249,26 @@ async def query_fund(
             )
 
         chunk_repo = ChunkRepository(session)
-        results = await chunk_repo.search_similar(
+        raw_results = await chunk_repo.search_similar(
             fund_id=fund_id,
             tenant_id=tenant_id,
             query_embedding=query_embedding,
+            top_k=settings.RAG_RETRIEVE_K,
+            investor_user_id=investor_user_id,
+        )
+        results = filter_and_dedupe_chunks(
+            raw_results,
+            max_distance=settings.RAG_MAX_DISTANCE,
             top_k=settings.RAG_TOP_K,
+            max_per_document=settings.RAG_MAX_CHUNKS_PER_DOCUMENT,
+        )
+        _log_retrieval_metrics(
+            fund_id=fund_id,
+            tenant_id=tenant_id,
+            question=question,
+            raw_results=raw_results,
+            filtered_results=results,
+            document_focus=document_focus,
         )
 
         local_context_chunks, local_sources = _build_local_context(results)
@@ -198,7 +276,8 @@ async def query_fund(
         all_sources = list(local_sources)
         structured_context_chunks: list[str] = []
         structured_sources: list[dict[str, Any]] = []
-        if settings.ETL_DATABASE_URL:
+
+        if settings.ETL_DATABASE_URL and not document_focus:
             structured_context_chunks, structured_sources = await build_structured_context(
                 fund_id=fund_id,
                 tenant_id=tenant_id,
@@ -206,10 +285,12 @@ async def query_fund(
             )
             all_context_chunks = structured_context_chunks + all_context_chunks
             all_sources = structured_sources + all_sources
+
         web_sources: list[dict[str, Any]] = []
 
-        should_search_web = use_web_search or bool(
-            settings.WEB_SEARCH_AUTO_FALLBACK and not local_context_chunks
+        should_search_web = (not document_focus) and (
+            use_web_search
+            or bool(settings.WEB_SEARCH_AUTO_FALLBACK and not local_context_chunks)
         )
 
         if should_search_web:
@@ -276,12 +357,18 @@ async def query_fund(
                 tenant_id,
             )
 
+        prompt_chunks = _truncate_context_chunks(
+            all_context_chunks,
+            settings.RAG_MAX_CONTEXT_CHARS,
+        )
+
         answer = await generate_answer(
             question,
-            all_context_chunks,
+            prompt_chunks,
             language=language,
-            fund_facts_text=fund_facts_text,
+            fund_facts_text=fund_facts_text if not document_focus else None,
             client_context_text=client_context_text,
+            document_focus=document_focus,
         )
         if not answer:
             answer = "I could not generate an answer based on the available context."

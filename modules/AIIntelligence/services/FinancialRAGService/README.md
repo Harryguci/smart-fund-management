@@ -45,6 +45,20 @@ The `self_hosted` LLM path can point to a FinGPT checkpoint served behind an Ope
 - **Redis**: Celery broker and result backend for distributed task queue.
 - **NVIDIA GPU**: Needed only when running self-hosted LLM (e.g. Mistral via vLLM).
 
+## Distributed deployment (GPU + API hosts)
+
+Run **embedding-api** and **rag-worker** on a GPU VPS, and **financial-rag-api** on your application host. Both machines share PostgreSQL and Redis; the worker fetches uploaded PDFs from the API over an internal HTTP endpoint.
+
+See [docs/DEPLOYMENT-DISTRIBUTED.md](docs/DEPLOYMENT-DISTRIBUTED.md), `.env.gpu.example`, and `.env.api.example`.
+
+```bash
+# GPU VPS
+docker compose -f docker-compose.gpu.yml up -d
+
+# App host
+docker compose -f docker-compose.api.yml up -d
+```
+
 ## Quick Start
 
 ```bash
