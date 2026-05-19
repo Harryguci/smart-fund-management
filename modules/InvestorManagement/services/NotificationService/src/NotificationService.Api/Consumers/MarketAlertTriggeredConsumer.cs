@@ -9,14 +9,16 @@ public sealed class MarketAlertTriggeredConsumer : IConsumer<MarketAlertTriggere
 {
     private readonly ILogger<MarketAlertTriggeredConsumer> _logger;
     private readonly INotificationOrchestrator _orchestrator;
-    private static readonly string[] FinanceRoles = ["FinanceSpecialist", "Backoffice", "Admin"];
+    private readonly IFinanceStaffRoleResolver _roleResolver;
 
     public MarketAlertTriggeredConsumer(
         ILogger<MarketAlertTriggeredConsumer> logger,
-        INotificationOrchestrator orchestrator)
+        INotificationOrchestrator orchestrator,
+        IFinanceStaffRoleResolver roleResolver)
     {
         _logger = logger;
         _orchestrator = orchestrator;
+        _roleResolver = roleResolver;
     }
 
     public async Task Consume(ConsumeContext<MarketAlertTriggeredEvent> context)
@@ -35,21 +37,19 @@ public sealed class MarketAlertTriggeredConsumer : IConsumer<MarketAlertTriggere
         var body = $"{msg.Symbol} met condition '{msg.Condition}' at {msg.TriggerPrice}. Severity: {msg.Severity}.";
         var correlationId = $"{msg.RuleId}:{msg.TriggeredAt:O}";
 
-        foreach (var role in FinanceRoles)
-        {
-            await _orchestrator.EnqueueAsync(new SendNotificationCommand
+        await FinanceStaffNotificationEnqueue.EnqueueForFinanceStaffAsync(
+            _orchestrator,
+            _roleResolver,
+            new SendNotificationCommand
             {
-                RecipientType = NotificationRecipientType.Role,
-                RecipientKey = role,
-                Channels = [NotificationChannel.InApp, NotificationChannel.Email],
+                Channels = [NotificationChannel.InApp],
                 Title = title,
                 Body = body,
                 Category = "MarketAlert",
                 Severity = msg.Severity,
                 SourceEvent = msg.EventType,
                 SourceCorrelationId = correlationId
-            }, context.CancellationToken);
-        }
+            },
+            context.CancellationToken);
     }
 }
-

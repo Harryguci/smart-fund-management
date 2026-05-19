@@ -5,7 +5,12 @@ export type NotificationItem = {
   category: string;
   severity: string;
   sourceEvent: string;
-  targetType?: "investor";
+  targetType?:
+    | "investor"
+    | "certificate_request"
+    | "nav_run"
+    | "recommendation_run"
+    | "nav_report";
   targetId?: string;
   actionContext?: string;
   deepLink?: string;

@@ -8,22 +8,27 @@ namespace NotificationService.Api.Consumers;
 public sealed class PaymentDepositConfirmedConsumer : IConsumer<PaymentDepositConfirmedEvent>
 {
     private readonly INotificationOrchestrator _orchestrator;
+    private readonly IFinanceStaffRoleResolver _roleResolver;
     private readonly ILogger<PaymentDepositConfirmedConsumer> _logger;
-    private static readonly string[] FinanceRoles = ["FinanceSpecialist", "Backoffice", "Admin"];
 
     public PaymentDepositConfirmedConsumer(
         INotificationOrchestrator orchestrator,
+        IFinanceStaffRoleResolver roleResolver,
         ILogger<PaymentDepositConfirmedConsumer> logger)
     {
         _orchestrator = orchestrator;
+        _roleResolver = roleResolver;
         _logger = logger;
     }
 
     public async Task Consume(ConsumeContext<PaymentDepositConfirmedEvent> context)
     {
         var msg = context.Message;
-        _logger.LogInformation("Payment confirmed: TransactionId={TransactionId} InvestorId={InvestorId} Amount={Amount}",
-            msg.TransactionId, msg.InvestorId, msg.Amount);
+        _logger.LogInformation(
+            "Payment confirmed: TransactionId={TransactionId} InvestorId={InvestorId} Amount={Amount}",
+            msg.TransactionId,
+            msg.InvestorId,
+            msg.Amount);
 
         var correlationId = msg.TransactionId.ToString("N");
 
@@ -31,7 +36,7 @@ public sealed class PaymentDepositConfirmedConsumer : IConsumer<PaymentDepositCo
         {
             RecipientType = NotificationRecipientType.User,
             RecipientKey = msg.InvestorId.ToString(),
-            Channels = [NotificationChannel.InApp, NotificationChannel.Email],
+            Channels = [NotificationChannel.InApp],
             Title = "Deposit completed",
             Body = $"Your deposit of {msg.Amount:n0} {msg.Currency} has been confirmed.",
             Category = "Payment",
@@ -40,12 +45,11 @@ public sealed class PaymentDepositConfirmedConsumer : IConsumer<PaymentDepositCo
             SourceCorrelationId = correlationId
         }, context.CancellationToken);
 
-        foreach (var role in FinanceRoles)
-        {
-            await _orchestrator.EnqueueAsync(new SendNotificationCommand
+        await FinanceStaffNotificationEnqueue.EnqueueForFinanceStaffAsync(
+            _orchestrator,
+            _roleResolver,
+            new SendNotificationCommand
             {
-                RecipientType = NotificationRecipientType.Role,
-                RecipientKey = role,
                 Channels = [NotificationChannel.InApp],
                 Title = "Investor deposit confirmed",
                 Body = $"Deposit {msg.TransactionId} for investor {msg.InvestorId} was confirmed.",
@@ -53,7 +57,7 @@ public sealed class PaymentDepositConfirmedConsumer : IConsumer<PaymentDepositCo
                 Severity = "info",
                 SourceEvent = "payments.deposit.confirmed.admin",
                 SourceCorrelationId = correlationId
-            }, context.CancellationToken);
-        }
+            },
+            context.CancellationToken);
     }
 }

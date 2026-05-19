@@ -16,6 +16,7 @@ using Npgsql;
 using AccountingService.Domain.Accounting;
 using AccountingService.Accounting;
 using AccountingService.Application.Contracts.Accounting;
+using AccountingService.Application.Integration;
 
 namespace AccountingService.Application.Accounting
 {
@@ -28,13 +29,15 @@ namespace AccountingService.Application.Accounting
         private readonly GatewayDistributedDataClient _gatewayDataClient;
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly bool _requireDistributedData;
+        private readonly INavCalculationNotificationPublisher _navNotificationPublisher;
 
         public NavCalculatorService(
             IMarketPriceProvider priceProvider,
             ILogger<NavCalculatorService> logger,
             IConfiguration configuration,
             GatewayDistributedDataClient gatewayDataClient,
-            IHttpContextAccessor httpContextAccessor)
+            IHttpContextAccessor httpContextAccessor,
+            INavCalculationNotificationPublisher navNotificationPublisher)
         {
             _priceProvider = priceProvider;
             _logger = logger;
@@ -43,6 +46,7 @@ namespace AccountingService.Application.Accounting
             _gatewayDataClient = gatewayDataClient;
             _httpContextAccessor = httpContextAccessor;
             _requireDistributedData = configuration.GetValue<bool?>("DistributedData:Required") ?? true;
+            _navNotificationPublisher = navNotificationPublisher;
         }
 
         [UnitOfWork]
@@ -212,7 +216,7 @@ namespace AccountingService.Application.Accounting
 
                 await TryInsertNavCalculationAsync(calcConn, navCalculation, fund.Code);
 
-                return new NavCalculationDto
+                var result = new NavCalculationDto
                 {
                     Id = navCalculation.Id,
                     FundId = navCalculation.FundId,
@@ -226,6 +230,9 @@ namespace AccountingService.Application.Accounting
                     CalculatedAt = navCalculation.CalculatedAt,
                     DetailsJson = navCalculation.DetailsJson ?? string.Empty
                 };
+
+                await PublishNavCalculatedNotificationAsync(result, cancellationToken);
+                return result;
             }
         }
 
@@ -328,7 +335,7 @@ namespace AccountingService.Application.Accounting
 
             await TryInsertNavCalculationAsync(calcConn, navCalculation, fund.Code);
 
-            return new NavCalculationDto
+            var distributedResult = new NavCalculationDto
             {
                 Id = navCalculation.Id,
                 FundId = navCalculation.FundId,
@@ -342,6 +349,25 @@ namespace AccountingService.Application.Accounting
                 CalculatedAt = navCalculation.CalculatedAt,
                 DetailsJson = navCalculation.DetailsJson ?? string.Empty
             };
+
+            await PublishNavCalculatedNotificationAsync(distributedResult, cancellationToken);
+            return distributedResult;
+        }
+
+        private Task PublishNavCalculatedNotificationAsync(NavCalculationDto result, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(result.FundCode))
+            {
+                return Task.CompletedTask;
+            }
+
+            return _navNotificationPublisher.PublishNavCalculatedAsync(
+                result.FundCode,
+                result.NavPerShare,
+                result.CalculationDate,
+                "VND",
+                usedStaleQuotes: false,
+                cancellationToken);
         }
 
         private async Task<List<HoldingRow>> LoadDistributedHoldingRowsAsync(string fundCode, CancellationToken cancellationToken)

@@ -71,6 +71,8 @@ builder.Services.AddSingleton<Func<NpgsqlConnection>>(_ =>
     () => new NpgsqlConnection(connectionString));
 
 // Repositories
+builder.Services.AddSingleton<RabbitMqPublisher>();
+builder.Services.AddSingleton<IComplianceNotificationPublisher, ComplianceNotificationPublisher>();
 builder.Services.AddScoped<IComplianceBreachRepository, DapperComplianceBreachRepository>();
 
 // MassTransit + RabbitMQ (sentiment.shift_detected from SentimentAnalysisService)

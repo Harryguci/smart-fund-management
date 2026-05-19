@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using IdentityService.Permissions;
+using IdentityService.Registration;
 using IdentityService.Staffing;
 using Microsoft.AspNetCore.Authorization;
 using Volo.Abp;
 using Volo.Abp.Domain.Repositories;
+using Volo.Abp.EventBus.Distributed;
 using Volo.Abp.Identity;
 
 namespace IdentityService.Registration;
@@ -17,15 +19,18 @@ public class SpecialistRegistrationAdminAppService : IdentityServiceAppService, 
     private readonly IRepository<SpecialistRegistrationRequest, Guid> _requestRepository;
     private readonly IdentityUserManager _userManager;
     private readonly IdentityRoleManager _roleManager;
+    private readonly IDistributedEventBus _distributedEventBus;
 
     public SpecialistRegistrationAdminAppService(
         IRepository<SpecialistRegistrationRequest, Guid> requestRepository,
         IdentityUserManager userManager,
-        IdentityRoleManager roleManager)
+        IdentityRoleManager roleManager,
+        IDistributedEventBus distributedEventBus)
     {
         _requestRepository = requestRepository;
         _userManager = userManager;
         _roleManager = roleManager;
+        _distributedEventBus = distributedEventBus;
     }
 
     public virtual async Task<IReadOnlyList<SpecialistRegistrationRequestDto>> GetPendingListAsync()
@@ -88,6 +93,14 @@ public class SpecialistRegistrationAdminAppService : IdentityServiceAppService, 
         var operatorId = CurrentUser.Id ?? throw new BusinessException("IdentityService:OperatorRequired");
         request.Approve(operatorId);
         await _requestRepository.UpdateAsync(request);
+
+        await _distributedEventBus.PublishAsync(new SpecialistRegistrationApprovedIntegrationEvent
+        {
+            RequestId = request.Id,
+            UserId = request.UserId,
+            Email = user.Email,
+            OccurredAtUtc = DateTime.UtcNow
+        });
     }
 
     public virtual async Task RejectAsync(Guid id)

@@ -8,6 +8,7 @@ using NotificationService.Api.Contracts;
 using NotificationService.Api.Infrastructure;
 using NotificationService.Api.Options;
 using NotificationService.Api.Services;
+using SmartFund.Notification.Contracts.Events;
 using System.Security.Claims;
 using System.Linq;
 
@@ -80,6 +81,8 @@ builder.Services.AddSingleton<IChannelSender, MockPushSender>();
 builder.Services.AddHostedService<NotificationDeliveryWorker>();
 builder.Services.Configure<BroadcastOptions>(configuration.GetSection(BroadcastOptions.SectionName));
 builder.Services.Configure<NotificationTargetOptions>(configuration.GetSection(NotificationTargetOptions.SectionName));
+builder.Services.AddSingleton<IFinanceStaffRoleResolver, FinanceStaffRoleResolver>();
+builder.Services.AddScoped<INavCalculatedNotificationHandler, NavCalculatedNotificationHandler>();
 builder.Services.AddScoped<INotificationBroadcastService, NotificationBroadcastService>();
 
 // MassTransit + RabbitMQ consumer for market alerts (SFMS.MarketData)
@@ -93,8 +96,15 @@ builder.Services.AddMassTransit(x =>
     x.AddConsumer<MarketAlertTriggeredConsumer>();
     x.AddConsumer<SentimentShiftDetectedConsumer>();
     x.AddConsumer<PaymentDepositConfirmedConsumer>();
+    x.AddConsumer<PaymentWithdrawConfirmedConsumer>();
     x.AddConsumer<CertificateRequestStatusChangedConsumer>();
     x.AddConsumer<InvestorRegisteredConsumer>();
+    x.AddConsumer<NavCalculatedConsumer>();
+    x.AddConsumer<RecommendationRunCompletedConsumer>();
+    x.AddConsumer<NavReportPublishedConsumer>();
+    x.AddConsumer<InvestorStatusChangedConsumer>();
+    x.AddConsumer<SpecialistRegistrationApprovedConsumer>();
+    x.AddConsumer<ComplianceReviewCompletedConsumer>();
 
     x.UsingRabbitMq((context, cfg) =>
     {
@@ -192,6 +202,132 @@ builder.Services.AddMassTransit(x =>
             }
 
             e.ConfigureConsumer<InvestorRegisteredConsumer>(context);
+        });
+
+        cfg.ReceiveEndpoint("notification-nav-calculated", e =>
+        {
+            e.ConfigureConsumeTopology = false;
+            e.DefaultContentType = new System.Net.Mime.ContentType("application/json");
+            e.UseRawJsonDeserializer();
+
+            if (e is IRabbitMqReceiveEndpointConfigurator rabbit)
+            {
+                rabbit.Bind("SFMS.FundBalance", x =>
+                {
+                    x.RoutingKey = "fund.nav.calculated.#";
+                    x.ExchangeType = "topic";
+                });
+            }
+
+            e.ConfigureConsumer<NavCalculatedConsumer>(context);
+        });
+
+        cfg.ReceiveEndpoint("notification-recommendation-completed", e =>
+        {
+            e.ConfigureConsumeTopology = false;
+            e.DefaultContentType = new System.Net.Mime.ContentType("application/json");
+            e.UseRawJsonDeserializer();
+
+            if (e is IRabbitMqReceiveEndpointConfigurator rabbit)
+            {
+                rabbit.Bind("SFMS.AIIntelligence", x =>
+                {
+                    x.RoutingKey = "ai.recommendations.run.completed";
+                    x.ExchangeType = "topic";
+                });
+            }
+
+            e.ConfigureConsumer<RecommendationRunCompletedConsumer>(context);
+        });
+
+        cfg.ReceiveEndpoint("notification-nav-report-published", e =>
+        {
+            e.ConfigureConsumeTopology = false;
+            e.DefaultContentType = new System.Net.Mime.ContentType("application/json");
+            e.UseRawJsonDeserializer();
+
+            if (e is IRabbitMqReceiveEndpointConfigurator rabbit)
+            {
+                rabbit.Bind("SFMS.FundBalance", x =>
+                {
+                    x.RoutingKey = "fund.nav.report.published";
+                    x.ExchangeType = "topic";
+                });
+            }
+
+            e.ConfigureConsumer<NavReportPublishedConsumer>(context);
+        });
+
+        cfg.ReceiveEndpoint("notification-investor-status", e =>
+        {
+            e.ConfigureConsumeTopology = false;
+            e.DefaultContentType = new System.Net.Mime.ContentType("application/json");
+            e.UseRawJsonDeserializer();
+
+            if (e is IRabbitMqReceiveEndpointConfigurator rabbit)
+            {
+                rabbit.Bind("SFMS.InvestorManagement", x =>
+                {
+                    x.RoutingKey = "investor.status.changed";
+                    x.ExchangeType = "direct";
+                });
+            }
+
+            e.ConfigureConsumer<InvestorStatusChangedConsumer>(context);
+        });
+
+        cfg.ReceiveEndpoint("notification-specialist-approved", e =>
+        {
+            e.ConfigureConsumeTopology = false;
+            e.DefaultContentType = new System.Net.Mime.ContentType("application/json");
+            e.UseRawJsonDeserializer();
+
+            if (e is IRabbitMqReceiveEndpointConfigurator rabbit)
+            {
+                rabbit.Bind("SFMS.InvestorManagement", x =>
+                {
+                    x.RoutingKey = "specialist.registration.approved";
+                    x.ExchangeType = "direct";
+                });
+            }
+
+            e.ConfigureConsumer<SpecialistRegistrationApprovedConsumer>(context);
+        });
+
+        cfg.ReceiveEndpoint("notification-compliance-review", e =>
+        {
+            e.ConfigureConsumeTopology = false;
+            e.DefaultContentType = new System.Net.Mime.ContentType("application/json");
+            e.UseRawJsonDeserializer();
+
+            if (e is IRabbitMqReceiveEndpointConfigurator rabbit)
+            {
+                rabbit.Bind("SFMS.InvestorManagement", x =>
+                {
+                    x.RoutingKey = "compliance.review.completed";
+                    x.ExchangeType = "direct";
+                });
+            }
+
+            e.ConfigureConsumer<ComplianceReviewCompletedConsumer>(context);
+        });
+
+        cfg.ReceiveEndpoint("notification-payment-withdraw", e =>
+        {
+            e.ConfigureConsumeTopology = false;
+            e.DefaultContentType = new System.Net.Mime.ContentType("application/json");
+            e.UseRawJsonDeserializer();
+
+            if (e is IRabbitMqReceiveEndpointConfigurator rabbit)
+            {
+                rabbit.Bind("SFMS.Payments", x =>
+                {
+                    x.RoutingKey = "payments.withdraw.confirmed";
+                    x.ExchangeType = "topic";
+                });
+            }
+
+            e.ConfigureConsumer<PaymentWithdrawConfirmedConsumer>(context);
         });
     });
 });
@@ -440,6 +576,21 @@ internalNotifications.MapPost("/send-otp", async (
     }
     var result = await orchestrator.EnqueueOtpDeliveryAsync(command, ct);
     return Results.Ok(result);
+});
+
+internalNotifications.MapPost("/events/nav-calculated", async (
+    HttpContext httpContext,
+    NavCalculatedEvent payload,
+    INavCalculatedNotificationHandler handler,
+    CancellationToken ct) =>
+{
+    if (!IsInternalServiceRequest(httpContext.User))
+    {
+        return Results.Forbid();
+    }
+
+    await handler.HandleAsync(payload, ct);
+    return Results.Accepted();
 });
 
 app.Run();

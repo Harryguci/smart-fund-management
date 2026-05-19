@@ -8,10 +8,14 @@ namespace ComplianceService.Api.Infrastructure;
 internal sealed class DapperComplianceBreachRepository : IComplianceBreachRepository
 {
     private readonly Func<NpgsqlConnection> _connectionFactory;
+    private readonly IComplianceNotificationPublisher _notificationPublisher;
 
-    public DapperComplianceBreachRepository(Func<NpgsqlConnection> connectionFactory)
+    public DapperComplianceBreachRepository(
+        Func<NpgsqlConnection> connectionFactory,
+        IComplianceNotificationPublisher notificationPublisher)
     {
         _connectionFactory = connectionFactory;
+        _notificationPublisher = notificationPublisher;
     }
 
     public async Task<IReadOnlyList<ComplianceBreachDto>> GetBreachesAsync(
@@ -149,6 +153,15 @@ internal sealed class DapperComplianceBreachRepository : IComplianceBreachReposi
         }
 
         await tx.CommitAsync(cancellationToken);
+
+        if (request.Action is ComplianceActionTypeDto.Approve or ComplianceActionTypeDto.Reject)
+        {
+            await _notificationPublisher.PublishReviewCompletedAsync(
+                breachId,
+                statusString,
+                request.Comment,
+                cancellationToken);
+        }
     }
 }
 

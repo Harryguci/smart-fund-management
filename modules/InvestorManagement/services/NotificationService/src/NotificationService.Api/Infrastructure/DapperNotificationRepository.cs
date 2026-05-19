@@ -188,6 +188,7 @@ public sealed class DapperNotificationRepository : INotificationRepository
         var sql = """
             select id, recipient_type as RecipientType, recipient_key as RecipientKey, channel as Channel, title, body, category,
                    severity, source_event as SourceEvent, source_correlation_id as SourceCorrelationId,
+                   variables_json::text as VariablesJson,
                    created_at as CreatedAt, read_at as ReadAt
             from notifications
             where (

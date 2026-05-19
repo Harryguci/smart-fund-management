@@ -1,18 +1,17 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-# Copy project file and restore
-COPY src/NotificationService.Api/NotificationService.Api.csproj src/NotificationService.Api/
-RUN dotnet restore src/NotificationService.Api/NotificationService.Api.csproj
+COPY SmartFund.Notification.Contracts/SmartFund.Notification.Contracts.csproj SmartFund.Notification.Contracts/
+COPY NotificationService/src/NotificationService.Api/NotificationService.Api.csproj NotificationService/src/NotificationService.Api/
+RUN dotnet restore NotificationService/src/NotificationService.Api/NotificationService.Api.csproj
 
-# Copy the rest and publish
-COPY . .
-RUN dotnet publish src/NotificationService.Api/NotificationService.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
+COPY SmartFund.Notification.Contracts/ SmartFund.Notification.Contracts/
+COPY NotificationService/ NotificationService/
+RUN dotnet publish NotificationService/src/NotificationService.Api/NotificationService.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 
-# Install system dependencies
 RUN apt-get update && apt-get install -y \
     libgssapi-krb5-2 \
     && rm -rf /var/lib/apt/lists/*

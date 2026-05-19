@@ -1,18 +1,17 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-# Copy project file and restore
-COPY src/ComplianceService.Api/ComplianceService.Api.csproj src/ComplianceService.Api/
-RUN dotnet restore src/ComplianceService.Api/ComplianceService.Api.csproj
+COPY SmartFund.Notification.Contracts/SmartFund.Notification.Contracts.csproj SmartFund.Notification.Contracts/
+COPY ComplianceService/src/ComplianceService.Api/ComplianceService.Api.csproj ComplianceService/src/ComplianceService.Api/
+RUN dotnet restore ComplianceService/src/ComplianceService.Api/ComplianceService.Api.csproj
 
-# Copy the rest and publish
-COPY . .
-RUN dotnet publish src/ComplianceService.Api/ComplianceService.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
+COPY SmartFund.Notification.Contracts/ SmartFund.Notification.Contracts/
+COPY ComplianceService/ ComplianceService/
+RUN dotnet publish ComplianceService/src/ComplianceService.Api/ComplianceService.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 
-# Install system dependencies
 RUN apt-get update && apt-get install -y \
     libgssapi-krb5-2 \
     && rm -rf /var/lib/apt/lists/*

@@ -31,6 +31,30 @@ public sealed class NotificationDtoMapperTests
     }
 
     [Fact]
+    public void ToDto_ForCertificateRequest_UsesVariablesJson()
+    {
+        var requestId = Guid.NewGuid();
+        var model = new NotificationReadModel
+        {
+            Id = Guid.NewGuid(),
+            SourceEvent = "fund.certificate.request.status.changed",
+            SourceCorrelationId = $"{requestId:N}:approved",
+            Title = "title",
+            Body = "body",
+            Category = "FundCertificate",
+            Severity = "info",
+            VariablesJson = $"{{\"targetType\":\"certificate_request\",\"targetId\":\"{requestId:D}\",\"actionContext\":\"approved\"}}",
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+
+        var dto = NotificationDtoMapper.ToDto(model);
+
+        Assert.Equal("certificate_request", dto.TargetType);
+        Assert.Equal(requestId.ToString("D"), dto.TargetId);
+        Assert.Contains($"/admin/funds/certificates?requestId=", dto.DeepLink);
+    }
+
+    [Fact]
     public void ToDto_ForOtherEvents_DoesNotMapDeepLinkMetadata()
     {
         var model = new NotificationReadModel

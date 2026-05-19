@@ -29,19 +29,10 @@ public static class NotificationDtoMapper
 {
     public static NotificationDto ToDto(this NotificationReadModel model)
     {
-        var targetType = default(string);
-        var targetId = default(string);
-        var actionContext = default(string);
-        var deepLink = default(string);
-
-        if (model.SourceEvent.Equals("investor.registered", StringComparison.OrdinalIgnoreCase) &&
-            Guid.TryParse(model.SourceCorrelationId, out var investorId))
-        {
-            targetType = "investor";
-            targetId = investorId.ToString();
-            actionContext = "pending_review";
-            deepLink = $"/admin/investors/{investorId:D}?fromNotification=1&actionContext={actionContext}";
-        }
+        var (targetType, targetId, actionContext, deepLink) = NotificationDeepLinkResolver.Resolve(
+            model.SourceEvent,
+            model.SourceCorrelationId,
+            model.VariablesJson);
 
         return new NotificationDto(
             model.Id,

@@ -85,15 +85,21 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
     private readonly Func<NpgsqlConnection> _connectionFactory;
     private readonly CertificateLedgerOptions _ledgerOptions;
     private readonly ITradingPortfolioMoneyFlowClient _tradingMoneyFlowClient;
+    private readonly ICertificateRequestNotificationPublisher _certificateNotificationPublisher;
+    private readonly INavReportNotificationPublisher _navReportNotificationPublisher;
 
     public DapperFundReadRepository(
         Func<NpgsqlConnection> connectionFactory,
         IOptions<CertificateLedgerOptions> ledgerOptions,
-        ITradingPortfolioMoneyFlowClient tradingMoneyFlowClient)
+        ITradingPortfolioMoneyFlowClient tradingMoneyFlowClient,
+        ICertificateRequestNotificationPublisher certificateNotificationPublisher,
+        INavReportNotificationPublisher navReportNotificationPublisher)
     {
         _connectionFactory = connectionFactory;
         _ledgerOptions = ledgerOptions.Value;
         _tradingMoneyFlowClient = tradingMoneyFlowClient;
+        _certificateNotificationPublisher = certificateNotificationPublisher;
+        _navReportNotificationPublisher = navReportNotificationPublisher;
     }
 
     public static async Task InitializeSchemaAsync(Func<NpgsqlConnection> connectionFactory)
@@ -1584,6 +1590,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             new CommandDefinition(selectByIdempotencySql, new { idempotencyKey }, tx, cancellationToken: cancellationToken));
 
         await tx.CommitAsync(cancellationToken);
+        await _certificateNotificationPublisher.PublishStatusChangedAsync(created, submittedBy, cancellationToken);
         return created;
     }
 
@@ -1746,6 +1753,11 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
 
         var updated = await GetCertificateRequestByIdInternalAsync(connection, tx, requestId, cancellationToken);
         await tx.CommitAsync(cancellationToken);
+        if (updated is not null)
+        {
+            await _certificateNotificationPublisher.PublishStatusChangedAsync(updated, reviewerId, cancellationToken);
+        }
+
         return updated;
     }
 
@@ -1839,6 +1851,11 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
 
         var updated = await GetCertificateRequestByIdInternalAsync(connection, tx, requestId, cancellationToken);
         await tx.CommitAsync(cancellationToken);
+        if (updated is not null)
+        {
+            await _certificateNotificationPublisher.PublishStatusChangedAsync(updated, executorId, cancellationToken);
+        }
+
         return updated;
     }
 
@@ -1874,7 +1891,13 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             new { requestId, reviewerId, note },
             cancellationToken: cancellationToken));
 
-        return await GetCertificateRequestByIdAsync(requestId, cancellationToken);
+        var rejected = await GetCertificateRequestByIdAsync(requestId, cancellationToken);
+        if (rejected is not null)
+        {
+            await _certificateNotificationPublisher.PublishStatusChangedAsync(rejected, reviewerId, cancellationToken);
+        }
+
+        return rejected;
     }
 
     public Task<InvestorCertificatePositionDto> GetInvestorCertificatePositionForAdminAsync(
@@ -3642,7 +3665,13 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
 
         if (affected == 0) return null;
 
-        return await GetNavReportByIdAsync(reportId, cancellationToken);
+        var published = await GetNavReportByIdAsync(reportId, cancellationToken);
+        if (published is not null)
+        {
+            await _navReportNotificationPublisher.PublishReportPublishedAsync(published, cancellationToken);
+        }
+
+        return published;
     }
 
     public async Task<NavReportsListResponseDto> GetNavReportsListAsync(

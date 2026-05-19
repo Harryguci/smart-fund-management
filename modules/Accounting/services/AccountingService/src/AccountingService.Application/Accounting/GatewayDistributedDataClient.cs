@@ -240,6 +240,15 @@ public sealed class GatewayDistributedDataClient
     private static string NormalizeBearer(string token) =>
         token.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? token : $"Bearer {token}";
 
+    public async Task PostJsonAsync(string relativePath, object payload, CancellationToken ct)
+    {
+        using var client = await CreateClientAsync(ct);
+        var json = JsonSerializer.Serialize(payload, JsonOptions);
+        using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        using var response = await client.PostAsync(relativePath, content, ct);
+        await EnsureSuccessAsync(response, relativePath, ct);
+    }
+
     private async Task EnsureSuccessAsync(HttpResponseMessage response, string path, CancellationToken ct)
     {
         if (response.IsSuccessStatusCode)

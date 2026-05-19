@@ -1,27 +1,24 @@
 using MassTransit;
-using Microsoft.Extensions.Logging;
 using NotificationService.Api.Contracts;
 using NotificationService.Api.Infrastructure;
 using NotificationService.Api.Services;
 
 namespace NotificationService.Api.Consumers;
 
-/// <summary>
-/// Consumes sentiment.shift_detected events from the SFMS.AIIntelligence exchange.
-/// Logs the alert and queues it for future email/SMS/push to finance admins.
-/// </summary>
 public sealed class SentimentShiftDetectedConsumer : IConsumer<SentimentShiftDetectedEvent>
 {
     private readonly ILogger<SentimentShiftDetectedConsumer> _logger;
     private readonly INotificationOrchestrator _orchestrator;
-    private static readonly string[] FinanceRoles = ["FinanceSpecialist", "Backoffice", "Admin"];
+    private readonly IFinanceStaffRoleResolver _roleResolver;
 
     public SentimentShiftDetectedConsumer(
         ILogger<SentimentShiftDetectedConsumer> logger,
-        INotificationOrchestrator orchestrator)
+        INotificationOrchestrator orchestrator,
+        IFinanceStaffRoleResolver roleResolver)
     {
         _logger = logger;
         _orchestrator = orchestrator;
+        _roleResolver = roleResolver;
     }
 
     public async Task Consume(ConsumeContext<SentimentShiftDetectedEvent> context)
@@ -31,42 +28,30 @@ public sealed class SentimentShiftDetectedConsumer : IConsumer<SentimentShiftDet
         var severity = msg.Severity ?? "medium";
 
         _logger.LogInformation(
-            "Sentiment shift detected: Ticker={Ticker} ShiftType={ShiftType} Magnitude={Magnitude} " +
-            "Current={CurrentSentiment} Previous={PreviousSentiment} Severity={Severity} DetectedAt={DetectedAt}",
+            "Sentiment shift detected: Ticker={Ticker} ShiftType={ShiftType} Severity={Severity}",
             ticker,
             msg.ShiftType,
-            msg.Magnitude,
-            msg.CurrentSentiment,
-            msg.PreviousSentiment,
-            severity,
-            msg.DetectedAt);
+            severity);
 
         var subject = $"Sentiment shift: {ticker} ({severity})";
         var body = BuildAlertBody(msg);
-
-        _logger.LogInformation(
-            "Sentiment alert prepared for finance admins: Subject={Subject}. " +
-            "Persisting as in-app notification.",
-            subject);
-
         var detectedAt = ParseDetectedAt(msg.DetectedAt);
         var correlationId = $"{ticker}:{detectedAt:O}:{msg.ShiftType}";
 
-        foreach (var role in FinanceRoles)
-        {
-            await _orchestrator.EnqueueAsync(new SendNotificationCommand
+        await FinanceStaffNotificationEnqueue.EnqueueForFinanceStaffAsync(
+            _orchestrator,
+            _roleResolver,
+            new SendNotificationCommand
             {
-                RecipientType = NotificationRecipientType.Role,
-                RecipientKey = role,
-                Channels = [NotificationChannel.InApp, NotificationChannel.Email],
+                Channels = [NotificationChannel.InApp],
                 Title = subject,
                 Body = body,
                 Category = "Sentiment",
                 Severity = severity,
                 SourceEvent = msg.EventType ?? "sentiment.shift_detected",
                 SourceCorrelationId = correlationId
-            }, context.CancellationToken);
-        }
+            },
+            context.CancellationToken);
     }
 
     private static string BuildAlertBody(SentimentShiftDetectedEvent msg)

@@ -103,6 +103,8 @@ builder.Services.AddHttpClient<ITradingPortfolioMoneyFlowClient, TradingPortfoli
 
 // Event publisher (NAVCalculated)
 builder.Services.AddSingleton<RabbitMqPublisher>();
+builder.Services.AddSingleton<ICertificateRequestNotificationPublisher, CertificateRequestNotificationPublisher>();
+builder.Services.AddSingleton<INavReportNotificationPublisher, NavReportNotificationPublisher>();
 builder.Services.AddHostedService<PaymentConfirmedConsumerService>();
 
 // Health checks

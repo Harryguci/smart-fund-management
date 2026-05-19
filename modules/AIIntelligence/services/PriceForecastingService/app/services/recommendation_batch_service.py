@@ -20,6 +20,7 @@ from app.integrations.rag_client import RAGClient
 from app.integrations.sentiment_client import SentimentClient
 from app.ml.ensemble_forecaster import EnsembleForecaster
 from app.services.forecast_service import ForecastService
+from app.integrations.rabbitmq import publish_recommendation_run_completed
 from app.services.recommendation_service import RecommendationService
 from app.services.valuation_service import ValuationService
 
@@ -131,6 +132,12 @@ class RecommendationBatchService:
                 generated.append(recommendation_data)
 
             run = await self._run_repository.mark_completed(str(run.id), len(generated))
+            await publish_recommendation_run_completed(
+                run_id=str(run.id),
+                symbol_count=len(generated),
+                trigger_type=trigger_type,
+                tenant_id=tenant_id,
+            )
             return {
                 "run": self._run_repository.to_dict(run),
                 "recommendations": generated,

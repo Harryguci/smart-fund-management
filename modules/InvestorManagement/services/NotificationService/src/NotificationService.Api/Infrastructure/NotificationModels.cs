@@ -52,6 +52,7 @@ public sealed record NotificationReadModel
     public string Severity { get; init; } = "Info";
     public string SourceEvent { get; init; } = string.Empty;
     public string SourceCorrelationId { get; init; } = string.Empty;
+    public string? VariablesJson { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset? ReadAt { get; init; }
 }

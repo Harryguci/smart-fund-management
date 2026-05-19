@@ -1,42 +1,39 @@
 using MassTransit;
-using Microsoft.Extensions.Options;
 using NotificationService.Api.Contracts;
 using NotificationService.Api.Infrastructure;
-using NotificationService.Api.Options;
 using NotificationService.Api.Services;
+using SmartFund.Notification.Contracts;
 
 namespace NotificationService.Api.Consumers;
 
 public sealed class InvestorRegisteredConsumer : IConsumer<InvestorRegisteredIntegrationEvent>
 {
     private readonly INotificationOrchestrator _orchestrator;
-    private readonly NotificationTargetOptions _targetOptions;
+    private readonly IFinanceStaffRoleResolver _roleResolver;
     private readonly ILogger<InvestorRegisteredConsumer> _logger;
 
     public InvestorRegisteredConsumer(
         INotificationOrchestrator orchestrator,
-        IOptions<NotificationTargetOptions> targetOptions,
+        IFinanceStaffRoleResolver roleResolver,
         ILogger<InvestorRegisteredConsumer> logger)
     {
         _orchestrator = orchestrator;
-        _targetOptions = targetOptions.Value;
+        _roleResolver = roleResolver;
         _logger = logger;
     }
 
     public async Task Consume(ConsumeContext<InvestorRegisteredIntegrationEvent> context)
     {
         var msg = context.Message;
-        var roles = _targetOptions.NewInvestorSpecialistRoles
-            .Where(x => !string.IsNullOrWhiteSpace(x))
-            .Select(x => x.Trim())
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-
-        if (roles.Length == 0)
+        var roles = _roleResolver.GetNewInvestorSpecialistRoles();
+        if (roles.Count == 0)
         {
             _logger.LogWarning("No specialist roles configured for investor registration notifications.");
             return;
         }
+
+        var correlationId = string.IsNullOrWhiteSpace(msg.CorrelationId) ? msg.InvestorId.ToString("N") : msg.CorrelationId;
+        var actionContext = string.IsNullOrWhiteSpace(msg.ActionContext) ? "pending_review" : msg.ActionContext;
 
         foreach (var role in roles)
         {
@@ -44,19 +41,14 @@ public sealed class InvestorRegisteredConsumer : IConsumer<InvestorRegisteredInt
             {
                 RecipientType = NotificationRecipientType.Role,
                 RecipientKey = role,
-                Channels = [NotificationChannel.InApp, NotificationChannel.Push],
+                Channels = [NotificationChannel.InApp],
                 Title = "New investor registration requires review",
                 Body = $"Investor {msg.FullName} ({msg.Email}) registered a new account.",
                 Category = "InvestorRegistration",
                 Severity = "info",
                 SourceEvent = "investor.registered",
-                SourceCorrelationId = string.IsNullOrWhiteSpace(msg.CorrelationId) ? msg.InvestorId.ToString("N") : msg.CorrelationId,
-                Variables = new Dictionary<string, string>
-                {
-                    ["targetType"] = "investor",
-                    ["targetId"] = msg.InvestorId.ToString(),
-                    ["actionContext"] = string.IsNullOrWhiteSpace(msg.ActionContext) ? "pending_review" : msg.ActionContext
-                }
+                SourceCorrelationId = correlationId,
+                Variables = NotificationDeepLinkBuilder.ForInvestor(msg.InvestorId, actionContext)
             }, context.CancellationToken);
         }
     }

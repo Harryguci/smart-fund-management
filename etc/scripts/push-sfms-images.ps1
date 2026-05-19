@@ -60,15 +60,15 @@ $images = @(
     New-ImageSpec -Name "api-gateway" -Context (Join-Path $repoRoot "gateway")
     New-ImageSpec -Name "identity-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services/IdentityService")
     New-ImageSpec -Name "investor-profile-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services/InvestorProfileService")
-    New-ImageSpec -Name "compliance-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services/ComplianceService")
+    New-ImageSpec -Name "compliance-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services") -Dockerfile "ComplianceService/Dockerfile"
     New-ImageSpec -Name "audit-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services/AuditService")
-    New-ImageSpec -Name "fund-balance-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services/FundBalanceService")
+    New-ImageSpec -Name "fund-balance-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services") -Dockerfile "FundBalanceService/Dockerfile"
     New-ImageSpec -Name "payment-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services/PaymentService")
-    New-ImageSpec -Name "notification-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services/NotificationService")
+    New-ImageSpec -Name "notification-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services") -Dockerfile "NotificationService/Dockerfile"
     New-ImageSpec -Name "trading-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services/TradingService")
     New-ImageSpec -Name "market-data-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services/MarketDataService")
     New-ImageSpec -Name "etl-pipeline-service" -Context (Join-Path $repoRoot "modules/AIIntelligence/services/ETLPipelineService")
-    New-ImageSpec -Name "accounting-service" -Context (Join-Path $repoRoot "modules/Accounting/services/AccountingService")
+    New-ImageSpec -Name "accounting-service" -Context (Join-Path $repoRoot "modules") -Dockerfile "Accounting/services/AccountingService/Dockerfile"
     New-ImageSpec -Name "news-crawler-service" -Context (Join-Path $repoRoot "modules/AIIntelligence/services/NewsCrawlerService")
     New-ImageSpec -Name "financial-rag-api" -Context (Join-Path $repoRoot "modules/AIIntelligence/services/FinancialRAGService")
     New-ImageSpec -Name "rag-worker" -Context (Join-Path $repoRoot "modules/AIIntelligence/services/FinancialRAGService")
