@@ -7,8 +7,8 @@ import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, Download, Eye, FileText, Loader2 } from "lucide-react";
-import { ManagedReportPreviewModal } from "@/components/reports/managed-report-preview-modal";
+import { ArrowLeft, Download, FileText, Loader2 } from "lucide-react";
+import { ManagedReportPreviewPanel } from "@/components/reports/managed-report-preview-panel";
 import {
   downloadInvestorReportAttachment,
   downloadInvestorReportBundle,
@@ -49,6 +49,7 @@ export default function InvestorReportDetailPage() {
   }
 
   const report = detailQuery.data ?? null;
+  const hasPreviewable = (report?.previewableAttachmentCount ?? 0) > 0;
 
   return (
     <section className="space-y-6">
@@ -104,56 +105,91 @@ export default function InvestorReportDetailPage() {
                   date: toDisplayDate(report.publishedAtUtc ?? report.createdAtUtc),
                 })}
               </span>
-              <span>{t("previewable", { count: report.previewableAttachmentCount })}</span>
+              {hasPreviewable ? (
+                <span>{t("previewable", { count: report.previewableAttachmentCount })}</span>
+              ) : null}
               <span>
                 {report.attachmentCount} {t("attachments")}
               </span>
             </div>
           </div>
 
+          {hasPreviewable ? (
+            <ManagedReportPreviewPanel
+              inline
+              report={report}
+              selectedAttachmentId={selectedAttachmentId}
+              onSelectAttachment={setSelectedAttachmentId}
+              loadPreview={(currentReportId, attachmentId) =>
+                previewInvestorReportAttachment(accessToken!, currentReportId, attachmentId)
+              }
+              onDownload={handleDownload}
+              labels={{
+                preview: t("preview"),
+                loading: t("loadingPreview"),
+                download: t("download"),
+                noPreview: t("noPreview"),
+                pdf: t("pdf"),
+                html: t("html"),
+              }}
+            />
+          ) : null}
+
           <div className="space-y-4">
+            <h2 className="text-sm font-medium text-[var(--mg-text-secondary)]">{t("attachments")}</h2>
             {report.attachments.length === 0 ? (
               <div className="mg-card py-10 text-center text-[var(--mg-text-secondary)]">
                 <FileText className="mx-auto h-8 w-8 text-[var(--mg-text-muted)]" />
                 <p className="mt-3">{t("empty")}</p>
               </div>
             ) : (
-              report.attachments.map((attachment) => (
-                <div
-                  key={attachment.id}
-                  className="mg-card flex flex-wrap items-center justify-between gap-3 p-4"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-medium text-[var(--mg-text-primary)]">
-                      {attachment.fileName}
-                    </p>
-                    <p className="mt-1 text-xs text-[var(--mg-text-secondary)]">
-                      {attachment.extension.replace(".", "").toUpperCase()} ·{" "}
-                      {formatFileSize(attachment.fileSize)} · {toDisplayDate(attachment.createdAtUtc)}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {attachment.canPreview ? (
-                      <button
-                        type="button"
-                        onClick={() => setSelectedAttachmentId(attachment.id)}
-                        className="mg-btn-secondary inline-flex items-center gap-2 px-3 py-2 text-sm"
-                      >
-                        <Eye className="h-4 w-4" />
-                        {t("preview")}
-                      </button>
-                    ) : null}
+              report.attachments.map((attachment) => {
+                const isSelected = selectedAttachmentId === attachment.id;
+                const isPreviewable = attachment.canPreview;
+
+                return (
+                  <div
+                    key={attachment.id}
+                    role={isPreviewable ? "button" : undefined}
+                    tabIndex={isPreviewable ? 0 : undefined}
+                    onClick={isPreviewable ? () => setSelectedAttachmentId(attachment.id) : undefined}
+                    onKeyDown={
+                      isPreviewable
+                        ? (event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              setSelectedAttachmentId(attachment.id);
+                            }
+                          }
+                        : undefined
+                    }
+                    className={`mg-card flex flex-wrap items-center justify-between gap-3 p-4 transition ${
+                      isPreviewable ? "cursor-pointer hover:border-[var(--mg-accent-start)]/40" : ""
+                    } ${isSelected && isPreviewable ? "border-[var(--mg-accent-start)]/60 ring-1 ring-[var(--mg-accent-start)]/20" : ""}`}
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-[var(--mg-text-primary)]">
+                        {attachment.fileName}
+                      </p>
+                      <p className="mt-1 text-xs text-[var(--mg-text-secondary)]">
+                        {attachment.extension.replace(".", "").toUpperCase()} ·{" "}
+                        {formatFileSize(attachment.fileSize)} · {toDisplayDate(attachment.createdAtUtc)}
+                      </p>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => handleDownload(report, attachment)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        handleDownload(report, attachment);
+                      }}
                       className="mg-btn-primary inline-flex items-center gap-2 px-3 py-2 text-sm"
                     >
                       <Download className="h-4 w-4" />
                       {t("download")}
                     </button>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </>
@@ -162,27 +198,6 @@ export default function InvestorReportDetailPage() {
           <p className="text-sm text-rose-400">{t("loadError")}</p>
         </div>
       )}
-
-      <ManagedReportPreviewModal
-        open={!!selectedAttachmentId && !!report}
-        report={report}
-        selectedAttachmentId={selectedAttachmentId}
-        onClose={() => setSelectedAttachmentId(null)}
-        onSelectAttachment={(attachmentId) => setSelectedAttachmentId(attachmentId)}
-        loadPreview={(currentReportId, attachmentId) =>
-          previewInvestorReportAttachment(accessToken!, currentReportId, attachmentId)
-        }
-        onDownload={handleDownload}
-        labels={{
-          preview: t("preview"),
-          loading: t("loadingPreview"),
-          download: t("download"),
-          noPreview: t("noPreview"),
-          close: t("close"),
-          pdf: t("pdf"),
-          html: t("html"),
-        }}
-      />
     </section>
   );
 }
