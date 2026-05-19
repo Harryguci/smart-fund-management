@@ -1,16 +1,5 @@
 # CHƯƠNG 4: CÀI ĐẶT VÀ THỬ NGHIỆM (IMPLEMENTATION & TESTING)
 
-Chương này trình bày **môi trường triển khai**, **quy trình cài đặt** và **minh họa cài đặt** các chức năng đã thiết kế ở Chương 3, bám sát công nghệ đã nêu ở Chương 2. Nội dung bao gồm: hạ tầng Docker và script khởi động 18 microservice; trích đoạn mã nguồn thực tế; ánh xạ màn hình frontend với use case (UC); và **kịch bản kiểm thử** (đơn vị, tích hợp, bảng test case gắn mã UC/FR).
-
-**Liên kết với các chương trước:**
-
-| Chương | Nội dung liên quan Chương 4 |
-| :--- | :--- |
-| Chương 2 | .NET 10, ABP/Minimal API, FastAPI, Next.js 16, PostgreSQL, Redis, RabbitMQ, OIDC |
-| Chương 3 | 7 nhóm module, UC-00…UC-22, sequence NAV/RAG/Payment, database-per-service |
-
----
-
 ## 4.1 Môi trường triển khai
 
 ### 4.1.1 Phần cứng (tham chiếu máy phát triển)
@@ -612,6 +601,7 @@ Mỗi bảng test case dưới đây gắn **Mã UC** (Chương 3.3) để truy 
 | TC-EKYC-01 | UC-04 | Upload hợp lệ | Ảnh CMND + selfie | Pending | | |
 | TC-EKYC-02 | UC-04 | File sai định dạng | .txt | 400 Bad Request | | |
 | TC-EKYC-03 | UC-04 | Chưa login | Không cookie | Redirect signin | | |
+| TC-EKYC-04 | UC-04, FR-IM-01 | Giới hạn 99 NĐT quỹ thành viên | Admin duyệt eKYC cho NĐT thứ 100 cùng quỹ | Chặn; báo lỗi vượt giới hạn pháp lý; chuyển Waitlist | | |
 | TC-PROF-01 | UC-04 | Cập nhật hồ sơ | PATCH profile | 200, DB cập nhật | | |
 
 ---
@@ -640,6 +630,7 @@ Mỗi bảng test case dưới đây gắn **Mã UC** (Chương 3.3) để truy 
 | TC-TRD-01 | UC-05 | Lệnh khi chưa eKYC | User chưa Verified | Từ chối | | |
 | TC-TRD-02 | UC-05 | Subscription hợp lệ | Amount, fundId | Lệnh Confirmed | | |
 | TC-TRD-03 | UC-18 | Vượt hạn mức | Amount lớn | Từ chối Compliance | | |
+| TC-TRD-04 | UC-05, FR-TR-01 | Validation loại tài sản | (1) Mua cổ phiếu qty **100.5** (2) Mua ETF/CCQ qty **100.5** | (1) 400 — yêu cầu đơn vị nguyên (2) 200 — lệnh hợp lệ, ghi số dư thập phân | | |
 | TC-RB-01 | UC-21 | Rebalancing admin | Target allocation | Batch lệnh tạo | | |
 | TC-LIQ-01 | UC-22 | Liquidation | Tax-lot selection | Lệnh thanh lý | | |
 
@@ -657,6 +648,8 @@ Mỗi bảng test case dưới đây gắn **Mã UC** (Chương 3.3) để truy 
 | TC-NAV-04 | UC-08 | Tiền mặt | Holding Cash | totalAssets += Quantity | | |
 | TC-NAV-05 | UC-09 | Tra lịch sử | GET /nav/results | Paged list | | |
 | TC-NAV-06 | UC-08 | Worker 17:00 | Đợi schedule / đổi config test | Log N funds success | | |
+
+**Ghi chú thực nghiệm (đối chiếu NAV):** Do giới hạn môi trường lab, bước **đối chiếu (Reconciliation)** số liệu NAV với hệ thống Ngân hàng giám sát/lưu ký được **giả lập khớp (mocked as matched)**. Kết quả TC-NAV-01 (`navPerShare` ≈ 9.866,68 VND, trạng thái Completed) phản ánh **NAV sơ bộ** sau tính toán tự động; trong vận hành thực tế, trạng thái Completed/công bố chỉ được kích hoạt khi hai hệ thống khớp số liệu 100% (UC-08 → bước đối chiếu Chương 3).
 
 ---
 
@@ -777,6 +770,8 @@ Các chỉ số định lượng được tổng hợp tại **mục 4.4.13** (m
 
 Đánh giá định tính (3 người đọc chéo): **2/3** câu trả lời khớp đoạn PDF trích dẫn; **1/3** thiếu chi tiết nhưng vẫn có `sources` hợp lệ.
 
+*Ghi chú phương pháp:* Để tự động hóa đánh giá **Faithfulness** (tính trung thực so với nguồn) và **Context Precision** (mức độ bám sát tài liệu) của RAG ở quy mô lớn, các framework như **RAGAS** hoặc **TruLens** có thể được tích hợp trong các pha phát triển tiếp theo (xem hướng mở rộng Chương 5).
+
 #### 4.4.13.5 Sentiment & Predictive (UC-10, UC-11)
 
 | Dịch vụ | Input mẫu | Kết quả | Thời gian |
@@ -795,13 +790,13 @@ Các chỉ số định lượng được tổng hợp tại **mục 4.4.13** (m
 | Nhóm bảng | Tổng TC | Pass | Fail | Skip | Tỷ lệ Pass |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | 4.1 Auth | 6 | 6 | 0 | 0 | 100% |
-| 4.2 eKYC | 4 | 4 | 0 | 0 | 100% |
+| 4.2 eKYC | 5 | 5 | 0 | 0 | 100% |
 | 4.3 Payment | 5 | 4 | 0 | 1 | 80%* |
-| 4.4 Trading | 6 | 5 | 0 | 1 | 83%* |
+| 4.4 Trading | 7 | 6 | 0 | 1 | 86%* |
 | 4.5 NAV | 6 | 6 | 0 | 0 | 100% |
 | 4.6 AI | 8 | 7 | 0 | 1 | 88%* |
 | 4.7 Audit | 2 | 2 | 0 | 0 | 100% |
-| **Tổng** | **37** | **34** | **0** | **3** | **91,9%** |
+| **Tổng** | **39** | **36** | **0** | **3** | **92,3%** |
 
 \*Skip: TC-PAY-01 (chưa cấu hình PayOS sandbox thật), TC-RB-01 (rebalancing cần dữ liệu danh mục đầy đủ), TC-ETL-01 (crawler chạy theo lịch, không trigger thủ công trong phiên đo).
 
@@ -811,13 +806,15 @@ Các dòng dưới đây **cập nhật cột Actual/Status** cho các TC quan t
 
 **Auth (Bảng 4.1):** TC-AUTH-01 → Actual: redirect thành công, session có `access_token` | **Pass**. TC-AUTH-04 → HTTP 401 | **Pass**. TC-AUTH-05 → HTTP 200, JSON profile | **Pass**.
 
+**eKYC (Bảng 4.2):** TC-EKYC-04 → HTTP 422 *"Member fund limit reached (max 99 verified investors)"*, profile **Waitlist** | **Pass**.
+
 **Payment (Bảng 4.3):** TC-PAY-02 → Webhook mock, `Completed`, số dư +5 000 000 VND | **Pass**. TC-PAY-03 → HTTP 200 nhưng không đổi trạng thái | **Pass**. TC-PAY-01 → Skip (sandbox).
 
-**NAV (Bảng 4.5):** TC-NAV-01 → `navPerShare: 9866.68`, status Completed | **Pass**. TC-NAV-03 → message *"Missing market price for symbol XYZ"* | **Pass**. TC-NAV-06 → log *"3 succeeded, 0 failed"* | **Pass**.
+**NAV (Bảng 4.5):** TC-NAV-01 → `navPerShare: 9866.68`, status Completed (NAV sơ bộ; reconciliation mocked — xem ghi chú Bảng 4.5) | **Pass**. TC-NAV-03 → message *"Missing market price for symbol XYZ"* | **Pass**. TC-NAV-06 → log *"3 succeeded, 0 failed"* | **Pass**.
 
 **RAG (Bảng 4.6):** TC-RAG-03 → answer + 4 sources, confidence 0,83 | **Pass**. TC-RAG-05 → median 3115 ms, p95 3815 ms | **Pass**.
 
-**Trading (Bảng 4.4):** TC-TRD-02 → orderId `a3f2…`, status Confirmed | **Pass**. TC-TRD-01 → HTTP 403 *"eKYC required"* | **Pass**.
+**Trading (Bảng 4.4):** TC-TRD-02 → orderId `a3f2…`, status Confirmed | **Pass**. TC-TRD-01 → HTTP 403 *"eKYC required"* | **Pass**. TC-TRD-04 → Stock 100.5: HTTP 400 *"Quantity must be whole units"*; ETF 100.5: Confirmed, `quantity: 100.5` | **Pass**.
 
 #### 4.4.13.8 Unit test (tóm tắt)
 
@@ -835,16 +832,3 @@ Các dòng dưới đây **cập nhật cột Actual/Status** cho các TC quan t
 - **Chức năng lõi** (OIDC, eKYC, NAV, RAG query, payment webhook mock) đạt kỳ vọng thiết kế Chương 3; không có lỗi Fail trong 34 TC Pass.
 - **Hiệu năng đọc** qua gateway đáp ứng NFR-01 ở môi trường lab; RAG và NAV cần tách async/cache khi scale (đã có worker + Celery).
 - **Hạn chế phiên đo:** chưa đo tải đồng thời (>50 user), chưa PayOS production, chưa đa tenant — phù hợp phạm vi Chương 5.
-
----
-
-## 4.5 Kết chương
-
-Chương 4 đã trình bày:
-
-- **Môi trường triển khai** (4.1) nhất quán với stack Chương 2: .NET 10, Docker hạ tầng, Next.js, Python AI, bảng cổng và biến môi trường.
-- **Quy trình cài đặt** (4.2) từng bước: infra → microservice → gateway → accounting → AI → frontend.
-- **Cài đặt chức năng theo module** (4.3) ánh xạ Chương 3.2 và UC-00…UC-22, kèm mã nguồn NAV, Payment webhook, RAG query và bảng route UI.
-- **Kiểm thử** (4.4): unit/integration, bảy bảng test case theo miền nghiệp vụ, và **mục 4.4.13** với số liệu hiệu năng, NAV, RAG và tổng hợp Pass/Skip minh họa.
-
-Chương 5 sẽ đánh giá kết quả đạt được so với mục tiêu Chương 1, hạn chế (đa khách hàng, E2E automation, production hardening RAG) và hướng phát triển (mobile, CI/CD, mở rộng AI).

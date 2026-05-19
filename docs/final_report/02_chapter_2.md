@@ -1,9 +1,5 @@
 # CHƯƠNG 2: CƠ SỞ LÝ THUYẾT (THEORETICAL BACKGROUND)
 
-Chương này trình bày các kiến thức nền tảng phục vụ phân tích, thiết kế và triển khai **Smart Fund Management System (SFMS)** — nền tảng web quản lý quỹ đầu tư tích hợp trí tuệ nhân tạo. Nội dung được tổ chức theo năm mục: (i) bối cảnh nghiệp vụ quản lý quỹ và Fintech; (ii) công nghệ phát triển chính trên nền tảng web hiện đại; (iii) cơ sở dữ liệu và các dạng lưu trữ; (iv) công nghệ bổ trợ cho vận hành phân tán; (v) các mẫu thiết kế và họa tiết kiến trúc áp dụng trong dự án. Mỗi mục vừa giải thích khái niệm lý thuyết, vừa gắn trực tiếp với lựa chọn kỹ thuật và phạm vi triển khai của SFMS.
-
----
-
 ## 2.1 Tổng quan về lĩnh vực
 
 ### 2.1.1 Quỹ đầu tư và vai trò của phần mềm quản lý quỹ
@@ -23,6 +19,10 @@ Chương này trình bày các kiến thức nền tảng phục vụ phân tíc
 
 trong đó \(V_i(t)\) là giá trị thị trường của từng tài sản trong danh mục (cổ phiếu, trái phiếu, tiền mặt, v.v.) sau khi áp dụng giá đóng cửa hoặc giá tham chiếu theo quy chế quỹ. **NAV trên một CCQ** (NAV/CCQ) bằng NAV quỹ chia cho **số lượng CCQ đang lưu hành** tại cùng thời điểm. Việc tính NAV thường lặp theo chu kỳ (ví dụ cuối phiên giao dịch hằng ngày) và đòi hỏi tính **đúng – đủ – có thể kiểm chứng** khi đối chiếu kiểm toán: mỗi thành phần định giá phải truy vết được nguồn giá (thị trường, nhà cung cấp dữ liệu) và vị thế danh mục (sổ lệnh, số dư chứng khoán).
 
+**Đặc thù quỹ thành viên và vai trò sổ cái nội bộ.** SFMS hướng tới mô hình **quỹ thành viên** (2–99 nhà đầu tư chuyên nghiệp), nơi CCQ **không niêm yết** trên sàn giao dịch công khai nên tính thanh khoản thấp và giao dịch chuyển nhượng chủ yếu diễn ra nội bộ. Trong bối cảnh đó, phần mềm không chỉ “tính NAV” mà còn đóng vai trò **sổ cái nội bộ duy nhất** ghi nhận tỷ lệ sở hữu CCQ của từng thành viên — mọi phát hành, rút vốn và chuyển nhượng nội bộ đều phải phản ánh nhất quán lên quy mô vốn quỹ và cơ sở chia NAV.
+
+**Quy trình đối chiếu (Reconciliation).** Kết quả NAV do hệ thống sinh ra thường trải qua hai bước: (1) **tính NAV sơ bộ** — tổng hợp tài sản, nợ, số CCQ lưu hành; (2) **đối chiếu** với số liệu ngân hàng lưu ký/giám sát (custodian/supervisory bank) trước khi công bố chính thức. Bước đối chiếu nhằm triệt tiêu sai sót do con người hoặc lệch đồng bộ dữ liệu; trạng thái kỳ tính NAV chuyển sang “chờ đối chiếu” sau khi lưu kết quả sơ bộ, chỉ khi khớp số liệu bên ngoài mới được phép công bố cho nhà đầu tư.
+
 Trong SFMS, module **Accounting** chịu trách nhiệm tổng hợp dữ liệu từ dịch vụ **Trading** (vị thế, lệnh) và **Market Data** (giá, bar cuối ngày) để thực hiện tính NAV; worker nền có thể kích hoạt theo lịch (mặc định 17:00) hoặc theo yêu cầu quản trị viên qua API và giao diện admin.
 
 ### 2.1.2 Fintech và tích hợp AI trong chuỗi giá trị quản lý quỹ
@@ -32,13 +32,15 @@ Trong SFMS, module **Accounting** chịu trách nhiệm tổng hợp dữ liệu
 | Khả năng | Vai trò lý thuyết | Giá trị vận hành trong SFMS |
 | :--- | :--- | :--- |
 | **Phân tích sentiment** | NLP phân loại thái độ tin tức tài chính (ví dụ FinBERT) | Dashboard admin theo dõi “tâm lý thị trường” theo mã/ticker |
-| **Dự báo dòng tiền** | Dự báo chuỗi thời gian trên lịch sử subscription/redemption | Cảnh báo thanh khoản, hỗ trợ lập kế hoạch dòng tiền quỹ |
-| **Dự báo giá** | Mô hình ensemble (LSTM, Transformer, Prophet, …) | Kịch bản biến động giá tài sản phục vụ phân tích rủi ro |
+| **Dự báo dòng tiền** | Dự báo chuỗi thời gian trên lịch sử subscription/redemption | **Quản trị thanh khoản chủ động**: dự báo luồng nộp/rút vốn để chuẩn bị tiền mặt, tránh bán tháo tài sản khi đáo hạn rút vốn |
+| **Dự báo giá** | Mô hình ensemble (LSTM, Transformer, Prophet, …) | Kịch bản biến động giá tài sản; hỗ trợ **Robo-Advisor** và stress test danh mục (ví dụ: NAV giảm bao nhiêu nếu nhóm mã trọng số lớn giảm 10%) |
 | **RAG tài chính** | Retrieval-Augmented Generation: trả lời dựa trên tài liệu nguồn | Hỏi–đáp trên báo cáo PDF quỹ kèm trích dẫn, giảm “ảo giác” LLM |
 | **Thu thập tin** | Crawler nguồn báo chí tài chính | Cấp dữ liệu đầu vào cho sentiment và pipeline ML |
 | **ETL** | Trích xuất–biến đổi–nạp đặc trưng (feature) | Chuẩn bị dữ liệu cho huấn luyện và suy luận downstream |
 
-Điểm then chốt khi tích hợp AI vào hệ thống lõi tài chính là AI phải đi cùng **kiểm soát truy cập** (JWT, policy `finance-admin` trên một số route), **phân tách phạm vi dữ liệu** (theo quỹ/tenant khi hoàn thiện đa khách hàng), **khả năng quan sát** (logging, OpenTelemetry) và **giới hạn tốc độ** (rate limiting tại gateway) để tránh lạm dụng tài nguyên tính toán.
+Bên cạnh các dịch vụ AI, SFMS nhấn mạnh **Pre-trade Compliance (tuân thủ tiền kiểm)**: engine quy tắc kết hợp dịch vụ Compliance và Trading **chặn lệnh vi phạm điều lệ quỹ ngay trước khi đẩy ra thị trường**, khắc phục điểm yếu “hậu kiểm” của phần mềm quản lý quỹ truyền thống (chỉ ghi nhận sau khi giao dịch đã xảy ra). AI bổ sung lớp **hỗ trợ quyết định chủ động** — dự báo dòng tiền, sentiment, RAG — chứ không thay thế trách nhiệm phê duyệt của ban quản lý quỹ.
+
+Điểm then chốt khi tích hợp AI vào hệ thống lõi tài chính là AI phải đi cùng **kiểm soát truy cập** (JWT, policy phân quyền admin trên route nhạy cảm), **phân tách phạm vi dữ liệu** (theo quỹ/tenant khi hoàn thiện đa khách hàng), **khả năng quan sát** (logging, OpenTelemetry) và **giới hạn tốc độ** (rate limiting tại gateway) để tránh lạm dụng tài nguyên tính toán.
 
 ### 2.1.3 Phân tích nhóm nghiệp vụ SFMS
 
@@ -88,12 +90,24 @@ flowchart TB
 | Nhóm nghiệp vụ | Nội dung cốt lõi | Dịch vụ tiêu biểu trong SFMS |
 | :--- | :--- | :--- |
 | **Investor Management** | Vòng đời nhà đầu tư: định danh OIDC, hồ sơ, eKYC, tuân thủ AML/PEP, kiểm toán, ví/số dư CCQ, thanh toán (PayOS), thông báo đa kênh | Identity, InvestorProfile, Ekyc, Compliance, Audit, FundBalance, Payment, Notification |
-| **Market & Trading** | Báo giá, bar cuối ngày, benchmark; đặt lệnh, tái cân bằng danh mục, thanh lý lot thuế; dữ liệu thị trường Việt Nam | MarketData, Trading, VnStock |
+| **Portfolio, Market & Trading** | Báo giá, đặt lệnh; tỷ trọng tài sản, tái cơ cấu, pre-trade compliance, stress test; dữ liệu thị trường Việt Nam | MarketData, Trading, Compliance, VnStock |
 | **Accounting / NAV** | Thực thể quỹ/lớp CCQ, đồng bộ vị thế, tính NAV tự động và tra cứu | AccountingService |
 | **AI Intelligence** | Sentiment, RAG, dự báo dòng tiền/giá, crawler, ETL | Sáu microservice Python/.NET chuyên biệt |
-| **Presentation** | Một codebase frontend với route theo vai trò: công khai, xác thực, nhà đầu tư, admin | `smartfund-frontend` (Next.js 16) |
+| **Presentation** | Một codebase frontend với route theo vai trò: công khai, xác thực, nhà đầu tư, admin | Ứng dụng web Next.js 16 |
 
 Kiến trúc này phản ánh xu hướng **microservices**: mỗi miền có thể phát triển, triển khai và mở rộng độc lập, giao tiếp qua HTTP đồng bộ (qua gateway) và message bất đồng bộ (RabbitMQ) khi cần lan truyền sự kiện (đăng ký, thanh toán, cảnh báo thị trường, thay đổi sentiment, v.v.).
+
+### 2.1.4 Định giá và kiểm tra hợp lệ theo loại tài sản (Asset Classes)
+
+Danh mục quỹ thường gồm nhiều **loại tài sản (asset class)** với quy tắc ghi nhận số lượng và định giá khác nhau. Việc mô hình hóa sự khác biệt này ở tầng lý thuyết là cơ sở cho thiết kế schema cơ sở dữ liệu, API validation và luồng tính NAV ở Chương 3:
+
+| Loại tài sản | Quy tắc số lượng (validation) | Logic định giá (pricing) |
+| :--- | :--- | :--- |
+| **Cổ phiếu, trái phiếu niêm yết** | Giao dịch theo **đơn vị nguyên** (whole units / integer quantity); không chấp nhận số lẻ theo lô sàn | **Mark-to-market**: giá đóng cửa hoặc giá tham chiếu, thường cache trên **Redis** và đồng bộ từ Market Data trước batch NAV |
+| **Tiền mặt, ETF và một số công cụ linh hoạt** | Cho phép **số thập phân** (fractional quantity) khi ghi nhận số dư và lệnh | Định giá theo số dư thực tế hoặc NAV đơn vị quỹ ETF; tiền mặt theo mệnh giá tài khoản |
+| **Chứng chỉ quỹ (CCQ)** | Số lượng nguyên, gắn sổ cái nội bộ từng nhà đầu tư | NAV/CCQ từ công thức tổng hợp tài sản quỹ (mục 2.1.1) |
+
+Trong SFMS, **Trading Service** áp dụng validation theo loại tài sản khi tạo lệnh; **Market Data Service** cung cấp nguồn giá mark-to-market; **Accounting** dùng cùng quy tắc định giá khi quy đổi vị thế danh mục sang giá trị NAV. Sự thống nhất giữa ba lớp này tránh lỗi “đặt lệnh hợp lệ nhưng định giá NAV sai”.
 
 ---
 
@@ -153,7 +167,7 @@ Dịch vụ **ETLPipelineService** (.NET) bổ sung cho pipeline đặc trưng c
 
 ### 2.2.4 Frontend: Next.js 16, React 19 và lớp UI
 
-SFMS dùng **một ứng dụng web duy nhất** (`smartfund-frontend`), không tách thành nhiều micro-frontend deploy riêng; phân quyền thể hiện qua **nhóm route** (route groups) của App Router:
+SFMS dùng **một ứng dụng web duy nhất**, không tách thành nhiều micro-frontend deploy riêng; phân quyền thể hiện qua **nhóm route** (route groups) của App Router:
 
 | Nhóm route | Đối tượng | Ví dụ chức năng |
 | :--- | :--- | :--- |
@@ -273,11 +287,11 @@ Lợi ích: giảm coupling thời gian thực, scale consumer độc lập. Chi
 
 **Docker** chuẩn hóa runtime .NET, Python, Node. **Docker Compose** trong dự án thường chia lớp:
 
-1. `modules/InvestorManagement/docker-compose.yml` — PostgreSQL, Redis, RabbitMQ, profile `apps` cho 11 dịch vụ .NET trên mạng `sfms-network`;
-2. `docker-compose.gateway.yml` — API Gateway;
-3. `modules/Accounting/docker-compose.yml` — Accounting gắn cùng mạng; hoặc `docker-compose.vps.yml` cho stack độc lập trên VPS;
-4. AI services — compose/script riêng từng dịch vụ;
-5. Frontend — container Node hoặc `bun dev` cục bộ.
+1. Hạ tầng dùng chung và nhóm dịch vụ Investor Management (PostgreSQL, Redis, RabbitMQ, các microservice .NET);
+2. API Gateway trên mạng nội bộ thống nhất;
+3. Dịch vụ Accounting gắn cùng mạng, hoặc stack độc lập khi triển khai VPS;
+4. Các dịch vụ AI — container hoặc script khởi chạy riêng từng service;
+5. Frontend — container Node hoặc chạy dev server cục bộ.
 
 Cách bố trí này hỗ trợ phát triển cục bộ và triển khai hybrid (một số dịch vụ trên VPS, gateway trỏ cluster address tương ứng).
 
@@ -287,7 +301,7 @@ Mỗi dịch vụ .NET expose **OpenAPI/Swagger**; FastAPI tự sinh docs. Gatew
 
 ### 2.4.6 Quản lý mã nguồn và chất lượng
 
-**Git** quản lý phiên bản monorepo `modules/`, `gateway/`, `smartfund-frontend/`. Pipeline chất lượng (tùy môi trường CI) có thể gồm `eslint`, `tsc --noEmit`, `vitest` phía frontend và build/test .NET/Python — đảm bảo refactor an toàn trước khi merge.
+**Git** quản lý phiên bản monorepo (backend, gateway, frontend). Pipeline chất lượng (tùy môi trường CI) có thể gồm lint, type-check, unit test phía frontend và build/test .NET/Python — đảm bảo refactor an toàn trước khi merge.
 
 ---
 
@@ -355,8 +369,6 @@ Không triển khai event sourcing đầy đủ, nhưng nhận thức tách đ�
 
 Khi cần đảm bảo “ghi DB và publish message” nhất quán, pattern **Transactional Outbox** (hỗ trợ trong hệ sinh thái ABP/MassTransit) giảm mất sự kiện — phù hợp lan truyền thanh toán và audit sang nhiều consumer.
 
----
+### 2.5.10 Pre-trade Compliance và rule engine
 
-## 2.6 Kết chương
-
-Chương 2 đã củng cố nền tảng lý thuyết cho SFMS theo năm trụ cột: **nghiệp vụ quỹ, NAV và Fintech–AI** (mục 2.1); **công nghệ phát triển** đa runtime .NET/Python/TypeScript với ABP, Minimal API, FastAPI và Next.js (2.2); **lưu trữ** quan hệ ACID, pgvector cho RAG, Redis cho cache và hàng đợi (2.3); **hạ tầng phân tán** gateway YARP, OIDC, RabbitMQ, Docker (2.4); và **họa tiết thiết kế** DDD, microservices, gateway, resilience, xử lý nền, saga/idempotency (2.5). Chương 3 sẽ khai thác nền tảng này để phân tích yêu cầu, đặc tả use case, sơ đồ luồng nghiệp vụ/dữ liệu và thiết kế kiến trúc chi tiết của hệ thống SFMS.
+**Pre-trade Compliance** là họa tiết kiến trúc gắn với mô hình **tiền kiểm**: trước khi lệnh được gửi tới sàn hoặc đối tác, hệ thống đánh giá vi phạm (vượt tỷ trọng, cấm mã, hạn mức danh mục…) qua **rule engine** và dịch vụ Compliance. Lệnh không đạt bị từ chối có lý do truy vết; lệnh đạt mới được Trading Service xử lý tiếp. Cách tiếp cận này bổ sung cho audit hậu kiểm và là cầu nối tới thiết kế API kiểm tra tuân thủ ở Chương 3.

@@ -1,11 +1,5 @@
 # CHƯƠNG 3: PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG (ANALYSIS & DESIGN)
 
-Chương này trình bày phân tích yêu cầu chức năng và phi chức năng; **sơ đồ luồng nghiệp vụ (BFD)** và **sơ đồ luồng dữ liệu (DFD)** ở các mức 0–1–2; **đặc tả use case** (tác nhân, sơ đồ, ánh xạ FR → UC, đặc tả chi tiết); thiết kế luồng xử lý (activity/sequence); thiết kế cơ sở dữ liệu theo hướng **database-per-service**; và kiến trúc tổng thể của **Smart Fund Management System (SFMS)**.
-
-SFMS là nền tảng web quản lý quỹ đầu tư, triển khai theo **18 microservice backend** (11 dịch vụ .NET trong module Investor Management, 6 dịch vụ AI Intelligence, 1 dịch vụ Accounting), một **API Gateway** (YARP) và một ứng dụng **Next.js** thống nhất cho cổng nhà đầu tư và console quản trị. Mọi mô tả dưới đây bám sát kiến trúc triển khai thực tế của dự án, không phụ thuộc tài liệu nội bộ riêng lẻ.
-
----
-
 ## 3.1 Phân tích yêu cầu tổng quan
 
 ### 3.1.1 Bối cảnh và tác nhân hệ thống
@@ -220,7 +214,8 @@ Phần này phân tích **từng module nghiệp vụ** với: yêu cầu chức
 
 | Mã | Dịch vụ | Chức năng | Mô tả |
 | :--- | :--- | :--- | :--- |
-| FR-ID-01 | Identity | Đăng ký công khai | Tạo user nhà đầu tư hoặc ứng viên chuyên viên |
+| FR-ID-01 | Identity | Đăng ký công khai | Tạo user nhà đầu tư hoặc ứng viên chuyên viên; gọi kiểm tra giới hạn quỹ thành viên (FR-IM-01) trước khi hoàn tất |
+| FR-IM-01 | InvestorProfile / Compliance | Giới hạn 99 nhà đầu tư | **Quy tắc quỹ thành viên:** tự động chặn hoặc đưa vào danh sách chờ (waitlist) lệnh mở tài khoản mới nếu tổng số nhà đầu tư có trạng thái eKYC **Verified** của quỹ đã đạt **99**, tuân thủ quy định pháp luật về quỹ thành viên |
 | FR-ID-02 | Identity | Đăng nhập OIDC | Authorization Code + PKCE; cấp access/refresh token |
 | FR-ID-03 | Identity | RBAC | Role: investor, finance specialist, admin; permission ABP |
 | FR-ID-04 | Identity | Phê duyệt chuyên viên | Admin duyệt/từ chối đăng ký specialist |
@@ -237,7 +232,9 @@ flowchart TB
   S([Bắt đầu]) --> R{Loại người dùng?}
   R -->|Nhà đầu tư| REG[Đăng ký + xác minh email]
   R -->|Chuyên viên| REGS[Đăng ký chờ duyệt]
-  REG --> LOGIN[Đăng nhập OIDC]
+  REG --> CAP{Đã đủ 99 NĐT Verified?}
+  CAP -->|Có| WL([Chặn / waitlist])
+  CAP -->|Chưa| LOGIN[Đăng nhập OIDC]
   REGS --> WAIT[Trạng thái pending]
   WAIT --> APR{Admin phê duyệt?}
   APR -->|Có| LOGIN
@@ -279,9 +276,9 @@ flowchart LR
 | UC | Tên | Tác nhân | Mục tiêu |
 | :--- | :--- | :--- | :--- |
 | UC-02 | Đăng nhập OIDC + PKCE | Nhà đầu tư, Admin | Cấp JWT cho gateway |
-| UC-01 | Đăng ký nhà đầu tư | Nhà đầu tư | Tạo tài khoản |
+| UC-01 | Đăng ký nhà đầu tư | Nhà đầu tư | Tạo tài khoản; kiểm tra FR-IM-01 (tối đa 99 NĐT Verified/quỹ) |
 | UC-01b/c | Đăng ký & duyệt chuyên viên | Ứng viên, Admin | Onboarding nội bộ |
-| UC-04 | Nộp eKYC | Nhà đầu tư | Xác minh định danh |
+| UC-04 | Nộp eKYC | Nhà đầu tư | Xác minh định danh; khi chuyển Verified kiểm tra lại FR-IM-01 |
 
 #### Activity — Đăng nhập OIDC (tóm tắt nghiệp vụ)
 
@@ -314,7 +311,7 @@ flowchart TD
 
 | Mã | Dịch vụ | Chức năng | Mô tả |
 | :--- | :--- | :--- | :--- |
-| FR-CP-01 | Compliance | AML/PEP screening | Kiểm tra danh sách khi onboarding / định kỳ |
+| FR-CP-01 | Compliance | AML/PEP screening | Kiểm tra danh sách khi onboarding / định kỳ; đồng bộ đếm NĐT Verified phục vụ FR-IM-01 |
 | FR-CP-02 | Compliance | Hạn mức lệnh | Validate trước/sau khi Trading ghi nhận lệnh |
 | FR-CP-03 | Compliance | Sentiment shift | Consumer RabbitMQ: cảnh báo khi sentiment đổi mạnh |
 | FR-AU-01 | Audit | Ghi log bất biến | User, action, entity, timestamp, correlation id |
@@ -475,7 +472,7 @@ flowchart TD
 | FR-MD-02 | MarketData | EOD bars | Nến cuối ngày phục vụ NAV & chart |
 | FR-MD-03 | MarketData | Benchmark | Chỉ số tham chiếu danh mục |
 | FR-VN-01 | VnStock | Adapter VN | Đồng bộ mã HOSE/HNX/UPCOM qua thư viện vnstock |
-| FR-TR-01 | Trading | Đặt lệnh CCQ | Subscription / redemption |
+| FR-TR-01 | Trading | Đặt lệnh | Subscription/redemption CCQ; lệnh tài sản danh mục (cổ phiếu, trái phiếu, tiền mặt, ETF) với **validation theo loại tài sản**: cổ phiếu/trái phiếu chỉ chấp nhận **đơn vị nguyên** (whole units); tiền mặt và ETF/CCQ nội bộ cho phép **số thập phân** (fractional) |
 | FR-TR-02 | Trading | Venue adapter | Tích hợp sàn (theo phạm vi triển khai) |
 | FR-TR-03 | Trading | Rebalancing | Admin điều chỉnh danh mục (`admin/orders`) |
 | FR-TR-04 | Trading | Liquidation | Thanh lý tax-lot (`admin/liquidation`) |
@@ -528,7 +525,9 @@ flowchart TB
 flowchart TB
   A0([Yêu cầu giao dịch]) --> A1[Xác thực & eKYC Verified]
   A1 --> A2[Nhập lệnh subscription/redemption]
-  A2 --> A3[Compliance hạn mức]
+  A2 --> A2b{Validation asset class<br/>whole / fractional}
+  A2b -->|Không hợp lệ| AY
+  A2b -->|Hợp lệ| A3[Compliance hạn mức]
   A3 -->|Đạt| A4[Ghi lệnh TradingDB]
   A3 -->|Không| AY([Từ chối])
   A4 --> A5[Cập nhật FundBalance + notify]
@@ -540,7 +539,7 @@ flowchart TB
 | UC | Tên | Tác nhân |
 | :--- | :--- | :--- |
 | UC-06 | Tra cứu giá & tin | Nhà đầu tư, Admin |
-| UC-05 / UC-07 | Đặt lệnh mua/bán CCQ | Nhà đầu tư |
+| UC-05 / UC-07 | Đặt lệnh mua/bán CCQ & tài sản danh mục | Nhà đầu tư; áp dụng FR-TR-01 (whole vs fractional) |
 | UC-21 | Rebalancing danh mục | Admin |
 | UC-22 | Thanh lý tax-lot | Admin |
 | UC-26 | Xuất báo cáo hiệu suất danh mục | Admin |
@@ -1027,13 +1026,14 @@ flowchart TB
 | Mã FR | Use case |
 | :--- | :--- |
 | FR-FE-01 / FR-OP-03 | UC0 |
-| FR-ID-01, FR-IM-01 | UC1, UC1b, UC1c |
+| FR-ID-01 | UC1, UC1b, UC1c |
 | FR-ID-02, FR-IM-02 | UC2, UC2b |
 | FR-EK-* | UC3 |
 | FR-IP-*, FR-FB-* | UC4 |
 | FR-TR-* | UC5, UC21, UC22 |
 | FR-MD-*, FR-VN-* | UC6 |
 | FR-CP-* | UC18 |
+| FR-IM-01 | UC1, UC4 |
 | FR-PY-* | UC16 |
 | FR-NT-* | UC17 |
 | FR-AC-* | UC8, UC9 |
@@ -1070,10 +1070,22 @@ flowchart TB
 | :--- | :--- |
 | **Mục tiêu** | Thu thập bằng chứng định danh điện tử |
 | **Tác nhân** | Nhà đầu tư |
-| **Tiền điều kiện** | Đã đăng nhập |
-| **Hậu điều kiện** | Trạng thái Pending / Verified / Rejected |
-| **Luồng chính** | Upload → validate → OCR/face match → cập nhật EkycDB → đồng bộ profile |
+| **Tiền điều kiện** | Đã đăng nhập; quỹ chưa đạt 99 NĐT Verified (FR-IM-01) |
+| **Hậu điều kiện** | Trạng thái Pending / Verified / Rejected; nếu Verified thì tăng bộ đếm NĐT quỹ (Compliance) |
+| **Luồng chính** | Upload → validate → OCR/face match → kiểm tra FR-IM-01 trước khi Verified → cập nhật EkycDB → đồng bộ profile |
+| **Ngoại lệ** | Quỹ đã đủ 99 NĐT Verified: từ chối hoặc chuyển waitlist |
 | **Kiến trúc** | Microservice Ekyc riêng; gateway `/api/ekyc/*` |
+
+#### UC-05 — Đặt lệnh (CCQ & tài sản danh mục)
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Mục tiêu** | Ghi nhận lệnh subscription/redemption hoặc lệnh mua/bán tài sản trong danh mục |
+| **Tác nhân** | Nhà đầu tư (CCQ); Admin (rebalancing — UC-21) |
+| **Tiền điều kiện** | eKYC Verified; include UC-18 (Pre-trade Compliance) |
+| **Hậu điều kiện** | Lệnh Accepted/Rejected trong TradingDB; sự kiện cập nhật FundBalance khi là CCQ |
+| **Luồng chính** | (1) Nhập loại tài sản & số lượng (2) **Validation FR-TR-01**: whole units nếu cổ phiếu/trái phiếu; fractional nếu tiền mặt/ETF (3) Gọi Compliance (4) Ghi lệnh (5) Thông báo |
+| **Ngoại lệ** | Số lượng lẻ không hợp lệ với asset class; vi phạm hạn mức (UC-18) |
 
 #### UC-14 — Truy vấn Financial RAG
 
@@ -1354,17 +1366,36 @@ erDiagram
 
 ### 3.5.4 ERD khái niệm — Trading & FundBalance
 
+**Quan hệ Fund – Portfolio (1–1).** Về mặt cấu trúc CSDL, hệ thống tuân thủ chặt chẽ mối quan hệ **1–1** giữa thực thể **Quỹ (Fund)** và **Danh mục đầu tư (Portfolio)**: mỗi Fund chỉ map với duy nhất một Portfolio. Thiết kế này đảm bảo thuật toán tính NAV (UC-08) tổng hợp **Tổng tài sản** và **Tổng nợ** trên một danh mục duy nhất, tránh phân mảnh vị thế khi định giá và khi thực hiện rebalancing.
+
 ```mermaid
 erDiagram
+  FUND ||--|| PORTFOLIO : "1-1"
   INVESTOR_PROFILE ||--o{ FUND_ORDER : places
   FUND ||--o{ FUND_ORDER : concerns
+  PORTFOLIO ||--o{ PORTFOLIO_POSITION : holds
   INVESTOR_PROFILE ||--o{ FUND_POSITION : holds
 
+  FUND {
+    uuid id PK
+    string name
+  }
+  PORTFOLIO {
+    uuid id PK
+    uuid fund_id FK UK
+  }
   FUND_ORDER {
     uuid id PK
     string side
-    decimal amount
+    string asset_class
+    decimal quantity
     string status
+  }
+  PORTFOLIO_POSITION {
+    uuid id PK
+    string asset_class
+    decimal quantity
+    datetime as_of
   }
   FUND_POSITION {
     uuid id PK
@@ -1532,18 +1563,3 @@ flowchart TB
 4. `modules/Accounting/docker-compose.vps.yml` — stack độc lập cho VPS.
 5. AI services — từng container hoặc script chạy đồng loạt.
 6. Frontend — `bun dev` hoặc container Node 22+.
-
----
-
-## 3.7 Kết chương
-
-Chương 3 đã hoàn thành:
-
-- **Phân tích yêu cầu tổng quan** (3.1) với NFR, BFD/DFD mức 0–1 cho toàn SFMS.
-- **Phân tích theo từng module chức năng** (3.2): tám nhóm (gồm **3.2.8 Xuất báo cáo**) bao phủ **18 microservice**, mỗi nhóm có FR, BFD, DFD, use case và activity/sequence tiêu biểu; mô tả đầy đủ **xuất báo cáo NAV** (nhanh + công bố), **báo cáo danh mục**, **báo cáo AI DOCX**, và **export forecast CSV**.
-- **Đặc tả use case tổng hợp** (3.3) với sơ đồ, ánh xạ FR → UC đầy đủ và bảng đặc tả chi tiết.
-- **Thiết kế luồng xử lý** (3.4) bằng sequence diagram xuyên dịch vụ.
-- **Thiết kế CSDL** (3.5) database-per-service và ERD khái niệm.
-- **Kiến trúc** (3.6) phân lớp, sơ đồ triển khai và bảng gateway.
-
-Chương 4 sẽ trình bày môi trường cài đặt, minh họa màn hình và kịch bản kiểm thử dựa trên các use case và activity đã thiết kế.

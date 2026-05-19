@@ -64,7 +64,7 @@ Phiên đo lab (16–17/05/2026, RAM 32 GB, hybrid Docker + `run-all-services`) 
 | Financial RAG | Median `latencyMs` | **3 115 ms** (p95 **3 815 ms**) |
 | Financial RAG | Confidence / sources | **0,83** / **4** nguồn trung bình |
 | Sentiment (FinBERT) | Accuracy / F1 (tập 200 câu mẫu) | **~0,78** / **~0,74** |
-| Functional test | 37 TC → Pass | **34 Pass**, **0 Fail**, **3 Skip** (**91,9%**) |
+| Functional test | 39 TC → Pass | **36 Pass**, **0 Fail**, **3 Skip** (**92,3%**) |
 
 *Lưu ý:* Số liệu trên mang tính **minh họa có căn cứ** (mục 4.4.13); khi bảo vệ nên bổ sung số đo thật trên máy thí sinh nếu khác biệt đáng kể.
 
@@ -112,9 +112,9 @@ Phiên đo lab (16–17/05/2026, RAM 32 GB, hybrid Docker + `run-all-services`) 
 
 **Về nghiệp vụ quỹ:**
 
-- **Onboarding số hóa:** đăng ký đa luồng (nhà đầu tư / chuyên viên), eKYC, phân quyền — giảm phụ thuộc thao tác rời rạc so với bảng tính.
-- **Vận hành quỹ:** tính NAV có công thức truy vết (tiền mặt vs chứng khoán, nợ, số CCQ); worker 17:00 tự động hóa chu kỳ cuối phiên (UC-08).
-- **Giao dịch & thị trường:** tích hợp dữ liệu VN (VnStock), lệnh CCQ có kiểm tra tuân thủ (UC-18); admin rebalancing/liquidation trên console.
+- **Onboarding số hóa (quỹ thành viên):** đăng ký đa luồng (nhà đầu tư / chuyên viên), eKYC, phân quyền; **rào cản 99 nhà đầu tư Verified** (FR-IM-01, TC-EKYC-04) — giảm phụ thuộc thao tác rời rạc so với bảng tính.
+- **Vận hành quỹ:** tính NAV có công thức truy vết (tiền mặt vs chứng khoán, nợ, số CCQ); worker 17:00 tự động hóa chu kỳ cuối phiên (UC-08). Hệ thống hỗ trợ linh hoạt **logic giao dịch và định giá theo từng loại tài sản (asset class)**: số thập phân cho dòng tiền/ETF, bắt buộc **đơn vị nguyên (whole units)** cho cổ phiếu/trái phiếu cơ sở (FR-TR-01, TC-TRD-04).
+- **Tuân thủ tiền kiểm & giao dịch:** đã chuyển dịch thành công từ **hậu kiểm (Reactive)** sang **tiền kiểm (Proactive)**. **ComplianceService** (UC-18) tự động chặn lệnh sai hạn mức hoặc vi phạm quy định quỹ thành viên **ngay trước khi Trading thực thi**, khắc phục độ trễ của phần mềm quản lý quỹ truyền thống; tích hợp dữ liệu VN (VnStock), rebalancing/liquidation trên console admin.
 - **AI hỗ trợ quyết định (không thay thế con người):** sentiment theo ticker; RAG trả lời kèm trích dẫn PDF quỹ; predictive cảnh báo thanh khoản — phù hợp định hướng *decision support* Chương 2.1.2.
 
 **Về kỹ thuật:**
@@ -153,6 +153,7 @@ Hạn chế được phân loại theo **chức năng**, **phi chức năng**, *
 | **PayOS / ngân hàng thật** | Webhook mock Pass; sandbox thật Skip (TC-PAY-01) | 1.3.3 — không production banking |
 | **Pháp lý & công bố quỹ** | Phần mềm không thay quy trình SSC/UBCKNN | 1.3.3 |
 | **Rebalancing / ETL** | 2 TC Skip do dữ liệu/lịch nền | Phạm vi demo |
+| **Đối chiếu NAV với ngân hàng giám sát** | Bước Reconciliation **mocked as matched** trong lab (Ch.4); chưa API đối soát thật | P2 roadmap 5.3.1 |
 
 ### 5.2.2 Hạn chế phi chức năng
 
@@ -215,6 +216,7 @@ flowchart LR
 | **P1** | Multi-tenancy | `tenant_id` xuyên gateway → .NET → Python | 5.2.1 |
 | **P1** | RAG production | Eval faithfulness, cost cap, retention PDF | 5.2.1, 5.2.2 |
 | **P2** | PayOS production | Sandbox → live, đối soát ngày | 5.2.1 |
+| **P2** | Đối chiếu NAV (Reconciliation) | Tích hợp API so khớp Tổng tài sản, Tổng nợ và NAV với hệ thống **Ngân hàng giám sát/lưu ký** trước khi **Publish** báo cáo (thay mock lab Ch.4) | UC-08, NAV workflow |
 | **P2** | Compliance dashboard | Real-time rule, playbook tự động | UC-18 mở rộng |
 | **P3** | Mobile (React Native) | Cổng NĐT di động | Planned SFMS |
 | **P3** | i18n đầy đủ | EN/VI đồng bộ API + UI | next-intl mở rộng |
@@ -234,7 +236,8 @@ flowchart LR
 - So sánh **choreography (event)** vs **orchestration (saga)** cho đồng bộ NAV–số dư–thanh toán.
 - Mô hình hóa **edge cases NAV** (outstandingShares = 0, thiếu giá một mã) bằng property-based testing.
 - **XAI** cho sentiment và RAG trong bối cảnh quy định tài chính Việt Nam.
-- Đánh giá **RAG faithfulness** trên corpus báo cáo quỹ tiếng Việt chuẩn hóa.
+- Đánh giá **RAG faithfulness** trên corpus báo cáo quỹ tiếng Việt chuẩn hóa; tự động hóa metric **Faithfulness** và **Context Precision** bằng framework **RAGAS** hoặc **TruLens** ở quy mô lớn.
+- Nâng cấp **Dự báo dòng tiền (Predictive Analytics)** từ MVP: tích hợp sâu với **Compliance** để sinh **Stress Testing** tự động — cảnh báo thanh khoản cho Giám đốc quỹ khi biến động thị trường cực đoan, bổ sung cho tiền kiểm ở lớp lệnh giao dịch.
 
 ---
 
@@ -244,7 +247,7 @@ flowchart LR
 
 - **18 microservice** backend (11 Investor Management, 6 AI Intelligence, 1 Accounting), **API Gateway YARP**, và **ứng dụng Next.js** thống nhất;
 - Thiết kế đầy đủ **yêu cầu, BFD/DFD, use case, sequence, ERD** (Chương 3);
-- Triển khai và kiểm thử có **số liệu minh họa**: API đọc p95 <500 ms, NAV/CCQ tính được, RAG có nguồn, **91,9%** functional TC Pass (Chương 4.4.13).
+- Triển khai và kiểm thử có **số liệu minh họa**: API đọc p95 <500 ms, NAV/CCQ tính được, RAG có nguồn, **tiền kiểm** (UC-18) và **rào cản quỹ thành viên** (FR-IM-01), **92,3%** functional TC Pass (Chương 4.4.13).
 
 So với **mục tiêu Chương 1**, đồ án **đạt** các mục tiêu kiến trúc và sản phẩm nền; **đạt một phần** các mục tiêu AI production, thanh toán thật và multi-tenant toàn cục — đúng với **giới hạn phạm vi** đã cam kết từ đầu.
 
