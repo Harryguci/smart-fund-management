@@ -109,29 +109,36 @@ public sealed class GatewayDistributedDataClient
         return quotes.ToDictionary(q => q.Symbol.Trim().ToUpperInvariant(), q => q.LastPrice, StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// Total fund units outstanding from the investor certificate ledger (FundBalanceService),
+    /// via gateway: same source as admin ledger reconciliation.
+    /// </summary>
     public async Task<long?> GetOutstandingSharesAsync(string fundCode, CancellationToken ct)
     {
         using var client = await CreateClientAsync(ct);
-        using var portfoliosResponse = await client.GetAsync($"/api/admin/trading/portfolios?fundId={Uri.EscapeDataString(fundCode)}", ct);
-        await EnsureSuccessAsync(portfoliosResponse, "/api/admin/trading/portfolios", ct);
-        await using var portfoliosStream = await portfoliosResponse.Content.ReadAsStreamAsync(ct);
-        var portfolios = await JsonSerializer.DeserializeAsync<List<RemoteTradingPortfolio>>(portfoliosStream, JsonOptions, ct) ?? [];
-        if (portfolios.Count == 0)
+        var path = $"/api/admin/funds/certificates/ledger-reconciliation?fundId={Uri.EscapeDataString(fundCode)}";
+        using var response = await client.GetAsync(path, ct);
+        await EnsureSuccessAsync(response, path, ct);
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        var rows = await JsonSerializer.DeserializeAsync<List<RemoteCertificateLedgerReconciliationRow>>(stream, JsonOptions, ct) ?? [];
+        var row = rows.FirstOrDefault(r => string.Equals(r.FundId, fundCode, StringComparison.OrdinalIgnoreCase))
+            ?? rows.FirstOrDefault();
+        if (row is null || row.PositionsSumUnits <= 0m)
         {
+            _logger.LogWarning(
+                "No certificate ledger position total for fund {FundCode} from gateway {Path}.",
+                fundCode,
+                path);
             return null;
         }
 
-        decimal totalUnits = 0m;
-        foreach (var portfolio in portfolios)
-        {
-            using var balancesResponse = await client.GetAsync($"/api/admin/trading/portfolios/{portfolio.PortfolioId}/certificate-balances", ct);
-            await EnsureSuccessAsync(balancesResponse, "/api/admin/trading/portfolios/{portfolioId}/certificate-balances", ct);
-            await using var balancesStream = await balancesResponse.Content.ReadAsStreamAsync(ct);
-            var balances = await JsonSerializer.DeserializeAsync<List<RemoteCertificateBalance>>(balancesStream, JsonOptions, ct) ?? [];
-            totalUnits += balances.Sum(static balance => balance.Quantity);
-        }
-
-        return totalUnits > 0m ? decimal.ToInt64(totalUnits) : null;
+        var totalUnits = decimal.ToInt64(decimal.Round(row.PositionsSumUnits, 0, MidpointRounding.AwayFromZero));
+        _logger.LogInformation(
+            "Outstanding shares for fund {FundCode} from certificate ledger: {Shares} (positions sum; movements net {MovementsNet}).",
+            fundCode,
+            totalUnits,
+            row.MovementsNetUnits);
+        return totalUnits;
     }
 
     private async Task<HttpClient> CreateClientAsync(CancellationToken ct)
@@ -291,9 +298,12 @@ public sealed class GatewayDistributedDataClient
         public decimal LastPrice { get; set; }
     }
 
-    public sealed class RemoteCertificateBalance
+    public sealed class RemoteCertificateLedgerReconciliationRow
     {
-        public decimal Quantity { get; set; }
+        public string FundId { get; set; } = string.Empty;
+        public decimal PositionsSumUnits { get; set; }
+        public decimal MovementsNetUnits { get; set; }
+        public bool IsConsistent { get; set; }
     }
 
     private sealed class TokenResponse

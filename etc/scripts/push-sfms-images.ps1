@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [string]$Repository = "chuhuy/sfms",
-    [switch]$Rebuild
+    [switch]$Rebuild,
+    [string[]]$Only = @()
 )
 
 $ErrorActionPreference = "Stop"
@@ -36,6 +37,13 @@ function Build-Image {
 
     $context = (Resolve-Path $Spec.Context).Path
     $dockerfile = Join-Path $context $Spec.Dockerfile
+
+    if ($Spec.Name -eq "frontend") {
+        $envProd = Join-Path $context ".env.prod"
+        if (-not (Test-Path $envProd)) {
+            throw "Missing $envProd. Copy .env.prod.example to .env.prod and edit it before building the frontend image."
+        }
+    }
 
     Write-Host "Building $($Spec.Tag) from $context"
     & docker build -t $Spec.Tag -f $dockerfile $context
@@ -73,7 +81,19 @@ $images = @(
     New-ImageSpec -Name "financial-rag-api" -Context (Join-Path $repoRoot "modules/AIIntelligence/services/FinancialRAGService")
     New-ImageSpec -Name "rag-worker" -Context (Join-Path $repoRoot "modules/AIIntelligence/services/FinancialRAGService")
     New-ImageSpec -Name "price-forecasting-service" -Context (Join-Path $repoRoot "modules/AIIntelligence/services/PriceForecastingService")
+    New-ImageSpec -Name "frontend" -Context (Join-Path $repoRoot "smartfund-frontend")
 )
+
+if ($Only.Count -gt 0) {
+    $onlySet = [System.Collections.Generic.HashSet[string]]::new(
+        [string[]]$Only,
+        [StringComparer]::OrdinalIgnoreCase
+    )
+    $images = @($images | Where-Object { $onlySet.Contains($_.Name) })
+    if ($images.Count -eq 0) {
+        throw "No images matched -Only: $($Only -join ', ')"
+    }
+}
 
 foreach ($image in $images) {
     if ($Rebuild -or -not (Test-ImageExists -Tag $image.Tag)) {

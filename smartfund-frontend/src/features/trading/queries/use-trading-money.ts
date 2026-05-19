@@ -11,14 +11,20 @@ import {
 } from "@/lib/api/admin/trading";
 import type { TradingCashBalance, TradingMoneyFlow } from "@/lib/api/admin/types";
 
-export function useTradingCashBalance(portfolioId: string | null) {
+export function useTradingCashBalance(
+  portfolioId: string | null,
+  options: { currency?: string } = {},
+) {
   const { data: session } = useSession();
   const accessToken = session?.accessToken as string | undefined;
 
   return useQuery<TradingCashBalance>({
-    queryKey: ["admin", "trading", "portfolios", portfolioId, "cash-balance"],
+    queryKey: ["admin", "trading", "portfolios", portfolioId, "cash-balance", options.currency],
     enabled: Boolean(accessToken) && Boolean(portfolioId),
-    queryFn: () => getTradingCashBalance(accessToken ?? "", portfolioId ?? ""),
+    queryFn: () =>
+      getTradingCashBalance(accessToken ?? "", portfolioId ?? "", {
+        currency: options.currency,
+      }),
   });
 }
 

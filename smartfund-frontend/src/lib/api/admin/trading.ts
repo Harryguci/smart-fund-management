@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/api/errors";
 import { apiRequest } from "@/lib/api/http";
 import type {
   PortfolioValuationPreview,
@@ -120,8 +121,28 @@ export async function getTradingPositions(accessToken: string, portfolioId: stri
   return apiRequest<TradingPosition[]>(`/api/admin/trading/portfolios/${portfolioId}/positions`, { accessToken });
 }
 
-export async function getTradingCashBalance(accessToken: string, portfolioId: string): Promise<TradingCashBalance> {
-  return apiRequest<TradingCashBalance>(`/api/admin/trading/portfolios/${portfolioId}/cash-balance`, { accessToken });
+export async function getTradingCashBalance(
+  accessToken: string,
+  portfolioId: string,
+  options: { currency?: string } = {},
+): Promise<TradingCashBalance> {
+  try {
+    return await apiRequest<TradingCashBalance>(
+      `/api/admin/trading/portfolios/${portfolioId}/cash-balance`,
+      { accessToken },
+    );
+  } catch (error) {
+    // No ledger row yet (or older TradingService builds) — treat as zero cash.
+    if (error instanceof ApiError && error.status === 404) {
+      return {
+        portfolioId,
+        currency: options.currency ?? "USD",
+        balance: 0,
+        updatedAt: new Date().toISOString(),
+      };
+    }
+    throw error;
+  }
 }
 
 export type TradingMoneyFlowFilters = {

@@ -185,7 +185,13 @@ export default function AdminFundPortfolioPage() {
     portfolioCount === 1 ? (portfoliosQuery.data?.[0]?.name ?? null) : null;
 
   const positionsQuery = useTradingPositions(portfolioId);
-  const cashBalanceQuery = useTradingCashBalance(portfolioId);
+  const portfolioCurrency =
+    portfoliosQuery.data?.[0]?.baseCurrency ??
+    selectedFund?.currency ??
+    "VND";
+  const cashBalanceQuery = useTradingCashBalance(portfolioId, {
+    currency: portfolioCurrency,
+  });
   const moneyFlowsQuery = useTradingMoneyFlows(portfolioId, { limit: 12 });
   const valuationMutation =
     useTradingPortfolioValuationPreviewMutation(portfolioId);

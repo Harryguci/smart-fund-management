@@ -123,14 +123,14 @@ namespace AccountingService.Application.Accounting
 
                 var totalLiabilities = await LoadLiabilitySumAsync(calcConn, resolvedFundId, tradingDate);
 
-                // Determine outstanding shares — prefer live certificate positions over static seed data.
-                // Priority: 1) certificate_positions sum  2) FundShareClasses.outstanding_shares  3) estimate from summary
+                // Outstanding shares: certificate ledger (gateway or local DB), then FundShareClasses, then summary estimate.
                 long outstandingShares = 0;
                 decimal navPerShare = 0m;
 
-                var certTotalUnits = useDistributedSources && !string.IsNullOrWhiteSpace(fund.Code)
-                    ? await _gatewayDataClient.GetOutstandingSharesAsync(fund.Code, cancellationToken)
-                    : fundCode != null
+                var resolvedFundCode = fund.Code ?? fundCode;
+                var certTotalUnits = !string.IsNullOrWhiteSpace(resolvedFundCode) && _gatewayDataClient.IsConfigured
+                    ? await _gatewayDataClient.GetOutstandingSharesAsync(resolvedFundCode, cancellationToken)
+                    : !string.IsNullOrWhiteSpace(fundCode)
                         ? await LoadCertificateTotalUnitsAsync(calcConn, fundCode)
                         : (long?)null;
 
@@ -169,7 +169,7 @@ namespace AccountingService.Application.Accounting
                     if (useDistributedSources)
                     {
                         throw new UserFriendlyException(
-                            $"No remote certificate outstanding shares were found for fund {fund.Code}. NAV calculation was not created.");
+                            $"No certificate ledger outstanding units were found for fund {fund.Code}. NAV calculation was not created.");
                     }
 
                     if (summaryNav.HasValue && summaryNav.Value > 0)
@@ -286,7 +286,7 @@ namespace AccountingService.Application.Accounting
                 if (derivedShares.HasValue && derivedShares.Value != outstandingShares)
                 {
                     _logger.LogWarning(
-                        "Distributed trading certificate balances for fund {FundCode} returned {RemoteShares}, while summary AUM/NAV implies {DerivedShares}. Using remote certificate balances as the authoritative share count.",
+                        "Certificate ledger for fund {FundCode} returned {RemoteShares} units, while summary AUM/NAV implies {DerivedShares}. Using certificate ledger as the authoritative share count.",
                         fund.Code,
                         remoteCertificateShares.Value,
                         derivedShares.Value);
@@ -296,14 +296,14 @@ namespace AccountingService.Application.Accounting
             {
                 outstandingShares = derivedShares.Value;
                 _logger.LogWarning(
-                    "No distributed certificate balances were found for fund {FundCode}. Falling back to summary-derived shares={DerivedShares}.",
+                    "No certificate ledger outstanding units were found for fund {FundCode}. Falling back to summary-derived shares={DerivedShares}.",
                     fund.Code,
                     outstandingShares);
             }
             else
             {
                 throw new UserFriendlyException(
-                    $"No distributed certificate outstanding shares were found for fund {fund.Code}, and summary NAV/AUM could not derive them.");
+                    $"No certificate ledger outstanding units were found for fund {fund.Code}, and summary NAV/AUM could not derive them.");
             }
 
             var navPerShare = outstandingShares > 0
@@ -577,7 +577,7 @@ LIMIT 1",
 
         /// <summary>
         /// Query live certificate position totals from fund_balance.investor_certificate_positions.
-        /// This is the authoritative source for total fund units outstanding (actual issued certificates).
+        /// Used only when the API gateway is not configured; otherwise use GatewayDistributedDataClient.
         /// </summary>
         private static async Task<long?> LoadCertificateTotalUnitsAsync(
             NpgsqlConnection conn,

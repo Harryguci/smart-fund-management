@@ -260,7 +260,25 @@ public static class TradingEndpoints
             CancellationToken ct) =>
         {
             var balance = await repo.GetCashBalanceAsync(portfolioId, ct);
-            return balance is null ? Results.NotFound() : Results.Ok(balance);
+            if (balance is not null)
+            {
+                return Results.Ok(balance);
+            }
+
+            var portfolios = await repo.GetPortfoliosAsync(null, ct);
+            var portfolio = portfolios.FirstOrDefault(p => p.PortfolioId == portfolioId);
+            if (portfolio is null)
+            {
+                return Results.NotFound();
+            }
+
+            return Results.Ok(new CashBalanceDto
+            {
+                PortfolioId = portfolioId,
+                Currency = portfolio.BaseCurrency,
+                Balance = 0m,
+                UpdatedAt = DateTime.UtcNow
+            });
         })
         .WithName("GetTradingCashBalance");
 
