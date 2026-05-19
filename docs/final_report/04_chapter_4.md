@@ -507,18 +507,107 @@ Response gồm `answer`, `confidence`, `sources[]`, `latencyMs`, `disclaimer` �
 | UC-21 | Rebalancing | `/admin/orders` |
 | UC-22 | Liquidation | `/admin/liquidation/*` |
 
-**Danh sách ảnh chụp nên chèn vào báo cáo Word:**
+**Ảnh chụp màn hình (triển khai demo `http://152.42.254.211:3000/`, tháng 05/2026):**
 
-1. Landing / i18n  
-2. Đăng nhập OIDC  
-3. Đăng ký nhà đầu tư & chuyên viên  
-4. Dashboard nhà đầu tư + số dư  
-5. eKYC upload & trạng thái  
-6. Admin — danh sách quỹ / ví (`/admin/wallets`)  
-7. Admin — NAV run & báo cáo  
-8. Admin — RAG upload + Q&A có nguồn  
-9. Admin — sentiment / forecast / flows  
-10. Admin — audit log  
+| STT | Mô tả | UC | File |
+| :--- | :--- | :--- | :--- |
+| 1 | Trang chủ công khai (landing) | UC-00 | `screenshots/01-landing.png` |
+| 2 | Đăng nhập OIDC (Identity Service) | UC-02 | `screenshots/02-signin-oidc.png` |
+| 3 | Đăng ký nhà đầu tư | UC-01 | `screenshots/03-register.png` |
+| 4 | Dashboard nhà đầu tư | UC-04 | `screenshots/04-investor-dashboard.png` |
+| 5 | Số dư / CCQ (`/balances`) | UC-04 | `screenshots/05-investor-balances.png` |
+| 6 | eKYC nhà đầu tư | UC-03 | `screenshots/06-ekyc.png` |
+| 7 | Sentiment (investor) | UC-10 | `screenshots/07-investor-sentiment.png` |
+| 8 | Admin — ví nhà đầu tư | UC-04 | `screenshots/08-admin-wallets.png` |
+| 9 | Admin — tính NAV | UC-08 | `screenshots/09-admin-nav.png` |
+| 10 | Admin — báo cáo NAV | UC-09 | `screenshots/10-admin-nav-reports.png` |
+| 11 | Admin — Financial RAG | UC-13/14 | `screenshots/11-admin-rag.png` |
+| 12 | Admin — sentiment | UC-10 | `screenshots/12-admin-sentiment.png` |
+| 13 | Admin — price forecast | UC-12 | `screenshots/13-admin-forecast.png` |
+| 14 | Admin — predictive flows | UC-11 | `screenshots/14-admin-flows.png` |
+| 15 | Admin — audit log | UC-19 | `screenshots/15-admin-audit.png` |
+| 16 | Admin — dashboard | — | `screenshots/16-admin-dashboard.png` |
+| 17 | Admin — duyệt eKYC | UC-03 | `screenshots/17-admin-ekyc.png` |
+| 18 | Admin — thanh toán | UC-16 | `screenshots/18-admin-payments.png` |
+| 19 | Admin — rebalancing orders | UC-21 | `screenshots/19-admin-orders.png` |
+
+*Hướng dẫn chèn Word:* copy file PNG từ thư mục `docs/final_report/screenshots/`; đặt chú thích Hình 4.x theo thứ tự bảng trên. Tái chụp: `node etc/scripts/capture-report-screenshots.mjs` (cần Playwright + Chromium).
+
+#### Hình 4.1 — Trang chủ công khai (UC-00)
+
+![Trang chủ SmartFund](screenshots/01-landing.png)
+
+#### Hình 4.2 — Đăng nhập OIDC qua Identity Service (UC-02)
+
+![Màn hình đăng nhập Identity Service](screenshots/02-signin-oidc.png)
+
+#### Hình 4.3 — Đăng ký nhà đầu tư (UC-01)
+
+![Đăng ký nhà đầu tư](screenshots/03-register.png)
+
+#### Hình 4.4 — Dashboard nhà đầu tư (UC-04)
+
+![Dashboard nhà đầu tư](screenshots/04-investor-dashboard.png)
+
+#### Hình 4.5 — Số dư và chứng chỉ quỹ (UC-04)
+
+![Số dư nhà đầu tư](screenshots/05-investor-balances.png)
+
+#### Hình 4.6 — eKYC nhà đầu tư (UC-03)
+
+![eKYC nhà đầu tư](screenshots/06-ekyc.png)
+
+#### Hình 4.7 — Phân tích sentiment (investor, UC-10)
+
+![Sentiment investor](screenshots/07-investor-sentiment.png)
+
+#### Hình 4.8 — Quản lý ví nhà đầu tư (admin)
+
+![Admin wallets](screenshots/08-admin-wallets.png)
+
+#### Hình 4.9 — Tính NAV (admin, UC-08)
+
+![Admin NAV calculation](screenshots/09-admin-nav.png)
+
+#### Hình 4.10 — Báo cáo NAV (admin, UC-09)
+
+![Admin NAV reports](screenshots/10-admin-nav-reports.png)
+
+#### Hình 4.11 — Financial RAG (admin, UC-13/14)
+
+![Admin Financial RAG](screenshots/11-admin-rag.png)
+
+#### Hình 4.12 — Market sentiment (admin, UC-10)
+
+![Admin sentiment](screenshots/12-admin-sentiment.png)
+
+#### Hình 4.13 — Price forecast (admin, UC-12)
+
+![Admin forecast](screenshots/13-admin-forecast.png)
+
+#### Hình 4.14 — Predictive cash flows (admin, UC-11)
+
+![Admin flows](screenshots/14-admin-flows.png)
+
+#### Hình 4.15 — Audit log (admin, UC-19)
+
+![Admin audit](screenshots/15-admin-audit.png)
+
+#### Hình 4.16 — Admin dashboard
+
+![Admin dashboard](screenshots/16-admin-dashboard.png)
+
+#### Hình 4.17 — Duyệt eKYC (admin, UC-03)
+
+![Admin eKYC review](screenshots/17-admin-ekyc.png)
+
+#### Hình 4.18 — Đối soát thanh toán (admin, UC-16)
+
+![Admin payments](screenshots/18-admin-payments.png)
+
+#### Hình 4.19 — Rebalancing orders (admin, UC-21)
+
+![Admin orders](screenshots/19-admin-orders.png)
 
 ---
 
