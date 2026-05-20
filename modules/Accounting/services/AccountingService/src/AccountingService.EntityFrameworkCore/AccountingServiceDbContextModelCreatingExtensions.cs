@@ -40,6 +40,17 @@ public static class AccountingServiceDbContextModelCreatingExtensions
             b.Property(x => x.LiabilityType).IsRequired().HasMaxLength(64);
             b.Property(x => x.Amount).HasColumnType("decimal(18,6)");
             b.Property(x => x.Currency).HasMaxLength(3);
+            b.Property(x => x.Status).HasMaxLength(32);
+        });
+
+        builder.Entity<FundFeeSchedule>(b =>
+        {
+            b.ToTable("FundFeeSchedules", "accounting");
+            b.Property(x => x.FundCode).IsRequired().HasMaxLength(32);
+            b.Property(x => x.ManagementFeeRateAnnual).HasColumnType("decimal(18,8)");
+            b.Property(x => x.CustodianFeeRateAnnual).HasColumnType("decimal(18,8)");
+            b.Property(x => x.AdminFeeRateAnnual).HasColumnType("decimal(18,8)");
+            b.Property(x => x.AuditorFeeRateAnnual).HasColumnType("decimal(18,8)");
         });
 
         builder.Entity<MarketPrice>(b =>

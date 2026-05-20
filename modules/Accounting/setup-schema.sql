@@ -81,6 +81,28 @@ CREATE TABLE IF NOT EXISTS accounting."Liabilities" (
   "DeletionTime" TIMESTAMPTZ
 );
 
+-- Fund fee schedules (daily accrual rates)
+CREATE TABLE IF NOT EXISTS accounting."FundFeeSchedules" (
+  "Id" UUID PRIMARY KEY,
+  "FundCode" VARCHAR(32) NOT NULL,
+  "FundId" UUID,
+  "ManagementFeeRateAnnual" DECIMAL(18,8) NOT NULL DEFAULT 0.0175,
+  "CustodianFeeRateAnnual" DECIMAL(18,8) NOT NULL DEFAULT 0.0008,
+  "AdminFeeRateAnnual" DECIMAL(18,8) NOT NULL DEFAULT 0,
+  "AuditorFeeRateAnnual" DECIMAL(18,8) NOT NULL DEFAULT 0,
+  "EffectiveFrom" TIMESTAMPTZ NOT NULL,
+  "IsActive" BOOLEAN DEFAULT TRUE,
+  "ExtraProperties" TEXT DEFAULT '{}',
+  "ConcurrencyStamp" VARCHAR(40),
+  "CreationTime" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  "CreatorId" UUID,
+  "LastModificationTime" TIMESTAMPTZ,
+  "LastModifierId" UUID,
+  "IsDeleted" BOOLEAN DEFAULT FALSE,
+  "DeleterId" UUID,
+  "DeletionTime" TIMESTAMPTZ
+);
+
 -- MarketPrices table
 CREATE TABLE IF NOT EXISTS accounting."MarketPrices" (
   "Id" UUID PRIMARY KEY,

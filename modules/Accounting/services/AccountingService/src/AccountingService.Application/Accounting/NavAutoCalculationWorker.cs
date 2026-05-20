@@ -20,6 +20,7 @@ public class NavAutoCalculationWorker : BackgroundService
     private readonly IConfiguration _configuration;
     private readonly GatewayDistributedDataClient _gatewayDataClient;
     private readonly INavCalculatorService _navCalculator;
+    private readonly IFeeAccrualService _feeAccrualService;
     private readonly ILogger<NavAutoCalculationWorker> _logger;
     private readonly TimeSpan _runTime;
     private readonly bool _enabled;
@@ -28,11 +29,13 @@ public class NavAutoCalculationWorker : BackgroundService
         IConfiguration configuration,
         GatewayDistributedDataClient gatewayDataClient,
         INavCalculatorService navCalculator,
+        IFeeAccrualService feeAccrualService,
         ILogger<NavAutoCalculationWorker> logger)
     {
         _configuration = configuration;
         _gatewayDataClient = gatewayDataClient;
         _navCalculator = navCalculator;
+        _feeAccrualService = feeAccrualService;
         _logger = logger;
         var raw = configuration["NavAuto:Schedule"] ?? "17:00";
         _runTime = TimeSpan.TryParse(raw, out var parsed) ? parsed : new TimeSpan(17, 0, 0);
@@ -87,6 +90,9 @@ public class NavAutoCalculationWorker : BackgroundService
         var connectionString = _configuration.GetConnectionString("AccountingService")
             ?? throw new InvalidOperationException("Missing connection string: AccountingService");
         var tradingDate = DateTime.Today;
+
+        _logger.LogInformation("Running fee accrual before NAV on {Date:yyyy-MM-dd}", tradingDate);
+        await _feeAccrualService.AccrueAllFundsAsync(tradingDate, ct);
 
         var funds = await LoadActiveFundsAsync(connectionString, _gatewayDataClient, ct);
         _logger.LogInformation(

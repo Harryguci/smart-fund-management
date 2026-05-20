@@ -151,6 +151,12 @@ const ADMIN_NAV: NavGroup[] = [
         requiredPermission: "SmartFund.Accounting.Nav",
       },
       {
+        href: "/admin/accounting/liabilities",
+        label: "Debt & Payables",
+        icon: Wallet,
+        requiredPermission: "SmartFund.Accounting.Nav",
+      },
+      {
         href: "/admin/accounting/nav/reports",
         label: "NAV Reports",
         icon: ScrollText,

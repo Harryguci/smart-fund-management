@@ -18,6 +18,11 @@ public class AccountingServiceApplicationModule : AbpModule
     {
         var configuration = context.Services.GetConfiguration();
         context.Services.AddTransient<IMarketPriceProvider, MarketDataServicePriceProvider>();
+        context.Services.Configure<LiabilityAccrualOptions>(
+            configuration.GetSection(LiabilityAccrualOptions.SectionName));
+        context.Services.Configure<FeeAccrualOptions>(
+            configuration.GetSection(FeeAccrualOptions.SectionName));
+        context.Services.AddTransient<IFeeAccrualService, FeeAccrualService>();
         NotificationPublisherRegistration.AddNavCalculationNotificationPublisher(context.Services, configuration);
     }
 }

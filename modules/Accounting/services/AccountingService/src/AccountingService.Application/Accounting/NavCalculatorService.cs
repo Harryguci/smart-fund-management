@@ -12,6 +12,7 @@ using Volo.Abp.Uow;
 using Volo.Abp;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using AccountingService.Domain.Accounting;
 using AccountingService.Accounting;
@@ -30,6 +31,7 @@ namespace AccountingService.Application.Accounting
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly bool _requireDistributedData;
         private readonly INavCalculationNotificationPublisher _navNotificationPublisher;
+        private readonly IOptions<LiabilityAccrualOptions> _liabilityAccrualOptions;
 
         public NavCalculatorService(
             IMarketPriceProvider priceProvider,
@@ -37,7 +39,8 @@ namespace AccountingService.Application.Accounting
             IConfiguration configuration,
             GatewayDistributedDataClient gatewayDataClient,
             IHttpContextAccessor httpContextAccessor,
-            INavCalculationNotificationPublisher navNotificationPublisher)
+            INavCalculationNotificationPublisher navNotificationPublisher,
+            IOptions<LiabilityAccrualOptions> liabilityAccrualOptions)
         {
             _priceProvider = priceProvider;
             _logger = logger;
@@ -47,6 +50,7 @@ namespace AccountingService.Application.Accounting
             _httpContextAccessor = httpContextAccessor;
             _requireDistributedData = configuration.GetValue<bool?>("DistributedData:Required") ?? true;
             _navNotificationPublisher = navNotificationPublisher;
+            _liabilityAccrualOptions = liabilityAccrualOptions;
         }
 
         [UnitOfWork]
@@ -92,36 +96,10 @@ namespace AccountingService.Application.Accounting
                 await calcConn.OpenAsync();
                 var holdingRows = await LoadHoldingRowsAsync(calcConn, resolvedFundId, tradingDate);
 
-                decimal totalAssets = 0;
-                foreach (var holding in holdingRows)
-                {
-                    if (string.Equals(holding.SecurityType, "Cash", StringComparison.OrdinalIgnoreCase))
-                    {
-                        totalAssets += holding.Quantity;
-                    }
-                    else
-                    {
-                        var price = holding.UnitPrice;
-                        if (!price.HasValue)
-                        {
-                            price = await _priceProvider.GetPriceAsync(holding.SecuritySymbol, tradingDate);
-                        }
+                var (totalAssets, holdingLines) = await SumAssetsAsync(holdingRows, tradingDate);
 
-                        if (!price.HasValue)
-                        {
-                            _logger.LogWarning(
-                                "Missing market price for symbol {Symbol} on {Date}",
-                                holding.SecuritySymbol,
-                                tradingDate);
-                            throw new UserFriendlyException(
-                                $"Missing market price for symbol {holding.SecuritySymbol} on {tradingDate:yyyy-MM-dd}");
-                        }
-
-                        totalAssets += holding.Quantity * price.Value;
-                    }
-                }
-
-                var totalLiabilities = await LoadLiabilitySumAsync(calcConn, resolvedFundId, tradingDate);
+                var (totalLiabilities, liabilityLines) = await LiabilityDataAccess.LoadForNavAsync(
+                    calcConn, resolvedFundId, tradingDate, _liabilityAccrualOptions);
 
                 // Outstanding shares: certificate ledger (gateway or local DB), then FundShareClasses, then summary estimate.
                 long outstandingShares = 0;
@@ -211,7 +189,11 @@ namespace AccountingService.Application.Accounting
                     OutstandingShares = outstandingShares,
                     NavPerShare = navPerShare,
                     CalculatedAt = DateTime.UtcNow,
-                    DetailsJson = JsonSerializer.Serialize(new { fundCode = fund.Code })
+                    DetailsJson = NavCalculationDetailsBuilder.Build(
+                        fund.Code,
+                        "accounting:holdings",
+                        holdingLines,
+                        liabilityLines)
                 };
 
                 await TryInsertNavCalculationAsync(calcConn, navCalculation, fund.Code);
@@ -250,28 +232,13 @@ namespace AccountingService.Application.Accounting
                     $"Distributed trading positions for fund {fund.Code} were not found. NAV calculation was not created.");
             }
 
-            decimal totalAssets = 0m;
-            foreach (var holding in holdingRows)
-            {
-                if (string.Equals(holding.SecurityType, "Cash", StringComparison.OrdinalIgnoreCase))
-                {
-                    totalAssets += holding.Quantity;
-                    continue;
-                }
-
-                if (!holding.UnitPrice.HasValue)
-                {
-                    throw new UserFriendlyException(
-                        $"Missing remote market price for symbol {holding.SecuritySymbol}.");
-                }
-
-                totalAssets += holding.Quantity * holding.UnitPrice.Value;
-            }
+            var (totalAssets, holdingLines) = await SumAssetsAsync(holdingRows, tradingDate);
 
             await using var calcConn = new NpgsqlConnection(_connectionString);
             await calcConn.OpenAsync(cancellationToken);
 
-            var totalLiabilities = await LoadLiabilitySumAsync(calcConn, fund.Id, tradingDate);
+            var (totalLiabilities, liabilityLines) = await LiabilityDataAccess.LoadForNavAsync(
+                calcConn, fund.Id, tradingDate, _liabilityAccrualOptions, cancellationToken);
             var remoteCertificateShares = await _gatewayDataClient.GetOutstandingSharesAsync(fund.Code, cancellationToken);
             long? derivedShares = null;
             if (summaryNav > 0m && summaryAum > 0m)
@@ -321,16 +288,19 @@ namespace AccountingService.Application.Accounting
                 OutstandingShares = outstandingShares,
                 NavPerShare = navPerShare,
                 CalculatedAt = DateTime.UtcNow,
-                DetailsJson = JsonSerializer.Serialize(new
-                {
-                    fundCode = fund.Code,
-                    source = "gateway:distributed-holdings-and-market-data",
-                    holdingsCount = holdingRows.Count,
-                    summaryNav,
-                    summaryAum,
-                    derivedShares,
-                    remoteCertificateShares
-                })
+                DetailsJson = NavCalculationDetailsBuilder.Build(
+                    fund.Code,
+                    "gateway:distributed-holdings-and-market-data",
+                    holdingLines,
+                    liabilityLines,
+                    new
+                    {
+                        holdingsCount = holdingRows.Count,
+                        summaryNav,
+                        summaryAum,
+                        derivedShares,
+                        remoteCertificateShares
+                    })
             };
 
             await TryInsertNavCalculationAsync(calcConn, navCalculation, fund.Code);
@@ -464,33 +434,56 @@ WHERE ""FundId"" = @fid
             return list;
         }
 
-        private static async Task<decimal> LoadLiabilitySumAsync(
-            NpgsqlConnection conn,
-            Guid fundId,
+        private async Task<(decimal TotalAssets, List<HoldingLineDto> Lines)> SumAssetsAsync(
+            List<HoldingRow> holdingRows,
             DateTime tradingDate)
         {
-            var start = DateTime.SpecifyKind(tradingDate.Date, DateTimeKind.Utc);
-            var end = start.AddDays(1);
-            try
+            decimal totalAssets = 0m;
+            var lines = new List<HoldingLineDto>();
+
+            foreach (var holding in holdingRows)
             {
-                await using var cmd = new NpgsqlCommand(
-                    @"
-SELECT COALESCE(SUM(""Amount""), 0)
-FROM accounting.""Liabilities""
-WHERE ""FundId"" = @fid
-  AND ""AccruedDate"" >= @start AND ""AccruedDate"" < @end
-  AND COALESCE(""Status"", '') <> 'Paid'",
-                    conn);
-                cmd.Parameters.AddWithValue("fid", fundId);
-                cmd.Parameters.AddWithValue("start", start);
-                cmd.Parameters.AddWithValue("end", end);
-                var scalar = await cmd.ExecuteScalarAsync();
-                return scalar is DBNull or null ? 0m : Convert.ToDecimal(scalar);
+                if (string.Equals(holding.SecurityType, "Cash", StringComparison.OrdinalIgnoreCase))
+                {
+                    totalAssets += holding.Quantity;
+                    lines.Add(new HoldingLineDto
+                    {
+                        SecuritySymbol = holding.SecuritySymbol,
+                        SecurityType = holding.SecurityType,
+                        Quantity = holding.Quantity,
+                        UnitPrice = 1m,
+                        MarketValue = holding.Quantity
+                    });
+                    continue;
+                }
+
+                var price = holding.UnitPrice;
+                if (!price.HasValue)
+                    price = await _priceProvider.GetPriceAsync(holding.SecuritySymbol, tradingDate);
+
+                if (!price.HasValue)
+                {
+                    _logger.LogWarning(
+                        "Missing market price for symbol {Symbol} on {Date}",
+                        holding.SecuritySymbol,
+                        tradingDate);
+                    throw new UserFriendlyException(
+                        $"Missing market price for symbol {holding.SecuritySymbol} on {tradingDate:yyyy-MM-dd}");
+                }
+
+                var marketValue = holding.Quantity * price.Value;
+                totalAssets += marketValue;
+                lines.Add(new HoldingLineDto
+                {
+                    SecuritySymbol = holding.SecuritySymbol,
+                    SecurityType = holding.SecurityType,
+                    Quantity = holding.Quantity,
+                    UnitPrice = price,
+                    MarketValue = marketValue
+                });
             }
-            catch (PostgresException ex) when (ex.SqlState is "42P01" or "3F000")
-            {
-                return 0m;
-            }
+
+            return (totalAssets, lines);
         }
 
         /// <summary>

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Dapper;
 using FundBalanceService.Api;
 using FundBalanceService.Api.Contracts;
@@ -3468,6 +3469,12 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         decimal cashPct = cashPctResult ?? 0;
         // Real data may be more nuanced; this is a simplified allocation
 
+        var liabilityLines = await LoadNavReportLiabilityLinesAsync(
+            connection,
+            fundId,
+            latest.CalculationDate.DateTime,
+            cancellationToken);
+
         return new NavReportDataDto
         {
             FundId = fundId,
@@ -3514,8 +3521,116 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
             CertChartLabels = ["Opening", "Issued", "Redeemed", "Closing"],
             NavTrendValues = navTrendValues,
             NavTrendDates = navTrendDates,
+            LiabilityLines = liabilityLines,
         };
     }
+
+    private async Task<List<NavReportLiabilityLineDto>> LoadNavReportLiabilityLinesAsync(
+        NpgsqlConnection connection,
+        string fundCode,
+        DateTime asOfDate,
+        CancellationToken cancellationToken)
+    {
+        var fundAggregateId = await ResolveFundAggregateIdAsync(connection, fundCode, cancellationToken);
+        var endExclusive = DateTime.SpecifyKind(asOfDate.Date, DateTimeKind.Utc).AddDays(1);
+
+        const string sql = """
+            SELECT "LiabilityType" as LiabilityType,
+                   SUM("Amount") as Amount
+            FROM accounting."Liabilities"
+            WHERE "FundId" = @FundId
+              AND "AccruedDate" < @EndExclusive
+              AND COALESCE("Status", '') <> 'Paid'
+              AND COALESCE("IsDeleted", FALSE) = FALSE
+            GROUP BY "LiabilityType"
+            ORDER BY "LiabilityType"
+            """;
+
+        try
+        {
+            var rows = await connection.QueryAsync<(string LiabilityType, decimal Amount)>(
+                new CommandDefinition(
+                    sql,
+                    new { FundId = fundAggregateId, EndExclusive = endExclusive },
+                    cancellationToken: cancellationToken));
+
+            return rows
+                .Select(row => new NavReportLiabilityLineDto
+                {
+                    LiabilityType = row.LiabilityType,
+                    DisplayName = MapLiabilityDisplayName(row.LiabilityType),
+                    Amount = row.Amount,
+                    Basis = MapLiabilityBasis(row.LiabilityType)
+                })
+                .ToList();
+        }
+        catch (PostgresException ex) when (ex.SqlState is "42P01" or "3F000")
+        {
+            return new List<NavReportLiabilityLineDto>();
+        }
+    }
+
+    private static async Task<Guid> ResolveFundAggregateIdAsync(
+        NpgsqlConnection connection,
+        string fundCode,
+        CancellationToken cancellationToken)
+    {
+        const string navSql = """
+            SELECT fund_aggregate_id
+            FROM fund_balance.nav_calculation_runs
+            WHERE fund_id = @FundCode
+            ORDER BY calculation_date DESC
+            LIMIT 1
+            """;
+        var aggId = await connection.QuerySingleOrDefaultAsync<Guid?>(
+            new CommandDefinition(navSql, new { FundCode = fundCode }, cancellationToken: cancellationToken));
+        if (aggId.HasValue && aggId.Value != Guid.Empty)
+            return aggId.Value;
+
+        try
+        {
+            const string fundSql = """
+                SELECT "Id" FROM accounting."Funds" WHERE "Code" = @Code LIMIT 1
+                """;
+            var id = await connection.QuerySingleOrDefaultAsync<Guid?>(
+                new CommandDefinition(fundSql, new { Code = fundCode }, cancellationToken: cancellationToken));
+            if (id.HasValue && id.Value != Guid.Empty)
+                return id.Value;
+        }
+        catch (PostgresException ex) when (ex.SqlState is "42P01" or "3F000")
+        {
+        }
+
+        return StableGuidFromFundKey(fundCode);
+    }
+
+    private static Guid StableGuidFromFundKey(string key)
+    {
+        var bytes = MD5.HashData(Encoding.UTF8.GetBytes("sfms-accounting-fund:" + key.ToUpperInvariant()));
+        return new Guid(bytes);
+    }
+
+    private static string MapLiabilityDisplayName(string liabilityType) => liabilityType switch
+    {
+        "ManagementFee" => "Management fee payable",
+        "CustodianFee" => "Custodian fee payable",
+        "AdminFee" => "Fund administration fee payable",
+        "AuditorFee" => "Auditor fees payable",
+        "PerformanceFee" => "Performance fee payable (provisional)",
+        "RedemptionPayable" => "Redemptions payable (T+3 pending)",
+        "Tax" => "Tax provision",
+        _ => "Other payables"
+    };
+
+    private static string MapLiabilityBasis(string liabilityType) => liabilityType switch
+    {
+        "ManagementFee" or "CustodianFee" => "Accrued daily",
+        "AdminFee" => "Monthly billing",
+        "AuditorFee" => "Quarterly accrual",
+        "PerformanceFee" => "Provisional vs benchmark",
+        "RedemptionPayable" => "T+3 settlement pending",
+        _ => "Per fund policy"
+    };
 
     private static string GetCustodianName(string fundId)
     {

@@ -195,9 +195,63 @@ LIMIT @take OFFSET @skip",
         }
 
         [HttpGet("results/{id}/details")]
-        public ActionResult<NavCalculationDto> GetDetails(Guid id)
+        public async Task<ActionResult<NavCalculationDetailsDto>> GetDetails(Guid id)
         {
-            return NotFound();
+            try
+            {
+                await using var connection = new NpgsqlConnection(_connectionString);
+                await connection.OpenAsync();
+
+                await using (var ensureCmd = new NpgsqlCommand(NavCalculationRunsSchema.Ensure, connection))
+                {
+                    await ensureCmd.ExecuteNonQueryAsync();
+                }
+
+                await using var cmd = new NpgsqlCommand(
+                    @"
+SELECT id, fund_id, fund_aggregate_id, calculation_date, status,
+       total_assets, total_liabilities, outstanding_shares, nav_per_share,
+       calculated_at_utc, details_json
+FROM fund_balance.nav_calculation_runs
+WHERE id = @id
+LIMIT 1",
+                    connection);
+                cmd.Parameters.AddWithValue("id", id);
+                await using var reader = await cmd.ExecuteReaderAsync();
+                if (!await reader.ReadAsync())
+                    return NotFound();
+
+                var detailsJson = reader.IsDBNull(10) ? string.Empty : reader.GetString(10);
+                var rowFundCode = reader.IsDBNull(1) ? string.Empty : reader.GetString(1);
+                rowFundCode = ResolveFundCodeForRow(rowFundCode, detailsJson);
+
+                var calculation = new NavCalculationDto
+                {
+                    Id = reader.GetGuid(0),
+                    FundId = reader.IsDBNull(2) ? Guid.Empty : reader.GetGuid(2),
+                    FundCode = rowFundCode,
+                    CalculationDate = reader.GetDateTime(3),
+                    Status = reader.IsDBNull(4) ? string.Empty : reader.GetString(4),
+                    TotalAssets = reader.GetDecimal(5),
+                    TotalLiabilities = reader.GetDecimal(6),
+                    OutstandingShares = reader.GetInt64(7),
+                    NavPerShare = reader.GetDecimal(8),
+                    CalculatedAt = reader.GetDateTime(9),
+                    DetailsJson = detailsJson
+                };
+
+                var breakdown = NavCalculationDetailsBuilder.Parse(detailsJson);
+                return Ok(new NavCalculationDetailsDto
+                {
+                    Calculation = calculation,
+                    Holdings = breakdown.Holdings,
+                    Liabilities = breakdown.Liabilities
+                });
+            }
+            catch (PostgresException ex) when (ex.SqlState is "42P01" or "3F000" or "42703")
+            {
+                return NotFound();
+            }
         }
 
         [HttpGet("funds")]

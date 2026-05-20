@@ -86,22 +86,128 @@ export async function getNavResults(params?: {
 }
 
 /**
- * Get detailed breakdown of a specific NAV calculation.
- */
-export async function getNavCalculationDetails(
-  id: string,
-  accessToken?: string,
-): Promise<NavCalculationDto> {
-  return apiRequest<NavCalculationDto>(`/api/accounting/nav/results/${id}/details`, {
-    accessToken,
-  });
-}
-
-/**
  * Fetch list of funds for dropdown selection.
  */
 export async function getFunds(accessToken?: string): Promise<FundListItemDto[]> {
   return apiRequest<FundListItemDto[]>("/api/accounting/nav/funds", {
     accessToken,
   });
+}
+
+// --- Liabilities (debt payable) ---
+
+export interface LiabilityDto {
+  id: string;
+  fundId: string;
+  fundCode: string;
+  liabilityType: string;
+  liabilityTypeDisplay: string;
+  amount: number;
+  currency: string;
+  accruedDate: string;
+  dueDate?: string | null;
+  status: string;
+  notes?: string | null;
+}
+
+export interface LiabilityTypeCatalogItem {
+  code: string;
+  displayName: string;
+}
+
+export interface CreateLiabilityRequest {
+  fundCode: string;
+  liabilityType: string;
+  amount: number;
+  currency?: string;
+  accruedDate: string;
+  dueDate?: string;
+  status?: string;
+}
+
+export interface NavCalculationDetailsDto {
+  calculation: NavCalculationDto;
+  holdings: Array<{
+    securitySymbol: string;
+    securityType: string;
+    quantity: number;
+    unitPrice?: number | null;
+    marketValue: number;
+  }>;
+  liabilities: Array<{
+    id: string;
+    liabilityType: string;
+    displayName: string;
+    amount: number;
+    currency: string;
+    accruedDate: string;
+    status: string;
+    basis?: string | null;
+  }>;
+}
+
+export async function getLiabilityTypes(
+  accessToken?: string,
+): Promise<LiabilityTypeCatalogItem[]> {
+  return apiRequest<LiabilityTypeCatalogItem[]>(
+    "/api/accounting/liabilities/types",
+    { accessToken },
+  );
+}
+
+export async function getLiabilities(
+  params: {
+    fundCode?: string;
+    unpaidOnly?: boolean;
+    maxResultCount?: number;
+  },
+  accessToken?: string,
+): Promise<{ totalCount: number; items: LiabilityDto[] }> {
+  const searchParams = new URLSearchParams();
+  if (params.fundCode) searchParams.append("fundCode", params.fundCode);
+  if (params.unpaidOnly) searchParams.append("unpaidOnly", "true");
+  if (params.maxResultCount)
+    searchParams.append("maxResultCount", String(params.maxResultCount));
+  const query = searchParams.toString();
+  const raw = await apiRequest<{
+    totalCount?: number;
+    items?: LiabilityDto[];
+    Items?: LiabilityDto[];
+    TotalCount?: number;
+  }>(`/api/accounting/liabilities${query ? `?${query}` : ""}`, { accessToken });
+  return {
+    totalCount: raw.totalCount ?? raw.TotalCount ?? 0,
+    items: raw.items ?? raw.Items ?? [],
+  };
+}
+
+export async function createLiability(
+  request: CreateLiabilityRequest,
+  accessToken: string,
+): Promise<LiabilityDto> {
+  return apiRequest<LiabilityDto>("/api/accounting/liabilities", {
+    accessToken,
+    method: "POST",
+    body: JSON.stringify(request),
+  });
+}
+
+export async function markLiabilityPaid(
+  id: string,
+  accessToken: string,
+): Promise<LiabilityDto> {
+  return apiRequest<LiabilityDto>(`/api/accounting/liabilities/${id}/mark-paid`, {
+    accessToken,
+    method: "POST",
+  });
+}
+
+export async function getNavCalculationDetails(
+  id: string,
+  accessToken?: string,
+): Promise<NavCalculationDetailsDto> {
+  return apiRequest<NavCalculationDetailsDto>(
+    `/api/accounting/nav/results/${id}/details`,
+    { accessToken },
+  );
 }

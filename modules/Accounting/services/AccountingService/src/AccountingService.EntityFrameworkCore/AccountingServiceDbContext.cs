@@ -13,6 +13,7 @@ public class AccountingServiceDbContext : AbpDbContext<AccountingServiceDbContex
     public DbSet<FundShareClass> FundShareClasses { get; set; }
     public DbSet<Holding> Holdings { get; set; }
     public DbSet<Liability> Liabilities { get; set; }
+    public DbSet<FundFeeSchedule> FundFeeSchedules { get; set; }
     public DbSet<MarketPrice> MarketPrices { get; set; }
     public DbSet<NavCalculation> NavCalculations { get; set; }
 

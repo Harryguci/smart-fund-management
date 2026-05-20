@@ -327,9 +327,21 @@ body{
         sb.AppendLine("<table class=\"tbl\">");
         sb.AppendLine("<thead><tr><th>Nợ phải trả</th><th class=\"r\">Số tiền (VND)</th><th class=\"r\">Căn cứ</th></tr></thead>");
         sb.AppendLine("<tbody>");
-        // Simplified — real data would come from AccountingService
-        sb.AppendLine("<tr><td>Phí quản lý phải trả</td><td class=\"r\">—</td><td class=\"r\" style=\"font-size:11px;color:var(--color-text-secondary)\">Ghi nhận hằng ngày</td></tr>");
-        sb.AppendLine("<tr><td>Phí lưu ký phải trả</td><td class=\"r\">—</td><td class=\"r\" style=\"font-size:11px;color:var(--color-text-secondary)\">Ghi nhận hằng ngày</td></tr>");
+        if (data.LiabilityLines.Count > 0)
+        {
+            foreach (var line in data.LiabilityLines)
+            {
+                sb.AppendLine(
+                    $"<tr><td>{Escape(line.DisplayName)}</td>" +
+                    $"<td class=\"r\">{FormatNumber(line.Amount)}</td>" +
+                    $"<td class=\"r\" style=\"font-size:11px;color:var(--color-text-secondary)\">{Escape(line.Basis)}</td></tr>");
+            }
+        }
+        else
+        {
+            sb.AppendLine("<tr><td colspan=\"3\" style=\"color:var(--color-text-secondary)\">Chưa có chi tiết khoản nợ — chỉ hiển thị tổng từ kỳ tính NAV gần nhất.</td></tr>");
+        }
+
         sb.AppendLine($"<tr class=\"grand\"><td>★ TỔNG NỢ PHẢI TRẢ</td><td class=\"r\">{FormatNumber(data.TotalLiabilities)}</td><td class=\"r\">—</td></tr>");
         sb.AppendLine("</tbody></table>");
 

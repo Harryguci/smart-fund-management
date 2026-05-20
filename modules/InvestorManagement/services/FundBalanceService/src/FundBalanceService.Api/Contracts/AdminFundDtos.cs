@@ -454,6 +454,24 @@ public sealed record NavReportDataDto
 
     [JsonPropertyName("navTrendDates")]
     public List<string> NavTrendDates { get; init; } = new();
+
+    [JsonPropertyName("liabilityLines")]
+    public List<NavReportLiabilityLineDto> LiabilityLines { get; init; } = new();
+}
+
+public sealed record NavReportLiabilityLineDto
+{
+    [JsonPropertyName("liabilityType")]
+    public string LiabilityType { get; init; } = string.Empty;
+
+    [JsonPropertyName("displayName")]
+    public string DisplayName { get; init; } = string.Empty;
+
+    [JsonPropertyName("amount")]
+    public decimal Amount { get; init; }
+
+    [JsonPropertyName("basis")]
+    public string Basis { get; init; } = string.Empty;
 }
 
 public sealed record NavTrendPointDto
