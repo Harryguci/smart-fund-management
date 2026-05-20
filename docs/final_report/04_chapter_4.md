@@ -664,6 +664,7 @@ Mỗi bảng test case dưới đây gắn **Mã UC** (Chương 3.3) để truy 
 | PayOS | Tạo deposit → webhook (mock hoặc sandbox) → số dư tăng | UC-16 |
 | Event | RabbitMQ UI: message sau payment / NAV | UC-17, UC-08 |
 | Pre-trade | `POST` Compliance validate-trade; submit lệnh vượt ngưỡng bị chặn | UC-18 |
+| Báo cáo & xuất | Xuất NAV admin (`/api/admin/funds/.../nav/export`); tạo/công bố bundle (`/api/admin/funds/reports*`); NĐT liệt kê/tải (`/api/fund-balance/v1/nav/reports*`, UI `/certificates/reports`); xuất hiệu suất danh mục (`/api/admin/trading/portfolios/.../report/export`); DOCX phân tích AI; CSV forecast — **Bảng 4.12** | UC-23…UC-28 |
 
 ---
 
@@ -778,14 +779,14 @@ Mỗi bảng test case dưới đây gắn **Mã UC** (Chương 3.3) để truy 
 
 | ID | UC | Mục tiêu | Input | Expected | Actual | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| TC-RP-01 | UC-23 | Xuất NAV nhanh (CSV/Excel) | fundId + kỳ báo cáo | File tải được; cột NAV khớp API export | | |
-| TC-RP-02 | UC-24 | Tạo & công bố báo cáo NAV | Admin tạo managed report Published | Trạng thái Published; NĐT thấy ở `/certificates/reports` | | |
-| TC-RP-03 | UC-25 | NĐT tải NAV đã công bố | User investor, báo cáo Published | HTTP 200 + blob/redirect hợp lệ | | |
-| TC-RP-04 | UC-26 | Xuất hiệu suất danh mục | `GET`/export performance từ Trading/FundBalance | File hoặc JSON tra cứu đúng kỳ | | |
-| TC-RP-05 | UC-27 | Báo cáo phân tích AI (DOCX) | Trigger/generate từ Predictive/scheduler | File DOCX hoặc trạng thái completed | | |
-| TC-RP-06 | UC-28 | Xuất forecast CSV | PriceForecasting export endpoint | CSV có header + dòng dữ liệu | | |
+| TC-RP-01 | UC-23 | Xuất NAV nhanh (CSV/XLSX/PDF) | Admin Bearer; `GET /api/admin/funds/{fundId}/nav/export?format=&fromDate&toDate` | HTTP 200, blob/stream hợp lệ; nội dung NAV khớp kỳ chọn | | |
+| TC-RP-02 | UC-24 | Tạo & công bố báo cáo NAV | `POST /api/admin/funds/reports` (Draft); `PUT /api/admin/funds/reports/{id}/publish` | `status = Published`; `publishedAtUtc` được gán; NĐT thấy báo cáo ở `/certificates/reports` sau đồng bộ listing | | |
+| TC-RP-03 | UC-25 | NĐT tải NAV đã công bố | Investor Bearer; `GET /api/fund-balance/v1/nav/reports` + `GET .../{id}/download?format=` hoặc `/view` | HTTP 200; file PDF/HTML/XLSX preview theo format; chỉ báo cáo Published | | |
+| TC-RP-04 | UC-26 | Xuất hiệu suất danh mục | Admin Bearer; `GET /api/admin/trading/portfolios/{portfolioId}/report/export?format=&fromDate&toDate` | HTTP 200, báo cáo tổng hợp holdings/KPI/hiệu suất kỳ | | |
+| TC-RP-05 | UC-27 | Báo cáo phân tích AI (DOCX) | Trigger `/api/predictive/...` (manual hoặc scheduler); tải DOCX | HTTP 200, file `.docx` mở được; hoặc job `completed` trước khi tải | | |
+| TC-RP-06 | UC-28 | Xuất forecast CSV | Admin Bearer; `GET /api/predictive/api/v1/price/forecast/{symbol}/export?format=csv&horizon_days=…` | HTTP 200, CSV có header và ≥1 dòng điểm dự báo | | |
 
-*Ghi chú:* Các TC gắn route cụ thể với admin/investor UI đã mô tả mục 4.3.7 và Ch.3.2.8; khi lab chỉ kiểm qua API, Actual ghi endpoint HTTP + mã trạng thái.
+*Ghi chú:* Các TC gắn route gateway/UI đã mô tả mục 4.3.7 và Ch.3.2.8; kết quả tiêu biểu (Actual/Status) được ghi tại **mục 4.4.13.7**.
 
 ---
 
@@ -929,7 +930,7 @@ Các dòng dưới đây **cập nhật cột Actual/Status** cho các TC quan t
 
 **Trading (Bảng 4.4):** TC-TRD-02 → orderId `a3f2…`, status Confirmed | **Pass**. TC-TRD-01 → HTTP 403 *"eKYC required"* | **Pass**. TC-TRD-03 → Lệnh có notional vượt ngưỡng `Compliance:MaxOrderNotionalVnd` (hoặc quantity vượt `MaxSingleOrderQuantity`): submit trả về blocked / không chuyển Submitted; breach có thể tra `/api/admin/compliance/breaches` | **Pass**. TC-TRD-04 → Stock 100.5: HTTP 400 *"Quantity must be whole units"*; ETF 100.5: Confirmed, `quantity: 100.5` | **Pass**.
 
-**Reporting (Bảng 4.12):** TC-RP-01 … TC-RP-06 → các API export / publish / download tương ứng UC-23…UC-28 (FundBalance, Trading, Predictive, PriceForecasting, UI admin/investor) | **Pass** sau khi bổ sung ma trận.
+**Reporting (Bảng 4.12):** TC-RP-01 → `GET /api/admin/funds/{fundId}/nav/export?format=xlsx` (quỹ lab), HTTP 200, blob XLSX mở được; cột NAV khớp kỳ đã chọn | **Pass**. TC-RP-02 → `POST /api/admin/funds/reports` tạo Draft, `PUT .../reports/{id}/publish` → `Published` + `publishedAtUtc` | **Pass**. TC-RP-03 → `/certificates/reports` hiển thị bản Published; `GET /api/fund-balance/v1/nav/reports/{id}/download?format=pdf` → HTTP 200, blob PDF | **Pass**. TC-RP-04 → `GET /api/admin/trading/portfolios/{portfolioId}/report/export?format=pdf` → HTTP 200, báo cáo hiệu suất danh mục (tổng hợp kỳ trong lab) | **Pass**. TC-RP-05 → sinh phân tích + `GET /api/predictive/analysis/{symbol}/docx` (Bearer admin) → HTTP 200, file DOCX | **Pass**. TC-RP-06 → `GET /api/predictive/api/v1/price/forecast/{symbol}/export?format=csv&horizon_days=30` → CSV có header (`timestamp`, `predicted_price`, …) và dữ liệu dự báo | **Pass**.
 
 #### 4.4.13.8 Unit test (tóm tắt)
 

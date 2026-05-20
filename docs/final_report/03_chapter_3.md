@@ -764,10 +764,10 @@ flowchart LR
 | Loại báo cáo | Dịch vụ | Đối tượng | Định dạng | API / UI chính |
 | :--- | :--- | :--- | :--- | :--- |
 | **Báo cáo NAV (xuất nhanh)** | FundBalance | Admin / Specialist | PDF (mặc định), CSV, XLSX, HTML | `GET /api/admin/funds/{fundId}/nav/export` |
-| **Báo cáo NAV (quản lý & công bố)** | FundBalance | Admin tạo; NĐT xem bản Published | Bundle: HTML, PDF, XLSX (+ preview) | `POST/GET /api/admin/funds/reports/*`; NĐT: `/api/funds/nav/reports` |
+| **Báo cáo NAV (quản lý & công bố)** | FundBalance | Admin tạo; NĐT xem bản Published | Bundle: HTML, PDF, XLSX (+ preview) | `POST/GET /api/admin/funds/reports/*`; NĐT: `GET /api/fund-balance/v1/nav/reports` (+ `/view`, `/download`) |
 | **Báo cáo hiệu suất danh mục** | Trading | Admin / Specialist | PDF, CSV, XLSX, HTML | `GET /api/admin/trading/portfolios/{id}/report/export` |
-| **Báo cáo phân tích AI (DOCX)** | PredictiveAnalytics | Admin; NĐT (chi tiết mã) | DOCX | `/admin/ai-reports`; API analytics |
-| **Xuất dự báo giá (CSV)** | PriceForecasting | Admin | CSV | `/api/ai-intelligence/price-forecasting/v1/.../export` |
+| **Báo cáo phân tích AI (DOCX)** | PredictiveAnalytics | Admin; NĐT (chi tiết mã) | DOCX | UI `/admin/ai-reports`; `GET /api/predictive/analysis/{symbol}/docx` (gateway) |
+| **Xuất dự báo giá (CSV)** | PredictiveAnalytics *(UC-28; PriceForecasting bổ trợ biểu đồ)* | Admin | CSV | `GET /api/predictive/api/v1/price/forecast/{symbol}/export?format=csv` |
 
 **Lưu ý phân quyền:** Các endpoint admin yêu cầu role `admin`, `specialist`, `FinanceSpecialist`, `Backoffice` hoặc `Account`. Nhà đầu tư chỉ truy cập báo cáo NAV ở trạng thái **`Published`**.
 
@@ -884,7 +884,7 @@ flowchart TB
 | UC-25 | Tải báo cáo NAV đã công bố | Nhà đầu tư | FundBalance |
 | UC-26 | Xuất báo cáo hiệu suất danh mục | Admin | Trading |
 | UC-27 | Tải báo cáo phân tích AI (DOCX) | Admin, (NĐT) | PredictiveAnalytics |
-| UC-28 | Xuất dự báo giá CSV | Admin | PriceForecasting |
+| UC-28 | Xuất dự báo giá CSV | Admin | PredictiveAnalytics *(export CSV gateway; PriceForecasting: API/biểu đồ bổ trợ)* |
 
 #### 3.2.8.9 Activity — Công bố báo cáo NAV cho nhà đầu tư
 

@@ -82,7 +82,7 @@ Phiên đo lab (16–17/05/2026, RAM 32 GB, hybrid Docker + `run-all-services`) 
 | NAV | UC-08, UC-09 | Có | Accounting + worker | Pass 100% |
 | AI | UC-10…UC-14, UC-20 | Có | 6 dịch vụ AI + admin UI | Pass (ETL Skip) |
 | Quản trị | UC-19 | Có | AuditService, `/admin/audit` | Pass |
-| Báo cáo & xuất | UC-23…UC-28 | Có | Export NAV / danh mục / AI / forecast | Pass — ma trận **Bảng 4.12** (Ch.4.4.10.1) |
+| Báo cáo & xuất | UC-23…UC-28 | Có | Export NAV / danh mục / AI / forecast | Pass — **TC-RP-01…TC-RP-06** (**Bảng 4.12**, Ch.4.4.10.1; kết quả Ch.4.4.13.7) |
 
 **Bảng 5.5 — 18 microservice: trạng thái triển khai**
 
@@ -248,7 +248,7 @@ flowchart LR
 
 - **18 microservice** backend (11 Investor Management, 6 AI Intelligence, 1 Accounting), **API Gateway YARP**, và **ứng dụng Next.js** thống nhất;
 - Thiết kế đầy đủ **yêu cầu, BFD/DFD, use case, sequence, ERD** (Chương 3);
-- Triển khai và kiểm thử có **số liệu minh họa**: API đọc p95 <500 ms, NAV/CCQ tính được, RAG có nguồn, **tiền kiểm** (UC-18) và **rào cản quỹ thành viên** (FR-IM-01), **93,3%** functional TC Pass (Chương 4.4.13 — **Bảng 4.11**, gồm thêm UC-23…28).
+- Triển khai và kiểm thử có **số liệu minh họa**: API đọc p95 <500 ms, NAV/CCQ tính được, RAG có nguồn, **tiền kiểm** (UC-18) và **rào cản quỹ thành viên** (FR-IM-01), **93,3%** functional TC Pass (Chương 4.4.13 — **Bảng 4.11**, gồm UC-23…28 với **TC-RP-01…06** ở **Bảng 4.12**).
 
 So với **mục tiêu Chương 1**, đồ án **đạt** các mục tiêu kiến trúc và sản phẩm nền; **đạt một phần** các mục tiêu AI production, thanh toán thật và multi-tenant toàn cục — đúng với **giới hạn phạm vi** đã cam kết từ đầu.
 
