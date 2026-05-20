@@ -25,7 +25,7 @@ celery_app.conf.update(
     task_acks_late=True,          # Re-deliver if worker crashes
     task_reject_on_worker_lost=True,
     worker_prefetch_multiplier=1, # Fair distribution across workers
-    task_soft_time_limit=300,     # 5 min soft limit
-    task_time_limit=600,          # 10 min hard limit
+    task_soft_time_limit=settings.CELERY_TASK_SOFT_TIME_LIMIT_SECONDS,
+    task_time_limit=settings.CELERY_TASK_TIME_LIMIT_SECONDS,
     result_expires=86400,         # Results expire after 1 day
 )

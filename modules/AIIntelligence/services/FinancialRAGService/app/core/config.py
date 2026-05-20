@@ -129,6 +129,9 @@ class Settings(BaseSettings):
     CELERY_BROKER_URL: str = "redis://localhost:6379/0"
     CELERY_RESULT_BACKEND: str = "redis://localhost:6379/1"
     INGESTION_WORKERS: int = 4  # Celery worker concurrency hint
+    CELERY_TASK_SOFT_TIME_LIMIT_SECONDS: int = 1800
+    CELERY_TASK_TIME_LIMIT_SECONDS: int = 2100
+    RAG_EMBEDDING_BATCH_SIZE: int = 32
 
     # RabbitMQ (optional, for publishing rag.query_completed)
     RABBITMQ_URL: Optional[str] = None

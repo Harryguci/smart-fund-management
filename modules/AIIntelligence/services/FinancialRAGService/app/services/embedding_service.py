@@ -52,8 +52,6 @@ async def validate_embedding_dimension() -> tuple[bool, str | None]:
     Probe the embedding backend and verify vector dimension matches configuration.
     Returns (ok, error_message).
     """
-    from app.core.config import settings
-
     try:
         vector = await embed_text("healthcheck")
     except Exception as exc:
@@ -70,3 +68,20 @@ async def validate_embedding_dimension() -> tuple[bool, str | None]:
             f"embedding dimension mismatch: expected {expected}, got {actual}",
         )
     return True, None
+
+
+async def embed_texts_in_batches(
+    texts: list[str],
+    *,
+    batch_size: int,
+) -> list[list[float]]:
+    """Embed texts in smaller batches to avoid oversized, long-running requests."""
+    if not texts:
+        return []
+
+    normalized_batch_size = max(1, batch_size)
+    embeddings: list[list[float]] = []
+    for start in range(0, len(texts), normalized_batch_size):
+        batch = texts[start : start + normalized_batch_size]
+        embeddings.extend(await embed_texts(batch))
+    return embeddings

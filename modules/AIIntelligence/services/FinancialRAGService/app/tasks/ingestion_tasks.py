@@ -9,13 +9,15 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from billiard.exceptions import SoftTimeLimitExceeded
+
 from app.core.config import settings
 from app.db.repositories.chunk_repository import ChunkRepository
 from app.db.repositories.document_repository import DocumentRepository
 from app.db.session import get_async_session_local
 from app.services.chunker import extract_and_chunk_pdf
 from app.services.document_fetch import fetch_document_to_temp
-from app.services.embedding_service import embed_texts
+from app.services.embedding_service import embed_texts_in_batches
 from app.tasks import celery_app
 
 logger = logging.getLogger(__name__)
@@ -43,16 +45,57 @@ def ingest_document_task(
     """
     import asyncio
 
-    result = asyncio.run(
-        _ingest_document_async(
-            doc_id=doc_id,
-            fund_id=fund_id,
-            tenant_id=tenant_id,
-            title=title,
-            storage_path=storage_path,
+    try:
+        return asyncio.run(
+            _ingest_document_async(
+                doc_id=doc_id,
+                fund_id=fund_id,
+                tenant_id=tenant_id,
+                title=title,
+                storage_path=storage_path,
+            )
         )
-    )
-    return result
+    except SoftTimeLimitExceeded:
+        error_msg = (
+            "Document ingestion exceeded the Celery soft time limit "
+            f"({settings.CELERY_TASK_SOFT_TIME_LIMIT_SECONDS}s)."
+        )
+        logger.error(
+            "%s doc_id=%s fund_id=%s title=%s",
+            error_msg,
+            doc_id,
+            fund_id,
+            title,
+            exc_info=True,
+        )
+        asyncio.run(_mark_document_failed(doc_id=doc_id, error_message=error_msg))
+        return {"success": False, "error": error_msg}
+    except Exception as exc:
+        error_msg = f"Document ingestion failed unexpectedly: {exc}"
+        logger.error(
+            "%s doc_id=%s fund_id=%s title=%s",
+            error_msg,
+            doc_id,
+            fund_id,
+            title,
+            exc_info=True,
+        )
+        asyncio.run(_mark_document_failed(doc_id=doc_id, error_message=error_msg))
+        return {"success": False, "error": error_msg}
+
+
+async def _mark_document_failed(*, doc_id: str, error_message: str) -> None:
+    session_factory = get_async_session_local()
+    if session_factory is None:
+        logger.error(
+            "Unable to mark document %s as failed because database is not configured",
+            doc_id,
+        )
+        return
+
+    async with session_factory() as session:
+        repo = DocumentRepository(session)
+        await repo.mark_failed(doc_id, error_message)
 
 
 async def _ingest_document_async(
@@ -96,6 +139,7 @@ async def _ingest_document_async(
             return {"success": False, "error": error_msg}
 
     try:
+        logger.info("Extracting PDF text for doc_id=%s from %s", doc_id, full_path)
         chunks_with_pages = extract_and_chunk_pdf(full_path, title=title)
         if not chunks_with_pages:
             error_msg = "No extractable text from PDF after cleaning and chunking"
@@ -106,8 +150,17 @@ async def _ingest_document_async(
             return {"success": False, "error": error_msg, "chunks_count": 0}
 
         chunk_texts = [c[1] for c in chunks_with_pages]
+        logger.info(
+            "Extracted %d chunks for doc_id=%s; starting embedding in batches of %d",
+            len(chunk_texts),
+            doc_id,
+            settings.RAG_EMBEDDING_BATCH_SIZE,
+        )
         try:
-            embeddings = await embed_texts(chunk_texts)
+            embeddings = await embed_texts_in_batches(
+                chunk_texts,
+                batch_size=settings.RAG_EMBEDDING_BATCH_SIZE,
+            )
         except Exception as e:
             error_msg = f"Embedding failed: {e}"
             logger.exception(error_msg)

@@ -18,7 +18,7 @@ RUN pip install --no-cache-dir --trusted-host pypi.org --trusted-host files.pyth
     poetry config virtualenvs.create false && \
     poetry config certificates.pypi.cert false
 
-COPY pyproject.toml ./
+COPY pyproject.toml poetry.lock ./
 RUN poetry install --without dev --no-interaction --no-ansi --no-root
 
 COPY alembic.ini ./
