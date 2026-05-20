@@ -2,9 +2,11 @@
 
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import rag, embeddings, investor_rag
+from app.api.v1.endpoints import agent_card, embeddings, investor_rag, rag
 
 api_router = APIRouter()
+
+api_router.include_router(agent_card.router, tags=["agent"])
 
 api_router.include_router(
     rag.router,

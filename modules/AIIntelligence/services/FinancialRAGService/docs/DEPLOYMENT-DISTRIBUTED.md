@@ -1,5 +1,7 @@
 # Distributed deployment (GPU + API hosts)
 
+For a **single standalone VPS** (no shared `sfms-network`), see [DEPLOYMENT-VPS.md](DEPLOYMENT-VPS.md).
+
 Split the Financial RAG stack across two machines:
 
 | Host | Services | Role |

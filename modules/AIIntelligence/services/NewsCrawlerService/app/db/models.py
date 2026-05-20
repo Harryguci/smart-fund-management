@@ -49,6 +49,7 @@ class CrawledArticle(Base):
     __table_args__ = (
         Index("ix_crawled_articles_published_at", "published_at"),
         Index("ix_crawled_articles_crawled_at", "crawled_at"),
+        Index("ix_crawled_articles_crawled_at_id", "crawled_at", "id"),
         Index("ix_crawled_articles_source", "source"),
         # GIN index enables fast array containment queries: tickers @> ARRAY['HPG']
         Index("ix_crawled_articles_tickers", "tickers", postgresql_using="gin"),

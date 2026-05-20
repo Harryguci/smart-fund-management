@@ -28,7 +28,7 @@ public class DatabaseMigrator
 
         await EnsureDatabaseExistsAsync(defaultConnection, "DefaultConnection");
 
-        var useNewsApi = !string.IsNullOrWhiteSpace(_configuration["NewsCrawler:ApiBaseUrl"]);
+        var useNewsApi = !_configuration.GetValue("NewsCrawler:UseDatabase", false);
 
         var optionalConnectionStrings = new List<(string Name, string? Value)>
         {
@@ -43,7 +43,7 @@ public class DatabaseMigrator
         else
         {
             _logger.LogInformation(
-                "NewsCrawler:ApiBaseUrl is set — skipping local NewsCrawler database bootstrap");
+                "NewsCrawler:UseDatabase is false — skipping local NewsCrawler database bootstrap");
         }
 
         foreach (var (name, value) in optionalConnectionStrings)
@@ -108,6 +108,27 @@ public class DatabaseMigrator
             );");
 
         await targetConn.ExecuteAsync(@"
+            CREATE TABLE IF NOT EXISTS etl_news_articles (
+                id UUID PRIMARY KEY,
+                url TEXT NOT NULL,
+                source TEXT,
+                title TEXT,
+                summary TEXT,
+                content TEXT,
+                author TEXT,
+                tickers TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+                tags TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+                metadata JSONB,
+                published_at TIMESTAMP WITH TIME ZONE,
+                crawled_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ingested_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );");
+
+        await targetConn.ExecuteAsync(@"
+            CREATE INDEX IF NOT EXISTS ix_etl_news_articles_url ON etl_news_articles (url);
+            CREATE INDEX IF NOT EXISTS ix_etl_news_articles_crawled_at ON etl_news_articles (crawled_at DESC);");
+
+        await targetConn.ExecuteAsync(@"
             CREATE TABLE IF NOT EXISTS ai.fund_snapshots (
                 tenant_id TEXT NOT NULL,
                 fund_id TEXT NOT NULL,
@@ -159,6 +180,7 @@ public class DatabaseMigrator
                 fund_id TEXT NOT NULL,
                 document_type TEXT NOT NULL,
                 title TEXT NOT NULL,
+                summary_text TEXT NULL,
                 body TEXT NOT NULL,
                 language TEXT NULL,
                 tags TEXT[] NOT NULL DEFAULT '{}',
@@ -168,6 +190,10 @@ public class DatabaseMigrator
                 source_metadata JSONB NOT NULL,
                 processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             );");
+
+        await targetConn.ExecuteAsync(@"
+            ALTER TABLE ai.narrative_documents
+            ADD COLUMN IF NOT EXISTS summary_text TEXT NULL;");
 
         await targetConn.ExecuteAsync(@"
             CREATE TABLE IF NOT EXISTS ai.etl_watermarks (

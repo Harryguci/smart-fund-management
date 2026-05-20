@@ -22,7 +22,8 @@ from app.services.market_context_client import fetch_market_context_texts
 from app.services.news_context_client import fetch_news_context_texts
 from app.services.portfolio_context_client import fetch_portfolio_context_text
 from app.services.language_utils import resolve_response_language
-from app.services.rag_service import is_document_focus, query_fund
+from app.services.query_routing import effective_document_focus
+from app.services.rag_service import query_fund
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +97,7 @@ async def execute_fund_query(
         question=question_text,
     )
     question_date = extract_date_from_question(question_text)
-    document_focus = is_document_focus(body.context)
+    document_focus = effective_document_focus(body.context, question_text)
     extra_context_sections: list[str] = []
     fund_facts_text = None
 

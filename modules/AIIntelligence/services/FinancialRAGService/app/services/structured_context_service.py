@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import logging
+import math
 from typing import Any
 
 from sqlalchemy import text
+from sqlalchemy.exc import ProgrammingError
 
+from app.core.config import settings
 from app.db.etl_session import get_etl_session_local
+from app.services.embedding_service import embed_text, embed_texts
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +43,17 @@ def _derive_profit_loss_indicator(snapshot: dict[str, Any]) -> float | None:
         return None
 
     return float(aum) * float(daily_return)
+
+
+def _cosine_similarity(a: list[float], b: list[float]) -> float:
+    if not a or not b or len(a) != len(b):
+        return 0.0
+    dot = sum(x * y for x, y in zip(a, b, strict=True))
+    na = math.sqrt(sum(x * x for x in a))
+    nb = math.sqrt(sum(y * y for y in b))
+    if na == 0.0 or nb == 0.0:
+        return 0.0
+    return dot / (na * nb)
 
 
 async def _fetch_latest_fund_snapshots(session, fund_id: str, tenant_id: str, limit: int = 3) -> list[dict[str, Any]]:
@@ -100,13 +115,14 @@ async def _fetch_latest_cohort_snapshots(session, fund_id: str, tenant_id: str, 
     return [dict(row) for row in result.mappings().all()]
 
 
-async def _fetch_latest_narrative_documents(session, fund_id: str, tenant_id: str, limit: int = 3) -> list[dict[str, Any]]:
-    sql = text(
+async def _fetch_narrative_documents(session, fund_id: str, tenant_id: str, limit: int = 3) -> list[dict[str, Any]]:
+    sql_with_summary = text(
         """
         select
             document_key,
             document_type,
             title,
+            coalesce(summary_text, '') as summary_text,
             body,
             language,
             tags,
@@ -121,8 +137,71 @@ async def _fetch_latest_narrative_documents(session, fund_id: str, tenant_id: st
         limit :limit
         """
     )
-    result = await session.execute(sql, {"fund_id": fund_id, "tenant_id": tenant_id, "limit": limit})
-    return [dict(row) for row in result.mappings().all()]
+    try:
+        result = await session.execute(
+            sql_with_summary, {"fund_id": fund_id, "tenant_id": tenant_id, "limit": limit}
+        )
+        return [dict(row) for row in result.mappings().all()]
+    except ProgrammingError:
+        sql_legacy = text(
+            """
+            select
+                document_key,
+                document_type,
+                title,
+                body,
+                language,
+                tags,
+                published_at,
+                effective_from,
+                effective_to,
+                source_metadata
+            from ai.narrative_documents
+            where fund_id = :fund_id
+              and tenant_id = :tenant_id
+            order by published_at desc nulls last, processed_at desc
+            limit :limit
+            """
+        )
+        result = await session.execute(sql_legacy, {"fund_id": fund_id, "tenant_id": tenant_id, "limit": limit})
+        rows = [dict(row) for row in result.mappings().all()]
+        for row in rows:
+            row.setdefault("summary_text", "")
+        return rows
+
+
+async def _rank_narrative_documents(
+    question: str,
+    rows: list[dict[str, Any]],
+    *,
+    top_k: int,
+) -> list[tuple[dict[str, Any], float]]:
+    """Return top_k narrative rows scored by cosine similarity to the question embedding."""
+    if not rows or not question.strip():
+        return [(r, 1.0 - i * 0.01) for i, r in enumerate(rows[:top_k])]
+
+    qvec = await embed_text(question)
+    if not qvec:
+        return [(r, 1.0 - i * 0.01) for i, r in enumerate(rows[:top_k])]
+
+    texts: list[str] = []
+    for r in rows:
+        summary = (r.get("summary_text") or "").strip()
+        body = (r.get("body") or "").strip()
+        title = (r.get("title") or "").strip()
+        if len(summary) >= 40:
+            texts.append(summary[:8000])
+        elif body:
+            texts.append(body[:2000])
+        else:
+            texts.append(title[:2000])
+
+    vecs = await embed_texts(texts)
+    scored: list[tuple[dict[str, Any], float]] = []
+    for row, vec in zip(rows, vecs):
+        scored.append((row, _cosine_similarity(qvec, vec)))
+    scored.sort(key=lambda x: x[1], reverse=True)
+    return scored[:top_k]
 
 
 def _build_fund_snapshot_context(snapshot: dict[str, Any], index: int) -> tuple[str, dict[str, Any]]:
@@ -178,18 +257,42 @@ def _build_fund_snapshot_context(snapshot: dict[str, Any], index: int) -> tuple[
     return context, source
 
 
-def _build_narrative_document_context(document: dict[str, Any], index: int) -> tuple[str, dict[str, Any]]:
+def _quality_notes_from_metadata(meta: Any) -> list[str]:
+    if not isinstance(meta, dict):
+        return []
+    raw = meta.get("dataQualityNotes") or meta.get("DataQualityNotes")
+    if isinstance(raw, list):
+        return [str(x) for x in raw]
+    return []
+
+
+def _build_narrative_document_context(
+    document: dict[str, Any],
+    index: int,
+    *,
+    semantic_score: float | None = None,
+) -> tuple[str, dict[str, Any]]:
     tags = document.get("tags") or []
     if isinstance(tags, str):
         tags = [tags]
+    summary = (document.get("summary_text") or "").strip()
+    meta = document.get("source_metadata")
+    qnotes = _quality_notes_from_metadata(meta)
+    qline = f"Data quality notes: {', '.join(qnotes)}" if qnotes else ""
 
-    context = "\n".join(
+    lines = [
+        "[Structured ETL narrative document]",
+        f"Snapshot index: {index}",
+        f"Document key: {document.get('document_key')}",
+        f"Document type: {document.get('document_type')}",
+        f"Title: {document.get('title')}",
+    ]
+    if summary:
+        lines.append(f"Summary: {summary}")
+    if qline:
+        lines.append(qline)
+    lines.extend(
         [
-            "[Structured ETL narrative document]",
-            f"Snapshot index: {index}",
-            f"Document key: {document.get('document_key')}",
-            f"Document type: {document.get('document_type')}",
-            f"Title: {document.get('title')}",
             f"Published at: {document.get('published_at')}",
             f"Effective from: {document.get('effective_from')}",
             f"Effective to: {document.get('effective_to')}",
@@ -199,18 +302,20 @@ def _build_narrative_document_context(document: dict[str, Any], index: int) -> t
             document.get("body") or "",
         ]
     )
+    context = "\n".join(lines)
 
     source_metadata = document.get("source_metadata")
     source_preview = ""
     if isinstance(source_metadata, dict):
         source_preview = source_metadata.get("record_hash") or source_metadata.get("source_entity") or ""
 
+    src_score = semantic_score if semantic_score is not None else 1.0 - (index - 1) * 0.05
     source = {
         "documentId": document.get("document_key") or f"etl-narrative-{index}",
         "title": document.get("title") or document.get("document_type") or "Narrative document",
         "page": index,
-        "snippet": _safe_preview(document.get("body") or ""),
-        "score": 1.0 - (index - 1) * 0.05,
+        "snippet": _safe_preview(summary or (document.get("body") or "")),
+        "score": round(float(src_score), 4),
         "chunkId": None,
         "sourceType": "narrative",
         "url": None,
@@ -262,8 +367,13 @@ async def build_structured_context(
     fund_id: str,
     tenant_id: str,
     max_snapshots: int = 3,
+    question: str | None = None,
 ) -> tuple[list[str], list[dict[str, Any]]]:
-    """Fetch structured ETL context for the requested fund."""
+    """Fetch structured ETL context for the requested fund.
+
+    When ``question`` is provided and ``ETL_NARRATIVE_SEMANTIC_ENABLED`` is true, narrative documents
+    are ranked by embedding similarity instead of recency alone.
+    """
     session_factory = get_etl_session_local()
     if session_factory is None:
         return [], []
@@ -275,7 +385,28 @@ async def build_structured_context(
         async with session_factory() as session:
             fund_snapshots = await _fetch_latest_fund_snapshots(session, fund_id, tenant_id, limit=max_snapshots)
             cohort_snapshots = await _fetch_latest_cohort_snapshots(session, fund_id, tenant_id, limit=max_snapshots)
-            narrative_documents = await _fetch_latest_narrative_documents(session, fund_id, tenant_id, limit=max_snapshots)
+
+            use_semantic = bool(
+                question
+                and question.strip()
+                and settings.ETL_NARRATIVE_SEMANTIC_ENABLED
+                and settings.ETL_DATABASE_URL
+            )
+            narrative_fetch_limit = (
+                settings.ETL_NARRATIVE_FETCH_LIMIT if use_semantic else max_snapshots
+            )
+            narrative_raw = await _fetch_narrative_documents(
+                session, fund_id, tenant_id, limit=narrative_fetch_limit
+            )
+            if use_semantic:
+                ranked = await _rank_narrative_documents(
+                    question or "",
+                    narrative_raw,
+                    top_k=settings.ETL_NARRATIVE_SEMANTIC_TOP_K,
+                )
+                narrative_documents_scored = ranked
+            else:
+                narrative_documents_scored = [(r, 1.0 - i * 0.01) for i, r in enumerate(narrative_raw[:max_snapshots])]
 
         for index, snapshot in enumerate(fund_snapshots, start=1):
             chunk, source = _build_fund_snapshot_context(snapshot, index)
@@ -287,18 +418,22 @@ async def build_structured_context(
             context_chunks.append(chunk)
             sources.append(source)
 
-        for index, document in enumerate(narrative_documents, start=1):
-            chunk, source = _build_narrative_document_context(document, index)
+        for index, (document, sem_score) in enumerate(narrative_documents_scored, start=1):
+            chunk, source = _build_narrative_document_context(
+                document, index, semantic_score=sem_score if use_semantic else None
+            )
             context_chunks.append(chunk)
             sources.append(source)
 
         logger.info(
-            "Loaded structured ETL context fund=%s tenant=%s fund_snapshots=%d cohort_snapshots=%d narrative_documents=%d",
+            "Loaded structured ETL context fund=%s tenant=%s fund_snapshots=%d cohort_snapshots=%d "
+            "narrative_documents=%d semantic=%s",
             fund_id,
             tenant_id,
             len(fund_snapshots),
             len(cohort_snapshots),
-            len(narrative_documents),
+            len(narrative_documents_scored),
+            use_semantic,
         )
     except Exception as exc:
         logger.warning("Failed to load structured ETL context: %s", exc, exc_info=True)

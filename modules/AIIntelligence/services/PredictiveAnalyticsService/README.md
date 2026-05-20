@@ -15,6 +15,8 @@ The PredictiveAnalyticsService is the core intelligence engine of the SmartFund 
 ✅ **Scheduled Forecasts**: Automatically runs background forecasting tasks at configurable intervals.  
 ✅ **Cross-Service Synthesis**: Integrates data from `MarketDataService`, `SentimentAnalysisService`, and `FundBalanceService`.
 
+**News and sentiment**: Recent headlines and aggregated sentiment are loaded via the **SentimentAnalysisService** API (`SENTIMENT_ANALYSIS_SERVICE_URL`). This service does **not** connect to **NewsCrawlerService**; upstream news is materialized by **ETLPipelineService** into `SmartFund_ETL` (and/or retrieved via configured third-party news APIs inside SentimentAnalysisService).
+
 ## Technology Stack
 
 - **Core**: Python 3.11+, FastAPI

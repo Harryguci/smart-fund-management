@@ -8,7 +8,7 @@ from typing import List, Optional
 
 from sqlalchemy import text
 
-from app.db.session import NewsCrawlerSessionLocal
+from app.db.session import FeatureStoreSessionLocal
 from app.schemas.news import NewsArticle
 from app.services.providers.news_provider import NewsProvider
 
@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 class EtlNewsDbProvider(NewsProvider):
-    """Read crawled news directly from the SmartFund news database used by ETL."""
+    """Read news articles from ETL materialized storage in SmartFund_ETL (`etl_news_articles`)."""
 
     _ALIASES = {
         "VNINDEX": [
@@ -86,7 +86,7 @@ class EtlNewsDbProvider(NewsProvider):
 
     async def health_check(self) -> bool:
         try:
-            async with NewsCrawlerSessionLocal() as session:
+            async with FeatureStoreSessionLocal() as session:
                 await session.execute(text("SELECT 1"))
             return True
         except Exception as exc:
@@ -152,7 +152,7 @@ class EtlNewsDbProvider(NewsProvider):
                 crawled_at,
                 tickers,
                 metadata::text AS metadata_json
-            FROM crawled_articles
+            FROM etl_news_articles
             WHERE
                 (:from_date IS NULL OR COALESCE(published_at, crawled_at) >= :from_date)
                 AND (:to_date IS NULL OR COALESCE(published_at, crawled_at) <= :to_date)
@@ -162,7 +162,7 @@ class EtlNewsDbProvider(NewsProvider):
             """
         )
 
-        async with NewsCrawlerSessionLocal() as session:
+        async with FeatureStoreSessionLocal() as session:
             rows = (await session.execute(sql, params)).mappings().all()
 
         articles: List[NewsArticle] = []
@@ -188,7 +188,7 @@ class EtlNewsDbProvider(NewsProvider):
                         url=url,
                         content=row["content"],
                         summary=row["summary"],
-                        source=row["source"] or "NewsCrawler",
+                        source=row["source"] or "ETL",
                         author=row["author"],
                         published_at=published_at,
                         ticker=str(first_ticker).upper() if first_ticker else label,

@@ -56,6 +56,7 @@ docker compose pull && docker compose up -d
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/health` | Service health + scheduler status |
+| `GET` | `/api/v1/articles/changes` | **ETL incremental sync** — keyset pagination on `(crawled_at, id)`, no total COUNT |
 | `GET` | `/api/v1/articles` | Paginated article list with filters |
 | `GET` | `/api/v1/articles/by-ticker/{ticker}` | Articles for a specific ticker |
 | `GET` | `/api/v1/articles/search?q=keyword` | Full-text keyword search |
@@ -81,18 +82,21 @@ All settings are in `.env` (see `.env.example` for full reference):
 | `FILE_STORAGE_PATH` | `./data/articles` | JSON file base directory |
 | `DATABASE_URL` | `(none)` | PostgreSQL connection string |
 
-## Integration with SentimentAnalysisService
+## Integration with ETL and SentimentAnalysisService
 
-The `SentimentAnalysisService` automatically uses this service as its
-**highest-priority news provider** when `CAFEF_CRAWLER_BASE_URL` is set:
+`NewsCrawlerService` is the **ingestion** tier for CafeF/VNEconomy articles. **`ETLPipelineService`** pulls new rows via **`GET /api/v1/articles/changes`** (keyset on `crawled_at`, `id`; composite index `ix_crawled_articles_crawled_at_id`) and materializes **`SmartFund_ETL.etl_news_articles`**.
 
-```bash
-# In SentimentAnalysisService/.env
-CAFEF_CRAWLER_BASE_URL=http://localhost:8007
-```
+**Downstream AI services** (including **SentimentAnalysisService**) read **`SmartFund_ETL`**, not this service directly.
 
-The `CafeFProvider` queries `GET /api/v1/articles/by-ticker/{ticker}` to
-retrieve Vietnamese news articles for sentiment analysis.
+Query params for ETL sync:
+
+| Param | Description |
+|-------|-------------|
+| `after_crawled_at` | ISO timestamp — return rows strictly after this `crawled_at` |
+| `after_id` | UUID tie-breaker when `crawled_at` matches |
+| `limit` | Page size (1–200, default 200) |
+
+Response: `{ "limit", "has_more", "items" }` — no `total` field (avoids full-table COUNT).
 
 ## Running Tests
 

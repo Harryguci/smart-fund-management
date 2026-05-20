@@ -9,7 +9,6 @@ from app.services.providers.alpha_vantage_provider import AlphaVantageProvider
 from app.services.providers.newsapi_provider import NewsAPIProvider
 from app.services.providers.custom_crawler_provider import CustomCrawlerProvider
 from app.services.providers.provider_system_provider import ProviderSystemNewsProvider
-from app.services.providers.cafef_provider import CafeFProvider
 from app.services.providers.etl_news_db_provider import EtlNewsDbProvider
 
 logger = logging.getLogger(__name__)
@@ -19,7 +18,6 @@ class ProviderType(str, Enum):
     """Available news provider types."""
 
     ETL_DB = "etl_db"
-    CAFEF = "cafef"            # Vietnamese financial news via NewsCrawlerService
     PROVIDER_SYSTEM = "provider_system"
     ALPHA_VANTAGE = "alpha_vantage"
     NEWSAPI = "newsapi"
@@ -59,19 +57,6 @@ class NewsProviderFactory:
         if provider_type == ProviderType.ETL_DB:
             logger.info("Creating ETL/news DB provider")
             return EtlNewsDbProvider()
-
-        elif provider_type == ProviderType.CAFEF:
-            base_url = settings.CAFEF_CRAWLER_BASE_URL
-            if not base_url:
-                raise ValueError(
-                    "CAFEF_CRAWLER_BASE_URL not configured. "
-                    "Set it in .env (e.g. http://localhost:8007)"
-                )
-            logger.info("Creating CafeF provider (url=%s)", base_url)
-            return CafeFProvider(
-                base_url=base_url,
-                timeout_seconds=settings.CAFEF_CRAWLER_TIMEOUT_SECONDS,
-            )
 
         elif provider_type == ProviderType.PROVIDER_SYSTEM:
             if not settings.PROVIDER_SYSTEM_BASE_URL:
@@ -131,15 +116,9 @@ class NewsProviderFactory:
         Returns:
             Default NewsProvider instance
         """
-        # Prefer the in-stack ETL/news database first.
+        # Prefer ETL materialized news archive (SmartFund_ETL.etl_news_articles).
         try:
             return NewsProviderFactory.create_provider(ProviderType.ETL_DB)
-        except ValueError:
-            pass
-
-        # Try CafeF (Vietnamese news crawler) first — highest priority
-        try:
-            return NewsProviderFactory.create_provider(ProviderType.CAFEF)
         except ValueError:
             pass
 

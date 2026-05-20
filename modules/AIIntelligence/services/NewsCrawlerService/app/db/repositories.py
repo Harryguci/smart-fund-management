@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime
 from typing import List, Optional, Sequence
 
-from sqlalchemy import and_, select, update, func
+from sqlalchemy import and_, or_, select, update, func
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -101,6 +101,40 @@ class ArticleRepository:
             )
 
         stmt = stmt.limit(limit).offset(offset)
+        result = await self._session.execute(stmt)
+        return result.scalars().all()
+
+    async def list_articles_after_cursor(
+        self,
+        after_crawled_at: Optional[datetime] = None,
+        after_id: Optional[uuid.UUID] = None,
+        limit: int = 200,
+    ) -> Sequence[CrawledArticle]:
+        """
+        Keyset pagination for ETL incremental sync.
+
+        Returns articles strictly after (after_crawled_at, after_id) ordered by
+        crawled_at ASC, id ASC. Omits COUNT queries for performance.
+        """
+        safe_limit = min(max(limit, 1), 200)
+        stmt = select(CrawledArticle).order_by(
+            CrawledArticle.crawled_at.asc(),
+            CrawledArticle.id.asc(),
+        )
+
+        if after_crawled_at is not None:
+            tie_breaker = after_id or uuid.UUID(int=0)
+            stmt = stmt.where(
+                or_(
+                    CrawledArticle.crawled_at > after_crawled_at,
+                    and_(
+                        CrawledArticle.crawled_at == after_crawled_at,
+                        CrawledArticle.id > tie_breaker,
+                    ),
+                )
+            )
+
+        stmt = stmt.limit(safe_limit)
         result = await self._session.execute(stmt)
         return result.scalars().all()
 

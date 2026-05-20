@@ -86,6 +86,14 @@ class Settings(BaseSettings):
     RAG_MAX_CHUNKS_PER_DOCUMENT: int = 2
     RAG_MAX_CONTEXT_CHARS: int = 28000
 
+    # Structured ETL narratives: optional semantic ranking via question embedding
+    ETL_NARRATIVE_SEMANTIC_ENABLED: bool = True
+    ETL_NARRATIVE_FETCH_LIMIT: int = 24
+    ETL_NARRATIVE_SEMANTIC_TOP_K: int = 5
+
+    # When True, infer document-only Q&A from question text if client did not set focus
+    RAG_SERVER_ROUTING_ENABLED: bool = True
+
     # Language (Vietnamese-first for SmartFund VN documents and users)
     RAG_DEFAULT_LANGUAGE: str = "vi"
 

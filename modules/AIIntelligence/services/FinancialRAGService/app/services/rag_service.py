@@ -282,6 +282,7 @@ async def query_fund(
                 fund_id=fund_id,
                 tenant_id=tenant_id,
                 max_snapshots=3,
+                question=question,
             )
             all_context_chunks = structured_context_chunks + all_context_chunks
             all_sources = structured_sources + all_sources

@@ -12,6 +12,9 @@ public record SourceRecordMetadata
     public string? FundId { get; init; }
     public string? ExternalId { get; init; }
     public string? RecordHash { get; init; }
+
+    /// <summary>Optional validation notes for downstream RAG consumers (ETL lineage, not business commentary).</summary>
+    public string[]? DataQualityNotes { get; init; }
 }
 
 public record MarketBarSnapshot
@@ -133,6 +136,8 @@ public record NarrativeDocument
     public string FundId { get; init; } = string.Empty;
     public string DocumentType { get; init; } = string.Empty;
     public string Title { get; init; } = string.Empty;
+    /// <summary>Short retrieval-friendly digest (also used for semantic ranking in FinancialRAGService).</summary>
+    public string? SummaryText { get; init; }
     public string Body { get; init; } = string.Empty;
     public string? Language { get; init; }
     public string[] Tags { get; init; } = [];

@@ -18,6 +18,8 @@ The **Price Forecasting Service** provides AI-powered price prediction and inves
 4. **Trade Recommendations (UC4)**: Generate BUY/SELL/HOLD recommendations
 5. **Portfolio Stress Testing (UC5)**: Simulate market scenarios and assess risk
 
+**News and sentiment**: This service does **not** read **NewsCrawlerService**. Sentiment (and any news snippets used for narratives) is obtained via the **SentimentAnalysisService** HTTP API (`SENTIMENT_SERVICE_URL`), which in turn uses **ETL** materialized news tables and/or third-party news APIs.
+
 ### Technology Stack
 
 | Component         | Technology                     | Purpose                               |
@@ -276,6 +278,10 @@ poetry run mypy app/
 ---
 
 ## Deployment
+
+### VPS / standalone topology
+
+For whether this service can run without the full SmartFund Docker stack, required backing services, and compose caveats, see **[docs/DEPLOYMENT-VPS.md](docs/DEPLOYMENT-VPS.md)**.
 
 ### Docker
 

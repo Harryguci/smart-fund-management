@@ -6,12 +6,16 @@ The SentimentAnalysisService implements the **Provider Pattern** for news data s
 
 ```
 NewsProvider (Abstract Base Class)
+├── EtlNewsDbProvider          ✅ Implemented — `SmartFund_ETL.etl_news_articles` (ETL pipeline output)
+├── ProviderSystemNewsProvider ✅ Implemented — HTTP gateway when configured
 ├── AlphaVantageProvider      ✅ Implemented
 ├── NewsAPIProvider            ✅ Implemented
 └── CustomCrawlerProvider      📝 Template provided
     ├── RSSFeedProvider        📝 Example
     └── YourCustomProvider     🔧 Implement your own
 ```
+
+Downstream services should use **ETL materialized news** or **third-party/news-gateway HTTP APIs**, not **NewsCrawlerService** directly.
 
 ## Available Providers
 

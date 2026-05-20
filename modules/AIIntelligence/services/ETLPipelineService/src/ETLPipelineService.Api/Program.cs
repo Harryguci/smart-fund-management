@@ -56,30 +56,42 @@ builder.Services.AddScoped<ITransformer<RawArticle, TickerFeature>, FeatureEngin
 builder.Services.AddScoped<IExtractor<RawMarketData>>(sp => 
     new MarketDataExtractor(builder.Configuration.GetConnectionString("MarketDataConnection") ?? "", sp.GetRequiredService<ILogger<MarketDataExtractor>>()));
 
-builder.Services.AddHttpClient("NewsCrawler", client =>
+builder.Services.AddHttpClient("NewsCrawler", (sp, client) =>
 {
+    var newsOptions = builder.Configuration
+        .GetSection(NewsCrawlerOptions.SectionName)
+        .Get<NewsCrawlerOptions>() ?? new NewsCrawlerOptions();
+    var baseUrl = (newsOptions.ApiBaseUrl ?? "http://localhost:8007").TrimEnd('/');
+    client.BaseAddress = new Uri($"{baseUrl}/");
     client.Timeout = TimeSpan.FromMinutes(5);
 });
 
 builder.Services.AddScoped<IExtractor<RawArticle>>(sp =>
 {
-    var apiBaseUrl = builder.Configuration["NewsCrawler:ApiBaseUrl"];
+    var configuration = sp.GetRequiredService<IConfiguration>();
+    var newsOptions = configuration
+        .GetSection(NewsCrawlerOptions.SectionName)
+        .Get<NewsCrawlerOptions>() ?? new NewsCrawlerOptions();
     var checkpointStore = sp.GetRequiredService<ETLPipelineService.Core.Contracts.Providers.IPipelineCheckpointStore>();
 
-    if (!string.IsNullOrWhiteSpace(apiBaseUrl))
+    if (newsOptions.UseDatabase)
     {
-        var httpClient = sp.GetRequiredService<IHttpClientFactory>().CreateClient("NewsCrawler");
-        return new NewsApiExtractor(
-            apiBaseUrl,
-            httpClient,
+        return new NewsExtractor(
+            configuration.GetConnectionString("NewsCrawlerConnection") ?? "",
             checkpointStore,
-            sp.GetRequiredService<ILogger<NewsApiExtractor>>());
+            sp.GetRequiredService<ILogger<NewsExtractor>>());
     }
 
-    return new NewsExtractor(
-        builder.Configuration.GetConnectionString("NewsCrawlerConnection") ?? "",
+    var apiBaseUrl = string.IsNullOrWhiteSpace(newsOptions.ApiBaseUrl)
+        ? "http://localhost:8007"
+        : newsOptions.ApiBaseUrl;
+    var httpClient = sp.GetRequiredService<IHttpClientFactory>().CreateClient("NewsCrawler");
+    return new NewsApiExtractor(
+        apiBaseUrl,
+        httpClient,
         checkpointStore,
-        sp.GetRequiredService<ILogger<NewsExtractor>>());
+        newsOptions,
+        sp.GetRequiredService<ILogger<NewsApiExtractor>>());
 });
 
 // Register Loaders
@@ -89,6 +101,7 @@ builder.Services.AddSingleton(sp =>
     return NpgsqlDataSource.Create(connectionString);
 });
 builder.Services.AddScoped<ILoader<TickerFeature>, FeatureStoreLoader>();
+builder.Services.AddScoped<ILoader<RawArticle>, EtlNewsArticleLoader>();
 builder.Services.AddScoped<ILoader<EtlRejectionRecord>, EtlRejectionLoader>(sp =>
     new EtlRejectionLoader(builder.Configuration, sp.GetRequiredService<ILogger<EtlRejectionLoader>>()));
 builder.Services.AddScoped<ILoader<FundSnapshot>, FundSnapshotLoader>(sp =>

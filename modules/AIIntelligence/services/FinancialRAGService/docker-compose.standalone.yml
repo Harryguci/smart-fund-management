@@ -1,0 +1,201 @@
+# Single-VPS Financial RAG stack on a private Docker network (no external `sfms-network`).
+#
+# All-in-one on one machine (Postgres + Redis + RabbitMQ bundled):
+#   cp .env.standalone.example .env
+#   docker compose -f docker-compose.standalone.yml --profile with-infra up -d
+#
+# Bring-your-own database/queue: omit `--profile with-infra` and set `DATABASE_URL`,
+# `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND`, and `RABBITMQ_URL` in `.env` to your
+# managed services (reachable hostnames from this compose network).
+#
+# See docs/DEPLOYMENT-VPS.md for TLS, firewall, migrations, and GPU split deploy.
+
+services:
+  embedding-api:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-latest
+    container_name: sfms-standalone-embedding-api
+    ports:
+      - "${EMBEDDING_API_PORT:-8003}:80"
+    command:
+      - "--model-id"
+      - "${SELF_HOSTED_EMBEDDING_MODEL:-BAAI/bge-m3}"
+      - "--port"
+      - "80"
+      - "--max-client-batch-size"
+      - "512"
+      - "--max-batch-tokens"
+      - "262144"
+    volumes:
+      - tei-hf-cache:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 25
+      start_period: 60s
+    networks:
+      - rag-standalone
+    restart: unless-stopped
+
+  postgres:
+    profiles: ["with-infra"]
+    image: pgvector/pgvector:pg16
+    container_name: sfms-standalone-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sfms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_standalone_pg}
+      POSTGRES_DB: sfms_rag
+    volumes:
+      - rag-pg-data:/var/lib/postgresql/data
+      - ./docker/postgres/standalone-init.sh:/docker-entrypoint-initdb.d/zz-smartfund-etl.sh:ro
+    ports:
+      - "${POSTGRES_PUBLISH_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sfms} -d sfms_rag"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - rag-standalone
+    restart: unless-stopped
+
+  redis:
+    profiles: ["with-infra"]
+    image: redis:7-alpine
+    container_name: sfms-standalone-redis
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-changeme_standalone_redis}
+    command: >
+      sh -c "redis-server --appendonly yes --requirepass $$REDIS_PASSWORD"
+    ports:
+      - "${REDIS_PUBLISH_PORT:-63790}:6379"
+    volumes:
+      - rag-redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - rag-standalone
+    restart: unless-stopped
+
+  rabbitmq:
+    profiles: ["with-infra"]
+    image: rabbitmq:3.13-alpine
+    container_name: sfms-standalone-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-sfms}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-changeme_standalone_rabbit}
+    ports:
+      - "${RABBITMQ_PUBLISH_PORT:-56730}:5672"
+    volumes:
+      - rag-rabbit-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+    networks:
+      - rag-standalone
+    restart: unless-stopped
+
+  financial-rag-api:
+    build: .
+    image: chuhuy/sfms:financial-rag-api
+    container_name: sfms-standalone-financial-rag-api
+    ports:
+      - "${RAG_API_PORT:-8001}:8001"
+    env_file:
+      - .env
+    environment:
+      - APP_NAME=FinancialRAGService
+      - PORT=8001
+      - ENVIRONMENT=${ENVIRONMENT:-production}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - DATABASE_URL=${DATABASE_URL:-postgresql://sfms:changeme_standalone_pg@postgres:5432/sfms_rag}
+      - ETL_DATABASE_URL=${ETL_DATABASE_URL:-postgresql://sfms:changeme_standalone_pg@postgres:5432/SmartFund_ETL}
+      - LLM_PROVIDER=${LLM_PROVIDER:-gemini}
+      - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-self_hosted}
+      - CELERY_BROKER_URL=${CELERY_BROKER_URL:-redis://:changeme_standalone_redis@redis:6379/0}
+      - CELERY_RESULT_BACKEND=${CELERY_RESULT_BACKEND:-redis://:changeme_standalone_redis@redis:6379/1}
+      - RABBITMQ_URL=${RABBITMQ_URL:-amqp://sfms:changeme_standalone_rabbit@rabbitmq:5672/}
+      - SELF_HOSTED_EMBEDDING_BASE_URL=${SELF_HOSTED_EMBEDDING_BASE_URL:-http://embedding-api:80/v1}
+      - SELF_HOSTED_EMBEDDING_API_KEY=${SELF_HOSTED_EMBEDDING_API_KEY:-EMPTY}
+      - SELF_HOSTED_EMBEDDING_MODEL=${SELF_HOSTED_EMBEDDING_MODEL:-BAAI/bge-m3}
+      - EMBEDDING_DIMENSION=${EMBEDDING_DIMENSION:-1024}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_LLM_MODEL=${GEMINI_LLM_MODEL:-gemini-2.5-flash-lite}
+      - FUND_ADMIN_API_BASE_URL=${FUND_ADMIN_API_BASE_URL:-}
+      - MARKET_DATA_API_BASE_URL=${MARKET_DATA_API_BASE_URL:-}
+      - NEWS_CRAWLER_API_BASE_URL=${NEWS_CRAWLER_API_BASE_URL:-}
+    volumes:
+      - rag-documents:/app/data/documents
+    depends_on:
+      embedding-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 45s
+    networks:
+      - rag-standalone
+    restart: unless-stopped
+
+  rag-worker:
+    build: .
+    image: chuhuy/sfms:rag-worker
+    container_name: sfms-standalone-rag-worker
+    command: celery -A app.tasks worker --concurrency=${INGESTION_WORKERS:-4} --loglevel=info
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=${DATABASE_URL:-postgresql://sfms:changeme_standalone_pg@postgres:5432/sfms_rag}
+      - ETL_DATABASE_URL=${ETL_DATABASE_URL:-postgresql://sfms:changeme_standalone_pg@postgres:5432/SmartFund_ETL}
+      - LLM_PROVIDER=${LLM_PROVIDER:-gemini}
+      - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-self_hosted}
+      - CELERY_BROKER_URL=${CELERY_BROKER_URL:-redis://:changeme_standalone_redis@redis:6379/0}
+      - CELERY_RESULT_BACKEND=${CELERY_RESULT_BACKEND:-redis://:changeme_standalone_redis@redis:6379/1}
+      - RABBITMQ_URL=${RABBITMQ_URL:-amqp://sfms:changeme_standalone_rabbit@rabbitmq:5672/}
+      - SELF_HOSTED_EMBEDDING_BASE_URL=http://embedding-api:80/v1
+      - SELF_HOSTED_EMBEDDING_API_KEY=${SELF_HOSTED_EMBEDDING_API_KEY:-EMPTY}
+      - SELF_HOSTED_EMBEDDING_MODEL=${SELF_HOSTED_EMBEDDING_MODEL:-BAAI/bge-m3}
+      - EMBEDDING_DIMENSION=${EMBEDDING_DIMENSION:-1024}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_LLM_MODEL=${GEMINI_LLM_MODEL:-gemini-2.5-flash-lite}
+      - STORAGE_BASE_PATH=/app/data/documents
+      - FUND_ADMIN_API_BASE_URL=${FUND_ADMIN_API_BASE_URL:-}
+    volumes:
+      - rag-documents:/app/data/documents
+    depends_on:
+      embedding-api:
+        condition: service_healthy
+      financial-rag-api:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.tasks inspect ping -d celery@$$HOSTNAME >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - rag-standalone
+    restart: unless-stopped
+
+volumes:
+  rag-documents:
+    driver: local
+  tei-hf-cache:
+    driver: local
+  rag-pg-data:
+    driver: local
+  rag-redis-data:
+    driver: local
+  rag-rabbit-data:
+    driver: local
+
+networks:
+  rag-standalone:
+    driver: bridge

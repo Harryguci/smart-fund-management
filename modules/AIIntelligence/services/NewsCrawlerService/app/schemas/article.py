@@ -40,6 +40,13 @@ class ArticleListResponse(BaseModel):
     items: List[ArticleResponse]
 
 
+class ArticleChangesResponse(BaseModel):
+    """Incremental ETL sync page — no total count for performance."""
+    limit: int
+    has_more: bool
+    items: List[ArticleResponse]
+
+
 class ArticleSummaryResponse(ArticleBase):
     """Lightweight article response (no content body) for list views."""
     id: UUID

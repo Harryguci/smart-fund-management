@@ -12,7 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.repositories import ArticleRepository
 from app.db.session import get_db_session
-from app.schemas.article import ArticleListResponse, ArticleResponse, ArticleSummaryResponse
+from app.schemas.article import (
+    ArticleChangesResponse,
+    ArticleListResponse,
+    ArticleResponse,
+    ArticleSummaryResponse,
+)
 
 router = APIRouter(prefix="/articles", tags=["articles"])
 
@@ -88,6 +93,40 @@ async def list_articles(
         total=total,
         limit=limit,
         offset=offset,
+        items=[ArticleResponse.model_validate(_article_to_dict(a)) for a in items],
+    )
+
+
+@router.get(
+    "/changes",
+    response_model=ArticleChangesResponse,
+    summary="Incremental article sync for ETL (keyset pagination)",
+)
+async def list_article_changes(
+    after_crawled_at: Optional[datetime] = Query(
+        None,
+        description="Return articles crawled strictly after this timestamp (ISO 8601)",
+    ),
+    after_id: Optional[uuid.UUID] = Query(
+        None,
+        description="Tie-breaker UUID when multiple rows share after_crawled_at",
+    ),
+    limit: int = Query(200, ge=1, le=200, description="Page size (max 200)"),
+    repo: ArticleRepository = Depends(_get_repo),
+):
+    """
+    Optimized endpoint for ETL incremental pulls.
+
+    Uses keyset pagination on (crawled_at, id) without a total COUNT query.
+    """
+    items = await repo.list_articles_after_cursor(
+        after_crawled_at=after_crawled_at,
+        after_id=after_id,
+        limit=limit,
+    )
+    return ArticleChangesResponse(
+        limit=limit,
+        has_more=len(items) == limit,
         items=[ArticleResponse.model_validate(_article_to_dict(a)) for a in items],
     )
 

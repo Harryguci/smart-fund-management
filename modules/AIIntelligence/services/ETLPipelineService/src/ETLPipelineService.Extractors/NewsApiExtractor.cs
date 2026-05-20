@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace ETLPipelineService.Extractors;
 
 /// <summary>
-/// Extracts news articles from a remote NewsCrawlerService HTTP API (when the crawler DB is not reachable).
+/// Extracts news articles from NewsCrawlerService via keyset pagination on /api/v1/articles/changes.
 /// </summary>
 public class NewsApiExtractor : IExtractor<RawArticle>
 {
@@ -17,7 +17,6 @@ public class NewsApiExtractor : IExtractor<RawArticle>
 
     private const string PipelineName = "news-data";
     private const string WatermarkType = "article_cursor";
-    private const int PageSize = 200;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -28,95 +27,111 @@ public class NewsApiExtractor : IExtractor<RawArticle>
     private readonly string _apiBaseUrl;
     private readonly HttpClient _httpClient;
     private readonly IPipelineCheckpointStore _checkpointStore;
+    private readonly NewsCrawlerOptions _options;
     private readonly ILogger<NewsApiExtractor> _logger;
 
     public NewsApiExtractor(
         string apiBaseUrl,
         HttpClient httpClient,
         IPipelineCheckpointStore checkpointStore,
+        NewsCrawlerOptions options,
         ILogger<NewsApiExtractor> logger)
     {
         _apiBaseUrl = apiBaseUrl.TrimEnd('/');
         _httpClient = httpClient;
         _checkpointStore = checkpointStore;
+        _options = options;
         _logger = logger;
     }
 
     public async IAsyncEnumerable<RawArticle> ExtractAsync(
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
     {
+        var pageSize = Math.Clamp(_options.PageSize, 1, 200);
+
         _logger.LogInformation(
-            "Starting extraction from NewsCrawler API at {BaseUrl}",
-            _apiBaseUrl);
+            "Starting keyset extraction from NewsCrawler API at {BaseUrl} (pageSize={PageSize})",
+            _apiBaseUrl,
+            pageSize);
 
         var cursor = await _checkpointStore.GetWatermarkAsync(
             PipelineName,
             ProviderName,
             watermarkType: WatermarkType,
             ct: ct);
-        var (lastCrawledAt, lastArticleId) = ParseCursor(cursor);
+        var (cursorAt, cursorId) = ParseCursor(cursor);
 
         _logger.LogInformation(
-            "Extracting news articles after cursor crawledAt={LastCrawledAt} articleId={LastArticleId}",
-            lastCrawledAt,
-            lastArticleId);
+            "Extracting news articles after cursor crawledAt={CursorAt} articleId={CursorId}",
+            cursorAt,
+            cursorId);
 
-        var offset = 0;
         var yielded = 0;
+        var pagesFetched = 0;
 
         while (!ct.IsCancellationRequested)
         {
-            var page = await FetchPageAsync(offset, ct);
+            if (_options.MaxPagesPerRun > 0 && pagesFetched >= _options.MaxPagesPerRun)
+            {
+                _logger.LogWarning(
+                    "Reached MaxPagesPerRun={MaxPages}; stopping extraction with partial batch",
+                    _options.MaxPagesPerRun);
+                break;
+            }
+
+            var page = await FetchChangesPageAsync(cursorAt, cursorId, pageSize, ct);
+            pagesFetched++;
+
             if (page.Items.Count == 0)
             {
                 break;
             }
 
-            foreach (var dto in page.Items.OrderBy(a => a.CrawledAt).ThenBy(a => a.Id))
+            foreach (var dto in page.Items)
             {
-                var item = dto.ToRawArticle();
-                if (!IsAfterCursor(item, lastCrawledAt, lastArticleId))
-                {
-                    continue;
-                }
-
                 yielded++;
-                yield return item;
+                yield return dto.ToRawArticle();
             }
 
-            offset += page.Items.Count;
-            if (offset >= page.Total)
+            if (!page.HasMore)
             {
                 break;
             }
+
+            var last = page.Items[^1];
+            cursorAt = last.CrawledAt;
+            cursorId = last.Id;
         }
 
-        _logger.LogInformation("Extraction completed — yielded {Count} articles", yielded);
+        _logger.LogInformation(
+            "Extraction completed — yielded {Count} articles across {Pages} page(s)",
+            yielded,
+            pagesFetched);
     }
 
-    private async Task<ArticleListPage> FetchPageAsync(int offset, CancellationToken ct)
+    private async Task<ArticleChangesPage> FetchChangesPageAsync(
+        DateTime? afterCrawledAt,
+        Guid afterId,
+        int limit,
+        CancellationToken ct)
     {
-        var url = $"{_apiBaseUrl}/api/v1/articles?limit={PageSize}&offset={offset}";
+        var query = new List<string> { $"limit={limit}" };
+        if (afterCrawledAt is not null)
+        {
+            query.Add(
+                $"after_crawled_at={Uri.EscapeDataString(afterCrawledAt.Value.ToUniversalTime().ToString("O"))}");
+            if (afterId != Guid.Empty)
+            {
+                query.Add($"after_id={afterId:D}");
+            }
+        }
+
+        var url = $"{_apiBaseUrl}/api/v1/articles/changes?{string.Join("&", query)}";
         using var response = await _httpClient.GetAsync(url, ct);
         response.EnsureSuccessStatusCode();
 
-        var page = await response.Content.ReadFromJsonAsync<ArticleListPage>(JsonOptions, ct);
-        return page ?? new ArticleListPage();
-    }
-
-    private static bool IsAfterCursor(RawArticle article, DateTime? lastCrawledAt, Guid lastArticleId)
-    {
-        if (lastCrawledAt is null)
-        {
-            return true;
-        }
-
-        if (article.CrawledAt > lastCrawledAt.Value)
-        {
-            return true;
-        }
-
-        return article.CrawledAt == lastCrawledAt.Value && article.Id.CompareTo(lastArticleId) > 0;
+        var page = await response.Content.ReadFromJsonAsync<ArticleChangesPage>(JsonOptions, ct);
+        return page ?? new ArticleChangesPage();
     }
 
     private static (DateTime? CrawledAt, Guid ArticleId) ParseCursor(string? cursor)
@@ -145,11 +160,10 @@ public class NewsApiExtractor : IExtractor<RawArticle>
         return (crawledAt, articleId);
     }
 
-    private sealed class ArticleListPage
+    private sealed class ArticleChangesPage
     {
-        public int Total { get; init; }
         public int Limit { get; init; }
-        public int Offset { get; init; }
+        public bool HasMore { get; init; }
         public List<RawArticleDto> Items { get; init; } = [];
     }
 

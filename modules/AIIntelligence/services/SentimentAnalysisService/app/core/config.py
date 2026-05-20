@@ -32,7 +32,6 @@ class Settings(BaseSettings):
     # Database
     DATABASE_URL: Optional[str] = None
     FEATURE_STORE_DATABASE_URL: str = "postgresql+asyncpg://sfms:changeme_postgres@localhost:5432/SmartFund_ETL"
-    NEWS_CRAWLER_DATABASE_URL: str = "postgresql+asyncpg://sfms:changeme_postgres@localhost:5432/SmartFund_News"
     DATABASE_POOL_SIZE: int = 20
     DATABASE_MAX_OVERFLOW: int = 0
 
@@ -65,10 +64,6 @@ class Settings(BaseSettings):
     PROVIDER_SYSTEM_BATCH_PATH: str = "/v1/news/by-tickers"
     PROVIDER_SYSTEM_SEARCH_PATH: str = "/v1/news/search"
     PROVIDER_SYSTEM_NEWS_MODE: str = "ticker"  # ticker | batch
-
-    # CafeF crawler (NewsCrawlerService) — Vietnamese financial news
-    CAFEF_CRAWLER_BASE_URL: str = "http://localhost:8007"
-    CAFEF_CRAWLER_TIMEOUT_SECONDS: int = 30
 
     # ML Model
     MODEL_PROVIDER: str = "finbert"

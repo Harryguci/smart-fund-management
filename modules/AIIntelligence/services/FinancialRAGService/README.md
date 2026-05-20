@@ -10,31 +10,63 @@ This version uses provider patterns:
 
 The `self_hosted` LLM path can point to a FinGPT checkpoint served behind an OpenAI-compatible endpoint such as vLLM or TGI.
 
+## Data stores and retrieval paths
+
+The service can use **two PostgreSQL databases** (same host or different):
+
+| Variable | Role |
+| -------- | ---- |
+| **`DATABASE_URL`** | **RAG store**: document metadata, chunked PDF text, **pgvector** embeddings for semantic search over uploads. |
+| **`ETL_DATABASE_URL`** (optional) | **ETL/feature store** (`SmartFund_ETL`): canonical rows such as `ai.fund_snapshots`, `ai.investor_cohort_snapshots`, `ai.narrative_documents` produced by [ETLPipelineService](../ETLPipelineService/README.md). |
+
+At query time:
+
+- **PDF knowledge**: question → embedding → **`DATABASE_URL`** similarity search on chunks.
+- **Structured ETL context** (when `ETL_DATABASE_URL` is set and the client does not request document-only mode): latest fund/cohort/narrative rows are loaded from **`ETL_DATABASE_URL`** and merged into the LLM prompt (plus optional semantic ranking for narratives — see code).
+- **Live APIs**: optional NAV/AUM, portfolio, market, news via gateway-backed HTTP clients (`FUND_ADMIN_API_BASE_URL`, etc.).
+
+```mermaid
+flowchart LR
+  subgraph ragdb ["DATABASE_URL - sfms_rag"]
+    CH[PDF_chunks_pgvector]
+  end
+  subgraph etldb ["ETL_DATABASE_URL - SmartFund_ETL"]
+    FS[fund_snapshots]
+    IC[cohort_snapshots]
+    ND[narrative_documents]
+  end
+  Q[User_question]
+  Q --> CH
+  Q --> FS
+  Q --> IC
+  Q --> ND
+  CH --> LLM[LLM_answer]
+  FS --> LLM
+  IC --> LLM
+  ND --> LLM
+```
+
+For deployment options (local dev stack vs **standalone VPS** vs GPU split), see [docs/DEPLOYMENT-VPS.md](docs/DEPLOYMENT-VPS.md) and [docs/DEPLOYMENT-DISTRIBUTED.md](docs/DEPLOYMENT-DISTRIBUTED.md).
+
 ## Architecture
 
-```
-┌──────────────────────────────────────────────────────────────────┐
-│                    FinancialRAGService (FastAPI)                  │
-│                                                                   │
-│  ┌──────────────┐  ┌─────────────┐  ┌────────────────────────┐  │
-│  │  API Layer    │  │  LangChain  │  │  Celery Workers        │  │
-│  │  (endpoints)  │──▶ Orchestrator│  │  (document ingestion)  │  │
-│  └──────────────┘  └──────┬──────┘  └────────────────────────┘  │
-│                           │                                      │
-│  ┌────────────────────────▼───────────────────────────────────┐  │
-│  │                  LangChain RAG Chain                        │  │
-│  │  ┌──────────────┐  ┌──────────────┐  ┌────────────────┐   │  │
-│  │  │ VoyageEmbeddings│ │  PGVector    │  │  LLM Provider  │   │  │
-│  │  │ (Hosted API) │  │  Vector Store│  │  (Self/Gemini) │   │  │
-│  │  └──────┬───────┘  └──────┬───────┘  └───────┬────────┘   │  │
-│  └─────────┼─────────────────┼──────────────────┼─────────────┘  │
-└────────────┼─────────────────┼──────────────────┼────────────────┘
-             │                 │                  │
-             ▼                 ▼                  ▼
-    ┌────────────────┐  ┌──────────────┐  ┌──────────────┐
-    │ Voyage API       │  │ PostgreSQL   │  │ Gemini API   │
-    │ (Hosted)         │  │ + pgvector   │  │ or vLLM LLM  │
-    └────────────────┘  └──────────────┘  └──────────────┘
+```mermaid
+flowchart TB
+    subgraph fr["FinancialRAGService (FastAPI)"]
+        api["API Layer (endpoints)"]
+        orch["LangChain Orchestrator"]
+        celery["Celery Workers (document ingestion)"]
+        subgraph rag["LangChain RAG Chain"]
+            ve["VoyageEmbeddings (Hosted API)"]
+            pgv["PGVector Vector Store"]
+            llm["LLM Provider (Self/Gemini)"]
+        end
+        api --> orch
+        orch --> rag
+    end
+    ve --> voyage["Voyage API (Hosted)"]
+    pgv --> pg["PostgreSQL + pgvector"]
+    llm --> gemini["Gemini API or vLLM LLM"]
 ```
 
 ## Requirements
@@ -46,6 +78,8 @@ The `self_hosted` LLM path can point to a FinGPT checkpoint served behind an Ope
 - **NVIDIA GPU**: Needed only when running self-hosted LLM (e.g. Mistral via vLLM).
 
 ## Distributed deployment (GPU + API hosts)
+
+For **one standalone Linux VPS** (private Docker network, optional bundled Postgres/Redis/Rabbit), see [docs/DEPLOYMENT-VPS.md](docs/DEPLOYMENT-VPS.md) and `docker-compose.standalone.yml`.
 
 Run **embedding-api** and **rag-worker** on a GPU VPS, and **financial-rag-api** on your application host. Both machines share PostgreSQL and Redis; the worker fetches uploaded PDFs from the API over an internal HTTP endpoint.
 
@@ -80,11 +114,16 @@ curl http://localhost:8001/health
 - `GET /api/v1/funds/{fundId}/documents` - List indexed documents with status (`processing|ready|failed`)
 - `POST /api/v1/funds/{fundId}/documents` - Upload PDF (multipart/form-data, field `file`), returns immediately while ingestion runs in Celery
 - `POST /api/v1/funds/{fundId}/query` - Ask a question (body: `question`, optional `context`, `conversationId`, `language`, `useWebSearch`, and web-search fields inside `context` when used)
+- `GET /api/v1/agent-card.json` - Machine-readable capability manifest for orchestration and A2A-style discovery (unauthenticated; describes routes, not credentials)
 
 ## Configuration
 
 | Variable                 | Description                                                        |
 | ------------------------ | ------------------------------------------------------------------ |
+| RAG_SERVER_ROUTING_ENABLED | When `true`, infer document-only mode from question keywords if the client did not set `focus` (default: `true`) |
+| ETL_NARRATIVE_SEMANTIC_ENABLED | Rank `ai.narrative_documents` by embedding similarity to the question (not only recency) when `ETL_DATABASE_URL` is set |
+| ETL_NARRATIVE_FETCH_LIMIT | Max narrative rows to pull from ETL before semantic ranking (default: `24`) |
+| ETL_NARRATIVE_SEMANTIC_TOP_K | How many ranked narratives to inject into the prompt (default: `5`) |
 | DATABASE_URL             | PostgreSQL connection string for sfms_rag                          |
 | ETL_DATABASE_URL         | Optional ETL PostgreSQL connection for structured snapshots and narrative docs |
 | LLM_PROVIDER             | `self_hosted` or `gemini`                                          |

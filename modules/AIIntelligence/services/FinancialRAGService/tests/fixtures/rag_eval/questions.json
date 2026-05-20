@@ -38,5 +38,21 @@
     "question": "How can investors redeem their units?",
     "expected_keywords": ["redeem", "redemption"],
     "page_hint": null
+  },
+  {
+    "id": "live-nav-metric",
+    "fund_id": "sample-fund",
+    "tenant_id": "default",
+    "question": "What is the current NAV and AUM for the fund?",
+    "expected_keywords": ["nav", "aum"],
+    "page_hint": null
+  },
+  {
+    "id": "document-focus-prospectus",
+    "fund_id": "sample-fund",
+    "tenant_id": "default",
+    "question": "According to the uploaded prospectus PDF, what is the management fee?",
+    "expected_keywords": ["fee", "management"],
+    "page_hint": null
   }
 ]

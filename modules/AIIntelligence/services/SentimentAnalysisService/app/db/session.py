@@ -62,22 +62,6 @@ async def get_feature_store_db() -> AsyncSession:
     async with FeatureStoreSessionLocal() as session:
         yield session
 
-# News Crawler (SmartFund_News) engine
-news_crawler_engine = create_async_engine(
-    settings.NEWS_CRAWLER_DATABASE_URL,
-    echo=settings.DEBUG,
-)
-
-NewsCrawlerSessionLocal = async_sessionmaker(
-    bind=news_crawler_engine,
-    expire_on_commit=False,
-    class_=AsyncSession,
-)
-
-async def get_news_crawler_db() -> AsyncSession:
-    """Yield a session to the SmartFund_News database."""
-    async with NewsCrawlerSessionLocal() as session:
-        yield session
 
 async def init_db():
     """

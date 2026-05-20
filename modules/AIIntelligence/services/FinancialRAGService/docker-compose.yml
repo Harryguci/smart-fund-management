@@ -1,5 +1,11 @@
-# All-in-one stack for local dev (single host, external sfms-network).
-# For production split deploy, use:
+# All-in-one stack for **local dev**: expects an **existing external Docker network** named `sfms-network`
+# (typically created by another SmartFund compose stack). Postgres, Redis, RabbitMQ, and API gateway are
+# **not** defined here—configure their hostnames in `.env`.
+#
+# For a **clean VPS** without `sfms-network`, use `docker-compose.standalone.yml` (+ optional `--profile with-infra`).
+# See docs/DEPLOYMENT-VPS.md
+#
+# For production **split** deploy (GPU TEI + worker vs API host): use
 #   docker-compose.gpu.yml  — embedding-api + rag-worker (GPU VPS)
 #   docker-compose.api.yml  — financial-rag-api (app host)
 # See docs/DEPLOYMENT-DISTRIBUTED.md

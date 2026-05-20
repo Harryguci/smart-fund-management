@@ -1,15 +1,14 @@
 import asyncio
 import json
 import logging
+import uuid
 import aio_pika
 from datetime import datetime
-from sqlalchemy import select
 from app.core.config import settings
-from app.db.session import NewsCrawlerSessionLocal, FeatureStoreSessionLocal
+from app.db.session import FeatureStoreSessionLocal
 from app.db.repositories.feature_store_repository import FeatureStoreRepository
 from app.services.sentiment_service import SentimentService
 from app.ml.finbert_model import get_model
-from app.models.ticker_feature import TickerFeature
 
 logger = logging.getLogger(__name__)
 
@@ -56,10 +55,6 @@ class EnrichmentWorker:
         feature_date = datetime.strptime(feature_date_str, "%Y-%m-%d").date()
         logger.info(f"Processing enrichment for {ticker} on {feature_date}...")
 
-        # 1. Fetch articles from NewsCrawler DB
-        # Note: We need a dynamic query since we don't have the full model in this service
-        # But we can use raw SQL or just assume the articles exist in the database we have access to
-        
         # Calculate sentiment
         sentiment_score = await self._calculate_aggregated_sentiment(ticker, article_ids)
         
@@ -71,17 +66,27 @@ class EnrichmentWorker:
 
     async def _calculate_aggregated_sentiment(self, ticker: str, article_ids: list) -> float:
         """Fetch articles and calculate average sentiment score."""
-        # For this prototype, we'll fetch the content of articles from the SmartFund_News DB
         from sqlalchemy import text
-        
-        async with NewsCrawlerSessionLocal() as session:
-            # We use text() to avoid needing the full model definition if it's complex
-            query = text("SELECT title, summary, content FROM crawled_articles WHERE id = ANY(:ids)")
-            result = await session.execute(query, {"ids": article_ids})
+
+        clean_ids: list[uuid.UUID] = []
+        for raw in article_ids or []:
+            try:
+                clean_ids.append(uuid.UUID(str(raw)))
+            except (ValueError, TypeError):
+                continue
+
+        if not clean_ids:
+            return 0.0
+
+        async with FeatureStoreSessionLocal() as session:
+            query = text(
+                "SELECT title, summary, content FROM etl_news_articles WHERE id = ANY(:ids)"
+            )
+            result = await session.execute(query, {"ids": clean_ids})
             articles = result.fetchall()
 
         if not articles:
-            logger.warning(f"No articles found in NewsCrawler DB for IDs: {article_ids}")
+            logger.warning(f"No articles found in ETL news archive for IDs: {article_ids}")
             return 0.0
 
         scores = []

@@ -13,7 +13,7 @@ The SentimentAnalysisService is a high-performance microservice designed to quan
 ✅ **Ticker-Specific Aggregation**: Automatically fetch news for specific tickers and compute volume-weighted sentiment scores.  
 ✅ **Historical Time-Series**: Retrieve aggregated sentiment history (daily/hourly) for technical analysis and forecasting.  
 ✅ **Background Enrichment**: Integrated RabbitMQ consumers for processing large-scale news streams asynchronously.  
-✅ **Multi-Source Integration**: Native support for Alpha Vantage, NewsAPI, and internal SmartFund News Crawler.  
+✅ **Multi-Source Integration**: Default in-stack news from **ETL** (`SmartFund_ETL.etl_news_articles`, populated by `ETLPipelineService` news pipeline) plus optional **ProviderSystem**, **Alpha Vantage**, and **NewsAPI** — not directly from **NewsCrawlerService**.  
 ✅ **Multi-Tenancy**: Built-in support for tenant isolation across database, cache, and messaging layers.  
 ✅ **Performance Optimized**: Model pre-loading, asynchronous processing, and Redis caching.
 

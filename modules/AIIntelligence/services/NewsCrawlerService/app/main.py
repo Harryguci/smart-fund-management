@@ -37,6 +37,8 @@ async def lifespan(app: FastAPI):
             from app.db.session import Base
             async with get_engine().begin() as conn:
                 await conn.run_sync(Base.metadata.create_all)
+                from app.db.migrations import ensure_etl_sync_index
+                await ensure_etl_sync_index(conn)
             logger.info("Database tables created / verified")
         except Exception as exc:
             logger.error("Failed to create DB tables: %s", exc, exc_info=True)

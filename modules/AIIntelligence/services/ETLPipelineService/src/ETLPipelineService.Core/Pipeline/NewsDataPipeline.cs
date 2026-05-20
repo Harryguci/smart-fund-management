@@ -19,6 +19,7 @@ public class NewsDataPipeline
     private readonly IExtractor<RawArticle> _extractor;
     private readonly ITransformer<RawArticle, TickerFeature> _transformer;
     private readonly ILoader<TickerFeature> _loader;
+    private readonly ILoader<RawArticle> _articleArchiveLoader;
     private readonly IPipelineCheckpointStore _checkpointStore;
     private readonly IMessageBus _messageBus;
     private readonly ILogger<NewsDataPipeline> _logger;
@@ -27,6 +28,7 @@ public class NewsDataPipeline
         IExtractor<RawArticle> extractor,
         ITransformer<RawArticle, TickerFeature> transformer,
         ILoader<TickerFeature> loader,
+        ILoader<RawArticle> articleArchiveLoader,
         IPipelineCheckpointStore checkpointStore,
         IMessageBus messageBus,
         IConfiguration configuration,
@@ -35,9 +37,14 @@ public class NewsDataPipeline
         _extractor = extractor;
         _transformer = transformer;
         _loader = loader;
+        _articleArchiveLoader = articleArchiveLoader;
         _checkpointStore = checkpointStore;
         _messageBus = messageBus;
-        _providerName = string.IsNullOrWhiteSpace(configuration["NewsCrawler:ApiBaseUrl"]) ? "db" : "api";
+        var useDatabase = string.Equals(
+            configuration["NewsCrawler:UseDatabase"],
+            "true",
+            StringComparison.OrdinalIgnoreCase);
+        _providerName = useDatabase ? "db" : "api";
         _logger = logger;
     }
 
@@ -65,6 +72,7 @@ public class NewsDataPipeline
         var loadBlock = new ActionBlock<(RawArticle Raw, TickerFeature Feature)>(
             async pair =>
             {
+                await _articleArchiveLoader.LoadAsync(pair.Raw, ct);
                 await _loader.LoadAsync(pair.Feature, ct);
 
                 // Track for enrichment

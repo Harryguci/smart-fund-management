@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Dapper;
 using ETLPipelineService.Core.Contracts.Models;
 using ETLPipelineService.Core.Contracts.Providers;
@@ -132,19 +133,65 @@ public sealed class FundNarrativeDbProvider : INarrativeDocumentProvider
         }
     }
 
+    private static string[] CollectFundQualityNotes(SnapshotRow row)
+    {
+        var notes = new List<string>();
+        if (row.Nav is null)
+        {
+            notes.Add("missing_nav");
+        }
+
+        if (row.Aum is null)
+        {
+            notes.Add("missing_aum");
+        }
+
+        if (row.Nav is null && row.Aum is null && row.DailyReturn is null)
+        {
+            notes.Add("sparse_metrics");
+        }
+
+        return notes.ToArray();
+    }
+
+    private static string[] CollectCohortQualityNotes(CohortRow row)
+    {
+        var notes = new List<string>();
+        if (row.InvestorCount <= 0 && row.ActiveInvestorCount <= 0)
+        {
+            notes.Add("zero_investor_counts");
+        }
+
+        return notes.ToArray();
+    }
+
+    private static string BuildFundSummary(SnapshotRow row)
+    {
+        return
+            $"As-of {row.SnapshotDate:yyyy-MM-dd} | Fund {row.FundId} | NAV={(row.Nav?.ToString("0.######") ?? "n/a")} | AUM={(row.Aum?.ToString("0.######") ?? "n/a")} | daily_return={(row.DailyReturn?.ToString("0.######") ?? "n/a")} | net_flow={(row.NetFundFlow?.ToString("0.######") ?? "n/a")}";
+    }
+
+    private static string BuildCohortSummary(CohortRow row)
+    {
+        return
+            $"As-of {row.SnapshotDate:yyyy-MM-dd} | Fund {row.FundId} | investors={row.InvestorCount} active={row.ActiveInvestorCount} | net_flow={(row.NetFundFlow?.ToString("0.######") ?? "n/a")}";
+    }
+
     private static NarrativeDocument BuildFundNarrative(SnapshotRow row)
     {
+        var qualityNotes = CollectFundQualityNotes(row);
         var riskFlags = row.RiskFlags is { Length: > 0 } ? string.Join(", ", row.RiskFlags) : "none";
         var derivedProfitLoss = row.UnrealizedPnl
             ?? (row.Aum.HasValue && row.DailyReturn.HasValue ? row.Aum.Value * row.DailyReturn.Value : null);
         var title = $"Daily fund commentary - {row.FundId} - {row.SnapshotDate:yyyy-MM-dd}";
         var body = string.Join("\n", new[]
         {
-            $"Fund {row.FundId} closed {row.SnapshotDate:yyyy-MM-dd} with NAV {row.Nav:0.######} and AUM {row.Aum:0.######}.",
-            $"Daily return was {row.DailyReturn:0.######}, week-to-date return was {row.WeekToDateReturn:0.######}, and month-to-date return was {row.MonthToDateReturn:0.######}.",
-            $"Net fund flow was {row.NetFundFlow:0.######}, supported by subscriptions of {row.SubscriptionAmount:0.######} and redemptions of {row.RedemptionAmount:0.######}.",
-            $"Cash ratio was {row.CashRatio:0.######}. Risk flags: {riskFlags}.",
-            $"Unrealized profit/loss was {(row.UnrealizedPnl.HasValue ? row.UnrealizedPnl.Value.ToString("0.######") : "n/a")}, realized profit/loss was {(row.RealizedPnl.HasValue ? row.RealizedPnl.Value.ToString("0.######") : "n/a")}, and the current profit/loss indicator was {(derivedProfitLoss.HasValue ? derivedProfitLoss.Value.ToString("0.######") : "n/a")}."
+            $"Fund {row.FundId} closed {row.SnapshotDate:yyyy-MM-dd} with NAV {(row.Nav.HasValue ? row.Nav.Value.ToString("0.######") : "n/a")} and AUM {(row.Aum.HasValue ? row.Aum.Value.ToString("0.######") : "n/a")}.",
+            $"Daily return was {(row.DailyReturn.HasValue ? row.DailyReturn.Value.ToString("0.######") : "n/a")}, week-to-date return was {(row.WeekToDateReturn.HasValue ? row.WeekToDateReturn.Value.ToString("0.######") : "n/a")}, and month-to-date return was {(row.MonthToDateReturn.HasValue ? row.MonthToDateReturn.Value.ToString("0.######") : "n/a")}.",
+            $"Net fund flow was {(row.NetFundFlow.HasValue ? row.NetFundFlow.Value.ToString("0.######") : "n/a")}, supported by subscriptions of {(row.SubscriptionAmount.HasValue ? row.SubscriptionAmount.Value.ToString("0.######") : "n/a")} and redemptions of {(row.RedemptionAmount.HasValue ? row.RedemptionAmount.Value.ToString("0.######") : "n/a")}.",
+            $"Cash ratio was {(row.CashRatio.HasValue ? row.CashRatio.Value.ToString("0.######") : "n/a")}. Risk flags: {riskFlags}.",
+            $"Unrealized profit/loss was {(row.UnrealizedPnl.HasValue ? row.UnrealizedPnl.Value.ToString("0.######") : "n/a")}, realized profit/loss was {(row.RealizedPnl.HasValue ? row.RealizedPnl.Value.ToString("0.######") : "n/a")}, and the current profit/loss indicator was {(derivedProfitLoss.HasValue ? derivedProfitLoss.Value.ToString("0.######") : "n/a")}.",
+            "Figures are derived from ETL fund_snapshots; use authoritative Fund Balance APIs when available for live trading decisions."
         });
 
         var documentKey = $"{row.TenantId}:{row.FundId}:daily-fund-commentary:{row.SnapshotDate:yyyy-MM-dd}";
@@ -152,13 +199,14 @@ public sealed class FundNarrativeDbProvider : INarrativeDocumentProvider
         {
             SourceSystem = "etl",
             SourceEntity = "fund_snapshots",
-            SourceVersion = "v1",
+            SourceVersion = "v2",
             SourceTimestamp = row.SnapshotDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
             IngestedAt = DateTime.UtcNow,
             TenantId = row.TenantId,
             FundId = row.FundId,
             ExternalId = documentKey,
-            RecordHash = documentKey
+            RecordHash = documentKey,
+            DataQualityNotes = qualityNotes.Length > 0 ? qualityNotes : null
         };
 
         return new NarrativeDocument
@@ -168,6 +216,7 @@ public sealed class FundNarrativeDbProvider : INarrativeDocumentProvider
             FundId = row.FundId,
             DocumentType = "daily_fund_commentary",
             Title = title,
+            SummaryText = BuildFundSummary(row),
             Body = body,
             Language = "en",
             Tags = ["fund", "nav", "daily-commentary"],
@@ -181,13 +230,15 @@ public sealed class FundNarrativeDbProvider : INarrativeDocumentProvider
 
     private static NarrativeDocument BuildCohortNarrative(CohortRow row)
     {
+        var qualityNotes = CollectCohortQualityNotes(row);
         var title = $"Investor cohort summary - {row.FundId} - {row.SnapshotDate:yyyy-MM-dd}";
         var body = string.Join("\n", new[]
         {
             $"For {row.SnapshotDate:yyyy-MM-dd}, the fund had {row.InvestorCount} investors and {row.ActiveInvestorCount} active investors.",
             $"New investors: {row.NewInvestorCount}, retained investors: {row.RetainedInvestorCount}.",
-            $"Average ticket size was {row.AverageTicketSize:0.######} and net fund flow was {row.NetFundFlow:0.######}.",
-            $"Subscription count: {row.SubscriptionCount}, redemption count: {row.RedemptionCount}."
+            $"Average ticket size was {(row.AverageTicketSize.HasValue ? row.AverageTicketSize.Value.ToString("0.######") : "n/a")} and net fund flow was {(row.NetFundFlow.HasValue ? row.NetFundFlow.Value.ToString("0.######") : "n/a")}.",
+            $"Subscription count: {row.SubscriptionCount}, redemption count: {row.RedemptionCount}.",
+            "Aggregates are investor-safe cohort summaries; no individual investor identities are included."
         });
 
         var documentKey = $"{row.TenantId}:{row.FundId}:investor-cohort-summary:{row.SnapshotDate:yyyy-MM-dd}";
@@ -195,13 +246,14 @@ public sealed class FundNarrativeDbProvider : INarrativeDocumentProvider
         {
             SourceSystem = "etl",
             SourceEntity = "investor_cohort_snapshots",
-            SourceVersion = "v1",
+            SourceVersion = "v2",
             SourceTimestamp = row.SnapshotDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
             IngestedAt = DateTime.UtcNow,
             TenantId = row.TenantId,
             FundId = row.FundId,
             ExternalId = documentKey,
-            RecordHash = documentKey
+            RecordHash = documentKey,
+            DataQualityNotes = qualityNotes.Length > 0 ? qualityNotes : null
         };
 
         return new NarrativeDocument
@@ -211,6 +263,7 @@ public sealed class FundNarrativeDbProvider : INarrativeDocumentProvider
             FundId = row.FundId,
             DocumentType = "investor_cohort_summary",
             Title = title,
+            SummaryText = BuildCohortSummary(row),
             Body = body,
             Language = "en",
             Tags = ["investor", "cohort", "daily-summary"],
