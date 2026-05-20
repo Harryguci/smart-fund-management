@@ -78,6 +78,8 @@ internal sealed class ComplianceClient : IComplianceClient
             });
         // #endregion
 
+        var bypassOnUnavailable = _config.GetValue("ComplianceService:BypassOnUnavailable", defaultValue: false);
+
         HttpResponseMessage res;
         try
         {
@@ -99,28 +101,36 @@ internal sealed class ComplianceClient : IComplianceClient
                 });
             // #endregion
 
-            return new ComplianceValidationResponseDto(
-                ValidationStatus: ComplianceValidationStatus.Pass,
-                Message: $"Compliance service connection failed ({ex.Message}), validation bypassed",
-                BreachCode: null,
-                BreachDescription: null,
-                Severity: null,
-                SuggestedAction: null);
+            if (bypassOnUnavailable)
+            {
+                return new ComplianceValidationResponseDto(
+                    ValidationStatus: ComplianceValidationStatus.Pass,
+                    Message: $"Compliance service connection failed ({ex.Message}), validation bypassed",
+                    BreachCode: null,
+                    BreachDescription: null,
+                    Severity: null,
+                    SuggestedAction: null);
+            }
+
+            return ComplianceUnavailableFailure(
+                $"Compliance service connection failed ({ex.Message}); pre-trade check not completed.");
         }
 
-        // If the endpoint doesn't exist (404) or service is unavailable, we can log but allow the trade
-        // This is a safety fallback during incremental rollout
         if (!res.IsSuccessStatusCode)
         {
-            // Log warning but return a passing validation to avoid blocking trades
-            // In production, we might want to have a circuit breaker or configuration flag
-            return new ComplianceValidationResponseDto(
-                ValidationStatus: ComplianceValidationStatus.Pass,
-                Message: $"Compliance service unavailable (HTTP {res.StatusCode}), validation bypassed",
-                BreachCode: null,
-                BreachDescription: null,
-                Severity: null,
-                SuggestedAction: null);
+            if (bypassOnUnavailable)
+            {
+                return new ComplianceValidationResponseDto(
+                    ValidationStatus: ComplianceValidationStatus.Pass,
+                    Message: $"Compliance service unavailable (HTTP {res.StatusCode}), validation bypassed",
+                    BreachCode: null,
+                    BreachDescription: null,
+                    Severity: null,
+                    SuggestedAction: null);
+            }
+
+            return ComplianceUnavailableFailure(
+                $"Compliance service returned HTTP {(int)res.StatusCode} {res.StatusCode}; pre-trade check not completed.");
         }
 
         var raw = await res.Content.ReadAsStringAsync(ct);
@@ -129,13 +139,34 @@ internal sealed class ComplianceClient : IComplianceClient
             PropertyNameCaseInsensitive = true
         });
 
-        return validationResult ?? new ComplianceValidationResponseDto(
-            ValidationStatus: ComplianceValidationStatus.Pass,
-            Message: "Unable to parse compliance validation response",
-            BreachCode: null,
-            BreachDescription: null,
-            Severity: null,
-            SuggestedAction: null);
+        if (validationResult is not null)
+        {
+            return validationResult;
+        }
+
+        if (bypassOnUnavailable)
+        {
+            return new ComplianceValidationResponseDto(
+                ValidationStatus: ComplianceValidationStatus.Pass,
+                Message: "Unable to parse compliance validation response, validation bypassed",
+                BreachCode: null,
+                BreachDescription: null,
+                Severity: null,
+                SuggestedAction: null);
+        }
+
+        return ComplianceUnavailableFailure("Unable to parse compliance validation response; pre-trade check not completed.");
+    }
+
+    private static ComplianceValidationResponseDto ComplianceUnavailableFailure(string message)
+    {
+        return new ComplianceValidationResponseDto(
+            ValidationStatus: ComplianceValidationStatus.Fail,
+            Message: message,
+            BreachCode: "COMPLIANCE_UNAVAILABLE",
+            BreachDescription: "Compliance service did not return a successful validation result.",
+            Severity: "High",
+            SuggestedAction: "Retry when ComplianceService is healthy or set ComplianceService:BypassOnUnavailable=true only for non-production.");
     }
 
     private static void DebugLog(string runId, string hypothesisId, string location, string message, object data)

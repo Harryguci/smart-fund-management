@@ -73,11 +73,13 @@ builder.Services.AddSingleton<Func<NpgsqlConnection>>(_ =>
 
 builder.Services.AddAuditIngest(configuration);
 builder.Services.AddSingleton<IComplianceAuditRecorder, ComplianceAuditRecorder>();
+builder.Services.Configure<ComplianceOptions>(configuration.GetSection(ComplianceOptions.SectionName));
 
 // Repositories
 builder.Services.AddSingleton<RabbitMqPublisher>();
 builder.Services.AddSingleton<IComplianceNotificationPublisher, ComplianceNotificationPublisher>();
 builder.Services.AddScoped<IComplianceBreachRepository, DapperComplianceBreachRepository>();
+builder.Services.AddScoped<IComplianceTradeValidator, ComplianceTradeValidator>();
 
 // MassTransit + RabbitMQ (sentiment.shift_detected from SentimentAnalysisService)
 var rabbitHost = configuration["RabbitMQ:Host"] ?? "localhost";
@@ -117,6 +119,10 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
+await ComplianceSchemaBootstrap.EnsureAsync(
+    app.Services.GetRequiredService<Func<NpgsqlConnection>>(),
+    CancellationToken.None);
+
 app.UseHttpsRedirection();
 
 app.UseCors();
@@ -134,7 +140,8 @@ app.MapGet("/", () => Results.Ok(new
     Status = "Running"
 }));
 
-// Admin compliance endpoints
+// Compliance endpoints (pre-trade validation + admin)
+app.MapComplianceEndpoints();
 app.MapAdminComplianceEndpoints();
 
 app.Run();

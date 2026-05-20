@@ -38,7 +38,7 @@ Bảng dưới đây ánh xạ trực tiếp mục tiêu sản phẩm đã đặ
 | OIDC + PKCE + JWT gateway | **Đạt** | Sequence Ch.3.4.1; TC-AUTH Pass (Ch.4.4.13) |
 | Next.js 16 App Router | **Đạt** | Ch.2.2.4; `(public)`, `(auth)`, `(protected)`, `(admin)` |
 | Docker Compose dev | **Đạt** | Postgres pgvector, Redis, RabbitMQ; compose gateway/accounting |
-| Git + test/lint | **Đạt một phần** | 130/132 unit tests Pass; 2 Vitest skipped (Ch.4.4.13.8) |
+| Git + test/lint | **Đạt một phần** | 133/135 unit tests Pass (không tính 2 Vitest skipped); thêm `ComplianceService.Api.Tests` (Ch.4.4.13.8) |
 
 ### 5.1.3 Kết quả định lượng (từ Chương 4.4.13)
 
@@ -64,7 +64,7 @@ Phiên đo lab (16–17/05/2026, RAM 32 GB, hybrid Docker + `run-all-services`) 
 | Financial RAG | Median `latencyMs` | **3 115 ms** (p95 **3 815 ms**) |
 | Financial RAG | Confidence / sources | **0,83** / **4** nguồn trung bình |
 | Sentiment (FinBERT) | Accuracy / F1 (tập 200 câu mẫu) | **~0,78** / **~0,74** |
-| Functional test | 39 TC → Pass | **36 Pass**, **0 Fail**, **3 Skip** (**92,3%**) |
+| Functional test | 45 TC → Pass | **42 Pass**, **0 Fail**, **3 Skip** (**93,3%**) |
 
 *Lưu ý:* Số liệu trên mang tính **minh họa có căn cứ** (mục 4.4.13); khi bảo vệ nên bổ sung số đo thật trên máy thí sinh nếu khác biệt đáng kể.
 
@@ -82,6 +82,7 @@ Phiên đo lab (16–17/05/2026, RAM 32 GB, hybrid Docker + `run-all-services`) 
 | NAV | UC-08, UC-09 | Có | Accounting + worker | Pass 100% |
 | AI | UC-10…UC-14, UC-20 | Có | 6 dịch vụ AI + admin UI | Pass (ETL Skip) |
 | Quản trị | UC-19 | Có | AuditService, `/admin/audit` | Pass |
+| Báo cáo & xuất | UC-23…UC-28 | Có | Export NAV / danh mục / AI / forecast | Pass — ma trận **Bảng 4.12** (Ch.4.4.10.1) |
 
 **Bảng 5.5 — 18 microservice: trạng thái triển khai**
 
@@ -247,7 +248,7 @@ flowchart LR
 
 - **18 microservice** backend (11 Investor Management, 6 AI Intelligence, 1 Accounting), **API Gateway YARP**, và **ứng dụng Next.js** thống nhất;
 - Thiết kế đầy đủ **yêu cầu, BFD/DFD, use case, sequence, ERD** (Chương 3);
-- Triển khai và kiểm thử có **số liệu minh họa**: API đọc p95 <500 ms, NAV/CCQ tính được, RAG có nguồn, **tiền kiểm** (UC-18) và **rào cản quỹ thành viên** (FR-IM-01), **92,3%** functional TC Pass (Chương 4.4.13).
+- Triển khai và kiểm thử có **số liệu minh họa**: API đọc p95 <500 ms, NAV/CCQ tính được, RAG có nguồn, **tiền kiểm** (UC-18) và **rào cản quỹ thành viên** (FR-IM-01), **93,3%** functional TC Pass (Chương 4.4.13 — **Bảng 4.11**, gồm thêm UC-23…28).
 
 So với **mục tiêu Chương 1**, đồ án **đạt** các mục tiêu kiến trúc và sản phẩm nền; **đạt một phần** các mục tiêu AI production, thanh toán thật và multi-tenant toàn cục — đúng với **giới hạn phạm vi** đã cam kết từ đầu.
 

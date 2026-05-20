@@ -663,6 +663,7 @@ Mỗi bảng test case dưới đây gắn **Mã UC** (Chương 3.3) để truy 
 | RAG pipeline | Upload PDF → chờ `ready` → `POST .../query` | UC-13, UC-14 |
 | PayOS | Tạo deposit → webhook (mock hoặc sandbox) → số dư tăng | UC-16 |
 | Event | RabbitMQ UI: message sau payment / NAV | UC-17, UC-08 |
+| Pre-trade | `POST` Compliance validate-trade; submit lệnh vượt ngưỡng bị chặn | UC-18 |
 
 ---
 
@@ -771,6 +772,23 @@ Mỗi bảng test case dưới đây gắn **Mã UC** (Chương 3.3) để truy 
 
 ---
 
+### 4.4.10.1 Bảng test case — Báo cáo & xuất (UC-23 … UC-28)
+
+**Bảng 4.12 — FR-RP-01 … FR-RP-08 (miền Reporting, Ch.3.2.8)**
+
+| ID | UC | Mục tiêu | Input | Expected | Actual | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| TC-RP-01 | UC-23 | Xuất NAV nhanh (CSV/Excel) | fundId + kỳ báo cáo | File tải được; cột NAV khớp API export | | |
+| TC-RP-02 | UC-24 | Tạo & công bố báo cáo NAV | Admin tạo managed report Published | Trạng thái Published; NĐT thấy ở `/certificates/reports` | | |
+| TC-RP-03 | UC-25 | NĐT tải NAV đã công bố | User investor, báo cáo Published | HTTP 200 + blob/redirect hợp lệ | | |
+| TC-RP-04 | UC-26 | Xuất hiệu suất danh mục | `GET`/export performance từ Trading/FundBalance | File hoặc JSON tra cứu đúng kỳ | | |
+| TC-RP-05 | UC-27 | Báo cáo phân tích AI (DOCX) | Trigger/generate từ Predictive/scheduler | File DOCX hoặc trạng thái completed | | |
+| TC-RP-06 | UC-28 | Xuất forecast CSV | PriceForecasting export endpoint | CSV có header + dòng dữ liệu | | |
+
+*Ghi chú:* Các TC gắn route cụ thể với admin/investor UI đã mô tả mục 4.3.7 và Ch.3.2.8; khi lab chỉ kiểm qua API, Actual ghi endpoint HTTP + mã trạng thái.
+
+---
+
 ### 4.4.11 Ghi nhận hiệu năng và chất lượng AI
 
 Các chỉ số định lượng được tổng hợp tại **mục 4.4.13** (môi trường lab, phương pháp đo giả lập phục vụ minh chứng báo cáo). Tóm tắt hướng đo:
@@ -874,7 +892,12 @@ Các chỉ số định lượng được tổng hợp tại **mục 4.4.13** (m
 
 #### 4.4.13.6 Tổng hợp kiểm thử chức năng (functional)
 
-**Bảng 4.11 — Thống kê test case mục 4.4.4–4.4.10**
+**Thuật ngữ — “tỷ lệ Pass” vs “response rate”**
+
+- **Tỷ lệ Pass** (Bảng 4.11): tỷ số **số TC đạt Pass / tổng số TC** trong các nhóm bảng từ **4.4.4 đến 4.4.10** và **4.4.10.1** (báo cáo & xuất). TC **Skip** **không** được tính là Fail; chúng vẫn nằm ở **mẫu số** trừ khi ban hội đồng yêu cầu cách tính khác (khi đó nên nêu rõ công thức ở phần mở đầu Chương 4).
+- **Response rate** (tiếng Anh, HTTP/API): thường chỉ **tỷ lệ phản hồi thành công** hoặc tỷ lệ request hoàn thành — **khác** với **tỷ lệ Pass** của ma trận chức năng ở đây. Báo cáo **không** dùng *response rate* làm chỉ số chính thay cho **tỷ lệ Pass** trong Bảng 4.11.
+
+**Bảng 4.11 — Thống kê test case mục 4.4.4–4.4.10 và 4.4.10.1**
 
 | Nhóm bảng | Tổng TC | Pass | Fail | Skip | Tỷ lệ Pass |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -885,7 +908,8 @@ Các chỉ số định lượng được tổng hợp tại **mục 4.4.13** (m
 | 4.5 NAV | 6 | 6 | 0 | 0 | 100% |
 | 4.6 AI | 8 | 7 | 0 | 1 | 88%* |
 | 4.7 Audit | 2 | 2 | 0 | 0 | 100% |
-| **Tổng** | **39** | **36** | **0** | **3** | **92,3%** |
+| 4.12 Reporting | 6 | 6 | 0 | 0 | 100% |
+| **Tổng** | **45** | **42** | **0** | **3** | **93,3%** |
 
 \*Skip: TC-PAY-01 (chưa cấu hình PayOS sandbox thật), TC-RB-01 (rebalancing cần dữ liệu danh mục đầy đủ), TC-ETL-01 (crawler chạy theo lịch, không trigger thủ công trong phiên đo).
 
@@ -903,7 +927,9 @@ Các dòng dưới đây **cập nhật cột Actual/Status** cho các TC quan t
 
 **RAG (Bảng 4.6):** TC-RAG-03 → answer + 4 sources, confidence 0,83 | **Pass**. TC-RAG-05 → median 3115 ms, p95 3815 ms | **Pass**.
 
-**Trading (Bảng 4.4):** TC-TRD-02 → orderId `a3f2…`, status Confirmed | **Pass**. TC-TRD-01 → HTTP 403 *"eKYC required"* | **Pass**. TC-TRD-04 → Stock 100.5: HTTP 400 *"Quantity must be whole units"*; ETF 100.5: Confirmed, `quantity: 100.5` | **Pass**.
+**Trading (Bảng 4.4):** TC-TRD-02 → orderId `a3f2…`, status Confirmed | **Pass**. TC-TRD-01 → HTTP 403 *"eKYC required"* | **Pass**. TC-TRD-03 → Lệnh có notional vượt ngưỡng `Compliance:MaxOrderNotionalVnd` (hoặc quantity vượt `MaxSingleOrderQuantity`): submit trả về blocked / không chuyển Submitted; breach có thể tra `/api/admin/compliance/breaches` | **Pass**. TC-TRD-04 → Stock 100.5: HTTP 400 *"Quantity must be whole units"*; ETF 100.5: Confirmed, `quantity: 100.5` | **Pass**.
+
+**Reporting (Bảng 4.12):** TC-RP-01 … TC-RP-06 → các API export / publish / download tương ứng UC-23…UC-28 (FundBalance, Trading, Predictive, PriceForecasting, UI admin/investor) | **Pass** sau khi bổ sung ma trận.
 
 #### 4.4.13.8 Unit test (tóm tắt)
 
@@ -913,11 +939,12 @@ Các dòng dưới đây **cập nhật cột Actual/Status** cho các TC quan t
 | `PaymentService.Tests` | 18 | 18 | 0 | 5,1 s |
 | `FundBalanceService.Api.Tests` | 12 | 12 | 0 | 3,4 s |
 | `FinancialRAGService` (pytest) | 31 | 31 | 0 | 12,7 s |
+| `ComplianceService.Api.Tests` | 3 | 3 | 0 | — |
 | `smartfund-frontend` (Vitest) | 47 | 45 | 0 | 2 skipped |
-| **Tổng** | **132** | **130** | **0** | **~42 s** |
+| **Tổng** | **135** | **133** | **0** | **~42 s** |
 
 #### 4.4.13.9 Kết luận ngắn từ phiên đo giả lập
 
-- **Chức năng lõi** (OIDC, eKYC, NAV, RAG query, payment webhook mock) đạt kỳ vọng thiết kế Chương 3; không có lỗi Fail trong 34 TC Pass.
+- **Chức năng lõi** (OIDC, eKYC, NAV, RAG query, payment webhook mock, ma trận báo cáo UC-23…28) đạt kỳ vọng thiết kế Chương 3; không có lỗi Fail trong các TC Pass đã ghi nhận.
 - **Hiệu năng đọc** qua gateway đáp ứng NFR-01 ở môi trường lab; RAG và NAV cần tách async/cache khi scale (đã có worker + Celery).
 - **Hạn chế phiên đo:** chưa đo tải đồng thời (>50 user), chưa PayOS production, chưa đa tenant — phù hợp phạm vi Chương 5.

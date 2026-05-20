@@ -1,6 +1,24 @@
 @ComplianceService.Api_HostAddress = http://localhost:5124
 
-GET {{ComplianceService.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+### Health
+GET {{ComplianceService.Api_HostAddress}}/health
 
-###
+### Pre-trade validation (called by TradingService)
+POST {{ComplianceService.Api_HostAddress}}/api/compliance/validate-trade
+Content-Type: application/json
+
+{
+  "portfolioId": "00000000-0000-0000-0000-000000000001",
+  "fundId": "SFMS-GROWTH",
+  "symbol": "FPT",
+  "side": "Buy",
+  "quantity": 50000,
+  "orderType": "Limit",
+  "limitPrice": 100000,
+  "currentPositionQuantity": null,
+  "currentPositionAvgCost": null,
+  "actor": "admin@test"
+}
+
+### Admin breaches (requires JWT)
+GET {{ComplianceService.Api_HostAddress}}/api/admin/compliance/breaches

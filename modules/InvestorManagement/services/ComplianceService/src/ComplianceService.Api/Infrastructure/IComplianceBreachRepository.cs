@@ -13,5 +13,9 @@ public interface IComplianceBreachRepository
         ComplianceActionRequestDto request,
         string performedByUserId,
         CancellationToken cancellationToken);
+
+    Task<Guid> CreateBreachAsync(
+        CreateComplianceBreachDto breach,
+        CancellationToken cancellationToken);
 }
 

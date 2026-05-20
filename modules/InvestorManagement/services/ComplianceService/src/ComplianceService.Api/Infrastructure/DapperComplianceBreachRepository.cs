@@ -163,5 +163,70 @@ internal sealed class DapperComplianceBreachRepository : IComplianceBreachReposi
                 cancellationToken);
         }
     }
+
+    public async Task<Guid> CreateBreachAsync(
+        CreateComplianceBreachDto breach,
+        CancellationToken cancellationToken)
+    {
+        const string insertSql = """
+            insert into compliance_breaches (
+                id,
+                fund_id,
+                fund_name,
+                rule_code,
+                rule_description,
+                severity,
+                status,
+                opened_at,
+                last_updated_at,
+                metric_name,
+                metric_value,
+                limit_value,
+                currency
+            )
+            values (
+                @id,
+                @fundId,
+                @fundName,
+                @ruleCode,
+                @ruleDescription,
+                @severity,
+                @status,
+                @openedAt,
+                @lastUpdatedAt,
+                @metricName,
+                @metricValue,
+                @limitValue,
+                @currency
+            );
+            """;
+
+        var breachId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+
+        await using var connection = _connectionFactory();
+        await connection.ExecuteAsync(
+            new CommandDefinition(
+                insertSql,
+                new
+                {
+                    id = breachId,
+                    fundId = breach.FundId,
+                    fundName = breach.FundName,
+                    ruleCode = breach.RuleCode,
+                    ruleDescription = breach.RuleDescription,
+                    severity = breach.Severity.ToString().ToLowerInvariant(),
+                    status = "open",
+                    openedAt = now,
+                    lastUpdatedAt = now,
+                    metricName = breach.MetricName,
+                    metricValue = breach.MetricValue,
+                    limitValue = breach.LimitValue,
+                    currency = breach.Currency,
+                },
+                cancellationToken: cancellationToken));
+
+        return breachId;
+    }
 }
 
