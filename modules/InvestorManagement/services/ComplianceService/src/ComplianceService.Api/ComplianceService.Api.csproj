@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\SmartFund.Notification.Contracts\SmartFund.Notification.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\SmartFund.Audit.Ingest\SmartFund.Audit.Ingest.csproj" />
   </ItemGroup>
 
   <ItemGroup>

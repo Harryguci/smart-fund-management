@@ -67,6 +67,7 @@ public class PaymentIntegrationService : IPaymentIntegrationService
     private readonly IPaymentTransactionRepository _repository;
     private readonly IPaymentGatewayFactory _gatewayFactory;
     private readonly RabbitMqPublisher _publisher;
+    private readonly IPaymentAuditRecorder _auditRecorder;
     private readonly IInvestorProfileValidator _investorProfileValidator;
     private readonly PayOsOptions _payOsOptions;
     private readonly ILogger<PaymentIntegrationService> _logger;
@@ -75,6 +76,7 @@ public class PaymentIntegrationService : IPaymentIntegrationService
         IPaymentTransactionRepository repository,
         IPaymentGatewayFactory gatewayFactory,
         RabbitMqPublisher publisher,
+        IPaymentAuditRecorder auditRecorder,
         IInvestorProfileValidator investorProfileValidator,
         IOptions<PayOsOptions> payOsOptions,
         ILogger<PaymentIntegrationService> logger)
@@ -82,6 +84,7 @@ public class PaymentIntegrationService : IPaymentIntegrationService
         _repository = repository;
         _gatewayFactory = gatewayFactory;
         _publisher = publisher;
+        _auditRecorder = auditRecorder;
         _investorProfileValidator = investorProfileValidator;
         _payOsOptions = payOsOptions.Value;
         _logger = logger;
@@ -565,7 +568,7 @@ public class PaymentIntegrationService : IPaymentIntegrationService
         return "vietqr";
     }
 
-    private Task PublishConfirmedEventAsync(PaymentTransaction transaction)
+    private async Task PublishConfirmedEventAsync(PaymentTransaction transaction)
     {
         var completedAt = transaction.CompletedAt ?? DateTime.UtcNow;
         var evt = new PaymentConfirmedEvent
@@ -580,6 +583,7 @@ public class PaymentIntegrationService : IPaymentIntegrationService
             Purpose = "WalletTopUp",
             DepositFlow = transaction.DepositFlow
         };
-        return _publisher.PublishAsync("payments.deposit.confirmed", evt, CancellationToken.None).AsTask();
+        await _publisher.PublishAsync("payments.deposit.confirmed", evt, CancellationToken.None);
+        await _auditRecorder.RecordDepositConfirmedAsync(transaction, evt, CancellationToken.None);
     }
 }

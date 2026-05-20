@@ -3,8 +3,8 @@
 This document captures the backend work needed to support the finance-specialist admin console.
 
 **Current status (backend)**:
-- FundBalanceService, ComplianceService, and AuditService now expose `/api/admin/funds/*`, `/api/admin/compliance/*`, and `/api/admin/audit/*` endpoints on net10 with JWT auth and Postgres-backed queries implemented.
-- ApiGateway is wired with a `FinanceAdminOnly` policy and YARP routes for all `/api/admin/*` paths pointing at the corresponding clusters.
+- FundBalanceService and ComplianceService expose `/api/admin/funds/*` and `/api/admin/compliance/*`; **AuditService** exposes `/api/audit/*` (stream and log) on net10 with JWT auth, finance roles, and Postgres-backed queries.
+- ApiGateway applies `FinanceAdminOnly` to admin fund/compliance routes and to `/api/audit/*`; other paths use service-specific policies as configured.
 - IdentityService seeds `FinanceSpecialist` and `Backoffice` roles (alongside `Admin`) and issues them in JWTs; gateway enforces these roles on admin endpoints.
 - **AI (Sentiment)**: SentimentAnalysisService is exposed via YARP at `/api/sentiment/v1/*` with `RequireAuthenticated`; the Python service enforces `FinanceSpecialist` / `Backoffice` / `Admin` for sentiment and jobs endpoints. Admin frontend surfaces sentiment on dashboard, funds, and flows pages.
 - Remaining work: harden cross-cutting concerns (standard error envelope, correlation-id logging) and add more thorough automated tests as described below.
@@ -54,18 +54,18 @@ This document captures the backend work needed to support the finance-specialist
 ### 3. Audit Admin APIs (AuditService)
 
 - **Audit stream**
-  - [x] Implement `GET /api/admin/audit/stream` in **AuditService**:
+  - [x] Implement `GET /api/audit/stream` in **AuditService** (routed at gateway as `/api/audit/*`):
     - Filters (all optional):
       - `fromDate`, `toDate`, `userId`, `action` (substring match), `entityType`, `entityId`.
     - Returns `AuditEntry[]`:
       - `id`, `timestamp`, `userId`, `userName`, `action`, `entityType`, `entityId`, `entityDisplay`, `result`.
 
 - **Indexing & performance**
-  - [ ] Add DB indexes on:
+  - [x] Add DB indexes on:
     - `timestamp`, `userId`, `entityType`, `entityId`, `action` to support efficient filtering at admin scale.
 
 - **Routing & auth**
-  - [x] Route via YARP as `/api/admin/audit/*`.
+  - [x] Route via YARP as `/api/audit/*` with `FinanceAdminOnly` at the gateway.
   - [x] Enforce finance/admin roles; consider more restrictive access for highly sensitive audit classes if needed.
 
 ---

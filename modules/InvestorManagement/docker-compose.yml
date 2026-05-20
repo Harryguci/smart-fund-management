@@ -271,12 +271,15 @@ services:
       Authentication__JwtBearer__Authority: http://sfms-identity-service:8080
       Authentication__JwtBearer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
       Authentication__JwtBearer__RequireHttpsMetadata: "false"
+      AuditService__BaseUrl: http://sfms-audit-service:8080
+      AuditService__InternalApiKey: sfms_dev_audit_internal_shared
     ports:
       - "5004:8080"
     depends_on:
       - postgres
       - rabbitmq
       - redis
+      - audit-service
     networks:
       - sfms-network
 
@@ -299,6 +302,7 @@ services:
       Authentication__JwtBearer__Authority: http://sfms-identity-service:8080
       Authentication__JwtBearer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
       Authentication__JwtBearer__RequireHttpsMetadata: "false"
+      InternalAudit__ApiKey: sfms_dev_audit_internal_shared
     ports:
       - "5005:8080"
     depends_on:
@@ -384,6 +388,8 @@ services:
       # Public URL PayOS calls (via api-gateway or ngrok). Example:
       # PAYOS_WEBHOOK_URL=https://your-tunnel/api/payments/webhook/PayOS
       PaymentProviders__PayOS__WebhookUrl: ${PAYOS_WEBHOOK_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev/api/payments/webhook/PayOS}
+      AuditService__BaseUrl: http://sfms-audit-service:8080
+      AuditService__InternalApiKey: sfms_dev_audit_internal_shared
     ports:
       - "5007:8080"
     depends_on:
@@ -396,6 +402,8 @@ services:
       identity-service:
         condition: service_started
       investor-profile-service:
+        condition: service_started
+      audit-service:
         condition: service_started
     networks:
       - sfms-network

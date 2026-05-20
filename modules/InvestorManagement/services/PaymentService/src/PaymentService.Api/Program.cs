@@ -4,8 +4,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using PaymentService.Api.Auth;
+using PaymentService.Api.Infrastructure;
 using PaymentService.Api.Providers.PayOS;
 using PaymentService.Api.Services;
+using SmartFund.Audit.Ingest;
 using System.Linq;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -107,6 +109,8 @@ if (useMocks)
 }
 
 builder.Services.AddScoped<PaymentService.Api.Interfaces.IPaymentGatewayFactory, PaymentService.Api.Providers.PaymentGatewayFactory>();
+builder.Services.AddAuditIngest(configuration);
+builder.Services.AddSingleton<IPaymentAuditRecorder, PaymentAuditRecorder>();
 builder.Services.AddScoped<PaymentService.Api.Services.IPaymentIntegrationService, PaymentService.Api.Services.PaymentIntegrationService>();
 builder.Services.AddSingleton<PaymentService.Api.Infrastructure.RabbitMqPublisher>();
 

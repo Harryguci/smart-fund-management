@@ -145,6 +145,10 @@ export type AuditStreamFilters = {
   action?: string;
   entityType?: AuditEntityType;
   entityId?: string;
+  /** Page size (1–500). Default applied by the API when omitted. */
+  limit?: number;
+  /** Row offset for paging. */
+  offset?: number;
 };
 
 export type CreateAuditEntryRequest = {

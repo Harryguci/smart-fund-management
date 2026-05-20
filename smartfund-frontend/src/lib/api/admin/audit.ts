@@ -12,6 +12,8 @@ export async function getAuditStream(
   if (filters.action) search.set("action", filters.action);
   if (filters.entityType) search.set("entityType", filters.entityType);
   if (filters.entityId) search.set("entityId", filters.entityId);
+  if (filters.limit != null) search.set("limit", String(filters.limit));
+  if (filters.offset != null) search.set("offset", String(filters.offset));
 
   const query = search.toString();
   return apiRequest<AuditEntry[]>(`/api/audit/stream${query ? `?${query}` : ""}`, {

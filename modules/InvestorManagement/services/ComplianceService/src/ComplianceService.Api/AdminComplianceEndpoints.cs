@@ -1,6 +1,7 @@
 using System.Globalization;
 using ComplianceService.Api.Contracts;
 using ComplianceService.Api.Infrastructure;
+using SmartFund.Audit.Contracts;
 
 namespace ComplianceService.Api;
 
@@ -28,13 +29,26 @@ public static class AdminComplianceEndpoints
             ComplianceActionRequestDto request,
             HttpContext httpContext,
             IComplianceBreachRepository repository,
+            IComplianceAuditRecorder auditRecorder,
             CancellationToken ct) =>
         {
             var userId = httpContext.User.FindFirst("sub")?.Value
                          ?? httpContext.User.Identity?.Name
                          ?? "unknown";
+            var userName = httpContext.User.FindFirst("name")?.Value
+                           ?? httpContext.User.FindFirst("preferred_username")?.Value;
+            var correlationId = httpContext.Request.Headers[AuditIngestConstants.CorrelationIdHeaderName].ToString();
 
             await repository.ApplyActionAsync(breachId, request, userId, ct);
+
+            await auditRecorder.RecordBreachActionAsync(
+                breachId,
+                request,
+                userId,
+                userName,
+                string.IsNullOrWhiteSpace(correlationId) ? null : correlationId,
+                ct);
+
             return Results.NoContent();
         })
         .WithName("PostAdminComplianceBreachAction");

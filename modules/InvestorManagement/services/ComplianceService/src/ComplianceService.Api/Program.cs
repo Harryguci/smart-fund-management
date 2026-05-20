@@ -2,6 +2,7 @@ using ComplianceService.Api;
 using ComplianceService.Api.Consumers;
 using ComplianceService.Api.Infrastructure;
 using MassTransit;
+using SmartFund.Audit.Ingest;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
@@ -69,6 +70,9 @@ builder.Services.AddCors(options =>
 var connectionString = configuration.GetConnectionString("Default");
 builder.Services.AddSingleton<Func<NpgsqlConnection>>(_ =>
     () => new NpgsqlConnection(connectionString));
+
+builder.Services.AddAuditIngest(configuration);
+builder.Services.AddSingleton<IComplianceAuditRecorder, ComplianceAuditRecorder>();
 
 // Repositories
 builder.Services.AddSingleton<RabbitMqPublisher>();

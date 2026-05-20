@@ -8,6 +8,7 @@ using PaymentService.Api.Models.Enums;
 using PaymentService.Api.Providers.PayOS;
 using PaymentService.Api.Repositories;
 using PaymentService.Api.Services;
+using SmartFund.Audit.Ingest;
 
 namespace PaymentService.Tests;
 
@@ -80,6 +81,7 @@ public class RecordOfflineDepositTests
             repository,
             new FakePaymentGatewayFactory(gateways),
             publisher,
+            new PaymentAuditRecorder(new NullAuditIngestClient()),
             investorProfileValidator,
             Options.Create(new PayOsOptions()),
             NullLogger<PaymentIntegrationService>.Instance);

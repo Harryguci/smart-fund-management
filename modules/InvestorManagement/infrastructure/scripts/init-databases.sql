@@ -289,6 +289,27 @@ CREATE EXTENSION IF NOT EXISTS btree_gin;
 -- Uncomment below if switching to full postgres image or custom build:
 -- CREATE EXTENSION IF NOT EXISTS pg_partman;
 
+-- Audit log entries (append-only; AuditService uses Dapper against this table)
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id uuid PRIMARY KEY,
+    timestamp timestamptz NOT NULL DEFAULT now(),
+    user_id text NOT NULL,
+    user_name text NULL,
+    action text NOT NULL,
+    entity_type text NOT NULL,
+    entity_id text NOT NULL,
+    entity_display text NULL,
+    details text NULL,
+    result text NULL
+);
+
+COMMENT ON TABLE audit_logs IS 'Immutable-style audit stream for admin console and integrations';
+
+CREATE INDEX IF NOT EXISTS ix_audit_logs_timestamp_desc ON audit_logs (timestamp DESC);
+CREATE INDEX IF NOT EXISTS ix_audit_logs_user_id ON audit_logs (user_id);
+CREATE INDEX IF NOT EXISTS ix_audit_logs_entity ON audit_logs (entity_type, entity_id);
+CREATE INDEX IF NOT EXISTS ix_audit_logs_action ON audit_logs (action);
+
 -- ============================================================================
 -- 12. Accounting Service Database
 -- ============================================================================

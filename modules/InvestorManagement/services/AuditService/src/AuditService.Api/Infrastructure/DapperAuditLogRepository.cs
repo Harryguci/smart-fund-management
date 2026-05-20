@@ -1,4 +1,5 @@
 using System.Text;
+using AuditService.Api;
 using AuditService.Api.Contracts;
 using Dapper;
 using Npgsql;
@@ -21,7 +22,7 @@ internal sealed class DapperAuditLogRepository : IAuditLogRepository
         var sql = new StringBuilder(
             """
             select
-                id              as Id,
+                id::text        as Id,
                 timestamp       as Timestamp,
                 user_id         as UserId,
                 user_name       as UserName,
@@ -76,9 +77,8 @@ internal sealed class DapperAuditLogRepository : IAuditLogRepository
         sql.Append(" order by timestamp desc");
         sql.Append(" limit @limit offset @offset");
 
-        const int defaultLimit = 200;
-        var limit = defaultLimit;
-        var offset = 0;
+        var limit = Math.Clamp(filters.Limit ?? AuditStreamQuery.DefaultLimit, 1, AuditStreamQuery.MaxLimit);
+        var offset = Math.Max(filters.Offset ?? 0, 0);
 
         parameters.Add("limit", limit);
         parameters.Add("offset", offset);

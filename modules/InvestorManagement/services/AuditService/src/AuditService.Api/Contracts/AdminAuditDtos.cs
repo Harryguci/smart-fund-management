@@ -52,6 +52,12 @@ public sealed record AuditStreamFiltersDto
     public string? Action { get; init; }
     public AuditEntityTypeDto? EntityType { get; init; }
     public string? EntityId { get; init; }
+
+    /// <summary>Optional page size (1–500). Default applied in repository when null.</summary>
+    public int? Limit { get; init; }
+
+    /// <summary>Optional row offset for paging. Default 0 when null.</summary>
+    public int? Offset { get; init; }
 }
 
 public sealed record CreateAuditEntryRequestDto

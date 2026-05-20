@@ -1,6 +1,9 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using AuditService.Api;
 using AuditService.Api.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using System.Linq;
@@ -10,6 +13,13 @@ var builder = WebApplication.CreateBuilder(args);
 var configuration = builder.Configuration;
 
 // Add services to the container.
+
+// JSON: camelCase enums for parity with admin frontend (fund, investor, …)
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+});
 
 // Authentication & Authorization
 var authSettings = configuration.GetSection("Authentication:JwtBearer");
@@ -30,7 +40,12 @@ builder.Services
         };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(
+        "FinanceAdminOnly",
+        policy => policy.RequireRole("FinanceSpecialist", "Backoffice", "Admin", "admin"));
+});
 
 var corsOrigins = configuration["App:CorsOrigins"]?
     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -64,7 +79,9 @@ builder.Services.AddCors(options =>
 });
 
 // Database connection factory (PostgreSQL)
-var connectionString = configuration.GetConnectionString("Default");
+var connectionString = configuration.GetConnectionString("Default")
+    ?? throw new InvalidOperationException("ConnectionStrings:Default is required.");
+
 builder.Services.AddSingleton<Func<NpgsqlConnection>>(_ =>
     () => new NpgsqlConnection(connectionString));
 
@@ -72,19 +89,42 @@ builder.Services.AddSingleton<Func<NpgsqlConnection>>(_ =>
 builder.Services.AddScoped<IAuditLogRepository, DapperAuditLogRepository>();
 
 // Health checks
-builder.Services.AddHealthChecks();
+builder.Services.AddHealthChecks()
+    .AddCheck("postgres", new NpgsqlHealthCheck(() => new NpgsqlConnection(connectionString)));
 
 var app = builder.Build();
 
 app.UseHttpsRedirection();
 
+app.Use(async (context, next) =>
+{
+    var correlationId = context.Request.Headers["X-Correlation-Id"].ToString();
+    if (string.IsNullOrWhiteSpace(correlationId))
+        correlationId = Guid.NewGuid().ToString("N");
+    context.Response.Headers["X-Correlation-Id"] = correlationId;
+
+    var logger = context.RequestServices.GetRequiredService<ILoggerFactory>()
+        .CreateLogger("AuditService.Http");
+    logger.LogInformation(
+        "{CorrelationId} {Method} {Path}",
+        correlationId,
+        context.Request.Method,
+        context.Request.Path);
+    await next();
+});
+
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// Health endpoints used by gateway active checks
+// Health endpoints used by gateway active checks (liveness — no DB dependency)
 app.MapGet("/health", () => Results.Ok(new { status = "Healthy" }));
 app.MapGet("/health-status", () => Results.Ok(new { status = "Healthy" }));
+
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    Predicate = check => check.Name == "postgres"
+});
 
 // Basic root endpoint
 app.MapGet("/", () => Results.Ok(new
@@ -93,7 +133,11 @@ app.MapGet("/", () => Results.Ok(new
     Status = "Running"
 }));
 
-// Admin audit endpoints
+// Admin audit endpoints (JWT + finance roles)
 app.MapAdminAuditEndpoints();
+
+// Optional service-to-service ingest (API key); see InternalAudit:ApiKey
+var internalAuditKey = configuration["InternalAudit:ApiKey"];
+app.MapInternalAuditEndpoints(internalAuditKey);
 
 app.Run();
