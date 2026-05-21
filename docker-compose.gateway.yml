@@ -60,6 +60,6 @@ services:
       - sfms-network
 
 networks:
+  # Created here when gateway runs alone (IM on VPS). Other stacks may attach via external: true.
   sfms-network:
-    external: true
     name: sfms-network
