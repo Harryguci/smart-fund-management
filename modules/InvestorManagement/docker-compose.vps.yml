@@ -1,0 +1,74 @@
+# VPS override for 157.245.48.34 — pull-only deploy from Docker Hub (no local build).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.vps.yml --profile apps pull
+#   docker compose -f docker-compose.yml -f docker-compose.vps.yml --profile apps up -d --no-build
+#
+# Deploy files only: .\etc\scripts\sync-im-deploy-to-vps.ps1 (no git clone on VPS).
+# Copy .env.vps.example to .env on the VPS and adjust external gateway/frontend hosts.
+
+name: sfms-investor-management
+
+services:
+  postgres:
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # Omit init-databases.sql on restore-first deploy; see docs/deploys/investor_management_vps_migration.md
+
+  identity-db-migrator:
+    image: chuhuy/sfms:identity-db-migrator
+    pull_policy: always
+
+  investor-profile-db-migrator:
+    image: chuhuy/sfms:investor-profile-db-migrator
+    pull_policy: always
+
+  etl-pipeline-db-migrator:
+    image: chuhuy/sfms:etl-pipeline-service
+    pull_policy: always
+
+  identity-service:
+    image: chuhuy/sfms:identity-service
+    pull_policy: always
+
+  investor-profile-service:
+    image: chuhuy/sfms:investor-profile-service
+    pull_policy: always
+
+  compliance-service:
+    image: chuhuy/sfms:compliance-service
+    pull_policy: always
+
+  audit-service:
+    image: chuhuy/sfms:audit-service
+    pull_policy: always
+
+  fund-balance-service:
+    image: chuhuy/sfms:fund-balance-service
+    pull_policy: always
+
+  payment-service:
+    image: chuhuy/sfms:payment-service
+    pull_policy: always
+    environment:
+      # IM-only VPS: no sfms-api-gateway container on this host
+      InvestorProfile__BaseUrl: http://sfms-investor-profile-service:8080
+
+  notification-service:
+    image: chuhuy/sfms:notification-service
+    pull_policy: always
+
+  trading-service:
+    image: chuhuy/sfms:trading-service
+    pull_policy: always
+
+  market-data-service:
+    image: chuhuy/sfms:market-data-service
+    pull_policy: always
+
+  etl-pipeline-service:
+    image: chuhuy/sfms:etl-pipeline-service
+    pull_policy: always
+
+  vnstock-service:
+    image: chuhuy/sfms:vnstock-service
+    pull_policy: always

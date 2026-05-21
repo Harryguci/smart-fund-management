@@ -8,6 +8,11 @@ x-sfms-internal-api-key: &sfms_internal_api_key REDACTED_INTERNAL_API_KEY
 #   docker compose up -d
 # Full application stack:
 #   docker compose --profile apps up -d
+#
+# VPS (157.245.48.34, pull from Docker Hub):
+#   docker compose -f docker-compose.yml -f docker-compose.vps.yml --profile apps pull
+#   docker compose -f docker-compose.yml -f docker-compose.vps.yml --profile apps up -d --no-build
+# See docs/deploys/investor_management_vps_migration.md
 
 services:
   # PostgreSQL Database (pgvector image for RAG/embeddings support)
@@ -381,12 +386,14 @@ services:
       # Offline deposit validation via api-gateway (forwards to investor-profile internal API).
       InvestorProfile__BaseUrl: http://sfms-api-gateway:8080
       InvestorProfile__InternalApiKey: *sfms_internal_api_key
-      # PayOS: set PAYOS_* in .env for secrets; webhook must reach gateway or a public tunnel.
+      # PayOS: credentials and URLs from .env (see .env.example / env.vps.example).
+      # ASP.NET env vars override appsettings.json PaymentProviders:PayOS.
       PaymentProviders__UseMocks: "${PAYMENT_USE_MOCKS:-false}"
+      PaymentProviders__PayOS__ClientId: ${PAYOS_CLIENT_ID:-REDACTED_PAYOS_CLIENT_ID}
+      PaymentProviders__PayOS__ApiKey: ${PAYOS_API_KEY:-REDACTED_PAYOS_API_KEY}
+      PaymentProviders__PayOS__ChecksumKey: ${PAYOS_CHECKSUM_KEY:-REDACTED_PAYOS_CHECKSUM}
       PaymentProviders__PayOS__ReturnUrl: "${FRONTEND_URL:-http://152.42.254.211:3000}/deposit/return"
       PaymentProviders__PayOS__CancelUrl: "${FRONTEND_URL:-http://152.42.254.211:3000}/deposit/cancel"
-      # Public URL PayOS calls (via api-gateway or ngrok). Example:
-      # PAYOS_WEBHOOK_URL=https://your-tunnel/api/payments/webhook/PayOS
       PaymentProviders__PayOS__WebhookUrl: ${PAYOS_WEBHOOK_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev/api/payments/webhook/PayOS}
       AuditService__BaseUrl: http://sfms-audit-service:8080
       AuditService__InternalApiKey: sfms_dev_audit_internal_shared

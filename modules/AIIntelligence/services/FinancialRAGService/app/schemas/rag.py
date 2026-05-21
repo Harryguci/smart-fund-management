@@ -57,3 +57,13 @@ class RagDocumentItem(BaseModel):
 
 class RagDocumentsResponse(BaseModel):
     documents: list[RagDocumentItem] = Field(default_factory=list)
+
+
+class RagPublicStatsResponse(BaseModel):
+    agentName: str
+    version: str
+    aiReady: bool
+    indexedDocuments: int = 0
+    indexedFunds: int = 0
+    totalQueries: int = 0
+    queriesToday: int = 0

@@ -1,0 +1,6 @@
+# Deprecated: IM VPS upstreams are in docker-compose.gateway.yml (IM_VPS_HOST).
+# Kept for backward compatibility — no additional overrides.
+name: sfms-gateway
+
+services:
+  api-gateway: {}

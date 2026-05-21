@@ -76,6 +76,9 @@ $images = @(
     New-ImageSpec -Name "trading-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services/TradingService")
     New-ImageSpec -Name "market-data-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services/MarketDataService")
     New-ImageSpec -Name "etl-pipeline-service" -Context (Join-Path $repoRoot "modules/AIIntelligence/services/ETLPipelineService")
+    New-ImageSpec -Name "identity-db-migrator" -Context (Join-Path $repoRoot "modules/InvestorManagement/services/IdentityService") -Dockerfile "src/IdentityService.DbMigrator/Dockerfile"
+    New-ImageSpec -Name "investor-profile-db-migrator" -Context (Join-Path $repoRoot "modules/InvestorManagement/services/InvestorProfileService") -Dockerfile "src/InvestorProfileService.DbMigrator/Dockerfile"
+    New-ImageSpec -Name "vnstock-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services/VnStockService")
     New-ImageSpec -Name "accounting-service" -Context (Join-Path $repoRoot "modules") -Dockerfile "Accounting/services/AccountingService/Dockerfile"
     New-ImageSpec -Name "news-crawler-service" -Context (Join-Path $repoRoot "modules/AIIntelligence/services/NewsCrawlerService")
     New-ImageSpec -Name "financial-rag-api" -Context (Join-Path $repoRoot "modules/AIIntelligence/services/FinancialRAGService")

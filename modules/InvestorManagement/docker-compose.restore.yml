@@ -1,0 +1,11 @@
+# One-time Postgres restore on VPS (empty volume). Do not use after data exists.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.vps.yml -f docker-compose.restore.yml up -d postgres
+#   # restore SQL, then remove -f docker-compose.restore.yml for normal ops
+
+name: sfms-investor-management
+
+services:
+  postgres:
+    volumes:
+      - postgres_data:/var/lib/postgresql/data

@@ -1,12 +1,17 @@
 name: sfms-gateway
 
 # YARP routes live in gateway/appsettings.json (baked into the image on build).
-# After route changes (e.g. investors-internal-service, payment-service-v1), rebuild:
-#   docker compose -f docker-compose.gateway.yml up -d --build
+# Investor Management runs on a remote VPS; set IM_VPS_HOST (default 157.245.48.34).
+# Host ports must match modules/InvestorManagement/docker-compose.yml published ports.
 #
-# Service-to-service: PaymentService → http://sfms-api-gateway:8080/api/internal/investors/...
-# The gateway does not use INTERNAL_API_KEY; PaymentService and InvestorProfileService must
-# share the same key (see x-sfms-internal-api-key in modules/InvestorManagement/docker-compose.yml).
+#   docker compose -f docker-compose.gateway.yml pull api-gateway
+#   docker compose -f docker-compose.gateway.yml up -d --no-build
+#
+# Co-located AI services (sentiment, RAG, etc.) still use Docker DNS on sfms-network
+# when those stacks are started on this host with external network sfms-network.
+#
+# PaymentService (on IM VPS) calls gateway for internal investor APIs; gateway routes
+# investor-profile via IM_VPS_HOST:44302.
 
 services:
   api-gateway:
@@ -16,11 +21,39 @@ services:
     image: chuhuy/sfms:api-gateway
     container_name: sfms-api-gateway
     restart: unless-stopped
+    pull_policy: always
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      IM_VPS_HOST: ${IM_VPS_HOST:-157.245.48.34}
       Cors__AllowedOrigins: "http://localhost:3000,https://localhost:3000,http://localhost:3001,https://localhost:3001,http://152.42.254.211:3000,https://152.42.254.211:3000,http://localhost:5000,https://localhost:5000"
+      # JWT / OIDC metadata from Identity on IM VPS
+      Jwt__Authority: http://${IM_VPS_HOST:-157.245.48.34}:44301
+      # ServiceAddresses (used by gateway code)
+      ServiceAddresses__IdentityService: http://${IM_VPS_HOST:-157.245.48.34}:44301
+      ServiceAddresses__InvestorProfileService: http://${IM_VPS_HOST:-157.245.48.34}:44302
+      ServiceAddresses__AuditService: http://${IM_VPS_HOST:-157.245.48.34}:5005
+      ServiceAddresses__ComplianceService: http://${IM_VPS_HOST:-157.245.48.34}:5004
+      ServiceAddresses__FundBalanceService: http://${IM_VPS_HOST:-157.245.48.34}:5191
+      ServiceAddresses__PaymentService: http://${IM_VPS_HOST:-157.245.48.34}:5007
+      ServiceAddresses__NotificationService: http://${IM_VPS_HOST:-157.245.48.34}:5201
+      ServiceAddresses__MarketDataService: http://${IM_VPS_HOST:-157.245.48.34}:5200
+      ServiceAddresses__TradingService: http://${IM_VPS_HOST:-157.245.48.34}:5010
+      ServiceAddresses__ETLPipelineService: http://${IM_VPS_HOST:-157.245.48.34}:5202
       ServiceAddresses__AccountingService: ${ACCOUNTING_SERVICE_BASE_URL:-http://152.42.254.211:5008}
-      ReverseProxy__Clusters__accounting-service-cluster__Destinations__accounting-service__Address: ${ACCOUNTING_SERVICE_BASE_URL:-http://152.42.254.211:5008/}
+      ServiceAddresses__NewsCrawlerService: ${NEWS_CRAWLER_API_BASE_URL:-http://152.42.254.211:8007}
+      # YARP cluster upstreams (Investor Management on IM VPS)
+      ReverseProxy__Clusters__identity-service-cluster__Destinations__identity-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:44301/
+      ReverseProxy__Clusters__investor-profile-service-cluster__Destinations__investor-profile-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:44302/
+      ReverseProxy__Clusters__audit-service-cluster__Destinations__audit-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:5005/
+      ReverseProxy__Clusters__compliance-service-cluster__Destinations__compliance-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:5004/
+      ReverseProxy__Clusters__fund-balance-service-cluster__Destinations__fund-balance-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:5191/
+      ReverseProxy__Clusters__payment-service-cluster__Destinations__payment-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:5007/
+      ReverseProxy__Clusters__notification-service-cluster__Destinations__notification-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:5201/
+      ReverseProxy__Clusters__market-data-service-cluster__Destinations__market-data-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:5200/
+      ReverseProxy__Clusters__trading-service-cluster__Destinations__trading-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:5010/
+      ReverseProxy__Clusters__etl-pipeline-service-cluster__Destinations__etl-pipeline-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:5202/
+      ReverseProxy__Clusters__accounting-service-cluster__Destinations__accounting-service__Address: ${ACCOUNTING_SERVICE_BASE_URL:-http://152.42.254.211:5008}/
+      ReverseProxy__Clusters__news-crawler-service-cluster__Destinations__news-crawler-service__Address: ${NEWS_CRAWLER_API_BASE_URL:-http://152.42.254.211:8007}/
     ports:
       - "5000:8080"
     networks:

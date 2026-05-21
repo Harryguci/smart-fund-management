@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter
 
 from app.core.config import settings
+from app.db.repositories.document_repository import DocumentRepository
+from app.db.repositories.query_log_repository import QueryLogRepository
+from app.db.session import get_async_session_local
+from app.schemas.rag import RagPublicStatsResponse
 
 router = APIRouter()
 
@@ -56,3 +62,40 @@ async def get_agent_card_json():
         },
         "documentation": "/docs",
     }
+
+
+@router.get("/public/stats", response_model=RagPublicStatsResponse, tags=["agent"])
+async def get_public_stats() -> RagPublicStatsResponse:
+    session_factory = get_async_session_local()
+    ai_ready = not (
+        settings.validate_embedding_provider_config()
+        + settings.validate_llm_provider_config()
+    )
+
+    if not settings.DATABASE_URL or session_factory is None:
+        return RagPublicStatsResponse(
+            agentName="smartfund-financial-rag",
+            version=settings.APP_VERSION,
+            aiReady=ai_ready,
+        )
+
+    utc_now = datetime.now(timezone.utc)
+    utc_midnight = utc_now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    async with session_factory() as session:
+        document_repo = DocumentRepository(session)
+        query_log_repo = QueryLogRepository(session)
+        indexed_documents = await document_repo.count_ready_public_documents()
+        indexed_funds = await document_repo.count_public_funds_with_ready_documents()
+        total_queries = await query_log_repo.count_all()
+        queries_today = await query_log_repo.count_since(utc_midnight)
+
+    return RagPublicStatsResponse(
+        agentName="smartfund-financial-rag",
+        version=settings.APP_VERSION,
+        aiReady=ai_ready,
+        indexedDocuments=indexed_documents,
+        indexedFunds=indexed_funds,
+        totalQueries=total_queries,
+        queriesToday=queries_today,
+    )

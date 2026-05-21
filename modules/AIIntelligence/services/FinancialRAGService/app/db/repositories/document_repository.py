@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, distinct, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import RagDocument
@@ -99,3 +99,19 @@ class DocumentRepository:
         result = await self._session.execute(stmt)
         await self._session.commit()
         return result.rowcount > 0
+
+    async def count_ready_public_documents(self) -> int:
+        stmt = select(func.count(RagDocument.id)).where(
+            RagDocument.status == "ready",
+            RagDocument.doc_type != INVESTOR_PRIVATE_DOC_TYPE,
+        )
+        result = await self._session.execute(stmt)
+        return int(result.scalar_one() or 0)
+
+    async def count_public_funds_with_ready_documents(self) -> int:
+        stmt = select(func.count(distinct(RagDocument.fund_id))).where(
+            RagDocument.status == "ready",
+            RagDocument.doc_type != INVESTOR_PRIVATE_DOC_TYPE,
+        )
+        result = await self._session.execute(stmt)
+        return int(result.scalar_one() or 0)

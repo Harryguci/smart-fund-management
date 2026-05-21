@@ -1,5 +1,8 @@
 """Repository for RAG query logs."""
 
+from datetime import datetime
+
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import RagQueryLog
@@ -42,3 +45,13 @@ class QueryLogRepository:
         await self._session.commit()
         await self._session.refresh(item)
         return item
+
+    async def count_all(self) -> int:
+        result = await self._session.execute(select(func.count(RagQueryLog.id)))
+        return int(result.scalar_one() or 0)
+
+    async def count_since(self, since: datetime) -> int:
+        result = await self._session.execute(
+            select(func.count(RagQueryLog.id)).where(RagQueryLog.created_at >= since)
+        )
+        return int(result.scalar_one() or 0)
