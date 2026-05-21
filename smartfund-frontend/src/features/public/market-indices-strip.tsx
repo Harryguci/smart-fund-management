@@ -1,7 +1,13 @@
 "use client";
 
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { ArrowUp, ArrowDown, Minus } from "lucide-react";
-import { BENCHMARK_INDICES } from "@/features/public/public-mock-data";
+import {
+  fetchPublicBenchmarksClient,
+  fetchPublicLatestQuotesClient,
+  fetchPublicQuoteHistoryClient,
+} from "@/lib/api/public-market-data";
+import type { BenchmarkConfig, MarketQuote } from "@/lib/api/market-data";
 
 function SparklineSvg({
   points,
@@ -22,7 +28,7 @@ function SparklineSvg({
     return `${x},${y}`;
   });
   const d = `M${pts[0]} L${pts.slice(1).join(" L")}`;
-  const color = positive ? "#96dea1" : "#ff8b88";
+  const color = positive ? "#0c5216" : "#ba1a1a";
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="shrink-0">
       <path
@@ -37,45 +43,115 @@ function SparklineSvg({
   );
 }
 
-export function MarketIndicesStrip() {
+type MarketIndicesStripProps = {
+  initialBenchmarks?: BenchmarkConfig[];
+  initialQuotes?: MarketQuote[];
+};
+
+export function MarketIndicesStrip({
+  initialBenchmarks = [],
+  initialQuotes = [],
+}: MarketIndicesStripProps) {
+  const benchmarksQuery = useQuery({
+    queryKey: ["public", "market", "benchmarks"],
+    queryFn: fetchPublicBenchmarksClient,
+    initialData: initialBenchmarks.length > 0 ? initialBenchmarks : undefined,
+    staleTime: 120_000,
+  });
+
+  const benchmarks = benchmarksQuery.data ?? [];
+  const symbols = benchmarks.map((b) => b.symbol);
+
+  const quotesQuery = useQuery({
+    queryKey: ["public", "market", "quotes", symbols.join(",")],
+    queryFn: () => fetchPublicLatestQuotesClient(symbols),
+    enabled: symbols.length > 0,
+    initialData: initialQuotes.length > 0 ? initialQuotes : undefined,
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+  });
+
+  const quotes = quotesQuery.data ?? [];
+  const quoteBySymbol = new Map(quotes.map((q) => [q.symbol.toUpperCase(), q]));
+
+  const historyQueries = useQueries({
+    queries: benchmarks.map((bench) => ({
+      queryKey: ["public", "market", "history", bench.symbol, 32],
+      queryFn: () => fetchPublicQuoteHistoryClient(bench.symbol, 32),
+      enabled: Boolean(bench.symbol),
+      staleTime: 120_000,
+    })),
+  });
+
+  if (benchmarksQuery.isLoading && benchmarks.length === 0) {
+    return (
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {[1, 2, 3, 4].map((i) => (
+          <div
+            key={i}
+            className="h-24 animate-pulse rounded-2xl bg-[var(--mg-border-ghost)]/50"
+          />
+        ))}
+      </div>
+    );
+  }
+
+  if (benchmarks.length === 0) {
+    return (
+      <p className="text-center text-xs text-[var(--mg-text-muted)]">
+        Chưa có cấu hình chỉ số thị trường.
+      </p>
+    );
+  }
+
+  const displayBenchmarks = benchmarks.slice(0, 4);
+
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-      {BENCHMARK_INDICES.map((idx) => {
-        const up = idx.changePercent >= 0;
-        const Icon = up ? ArrowUp : idx.changePercent < 0 ? ArrowDown : Minus;
-        const color = up
-          ? "text-[var(--mg-success)]"
-          : "text-[var(--mg-danger)]";
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      {displayBenchmarks.map((idx, index) => {
+        const quote = quoteBySymbol.get(idx.symbol.toUpperCase());
+        const history = historyQueries[index]?.data?.points ?? [];
+        const sparklinePoints = history.map((p) => p.lastPrice);
+        const pct = quote?.changePercent;
+        const up = (pct ?? 0) >= 0;
+        const Icon = up ? ArrowUp : (pct ?? 0) < 0 ? ArrowDown : Minus;
+        const color = up ? "text-[var(--mg-success)]" : "text-[var(--mg-danger)]";
+
         return (
           <div
             key={idx.key}
-            className="mg-card flex flex-col gap-2 p-4 rounded-2xl border-[var(--mg-border-ghost)]"
+            className="mg-card flex flex-col gap-2 rounded-2xl border-[var(--mg-border-ghost)] p-4"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-[0.12em]">
+              <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
                 {idx.displayName}
               </span>
-              <span className="text-[10px] text-[var(--mg-text-muted)] font-mono">
+              <span className="font-mono text-[10px] text-[var(--mg-text-muted)]">
                 {idx.symbol}
               </span>
             </div>
             <div className="flex items-end justify-between gap-2">
               <div>
-                <p className="text-xl font-black text-[var(--mg-text-primary)] mg-data tracking-tight">
-                  {idx.lastPrice.toLocaleString(undefined, {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
+                <p className="text-xl font-black tracking-tight text-[var(--mg-text-primary)] mg-data">
+                  {quote
+                    ? quote.lastPrice.toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })
+                    : "—"}
                 </p>
                 <span
-                  className={`inline-flex items-center gap-0.5 text-xs font-semibold ${color} mt-0.5`}
+                  className={`mt-0.5 inline-flex items-center gap-0.5 text-xs font-semibold ${color}`}
                 >
                   <Icon size={12} />
-                  {idx.changePercent >= 0 ? "+" : ""}
-                  {idx.changePercent.toFixed(2)}%
+                  {pct === undefined || pct === null
+                    ? "—"
+                    : `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`}
                 </span>
               </div>
-              <SparklineSvg points={idx.sparklinePoints} positive={up} />
+              {sparklinePoints.length >= 2 && (
+                <SparklineSvg points={sparklinePoints} positive={up} />
+              )}
             </div>
           </div>
         );

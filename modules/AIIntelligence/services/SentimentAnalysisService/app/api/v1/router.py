@@ -19,6 +19,12 @@ api_router.include_router(
     tags=["sentiment-internal"],
 )
 
+api_router.include_router(
+    sentiment.public_router,
+    prefix="/sentiment/public",
+    tags=["sentiment-public"],
+)
+
 # Background job status endpoints
 api_router.include_router(
     jobs.router,

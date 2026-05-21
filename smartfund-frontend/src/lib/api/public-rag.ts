@@ -1,5 +1,8 @@
 import { buildApiFetchHeaders } from "@/lib/api/fetch-headers";
+import { apiRequest } from "@/lib/api/http";
+import { getClientEnv } from "@/lib/env/client";
 import { getServerEnv } from "@/lib/env/server";
+import type { FundRagAnswer } from "@/lib/api/rag-types";
 
 export type PublicRagStats = {
   agentName: string;
@@ -22,6 +25,15 @@ export type PublicRagAgentCard = {
       path?: string;
     };
   }>;
+};
+
+export type PublicRagFund = {
+  fundId: string;
+  documentCount: number;
+};
+
+export type PublicRagFundsResponse = {
+  funds: PublicRagFund[];
 };
 
 async function publicGet<T>(path: string): Promise<T> {
@@ -52,4 +64,44 @@ export async function getPublicRagAgentCard(): Promise<PublicRagAgentCard | null
   } catch {
     return null;
   }
+}
+
+export async function getPublicRagFunds(): Promise<PublicRagFund[]> {
+  try {
+    const response = await publicGet<PublicRagFundsResponse>("/api/rag/v1/public/funds");
+    return response.funds ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function postPublicRagQuery(
+  fundId: string,
+  question: string,
+  conversationId?: string,
+  language: string = "vi",
+): Promise<FundRagAnswer> {
+  return apiRequest<FundRagAnswer>("/api/rag/v1/public/query", {
+    method: "POST",
+    body: JSON.stringify({
+      fundId,
+      question,
+      conversationId,
+      language,
+    }),
+  });
+}
+
+/** Client-side fetch for guest funds (browser). */
+export async function fetchPublicRagFundsClient(): Promise<PublicRagFund[]> {
+  const env = getClientEnv();
+  const response = await fetch(`${env.NEXT_PUBLIC_API_URL}/api/rag/v1/public/funds`, {
+    headers: buildApiFetchHeaders(env.NEXT_PUBLIC_API_URL),
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    return [];
+  }
+  const data = (await response.json()) as PublicRagFundsResponse;
+  return data.funds ?? [];
 }

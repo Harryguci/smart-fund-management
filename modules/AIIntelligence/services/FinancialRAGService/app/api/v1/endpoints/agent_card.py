@@ -55,6 +55,16 @@ async def get_agent_card_json():
                 "description": "Investor-scoped fund Q&A (holdings-aware).",
                 "http": {"method": "POST", "path": f"{base}/investor/funds/{{fundId}}/query"},
             },
+            {
+                "id": "guest_fund_qa",
+                "description": "Anonymous guest Q&A over indexed public fund documents.",
+                "http": {"method": "POST", "path": f"{base}/public/query"},
+            },
+            {
+                "id": "guest_public_funds",
+                "description": "List funds with indexed public documents for guest chat.",
+                "http": {"method": "GET", "path": f"{base}/public/funds"},
+            },
         ],
         "health": {
             "liveness": "/health",

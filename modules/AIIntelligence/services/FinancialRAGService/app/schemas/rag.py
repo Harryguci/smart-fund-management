@@ -67,3 +67,19 @@ class RagPublicStatsResponse(BaseModel):
     indexedFunds: int = 0
     totalQueries: int = 0
     queriesToday: int = 0
+
+
+class RagPublicFundItem(BaseModel):
+    fundId: str
+    documentCount: int = 0
+
+
+class RagPublicFundsResponse(BaseModel):
+    funds: list[RagPublicFundItem] = Field(default_factory=list)
+
+
+class RagPublicQueryRequest(BaseModel):
+    fundId: str
+    question: str
+    conversationId: Optional[str] = None
+    language: str = "vi"

@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 internal_router = APIRouter()
+public_router = APIRouter()
 
 
 def get_sentiment_service() -> SentimentService:
@@ -277,6 +278,58 @@ async def get_ticker_sentiment_internal(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Internal server error while analyzing ticker sentiment",
+        ) from e
+
+
+@public_router.get(
+    "/ticker/{ticker}",
+    response_model=TickerSentimentResult,
+    status_code=status.HTTP_200_OK,
+    summary="Public ticker sentiment for landing page",
+)
+async def get_public_ticker_sentiment(
+    ticker: str,
+    lookback_hours: int = Query(
+        default=24,
+        ge=1,
+        le=168,
+        description="How many past hours of news to consider for aggregation",
+    ),
+    limit: int = Query(
+        default=50,
+        ge=1,
+        le=200,
+        description="Maximum number of articles to analyze",
+    ),
+    service: SentimentService = Depends(get_sentiment_service),
+):
+    """Anonymous guest sentiment snapshot (public landing)."""
+    return await get_ticker_sentiment_internal(
+        ticker=ticker,
+        lookback_hours=lookback_hours,
+        limit=limit,
+        service=service,
+    )
+
+
+@public_router.get(
+    "/news/{ticker}",
+    status_code=status.HTTP_200_OK,
+    summary="Public news with sentiment for landing page",
+)
+async def get_public_ticker_news_with_sentiment(
+    ticker: str,
+    limit: int = Query(default=12, ge=1, le=50),
+    service: SentimentService = Depends(get_sentiment_service),
+):
+    """Anonymous guest news feed with sentiment labels."""
+    try:
+        return await service.get_news_with_sentiment(ticker=ticker, limit=limit)
+    except Exception as e:
+        logger.error("Error fetching public news with sentiment: %s", e, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error fetching news with sentiment",
         ) from e
 
 

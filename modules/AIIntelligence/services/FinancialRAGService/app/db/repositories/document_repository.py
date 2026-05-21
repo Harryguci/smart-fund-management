@@ -115,3 +115,29 @@ class DocumentRepository:
         )
         result = await self._session.execute(stmt)
         return int(result.scalar_one() or 0)
+
+    async def list_public_funds(self) -> list[tuple[str, int]]:
+        stmt = (
+            select(RagDocument.fund_id, func.count(RagDocument.id))
+            .where(
+                RagDocument.status == "ready",
+                RagDocument.doc_type != INVESTOR_PRIVATE_DOC_TYPE,
+            )
+            .group_by(RagDocument.fund_id)
+            .order_by(RagDocument.fund_id.asc())
+        )
+        result = await self._session.execute(stmt)
+        return [(str(row[0]), int(row[1] or 0)) for row in result.all()]
+
+    async def resolve_public_fund_tenant(self, fund_id: str) -> str | None:
+        stmt = (
+            select(RagDocument.tenant_id)
+            .where(
+                RagDocument.fund_id == fund_id,
+                RagDocument.status == "ready",
+                RagDocument.doc_type != INVESTOR_PRIVATE_DOC_TYPE,
+            )
+            .limit(1)
+        )
+        result = await self._session.execute(stmt)
+        return result.scalar_one_or_none()

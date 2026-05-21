@@ -70,7 +70,7 @@ async def execute_fund_query(
     user_id: str,
     authorization: str | None,
     session_factory,
-    audience: Literal["admin", "investor"] = "admin",
+    audience: Literal["admin", "investor", "guest"] = "admin",
 ) -> RagAnswerResponse:
     """Build live context, run retrieval + LLM, persist logs, and return the answer."""
     if not settings.DATABASE_URL or session_factory is None:
@@ -97,7 +97,11 @@ async def execute_fund_query(
         question=question_text,
     )
     question_date = extract_date_from_question(question_text)
-    document_focus = effective_document_focus(body.context, question_text)
+    document_focus = (
+        True
+        if audience == "guest"
+        else effective_document_focus(body.context, question_text)
+    )
     extra_context_sections: list[str] = []
     fund_facts_text = None
 
@@ -199,7 +203,7 @@ async def execute_fund_query(
 
     web_search_enabled = (
         False
-        if audience == "investor" or document_focus
+        if audience in ("investor", "guest") or document_focus
         else bool(body.useWebSearch)
     )
     web_search_query = None

@@ -239,6 +239,107 @@ public static class MarketDataEndpoints
         })
         .WithName("InternalGetSymbols");
 
+        // Anonymous read-only endpoints for the public landing page.
+        var publicGroup = routes.MapGroup("/api/v1/public")
+            .WithTags("MarketDataPublic");
+
+        publicGroup.MapGet("/quotes/{symbol}", async (
+            string symbol,
+            QuoteEnrichmentService enrichment,
+            IQuoteCache cache,
+            IQuoteRepository repo,
+            IPriceOverrideRepository overrides,
+            IStockQuoteProvider provider,
+            CancellationToken ct) =>
+        {
+            var normalized = NormalizeSymbol(symbol);
+            if (string.IsNullOrWhiteSpace(normalized)) return Results.BadRequest(new { error = "symbol is required" });
+
+            var list = await enrichment.BuildEnrichedQuotesAsync([normalized], cache, repo, overrides, provider, ct);
+            return list.Count == 0 ? Results.NotFound() : Results.Ok(list[0]);
+        })
+        .WithName("PublicGetLatestQuote");
+
+        publicGroup.MapGet("/quotes", async (
+            HttpContext httpContext,
+            QuoteEnrichmentService enrichment,
+            IQuoteCache cache,
+            IQuoteRepository repo,
+            IPriceOverrideRepository overrides,
+            IStockQuoteProvider provider,
+            CancellationToken ct) =>
+        {
+            var symbolsRaw = httpContext.Request.Query["symbols"].ToString();
+            if (string.IsNullOrWhiteSpace(symbolsRaw))
+            {
+                return Results.BadRequest(new { error = "symbols query parameter is required (comma-separated)" });
+            }
+
+            var symbols = symbolsRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(NormalizeSymbol)
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(200)
+                .ToList();
+
+            var results = await enrichment.BuildEnrichedQuotesAsync(symbols, cache, repo, overrides, provider, ct);
+            return Results.Ok(results);
+        })
+        .WithName("PublicGetLatestQuotesBatch");
+
+        publicGroup.MapGet("/benchmarks", (IConfiguration config) =>
+        {
+            var opts = config.GetSection("MarketData").Get<MarketDataOptions>() ?? new MarketDataOptions();
+            var list = opts.Benchmarks
+                .Select(b => new BenchmarkConfigDto
+                {
+                    Key = (b.Key ?? string.Empty).Trim(),
+                    Symbol = NormalizeSymbol(b.Symbol),
+                    DisplayName = string.IsNullOrWhiteSpace(b.DisplayName) ? b.Symbol.Trim() : b.DisplayName.Trim()
+                })
+                .Where(b => !string.IsNullOrWhiteSpace(b.Symbol))
+                .ToList();
+            return Results.Ok(list);
+        })
+        .WithName("PublicGetBenchmarks");
+
+        publicGroup.MapGet("/history/{symbol}", async (
+            string symbol,
+            HttpContext httpContext,
+            IQuoteRepository repo,
+            IConfiguration config,
+            CancellationToken ct) =>
+        {
+            var normalized = NormalizeSymbol(symbol);
+            if (string.IsNullOrWhiteSpace(normalized)) return Results.BadRequest(new { error = "symbol is required" });
+
+            var opts = config.GetSection("MarketData").Get<MarketDataOptions>() ?? new MarketDataOptions();
+
+            var from = ParseDateTimeOffset(httpContext.Request.Query["from"]);
+            var to = ParseDateTimeOffset(httpContext.Request.Query["to"]);
+            var limit = ParseInt(httpContext.Request.Query["limit"], opts.MaxHistoryRows);
+
+            var rows = await repo.GetQuoteHistoryAsync(normalized, from, to, limit, ct);
+            var points = rows
+                .Select(q => new QuoteHistoryPointDto
+                {
+                    Symbol = q.Symbol,
+                    TsUtc = q.TsUtc,
+                    ProviderTsUtc = q.ProviderTsUtc,
+                    Sequence = q.Sequence,
+                    LastPrice = q.LastPrice,
+                    Bid = q.Bid,
+                    Ask = q.Ask,
+                    Volume = q.Volume,
+                    Currency = q.Currency,
+                    Provider = q.Provider
+                })
+                .ToList();
+
+            return Results.Ok(new { symbol = normalized, points });
+        })
+        .WithName("PublicGetQuoteHistory");
+
         group.MapPost("/symbols", async (UpsertSymbolRequest req, ISymbolRepository repo, CancellationToken ct) =>
         {
             var symbol = NormalizeSymbol(req.Symbol);
