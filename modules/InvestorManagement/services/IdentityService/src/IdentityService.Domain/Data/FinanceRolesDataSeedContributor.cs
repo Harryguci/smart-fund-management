@@ -76,6 +76,7 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
 
             IdentityServicePermissions.Accounting.Default,
             IdentityServicePermissions.Accounting.Nav,
+            IdentityServicePermissions.Accounting.Liabilities,
             IdentityServicePermissions.Accounting.Reports,
             IdentityServicePermissions.Accounting.Flows,
 
@@ -136,6 +137,7 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
 
             IdentityServicePermissions.Accounting.Default,
             IdentityServicePermissions.Accounting.Nav,
+            IdentityServicePermissions.Accounting.Liabilities,
             IdentityServicePermissions.Accounting.Reports,
             IdentityServicePermissions.Accounting.Flows,
 
@@ -186,6 +188,7 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
 
             IdentityServicePermissions.Accounting.Default,
             IdentityServicePermissions.Accounting.Nav,
+            IdentityServicePermissions.Accounting.Liabilities,
             IdentityServicePermissions.Accounting.Reports,
             IdentityServicePermissions.Accounting.Flows,
 
@@ -242,6 +245,7 @@ public class FinanceRolesDataSeedContributor : IDataSeedContributor, ITransientD
 
             IdentityServicePermissions.Accounting.Default,
             IdentityServicePermissions.Accounting.Nav,
+            IdentityServicePermissions.Accounting.Liabilities,
             IdentityServicePermissions.Accounting.Reports,
             IdentityServicePermissions.Accounting.Flows,
 

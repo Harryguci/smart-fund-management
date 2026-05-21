@@ -44,6 +44,7 @@ public class IdentityServicePermissionDefinitionProvider : PermissionDefinitionP
 
         var accounting = smartFundGroup.AddPermission(IdentityServicePermissions.Accounting.Default, L("Permission:Accounting"));
         accounting.AddChild(IdentityServicePermissions.Accounting.Nav, L("Permission:Accounting.Nav"));
+        accounting.AddChild(IdentityServicePermissions.Accounting.Liabilities, L("Permission:Accounting.Liabilities"));
         accounting.AddChild(IdentityServicePermissions.Accounting.Reports, L("Permission:Accounting.Reports"));
         accounting.AddChild(IdentityServicePermissions.Accounting.Flows, L("Permission:Accounting.Flows"));
 

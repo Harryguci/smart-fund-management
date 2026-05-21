@@ -43,6 +43,7 @@ public static class IdentityServicePermissions
     {
         public const string Default = GroupName + ".Accounting";
         public const string Nav = Default + ".Nav";
+        public const string Liabilities = Default + ".Liabilities";
         public const string Reports = Default + ".Reports";
         public const string Flows = Default + ".Flows";
     }

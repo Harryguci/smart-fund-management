@@ -154,7 +154,7 @@ const ADMIN_NAV: NavGroup[] = [
         href: "/admin/accounting/liabilities",
         label: "Debt & Payables",
         icon: Wallet,
-        requiredPermission: "SmartFund.Accounting.Nav",
+        requiredPermission: "SmartFund.Accounting.Liabilities",
       },
       {
         href: "/admin/accounting/nav/reports",
@@ -366,6 +366,7 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
       "/admin/liquidation": "admin.items.liquidationPlans",
       "/admin/market": "admin.items.marketData",
       "/admin/accounting/nav": "admin.items.navCalculation",
+      "/admin/accounting/liabilities": "admin.items.debtPayables",
       "/admin/accounting/nav/reports": "admin.items.navReports",
       "/admin/accounting/reports": "admin.items.reportLibrary",
       "/admin/accounting/appraisals": "admin.items.assetAppraisals",
@@ -428,7 +429,7 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
     if (href === "/admin" || href === "/dashboard") {
       return pathname === href;
     }
-    if (href === "/admin/accounting/nav") {
+    if (href === "/admin/accounting/nav" || href === "/admin/accounting/liabilities") {
       return pathname === href;
     }
     return pathname.startsWith(href);
@@ -500,11 +501,16 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
 
         <nav className="flex-1 px-2 pb-4 space-y-2 overflow-y-auto custom-scrollbar overflow-x-hidden">
           {activeNavGroups.map((group, idx) => {
-            const filteredItems = group.items.filter(
-              (item) =>
-                !item.requiredPermission ||
-                hasPermission(item.requiredPermission),
-            );
+            const filteredItems = group.items.filter((item) => {
+              if (!item.requiredPermission) return true;
+              if (item.href === "/admin/accounting/liabilities") {
+                return (
+                  hasPermission("SmartFund.Accounting.Liabilities") ||
+                  hasPermission("SmartFund.Accounting.Nav")
+                );
+              }
+              return hasPermission(item.requiredPermission);
+            });
 
             if (filteredItems.length === 0) return null;
 

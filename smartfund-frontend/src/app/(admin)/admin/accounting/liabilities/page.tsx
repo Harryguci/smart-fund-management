@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useSession } from "next-auth/react";
-import { Loader2, Plus, Wallet } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
 import {
   createLiability,
   getLiabilities,
@@ -83,7 +83,6 @@ export default function AccountingLiabilitiesPage() {
       <PageHeader
         title="Debt & payables"
         description="Manage fund liabilities used in NAV (fees, redemptions, taxes)."
-        icon={Wallet}
       />
 
       <div className="mg-card space-y-4 p-4">
