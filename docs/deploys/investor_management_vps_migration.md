@@ -296,7 +296,32 @@ Keep local `C:\Users\87xua\sfms_volume_backup` and dump files. Re-point gateway 
 
 ---
 
-## 12. Production hardening
+## 12. AI services → VPS Postgres
+
+AI stacks (Sentiment, Predictive, Price Forecasting, Financial RAG) default to **IM VPS** infra when using updated `docker-compose.yml` files:
+
+| Service | Database(s) on `157.245.48.34:5432` |
+|---------|-------------------------------------|
+| SentimentAnalysisService | `sfms_sentiment`, `SmartFund_ETL` |
+| PredictiveAnalyticsService | `SmartFund_ETL` |
+| PriceForecastingService | `price_forecasting`, `SmartFund_ETL` |
+| FinancialRAGService | `sfms_rag`, `SmartFund_ETL` |
+
+Shared template: [`modules/AIIntelligence/.env.vps-infra.example`](../../modules/AIIntelligence/.env.vps-infra.example)
+
+```bash
+# On AI host (e.g. gateway server), per service:
+cp ../../.env.vps-infra.example .env   # from service directory
+docker compose up -d
+```
+
+**Firewall on IM VPS:** allow the AI host IP to `5432`, `6379`, `5672`.
+
+**Local dev override:** set `POSTGRES_HOST=sfms-postgres` or `localhost` in `.env` before `docker compose up`.
+
+---
+
+## 13. Production hardening
 
 - Rotate `changeme_postgres`, Redis, RabbitMQ, and internal API keys in `.env` / compose.
 - Set `ASPNETCORE_ENVIRONMENT=Production` when ready.

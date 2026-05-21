@@ -55,18 +55,18 @@ services:
       - ENVIRONMENT=development
       - LOG_LEVEL=INFO
       # Database
-      - DATABASE_URL=${RAG_DATABASE_URL:-postgresql://sfms:changeme_postgres@sfms-postgres:5432/sfms_rag}
-      - ETL_DATABASE_URL=${ETL_DATABASE_URL:-postgresql://sfms:changeme_postgres@sfms-postgres:5432/SmartFund_ETL}
+      - DATABASE_URL=${RAG_DATABASE_URL:-postgresql://sfms:changeme_postgres@157.245.48.34:5432/sfms_rag}
+      - ETL_DATABASE_URL=${ETL_DATABASE_URL:-postgresql://sfms:changeme_postgres@157.245.48.34:5432/SmartFund_ETL}
       # Provider selection
       - LLM_PROVIDER=${LLM_PROVIDER:-gemini}
       - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-self_hosted}
-      - FUND_ADMIN_API_BASE_URL=${FUND_ADMIN_API_BASE_URL:-http://sfms-api-gateway:8080}
-      - MARKET_DATA_API_BASE_URL=${MARKET_DATA_API_BASE_URL:-http://sfms-api-gateway:8080}
-      - NEWS_CRAWLER_API_BASE_URL=${NEWS_CRAWLER_API_BASE_URL:-http://sfms-api-gateway:8080}
+      - FUND_ADMIN_API_BASE_URL=${FUND_ADMIN_API_BASE_URL:-http://152.42.254.211:5000}
+      - MARKET_DATA_API_BASE_URL=${MARKET_DATA_API_BASE_URL:-http://152.42.254.211:5000}
+      - NEWS_CRAWLER_API_BASE_URL=${NEWS_CRAWLER_API_BASE_URL:-http://152.42.254.211:8007}
       # Shared Redis (from InvestorManagement)
-      - CELERY_BROKER_URL=redis://:changeme_redis@sfms-redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://:changeme_redis@sfms-redis:6379/1
-      - RABBITMQ_URL=amqp://sfms:changeme_rabbit@sfms-rabbitmq:5672/
+      - CELERY_BROKER_URL=${CELERY_BROKER_URL:-redis://:changeme_redis@157.245.48.34:6379/0}
+      - CELERY_RESULT_BACKEND=${CELERY_RESULT_BACKEND:-redis://:changeme_redis@157.245.48.34:6379/1}
+      - RABBITMQ_URL=${RABBITMQ_URL:-amqp://sfms:changeme_rabbit@157.245.48.34:5672/sfms}
       # Self-hosted Embedding provider
       - SELF_HOSTED_EMBEDDING_BASE_URL=http://embedding-api:80/v1
       - SELF_HOSTED_EMBEDDING_API_KEY=EMPTY
@@ -100,17 +100,17 @@ services:
     env_file:
       - .env
     environment:
-      - DATABASE_URL=${RAG_DATABASE_URL:-postgresql://sfms:changeme_postgres@sfms-postgres:5432/sfms_rag}
-      - ETL_DATABASE_URL=${ETL_DATABASE_URL:-postgresql://sfms:changeme_postgres@sfms-postgres:5432/SmartFund_ETL}
+      - DATABASE_URL=${RAG_DATABASE_URL:-postgresql://sfms:changeme_postgres@157.245.48.34:5432/sfms_rag}
+      - ETL_DATABASE_URL=${ETL_DATABASE_URL:-postgresql://sfms:changeme_postgres@157.245.48.34:5432/SmartFund_ETL}
       - LLM_PROVIDER=${LLM_PROVIDER:-gemini}
       - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-self_hosted}
-      - FUND_ADMIN_API_BASE_URL=${FUND_ADMIN_API_BASE_URL:-http://sfms-api-gateway:8080}
-      - MARKET_DATA_API_BASE_URL=${MARKET_DATA_API_BASE_URL:-http://sfms-api-gateway:8080}
-      - NEWS_CRAWLER_API_BASE_URL=${NEWS_CRAWLER_API_BASE_URL:-http://sfms-api-gateway:8080}
+      - FUND_ADMIN_API_BASE_URL=${FUND_ADMIN_API_BASE_URL:-http://152.42.254.211:5000}
+      - MARKET_DATA_API_BASE_URL=${MARKET_DATA_API_BASE_URL:-http://152.42.254.211:5000}
+      - NEWS_CRAWLER_API_BASE_URL=${NEWS_CRAWLER_API_BASE_URL:-http://152.42.254.211:8007}
       # Shared Redis (from InvestorManagement)
-      - CELERY_BROKER_URL=redis://:changeme_redis@sfms-redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://:changeme_redis@sfms-redis:6379/1
-      - RABBITMQ_URL=amqp://sfms:changeme_rabbit@sfms-rabbitmq:5672/
+      - CELERY_BROKER_URL=${CELERY_BROKER_URL:-redis://:changeme_redis@157.245.48.34:6379/0}
+      - CELERY_RESULT_BACKEND=${CELERY_RESULT_BACKEND:-redis://:changeme_redis@157.245.48.34:6379/1}
+      - RABBITMQ_URL=${RABBITMQ_URL:-amqp://sfms:changeme_rabbit@157.245.48.34:5672/sfms}
       - SELF_HOSTED_EMBEDDING_BASE_URL=http://embedding-api:80/v1
       - SELF_HOSTED_EMBEDDING_API_KEY=EMPTY
       - SELF_HOSTED_EMBEDDING_MODEL=BAAI/bge-m3

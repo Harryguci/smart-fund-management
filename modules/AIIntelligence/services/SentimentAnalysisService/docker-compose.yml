@@ -1,11 +1,22 @@
+# Attach to sfms-network for co-located AI, OR set POSTGRES_HOST=157.245.48.34 for remote IM VPS Postgres.
+# Copy ../../.env.vps-infra.example to .env when using VPS infra.
+
 services:
   sentiment-migrator:
     build: .
     image: chuhuy/sfms:sentiment-api
     container_name: sfms-sentiment-migrator
     command: python -m app.main migrate
+    env_file:
+      - path: .env
+        required: false
     environment:
-      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-sfms}:${POSTGRES_PASSWORD:-changeme_postgres}@sfms-postgres:5432/${POSTGRES_DB:-sfms_sentiment}
+      - POSTGRES_HOST=${POSTGRES_HOST:-157.245.48.34}
+      - POSTGRES_PORT=${POSTGRES_PORT:-5432}
+      - POSTGRES_USER=${POSTGRES_USER:-sfms}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-changeme_postgres}
+      - POSTGRES_DB=${POSTGRES_DB:-sfms_sentiment}
+      - DATABASE_URL=${SENTIMENT_DATABASE_URL:-postgresql+asyncpg://sfms:changeme_postgres@157.245.48.34:5432/sfms_sentiment}
     networks:
       - sfms-network
 
@@ -17,6 +28,9 @@ services:
       - sentiment-migrator
     ports:
       - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
     environment:
       - APP_NAME=SentimentAnalysisService
       - ENVIRONMENT=development
@@ -24,13 +38,18 @@ services:
       - LOG_LEVEL=INFO
       - MODEL_NAME=ProsusAI/finbert
       - MODEL_DEVICE=cpu
-      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-sfms}:${POSTGRES_PASSWORD:-changeme_postgres}@sfms-postgres:5432/${POSTGRES_DB:-sfms_sentiment}
-      - REDIS_URL=redis://:changeme_redis@sfms-redis:6379/0
-      - RABBITMQ_URL=amqp://sfms:changeme_rabbit@sfms-rabbitmq:5672/sfms
-      - FEATURE_STORE_DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-sfms}:${POSTGRES_PASSWORD:-changeme_postgres}@sfms-postgres:5432/SmartFund_ETL
+      - POSTGRES_HOST=${POSTGRES_HOST:-157.245.48.34}
+      - POSTGRES_PORT=${POSTGRES_PORT:-5432}
+      - POSTGRES_USER=${POSTGRES_USER:-sfms}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-changeme_postgres}
+      - POSTGRES_DB=${POSTGRES_DB:-sfms_sentiment}
+      - DATABASE_URL=${SENTIMENT_DATABASE_URL:-postgresql+asyncpg://sfms:changeme_postgres@157.245.48.34:5432/sfms_sentiment}
+      - FEATURE_STORE_DATABASE_URL=${ETL_DATABASE_URL:-postgresql+asyncpg://sfms:changeme_postgres@157.245.48.34:5432/SmartFund_ETL}
+      - REDIS_URL=${REDIS_URL:-redis://:changeme_redis@${IM_VPS_HOST:-157.245.48.34}:6379/0}
+      - RABBITMQ_URL=${RABBITMQ_URL:-amqp://sfms:changeme_rabbit@${IM_VPS_HOST:-157.245.48.34}:5672/sfms}
     volumes:
-      - ./app:/app/app # Mount for hot reload during development
-      - model_cache:/root/.cache/huggingface # Cache downloaded models
+      - ./app:/app/app
+      - model_cache:/root/.cache/huggingface
     restart: unless-stopped
     networks:
       - sfms-network
