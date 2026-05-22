@@ -106,6 +106,8 @@ async function captureAdmin(page) {
     ["17-admin-ekyc", "/admin/investors/ekyc"],
     ["18-admin-payments", "/admin/payments"],
     ["19-admin-orders", "/admin/orders"],
+    ["20-admin-portfolio", "/admin/funds/portfolio"],
+    ["21-admin-liabilities", "/admin/accounting/liabilities"],
   ];
 
   for (const [name, route] of adminRoutes) {

@@ -3,11 +3,12 @@
 | Hình | Mô tả |
 | :--- | :--- |
 | Hình 1.1 | Giao diện trang chủ — cổng công khai (UC-00) |
-| Hình 1.2 | Sơ đồ ca sử dụng — tác nhân Khách |
-| Hình 1.3 | Sơ đồ ca sử dụng — tác nhân Nhà đầu tư |
-| Hình 1.4 | Sơ đồ ca sử dụng — tác nhân Chuyên viên / Quản trị |
-| Hình 1.5 | Sơ đồ ca sử dụng tổng quát |
-| Hình 1.7–1.14 | Sơ đồ chi tiết tám ca sử dụng tiêu biểu |
+| Hình 1.2 | Sơ đồ use case — tác nhân Khách |
+| Hình 1.3 | Sơ đồ use case — tác nhân Nhà đầu tư |
+| Hình 1.4 | Sơ đồ use case — tác nhân Chuyên viên / Quản trị |
+| Hình 1.5 | Sơ đồ use case tổng quát |
+| Hình 1.7–1.14 | Sơ đồ use case chi tiết (từng ca tiêu biểu) |
+| Hình 1.23–1.30 | Biểu đồ hoạt động minh họa luồng tám ca tiêu biểu |
 | Hình 1.15–1.19 | Môi trường phát triển |
 | Hình 2.1 | DFD mức 0 — Sơ đồ ngữ cảnh |
 | Hình 2.2 | BFD mức 1 — Phân rã chức năng |
@@ -16,7 +17,7 @@
 | Hình 2.8 | ERD tổng thể hệ thống (quan hệ logic) |
 | Hình 2.9–2.16 | ERD theo từng module dữ liệu |
 | Hình 2.17 | Kiến trúc triển khai |
-| Hình 3.1–3.18 | Giao diện các module (Chương 3 — nhà đầu tư và quản trị) |
+| Hình 3.1–3.21 | Giao diện các module — ánh xạ file tại `screenshots/README.md` |
 
 DANH MỤC BẢNG BIỂU
 
@@ -125,11 +126,13 @@ Xuất phát từ các vấn đề trên, đề tài **“Xây dựng Hệ thố
 
 Hệ thống cần đảm bảo các nhóm nghiệp vụ sau hoạt động xuyên suốt, phục vụ mô hình **quỹ thành viên** tại thị trường Việt Nam:
 
-1. **Quản lý nhà đầu tư:** mở tài khoản, hồ sơ, xác minh định danh điện tử, theo dõi số dư chứng chỉ quỹ và luồng tiền.
-2. **Thị trường và giao dịch:** tra cứu giá, tin thị trường trong nước; ghi nhận lệnh mua/bán, phát hành/rút chứng chỉ quỹ theo quy tắc từng loại tài sản.
-3. **Kiểm toán và kiểm soát:** kiểm tra hợp lệ lệnh (eKYC, quy tắc số lượng), lưu vết thao tác phục vụ kiểm tra nội bộ.
-4. **Kế toán và định giá:** tính giá trị tài sản ròng theo kỳ, đối chiếu trước công bố, phát hành báo cáo cho nhà đầu tư.
-5. **Trí tuệ nhân tạo hỗ trợ:** phân tích tin tức, dự báo dòng tiền, hỗ trợ đọc hiểu tài liệu quỹ — luôn gắn với **nguồn dữ liệu kiểm chứng** và quyền phê duyệt của con người.
+1. **Quản lý nhà đầu tư:** mở tài khoản, hồ sơ, xác minh định danh điện tử, theo dõi số dư chứng chỉ quỹ và luồng tiền cá nhân.
+2. **Quản lý tài sản danh mục:** theo dõi vị thế theo mã, sổ tiền mặt danh mục, định giá và xuất báo cáo danh mục phục vụ ban quản lý quỹ.
+3. **Quản lý tiền:** **tiền vào** qua nạp PayOS (webhook); **tiền ra** đối với nhà đầu tư chủ yếu qua **bán chứng chỉ quỹ**; luồng **góp/rút vốn** cấp danh mục do chuyên viên ghi nhận trên console.
+4. **Thị trường và giao dịch:** tra cứu giá, tin thị trường trong nước; ghi nhận lệnh mua/bán, phát hành/rút chứng chỉ quỹ theo quy tắc từng loại tài sản.
+5. **Kiểm toán và kiểm soát:** kiểm tra hợp lệ lệnh (eKYC, quy tắc số lượng), lưu vết thao tác phục vụ kiểm tra nội bộ.
+6. **Kế toán, công nợ và định giá:** quản lý khoản **phải trả** (phí quản lý, phí khác), tính giá trị tài sản ròng (tổng tài sản trừ nợ), đối chiếu trước công bố, phát hành báo cáo cho nhà đầu tư.
+7. **Trí tuệ nhân tạo hỗ trợ:** phân tích tin tức, dự báo dòng tiền, hỗ trợ đọc hiểu tài liệu quỹ — luôn gắn với **nguồn dữ liệu kiểm chứng** và quyền phê duyệt của con người.
 
 **Hiệu quả tổng thể cần đạt**
 
@@ -153,9 +156,12 @@ Hệ thống cần đảm bảo các nhóm nghiệp vụ sau hoạt động xuy�
 #### Phạm vi chức năng (trong đồ án)
 
 - **Quản lý nhà đầu tư:** đăng ký/đăng nhập, hồ sơ, eKYC, nhật ký kiểm toán;
-- **Quản trị danh mục:** theo dõi vị thế, đặt lệnh (kiểm tra eKYC và quy tắc số lượng trong dịch vụ giao dịch);
+- **Quản lý tài sản danh mục:** vị thế theo mã (`positions`), sổ tiền mặt danh mục (`cash_ledger`), holdings kế toán; màn hình quản trị **Danh mục / Holdings** và định giá phục vụ báo cáo;
+- **Quản trị danh mục & giao dịch:** đặt lệnh (kiểm tra eKYC và quy tắc số lượng trong dịch vụ giao dịch);
 - **Thị trường & giao dịch:** tích hợp dữ liệu VN, đặt lệnh trong phạm vi demo/phát triển;
-- **Thanh toán:** nạp tiền qua **PayOS** (VietQR / cổng thanh toán, webhook có chữ ký, idempotency);
+- **Quản lý tiền — tiền vào:** nạp qua **PayOS** (VietQR / cổng thanh toán, webhook có chữ ký, idempotency); cập nhật ví và phát hành chứng chỉ quỹ;
+- **Quản lý tiền — tiền ra:** nhà đầu tư **bán chứng chỉ quỹ** (không có API rút PayOS production trong đồ án); chuyên viên ghi **luồng tiền danh mục** (góp vốn / rút vốn — `CapitalContribution` / `CapitalWithdrawal`) trên console;
+- **Quản lý công nợ:** tạo, sửa, đánh dấu đã trả các khoản **phải trả** (`Liabilities`); trích phí theo lịch; ảnh hưởng `total_liabilities` khi tính NAV;
 - **Kế toán NAV:** luồng tính/đồng bộ NAV (chi tiết thuật toán ở Chương 2–3);
 - **Trí tuệ nhân tạo:** phân tích tâm lý thị trường, hỏi–đáp tài liệu quỹ (công khai và quản trị), dự báo dòng tiền và dự báo giá trên console quản trị.
 
@@ -169,6 +175,7 @@ Hệ thống cần đảm bảo các nhóm nghiệp vụ sau hoạt động xuy�
 | Multi-tenancy | Đang hoàn thiện; không 100% xuyên 18 service |
 | Hiệu năng | Chỉ số lab; không cam kết SLA doanh nghiệp |
 | Đối chiếu lưu ký | Chưa triển khai |
+| Rút tiền PayOS trực tiếp | Chỉ triển khai **nạp** (Deposit); enum Withdrawal trong Payment chưa có luồng API end-to-end — tiền ra qua bán CCQ và luồng danh mục |
 
 
 
@@ -298,7 +305,7 @@ Dù triển khai theo mô hình nào, phần mềm quản lý quỹ đều phả
 \text{NAV/CCQ}(t) = \frac{\text{NAV}_{\text{quỹ}}(t)}{\text{Số CCQ lưu hành}(t)}
 \]
 
-Trong đó \(V_i(t)\) là giá trị thị trường tài sản \(i\) (cổ phiếu, trái phiếu, tiền mặt, ETF…); **Nợ phải trả** gồm phí quản lý chưa trả, phí lưu ký, các khoản vay…
+Trong đó \(V_i(t)\) là giá trị thị trường tài sản \(i\) (cổ phiếu, trái phiếu, tiền mặt, ETF…); **Nợ phải trả** gồm phí quản lý chưa trả, phí lưu ký, các khoản vay… — được quản lý trên module **Công nợ** (`Liabilities`, trạng thái Pending/Paid) và cộng vào `total_liabilities` khi tính NAV.
 
 **Quy trình công bố (phạm vi đồ án):**
 
@@ -337,15 +344,19 @@ AI trong hệ thống **không thay thế** AMC trong quyết định đầu tư
 
 ### 1.2.11 Vòng đời nhà đầu tư trên hệ thống
 
+Sơ dưới đây là **biểu đồ hoạt động** (không phải sơ đồ use case) — mô tả thứ tự các bước tham gia quỹ.
+
 ```mermaid
 flowchart TD
   R[Đăng ký UC-01] --> L[Đăng nhập UC-02]
   L --> K[Nộp eKYC UC-03/04]
   K --> V{eKYC Verified?}
   V -->|Không| W[Chức năng hạn chế]
-  V -->|Có| T[Giao dịch: lệnh UC-05, thanh toán UC-16]
+  V -->|Có| T[Giao dịch: UC-05, UC-16]
   T --> N[Theo dõi NAV / báo cáo UC-25]
 ```
+
+*Hình 1.23 — Biểu đồ hoạt động vòng đời nhà đầu tư.*
 
 Mỗi bước chuyển trạng thái đều có thể ghi **audit** (UC-19) phục vụ kiểm toán nội bộ.
 
@@ -364,7 +375,9 @@ Mục **1.3** chuyển khảo sát thành **ca sử dụng** theo ba vai ngườ
 
 Hệ thống SmartFund phục vụ **ba nhóm người dùng** chính.
 
-> **Phạm vi trình bày:** Mục 1.3 và Bảng 1.9 chỉ mô tả chức năng **đã cài đặt và kiểm thử** trên môi trường lab. Không đưa vào báo cáo các hạng mục chưa hoàn thiện end-to-end, gồm: tái cơ cấu danh mục tự động, thanh lý danh mục, pipeline thu tin theo lịch, đối chiếu với ngân hàng lưu ký thật và **tự động chặn số nhà đầu tư theo giới hạn 99 người đã xác minh**. **Nạp tiền qua PayOS** (VietQR / cổng thanh toán, webhook) đã tích hợp; môi trường đồ án dùng **PayOS sandbox**, chưa triển khai production banking.
+**Ký hiệu UML (sơ đồ ca sử dụng):** **tác nhân** (actor) — hình người que; **ca sử dụng** — hình elip (oval); **hệ thống** — khung `system boundary`; liên kết `-->` là quan hệ “tác nhân thực hiện ca”. Các sơ đồ dưới đây dùng **PlantUML** (`usecaseDiagram`). **Biểu đồ hoạt động** (hình chữ nhật, nhánh tuần tự) chỉ dùng ở mục 1.3.6 để minh họa luồng bên trong ca — không thay thế sơ đồ use case.
+
+> **Phạm vi trình bày:** Mục 1.3 và Bảng 1.9 chỉ mô tả chức năng **đã cài đặt và kiểm thử** trên môi trường lab. Không đưa vào báo cáo các hạng mục chưa hoàn thiện end-to-end, gồm: tái cơ cấu danh mục tự động, thanh lý danh mục, pipeline thu tin theo lịch, đối chiếu với ngân hàng lưu ký thật, **tự động chặn số nhà đầu tư theo giới hạn 99 người đã xác minh** và **rút tiền PayOS trực tiếp**. **Nạp tiền qua PayOS** (tiền vào; VietQR / webhook) đã tích hợp; **tiền ra** nhà đầu tư qua **bán chứng chỉ quỹ**; **công nợ** và **luồng tiền danh mục** trên console quản trị. Môi trường đồ án dùng **PayOS sandbox**.
 
 ### 1.3.1 Bảng tác nhân
 
@@ -383,16 +396,36 @@ Hệ thống SmartFund phục vụ **ba nhóm người dùng** chính.
 | UC-14 | Hỏi đáp tài liệu quỹ | Khách (công khai) / Chuyên viên (đầy đủ) | Khách chỉ truy cập tài liệu và quỹ được công bố cho phép. |
 | — | Chuyển sang tham gia quỹ | Khách → Nhà đầu tư | Liên kết đăng ký hoặc đăng nhập từ trang chủ. |
 
-```mermaid
-flowchart LR
-  KH((Khách))
-  KH --> UC0[Cổng công khai UC-00]
-  KH --> UC6[Thị trường UC-06]
-  KH --> UC14[Hỏi đáp tài liệu UC-14]
-  KH --> DK[Đăng ký / Đăng nhập]
+```plantuml
+@startuml Hinh_1_2_Khach
+left to right direction
+skinparam actorStyle awesome
+skinparam usecase {
+  BackgroundColor #E8F4FC
+  BorderColor #333
+}
+
+actor "Khách" as KH
+
+rectangle "SmartFund" {
+  usecase "UC-00\nXem cổng thông tin\ncông khai" as UC0
+  usecase "UC-06\nTra cứu thị trường" as UC6
+  usecase "UC-14\nHỏi đáp tài liệu quỹ\n(công khai)" as UC14
+}
+
+KH --> UC0
+KH --> UC6
+KH --> UC14
+
+note right of KH
+  Liên kết Đăng ký / Đăng nhập
+  chuyển sang tác nhân
+  Nhà đầu tư (UC-01, UC-02)
+end note
+@enduml
 ```
 
-*Hình 1.2 — Sơ đồ ca sử dụng tác nhân Khách*
+*Hình 1.2 — Sơ đồ use case — tác nhân Khách*
 
 ### 1.3.3 Ca sử dụng với tác nhân Nhà đầu tư
 
@@ -409,18 +442,36 @@ flowchart LR
 
 Các ca **làm mới phiên đăng nhập** (UC-02b), **cập nhật hồ sơ** và **nhận thông báo** (UC-17) không tách bảng riêng; được mô tả ngắn trong luồng đăng nhập và quản lý hồ sơ.
 
-```mermaid
-flowchart LR
-  ND((Nhà đầu tư))
-  ND --> UC1[Đăng ký UC-01]
-  ND --> UC2[Đăng nhập UC-02]
-  ND --> UC34[Định danh và hồ sơ UC-03/04]
-  ND --> UC5[Đặt lệnh UC-05]
-  ND --> UC16[Nạp tiền PayOS UC-16]
-  ND --> UC25[Tải báo cáo UC-25]
+```plantuml
+@startuml Hinh_1_3_NhaDauTu
+left to right direction
+skinparam actorStyle awesome
+
+actor "Nhà đầu tư" as ND
+
+rectangle "SmartFund" {
+  usecase "UC-01\nĐăng ký tham gia quỹ" as UC1
+  usecase "UC-02\nĐăng nhập" as UC2
+  usecase "UC-03/04\nĐịnh danh điện tử\nvà hồ sơ / số dư CCQ" as UC34
+  usecase "UC-05\nYêu cầu phát hành /\nrút chứng chỉ quỹ" as UC5
+  usecase "UC-06\nTra cứu thị trường" as UC6
+  usecase "UC-16\nNạp tiền PayOS" as UC16
+  usecase "UC-17\nNhận thông báo" as UC17
+  usecase "UC-25\nTải báo cáo NAV\nđã công bố" as UC25
+}
+
+ND --> UC1
+ND --> UC2
+ND --> UC34
+ND --> UC5
+ND --> UC6
+ND --> UC16
+ND --> UC17
+ND --> UC25
+@enduml
 ```
 
-*Hình 1.3 — Sơ đồ ca sử dụng tác nhân Nhà đầu tư*
+*Hình 1.3 — Sơ đồ use case — tác nhân Nhà đầu tư*
 
 ### 1.3.4 Ca sử dụng với tác nhân Chuyên viên / Quản trị
 
@@ -434,75 +485,102 @@ flowchart LR
 | UC-19 | Nhật ký kiểm toán | Tra cứu thao tác nhạy cảm |
 | UC-23–28 | Xuất và công bố báo cáo | Báo cáo giá trị tài sản ròng, danh mục, phân tích |
 
-```mermaid
-flowchart LR
-  CV((Chuyên viên / Quản trị))
-  CV --> UC8[Tính NAV UC-08]
-  CV --> UC24[Công bố báo cáo UC-24]
-  CV --> UC14[Hỏi đáp tài liệu UC-14]
-  CV --> UC19[Nhật ký kiểm toán UC-19]
-  CV --> UC10[Tâm lý thị trường UC-10]
+```plantuml
+@startuml Hinh_1_4_ChuyenVien
+left to right direction
+skinparam actorStyle awesome
+
+actor "Chuyên viên /\nQuản trị" as CV
+
+rectangle "SmartFund — Vận hành quỹ" {
+  usecase "UC-03\nDuyệt định danh điện tử" as UC3
+  usecase "UC-08/09\nTính và tra cứu NAV" as UC8
+  usecase "UC-24\nTạo và công bố\nbáo cáo NAV" as UC24
+  usecase "UC-29\nQuản lý danh mục tài sản" as UC29
+  usecase "UC-30\nQuản lý công nợ" as UC30
+  usecase "UC-31\nLuồng tiền danh mục" as UC31
+  usecase "UC-13/14\nTài liệu quỹ / Hỏi đáp" as UC14
+  usecase "UC-10–12\nAI: tâm lý, dự báo" as UC10
+  usecase "UC-19\nNhật ký kiểm toán" as UC19
+  usecase "UC-18\nDuyệt nạp tiền" as UC18
+}
+
+CV --> UC3
+CV --> UC8
+CV --> UC24
+CV --> UC29
+CV --> UC30
+CV --> UC31
+CV --> UC14
+CV --> UC10
+CV --> UC19
+CV --> UC18
+@enduml
 ```
 
-*Hình 1.4 — Sơ đồ ca sử dụng tác nhân Chuyên viên / Quản trị*
+*Hình 1.4 — Sơ đồ use case — tác nhân Chuyên viên / Quản trị*
 
 ### 1.3.5 Sơ đồ ca sử dụng tổng quát
 
-```mermaid
-flowchart TB
-  subgraph NguoiDung
-    KH((Khách))
-    ND((Nhà đầu tư))
-    CV((Chuyên viên / Quản trị))
-  end
+```plantuml
+@startuml Hinh_1_5_TongQuat
+left to right direction
+skinparam actorStyle awesome
+skinparam packageStyle rectangle
 
-  subgraph CongKhai
-    UC0[Cổng công khai UC-00]
-    UC6[Thị trường UC-06]
-    UC14k[Hỏi đáp công khai UC-14]
-  end
+actor "Khách" as KH
+actor "Nhà đầu tư" as ND
+actor "Chuyên viên /\nQuản trị" as CV
+actor "PayOS" as PAY
 
-  subgraph ThamGiaQuy
-    UC1[Đăng ký UC-01]
-    UC2[Đăng nhập UC-02]
-    UC3[Định danh UC-03]
-    UC4[Hồ sơ và số dư UC-04]
-    UC5[Đặt lệnh UC-05]
-    UC16[Nạp tiền PayOS UC-16]
-    UC25[Tải báo cáo UC-25]
-  end
+rectangle "SmartFund" {
+  package "Cổng công khai" {
+    usecase "UC-00\nCổng thông tin" as UC0
+    usecase "UC-06\nThị trường" as UC6
+    usecase "UC-14\nHỏi đáp (khách)" as UC14K
+  }
+  package "Tham gia quỹ" {
+    usecase "UC-01\nĐăng ký" as UC1
+    usecase "UC-02\nĐăng nhập" as UC2
+    usecase "UC-03/04\neKYC & hồ sơ" as UC34
+    usecase "UC-05\nPhát hành / rút CCQ" as UC5
+    usecase "UC-16\nNạp tiền" as UC16
+    usecase "UC-25\nTải báo cáo" as UC25
+  }
+  package "Vận hành & kế toán" {
+    usecase "UC-08\nTính NAV" as UC8
+    usecase "UC-24\nCông bố báo cáo" as UC24
+    usecase "UC-29–31\nTài sản, công nợ,\nluồng tiền" as UC29
+    usecase "UC-13/14\nRAG tài liệu" as UC14
+    usecase "UC-19\nKiểm toán" as UC19
+  }
+}
 
-  subgraph VanHanh
-    UC8[Tính NAV UC-08]
-    UC24[Công bố báo cáo UC-24]
-    UC13[Tải tài liệu UC-13]
-    UC14[Hỏi đáp đầy đủ UC-14]
-    UC19[Kiểm toán UC-19]
-  end
-
-  KH --> UC0
-  KH --> UC6
-  KH --> UC14k
-  KH --> UC1
-  ND --> UC1
-  ND --> UC2
-  ND --> UC3
-  ND --> UC4
-  ND --> UC5
-  ND --> UC16
-  ND --> UC25
-  CV --> UC2
-  CV --> UC3
-  CV --> UC8
-  CV --> UC24
-  CV --> UC13
-  CV --> UC14
-  CV --> UC19
+KH --> UC0
+KH --> UC6
+KH --> UC14K
+KH --> UC1
+ND --> UC1
+ND --> UC2
+ND --> UC34
+ND --> UC5
+ND --> UC16
+ND --> UC25
+ND --> UC6
+CV --> UC2
+CV --> UC34
+CV --> UC8
+CV --> UC24
+CV --> UC29
+CV --> UC14
+CV --> UC19
+PAY --> UC16
+@enduml
 ```
 
-*Hình 1.5 — Sơ đồ ca sử dụng tổng quát của hệ thống*
+*Hình 1.5 — Sơ đồ use case tổng quát hệ thống*
 
-> **Ghi chú:** Nguồn giá thị trường phục vụ tra cứu và tính giá trị tài sản ròng; nạp tiền qua **PayOS** (webhook xác nhận). Chi tiết kỹ thuật ở **Chương 2**.
+> **Ghi chú:** Nguồn giá thị trường phục vụ tra cứu và tính giá trị tài sản ròng; **tiền vào** qua **PayOS** (webhook); **tiền ra** nhà đầu tư qua bán chứng chỉ quỹ; **công nợ** và **luồng tiền danh mục** trên console quản trị. Chi tiết ở **Chương 2**.
 
 ### Bảng 1.9 — Danh mục ca sử dụng tổng hợp
 
@@ -533,6 +611,9 @@ flowchart TB
 | UC-26 | Xuất báo cáo danh mục | Chuyên viên / Quản trị | Báo cáo |
 | UC-27 | Xuất báo cáo phân tích (tài liệu Word) | Chuyên viên / Quản trị | Báo cáo |
 | UC-28 | Xuất dự báo (bảng tính) | Chuyên viên / Quản trị | Báo cáo |
+| UC-29 | Quản lý danh mục tài sản (holdings) | Chuyên viên / Quản trị | Danh mục / tài sản |
+| UC-30 | Quản lý công nợ phải trả | Chuyên viên / Quản trị | Kế toán quỹ |
+| UC-31 | Ghi nhận luồng tiền danh mục (góp/rút vốn) | Chuyên viên / Quản trị | Luồng tiền |
 
 Chương 1 trình bày **tám ca sử dụng tiêu biểu** (Bảng 1.1–1.8); danh mục đầy đủ tại Bảng 1.9. Ánh xạ yêu cầu chức năng và biểu đồ tuần tự nằm ở **Chương 2**.
 
@@ -540,17 +621,22 @@ Chương 1 trình bày **tám ca sử dụng tiêu biểu** (Bảng 1.1–1.8); 
 
 ### Ca sử dụng Xem cổng thông tin công khai (UC-00)
 
-```mermaid
-flowchart TD
-  A[Khách truy cập trang chủ] --> B[Xem chỉ số và bản đồ ngành]
-  B --> C[Đọc tin tài chính và tâm lý thị trường]
-  C --> D[Hỏi trợ lý tài liệu quỹ công khai]
-  D --> E{Muốn tham gia quỹ?}
-  E -->|Có| F[Chọn đăng ký hoặc đăng nhập]
-  E -->|Không| G[Tiếp tục xem công khai]
+```plantuml
+@startuml Hinh_1_7_UC00
+left to right direction
+skinparam actorStyle awesome
+
+actor "Khách" as KH
+
+rectangle "SmartFund" {
+  usecase "UC-00\nXem cổng thông tin\ncông khai" as UC0
+}
+
+KH --> UC0
+@enduml
 ```
 
-*Hình 1.7 — Sơ đồ ca sử dụng xem cổng thông tin công khai*
+*Hình 1.7 — Sơ đồ use case UC-00 (xem cổng thông tin công khai)*
 
 ### Bảng 1.1 — Ca sử dụng xem cổng thông tin công khai
 
@@ -566,16 +652,22 @@ flowchart TD
 
 ### Ca sử dụng Đăng ký tham gia quỹ (UC-01)
 
-```mermaid
-flowchart TD
-  A[Chọn đăng ký] --> B[Nhập họ tên email mật khẩu]
-  B --> C{Thông tin hợp lệ?}
-  C -->|Có| D[Tạo tài khoản chờ định danh]
-  C -->|Không| E[Thông báo lỗi]
-  D --> F[Hướng dẫn đăng nhập và nộp hồ sơ định danh]
+```plantuml
+@startuml Hinh_1_8_UC01
+left to right direction
+skinparam actorStyle awesome
+
+actor "Khách /\nNhà đầu tư" as U
+
+rectangle "SmartFund" {
+  usecase "UC-01\nĐăng ký tham gia quỹ" as UC1
+}
+
+U --> UC1
+@enduml
 ```
 
-*Hình 1.8 — Sơ đồ ca sử dụng đăng ký tham gia quỹ*
+*Hình 1.8 — Sơ đồ use case UC-01 (đăng ký tham gia quỹ)*
 
 ### Bảng 1.2 — Ca sử dụng đăng ký tham gia quỹ
 
@@ -589,17 +681,24 @@ flowchart TD
 
 ### Ca sử dụng Đăng nhập (UC-02)
 
-```mermaid
-flowchart TD
-  A[Chọn đăng nhập] --> B[Nhập email và mật khẩu]
-  B --> C{Xác thực thành công?}
-  C -->|Có| D{Loại tài khoản?}
-  D -->|Nhà đầu tư| E[Vào bảng điều khiển nhà đầu tư]
-  D -->|Chuyên viên quỹ| F[Vào bảng điều khiển quản trị]
-  C -->|Không| G[Thông báo sai thông tin]
+```plantuml
+@startuml Hinh_1_9_UC02
+left to right direction
+skinparam actorStyle awesome
+
+actor "Nhà đầu tư" as ND
+actor "Chuyên viên /\nQuản trị" as CV
+
+rectangle "SmartFund" {
+  usecase "UC-02\nĐăng nhập" as UC2
+}
+
+ND --> UC2
+CV --> UC2
+@enduml
 ```
 
-*Hình 1.9 — Sơ đồ ca sử dụng đăng nhập*
+*Hình 1.9 — Sơ đồ use case UC-02 (đăng nhập)*
 
 ### Bảng 1.3 — Ca sử dụng đăng nhập
 
@@ -613,17 +712,27 @@ flowchart TD
 
 ### Ca sử dụng Nộp hồ sơ định danh điện tử (UC-03, UC-04)
 
-```mermaid
-flowchart TD
-  A[Nhà đầu tư đã đăng nhập] --> B[Tải CMND/CCCD và ảnh chân dung]
-  B --> C[Hệ thống kiểm tra định dạng và đối chiếu]
-  C --> D[Trạng thái chờ duyệt]
-  D --> E{Chuyên viên duyệt?}
-  E -->|Đồng ý| F[Cho phép giao dịch và xem số dư đầy đủ]
-  E -->|Từ chối| G[Giới hạn chức năng và thông báo lý do]
+```plantuml
+@startuml Hinh_1_10_UC03
+left to right direction
+skinparam actorStyle awesome
+
+actor "Nhà đầu tư" as ND
+actor "Chuyên viên /\nQuản trị" as CV
+
+rectangle "SmartFund" {
+  usecase "UC-03\nNộp hồ sơ eKYC" as UC3
+  usecase "UC-03\nDuyệt eKYC" as UC3A
+  usecase "UC-04\nQuản lý hồ sơ\nvà số dư CCQ" as UC4
+}
+
+ND --> UC3
+ND --> UC4
+CV --> UC3A
+@enduml
 ```
 
-*Hình 1.10 — Sơ đồ ca sử dụng nộp hồ sơ định danh điện tử*
+*Hình 1.10 — Sơ đồ use case UC-03/04 (định danh điện tử và hồ sơ)*
 
 ### Bảng 1.4 — Ca sử dụng nộp hồ sơ định danh điện tử
 
@@ -635,18 +744,24 @@ flowchart TD
 | **Các luồng sự kiện** | **Luồng chính:** ● Nhà đầu tư tải lên giấy tờ tùy thân và ảnh chân dung. ● Hệ thống kiểm tra định dạng và đối chiếu thông tin cơ bản. ● Hồ sơ chuyển trạng thái chờ duyệt; chuyên viên quỹ xem và phê duyệt hoặc từ chối. ● Khi được duyệt, nhà đầu tư xem số dư chứng chỉ quỹ và cập nhật thông tin liên hệ (UC-04). **Luồng phụ:** Từ chối duyệt — giới hạn đặt lệnh và nạp tiền cho đến khi bổ sung hồ sơ. |
 | **Kết quả trả về** | Hồ sơ đã xác minh cho phép tham gia giao dịch; hồ sơ bị từ chối thì thông báo rõ để nhà đầu tư xử lý. |
 
-### Ca sử dụng Đặt lệnh (UC-05)
+### Ca sử dụng Yêu cầu phát hành / rút chứng chỉ quỹ (UC-05)
 
-```mermaid
-flowchart TD
-  A[Chọn mua hoặc bán chứng chỉ quỹ] --> B[Nhập loại tài sản và số lượng]
-  B --> C[Hệ thống kiểm tra hợp lệ: eKYC và quy tắc số lượng]
-  C --> D{Hợp lệ?}
-  D -->|Có| E[Ghi nhận lệnh và cập nhật số dư]
-  D -->|Không| F[Từ chối kèm lý do]
+```plantuml
+@startuml Hinh_1_11_UC05
+left to right direction
+skinparam actorStyle awesome
+
+actor "Nhà đầu tư" as ND
+
+rectangle "SmartFund" {
+  usecase "UC-05\nYêu cầu phát hành /\nrút chứng chỉ quỹ" as UC5
+}
+
+ND --> UC5
+@enduml
 ```
 
-*Hình 1.11 — Sơ đồ ca sử dụng đặt lệnh*
+*Hình 1.11 — Sơ đồ use case UC-05 (phát hành / rút CCQ)*
 
 ### Bảng 1.5 — Ca sử dụng đặt lệnh
 
@@ -660,18 +775,25 @@ flowchart TD
 
 ### Ca sử dụng Nạp tiền qua PayOS (UC-16)
 
-```mermaid
-flowchart TD
-  A[Nhà đầu tư nhập số tiền nạp] --> B{Chọn VietQR hoặc cổng PayOS}
-  B --> C[Hệ thống tạo đơn thanh toán PayOS]
-  C --> D[Nhà đầu tư quét VietQR hoặc thanh toán trên cổng]
-  D --> E[PayOS gửi webhook có chữ ký]
-  E --> F{Có hiệu lực và chưa xử lý?}
-  F -->|Có| G[Cập nhật số dư và thông báo]
-  F -->|Không| H[Bỏ qua hoặc báo lỗi]
+```plantuml
+@startuml Hinh_1_12_UC16
+left to right direction
+skinparam actorStyle awesome
+
+actor "Nhà đầu tư" as ND
+actor "PayOS" as PAY
+
+rectangle "SmartFund" {
+  usecase "UC-16\nNạp tiền qua PayOS" as UC16
+  usecase "UC-18\nDuyệt nạp\n(khi cần)" as UC18
+}
+
+ND --> UC16
+PAY --> UC16
+@enduml
 ```
 
-*Hình 1.12 — Sơ đồ ca sử dụng nạp tiền qua PayOS*
+*Hình 1.12 — Sơ đồ use case UC-16 (nạp tiền PayOS)*
 
 ### Bảng 1.6 — Ca sử dụng nạp tiền qua PayOS
 
@@ -685,16 +807,28 @@ flowchart TD
 
 ### Ca sử dụng Tính và công bố giá trị tài sản ròng (UC-08, UC-24)
 
-```mermaid
-flowchart TD
-  A[Chuyên viên chọn kỳ tính] --> B[Lấy vị thế danh mục và giá cuối phiên]
-  B --> C[Tính giá trị tài sản ròng và giá một chứng chỉ quỹ]
-  C --> D[Tạo bản nháp báo cáo]
-  D --> E[Xem trước và công bố]
-  E --> F[Nhà đầu tư thấy báo cáo đã công bố]
+```plantuml
+@startuml Hinh_1_13_UC08
+left to right direction
+skinparam actorStyle awesome
+
+actor "Chuyên viên /\nQuản trị" as CV
+actor "Nhà đầu tư" as ND
+
+rectangle "SmartFund" {
+  usecase "UC-08\nTính giá trị\ntài sản ròng" as UC8
+  usecase "UC-24\nTạo và công bố\nbáo cáo NAV" as UC24
+  usecase "UC-25\nTải báo cáo\nđã công bố" as UC25
+}
+
+CV --> UC8
+CV --> UC24
+ND --> UC25
+UC24 ..> UC8 : <<include>>
+@enduml
 ```
 
-*Hình 1.13 — Sơ đồ ca sử dụng tính và công bố giá trị tài sản ròng*
+*Hình 1.13 — Sơ đồ use case UC-08/24/25 (NAV và báo cáo)*
 
 ### Bảng 1.7 — Ca sử dụng tính và công bố giá trị tài sản ròng
 
@@ -708,17 +842,27 @@ flowchart TD
 
 ### Ca sử dụng Hỏi đáp tài liệu quỹ (UC-14, UC-13)
 
-```mermaid
-flowchart TD
-  A[Chọn quỹ và đặt câu hỏi] --> B[Hệ thống tìm đoạn liên quan trong tài liệu]
-  B --> C[Sinh câu trả lời kèm trích dẫn nguồn]
-  C --> D[Hiển thị cho Khách hoặc Chuyên viên]
-  subgraph QuanTri
-    E[Chuyên viên tải PDF báo cáo quỹ lên] --> F[Hệ thống xử lý và lập chỉ mục]
-  end
+```plantuml
+@startuml Hinh_1_14_UC14
+left to right direction
+skinparam actorStyle awesome
+
+actor "Khách" as KH
+actor "Chuyên viên /\nQuản trị" as CV
+
+rectangle "SmartFund — RAG" {
+  usecase "UC-13\nTải tài liệu quỹ" as UC13
+  usecase "UC-14\nHỏi đáp tài liệu\n(có trích dẫn)" as UC14
+}
+
+KH --> UC14
+CV --> UC13
+CV --> UC14
+UC14 ..> UC13 : <<include>>
+@enduml
 ```
 
-*Hình 1.14 — Sơ đồ ca sử dụng hỏi đáp tài liệu quỹ*
+*Hình 1.14 — Sơ đồ use case UC-13/14 (hỏi đáp tài liệu quỹ)*
 
 ### Bảng 1.8 — Ca sử dụng hỏi đáp tài liệu quỹ
 
@@ -729,6 +873,83 @@ flowchart TD
 | **Điều kiện đầu vào** | Khách: có tài liệu quỹ được phép công khai. Chuyên viên: đã đăng nhập; tài liệu đã xử lý xong. |
 | **Các luồng sự kiện** | **Luồng chính (hỏi đáp):** ● Người dùng chọn quỹ, nhập câu hỏi bằng tiếng Việt. ● Hệ thống tìm các đoạn liên quan trong báo cáo đã lập chỉ mục. ● Trả lời kèm trích dẫn đoạn văn nguồn và mức tin cậy; không khẳng định thay quyết định đầu tư. **Luồng bổ sung (chuyên viên):** ● Tải lên báo cáo PDF quỹ; hệ thống tách đoạn và lập chỉ mục nền. ● Khi xử lý xong, tài liệu dùng cho hỏi đáp. **Luồng phụ:** Tài liệu lỗi hoặc chưa sẵn sàng — thông báo, không trả lời tự động. |
 | **Kết quả trả về** | Câu trả lời có căn cứ từ tài liệu quỹ; giảm thời gian đọc báo cáo dài thủ công. |
+
+### 1.3.6 Biểu đồ hoạt động (minh họa luồng bên trong ca)
+
+Các sơ đồ sau dùng **hình chữ nhật và nhánh** (activity diagram / flowchart) để mô tả **trình tự thao tác** — bổ sung cho Bảng 1.1–1.8, **không** thay sơ đồ use case Hình 1.7–1.14.
+
+**UC-00 — Cổng công khai (Hình 1.24)**
+
+```mermaid
+flowchart TD
+  A[Khách truy cập trang chủ] --> B[Xem chỉ số và bản đồ ngành]
+  B --> C[Đọc tin và tâm lý thị trường]
+  C --> D[Hỏi trợ lý tài liệu công khai]
+  D --> E{Tham gia quỹ?}
+  E -->|Có| F[Đăng ký / đăng nhập]
+  E -->|Không| G[Tiếp tục xem]
+```
+
+**UC-01 — Đăng ký (Hình 1.25)**
+
+```mermaid
+flowchart TD
+  A[Chọn đăng ký] --> B[Nhập thông tin]
+  B --> C{Hợp lệ?}
+  C -->|Có| D[Tạo tài khoản]
+  C -->|Không| E[Thông báo lỗi]
+```
+
+**UC-02 — Đăng nhập (Hình 1.26)**
+
+```mermaid
+flowchart TD
+  A[Đăng nhập OIDC] --> B{Xác thực?}
+  B -->|Có| C{Loại tài khoản?}
+  C -->|NĐT| D[Dashboard nhà đầu tư]
+  C -->|CV| E[Console quản trị]
+  B -->|Không| F[Thông báo lỗi]
+```
+
+**UC-03/04 — eKYC (Hình 1.27)**
+
+```mermaid
+flowchart TD
+  A[Nộp giấy tờ] --> B[Chờ duyệt]
+  B --> C{Duyệt?}
+  C -->|Có| D[Đủ quyền giao dịch]
+  C -->|Không| E[Hạn chế chức năng]
+```
+
+**UC-05 — Phát hành / rút CCQ (Hình 1.28)**
+
+```mermaid
+flowchart TD
+  A[Chọn Issuance hoặc Redemption] --> B[Kiểm tra eKYC]
+  B --> C{Hợp lệ?}
+  C -->|Có| D[Ghi nhận yêu cầu]
+  C -->|Không| E[Từ chối]
+```
+
+**UC-16 — Nạp PayOS (Hình 1.29)**
+
+```mermaid
+flowchart TD
+  A[Nhập số tiền] --> B[Tạo đơn PayOS]
+  B --> C[Thanh toán VietQR / cổng]
+  C --> D[Webhook xác nhận]
+  D --> E[Cập nhật ví / CCQ]
+```
+
+**UC-08/24 — NAV và công bố (Hình 1.30)**
+
+```mermaid
+flowchart TD
+  A[Tính NAV] --> B[Tạo báo cáo nháp]
+  B --> C[Xem trước]
+  C --> D[Công bố]
+  D --> E[NĐT tải báo cáo]
+```
 
 ## 1.4 Công nghệ sử dụng
 
@@ -888,9 +1109,9 @@ Phân rã **theo cây** (không dùng Bắt đầu/Kết thúc hay chuỗi B1→
 | Mã | Khối chức năng | Nội dung con |
 | :---: | :--- | :--- |
 | 1 | Định danh & tham gia quỹ | Đăng ký/đăng nhập OIDC, eKYC, hồ sơ |
-| 2 | Ví & thanh toán | Nạp PayOS, số dư CCQ, thông báo |
-| 3 | Thị trường & giao dịch | Market data/VnStock, tra cứu, đặt lệnh (eKYC + quy tắc số lượng) |
-| 4 | Kế toán & báo cáo | Tính NAV, lịch sử NAV, công bố/tải/xuất báo cáo |
+| 2 | Ví & thanh toán | Nạp PayOS (tiền vào), luồng tiền danh mục (góp/rút vốn), số dư CCQ, thông báo |
+| 3 | Thị trường & giao dịch | Market data/VnStock, tra cứu, đặt lệnh; quản lý danh mục tài sản (vị thế, sổ tiền) |
+| 4 | Kế toán & báo cáo | Quản lý công nợ, tính NAV, lịch sử NAV, công bố/tải/xuất báo cáo |
 | 5 | Trí tuệ nhân tạo | Crawler/ETL, sentiment, RAG, dự báo |
 | 6 | Quản trị & cổng công khai | Console admin, audit; landing, tin thị trường, RAG khách |
 
@@ -909,16 +1130,19 @@ flowchart TB
   F1 --> F12["1.2 eKYC & duyệt hồ sơ"]
   F1 --> F13["1.3 Quản lý hồ sơ NĐT"]
 
-  F2 --> F21["2.1 Nạp tiền PayOS"]
+  F2 --> F21["2.1 Nạp tiền PayOS (tiền vào)"]
   F2 --> F22["2.2 Số dư & lịch sử CCQ"]
   F2 --> F23["2.3 Thông báo"]
+  F2 --> F24["2.4 Luồng tiền danh mục (góp/rút vốn)"]
 
   F3 --> F31["3.1 Thu thập & tra cứu thị trường"]
   F3 --> F32["3.2 Đặt lệnh mua/bán"]
+  F3 --> F33["3.3 Quản lý danh mục tài sản"]
 
-  F4 --> F41["4.1 Tính NAV"]
-  F4 --> F42["4.2 Tra cứu & công bố báo cáo NAV"]
-  F4 --> F43["4.3 Xuất báo cáo danh mục / phân tích"]
+  F4 --> F41["4.1 Quản lý công nợ phải trả"]
+  F4 --> F42["4.2 Tính NAV"]
+  F4 --> F43["4.3 Tra cứu & công bố báo cáo NAV"]
+  F4 --> F44["4.4 Xuất báo cáo danh mục / phân tích"]
 
   F5 --> F51["5.1 Sentiment & tin"]
   F5 --> F52["5.2 RAG tài liệu quỹ"]
@@ -931,7 +1155,7 @@ flowchart TB
 
 *Hình 2.2 — BFD mức 1 (phân rã chức năng — cấu trúc cây)*
 
-**Phụ thuộc nghiệp vụ** (không thể hiện trên BFD, mô tả bằng lời): nhánh **3.2** yêu cầu **1.2** đã Verified; **4.1** đọc vị thế từ TradingDB và giá từ MarketDataDB; **2.1** cập nhật FundBalance qua sự kiện sau webhook; **5.x** hỗ trợ **6.1** và **6.3** nhưng không tự đặt lệnh.
+**Phụ thuộc nghiệp vụ** (không thể hiện trên BFD, mô tả bằng lời): nhánh **3.2** yêu cầu **1.2** đã Verified; **4.2** đọc vị thế/holdings và **4.1** (công nợ) từ AccountingDB, giá từ MarketDataDB; **2.1** cập nhật FundBalance qua sự kiện sau webhook; **tiền ra** phía nhà đầu tư chủ yếu qua **3.2** (bán CCQ), không qua rút PayOS; **5.x** hỗ trợ **6.1** và **6.3** nhưng không tự đặt lệnh.
 
 ### 2.1.3 DFD mức 1 — Tiến trình và kho dữ liệu
 
@@ -1020,15 +1244,15 @@ Mục này mô tả **chức năng phần mềm** tương ứng các nhánh trê
 
 **2. Xác minh điện tử (eKYC)** — Nhà đầu tư tải giấy tờ tùy thân và ảnh chân dung; hệ thống kiểm tra định dạng, trích xuất thông tin cơ bản, chuyển hồ sơ chờ chuyên viên duyệt. Chỉ khi trạng thái **Đã xác minh** mới được đặt lệnh và nạp tiền đầy đủ.
 
-**3. Ví, thanh toán và thông báo** — Nạp tiền qua cổng PayOS (mã VietQR hoặc trang thanh toán); sau khi cổng xác nhận qua webhook, số dư chứng chỉ quỹ được cập nhật. Thông báo trong ứng dụng (và có thể email) khi thanh toán, duyệt hồ sơ hoặc công bố báo cáo.
+**3. Ví, thanh toán và thông báo** — **Tiền vào:** nạp qua cổng PayOS (mã VietQR hoặc trang thanh toán); sau webhook, cập nhật ví và phát hành chứng chỉ quỹ. **Tiền ra (nhà đầu tư):** chủ yếu qua **bán chứng chỉ quỹ**, không có luồng rút PayOS end-to-end trong đồ án. **Luồng tiền danh mục:** chuyên viên ghi góp vốn / rút vốn (`CapitalContribution` / `CapitalWithdrawal`) trên console. Thông báo khi thanh toán, duyệt hồ sơ hoặc công bố báo cáo.
 
-**4. Thị trường và giao dịch** — Thu thập giá và tin từ nguồn thị trường Việt Nam (VnStock); nhà đầu tư tra cứu mã, chỉ số. Đặt lệnh mua hoặc bán chứng chỉ quỹ: hệ thống bắt buộc đã eKYC, kiểm tra **cổ phiếu/trái phiếu phải là số nguyên**, **tiền mặt và quỹ hoán đổi cho phép số thập phân**.
+**4. Thị trường, giao dịch và quản lý tài sản** — Thu thập giá và tin từ VnStock; tra cứu mã, chỉ số. Đặt lệnh mua/bán chứng chỉ quỹ (eKYC, quy tắc số lượng). **Quản lý tài sản:** theo dõi vị thế danh mục quỹ, sổ tiền mặt, holdings kế toán; định giá và xuất báo cáo danh mục.
 
-**5. Kế toán và giá trị tài sản ròng** — Tổng hợp vị thế danh mục và giá cuối phiên, tính tổng tài sản trừ nợ, chia cho số chứng chỉ quỹ lưu hành để ra **giá trị tài sản ròng trên một chứng chỉ**. Có thể chạy theo lịch (mặc định 17:00) hoặc do chuyên viên kích hoạt; kết quả phục vụ báo cáo và công bố cho nhà đầu tư.
+**5. Kế toán, công nợ và giá trị tài sản ròng** — **Công nợ:** tạo/sửa khoản phải trả (phí quản lý, phí khác), đánh dấu đã trả, trích phí theo lịch — tham gia `total_liabilities` khi tính NAV. **NAV:** tổng tài sản trừ nợ, chia cho số chứng chỉ lưu hành; chạy lịch (17:00) hoặc thủ công; công bố báo cáo.
 
 **6. Trí tuệ nhân tạo hỗ trợ quyết định** — Phân tích tâm lý tin tức (mô hình FinBERT), hỏi–đáp trên tài liệu quỹ có **trích dẫn nguồn** (kỹ thuật truy hồi tăng cường sinh văn bản), dự báo dòng tiền và dự báo giá trên console quản trị. Các chức năng này **không tự đặt lệnh** thay nhà đầu tư.
 
-**7. Cổng công khai và quản trị** — Trang chủ cho khách: giới thiệu, chỉ số thị trường, tin, tâm lý, hỏi đáp tài liệu công khai. Console quản trị: duyệt eKYC, tính và công bố giá trị tài sản ròng, quản lý tài liệu trí tuệ nhân tạo, xuất báo cáo, tra cứu **nhật ký kiểm toán**.
+**7. Cổng công khai và quản trị** — Trang chủ cho khách: giới thiệu, chỉ số thị trường, tin, tâm lý, hỏi đáp tài liệu công khai. Console quản trị: duyệt eKYC, **danh mục/holdings**, **công nợ**, **luồng tiền**, tính và công bố NAV, trí tuệ nhân tạo, xuất báo cáo, **nhật ký kiểm toán**.
 
 **Hạ tầng dùng chung:** Cổng API (YARP) xác thực token, định tuyến tới từng dịch vụ; giao diện web Next.js gọi API qua cổng; cơ sở dữ liệu PostgreSQL tách theo dịch vụ; Redis bộ nhớ đệm; RabbitMQ truyền sự kiện (thanh toán, thông báo).
 
@@ -1096,7 +1320,15 @@ Mục này mô tả **chức năng phần mềm** tương ứng các nhánh trê
 | 29 | Nhật ký kiểm toán | FR-AU-01, FR-AU-02 | Ghi lại thao tác nhạy cảm (duyệt eKYC, công bố báo cáo, thao tác quỹ); chuyên viên tra cứu theo thời gian và người dùng. |
 | 30 | Cổng thông tin công khai | FR-PUB-01 | Trang chủ: giới thiệu, chỉ số, bản đồ ngành, tin, khối tâm lý, trợ lý hỏi đáp; liên kết đăng ký/đăng nhập. |
 
-> **Ghi chú phạm vi:** Các hạng mục **tái cơ cấu danh mục tự động**, **thanh lý danh mục**, **thu tin theo lịch đầy đủ** và **tự động chặn số nhà đầu tư theo điều lệ quỹ thành viên (giới hạn 99 người đã xác minh)** **chưa** đưa vào phạm vi triển khai và kiểm thử báo cáo (xem mục 1.3).
+#### Nhóm G — Quản lý tài sản, luồng tiền và công nợ
+
+| STT | Tên chức năng | Mã yêu cầu | Mô tả chi tiết |
+| ---: | :--- | :--- | :--- |
+| 31 | Quản lý danh mục tài sản | FR-TR-07 | Chuyên viên xem vị thế theo mã (`positions`), sổ tiền mặt danh mục (`cash_ledger`), holdings kế toán; đối chiếu trước khi tính NAV và xuất báo cáo danh mục. |
+| 32 | Theo dõi luồng tiền danh mục | FR-CF-01 | Ghi nhận **góp vốn** / **rút vốn** trên màn **Portfolio Holdings** (`portfolio_money_flows`); khác màn **Net Flows & Liquidity** (theo dõi/dự báo AI). |
+| 33 | Quản lý công nợ phải trả | FR-LB-01 | Tạo, sửa, đánh dấu **đã trả** khoản phải trả (`Liabilities`); danh mục loại nợ (phí quản lý, phí khác); trích phí theo lịch; giá trị cộng vào `total_liabilities` khi tính NAV. |
+
+> **Ghi chú phạm vi:** Các hạng mục **tái cơ cấu danh mục tự động**, **thanh lý danh mục**, **thu tin theo lịch đầy đủ**, **tự động chặn số nhà đầu tư theo điều lệ quỹ thành viên (giới hạn 99 người đã xác minh)** và **rút tiền PayOS trực tiếp (Withdrawal end-to-end)** **chưa** đưa vào phạm vi triển khai và kiểm thử báo cáo (xem mục 1.3). **Tiền ra** đối với nhà đầu tư: bán chứng chỉ quỹ; **tiền ra** cấp danh mục: luồng rút vốn trên console (FR-CF-01).
 
 ### 2.2.3 Yêu cầu phi chức năng
 
@@ -1188,7 +1420,9 @@ sequenceDiagram
 
 *Hình 2.6 — Biểu đồ tuần tự truy vấn RAG*
 
-### 2.3.5 Biểu đồ tuần tự Nạp và rút qua webhook thanh toán
+### 2.3.5 Biểu đồ tuần tự Nạp tiền qua webhook PayOS
+
+Luồng dưới đây mô tả **tiền vào** (Deposit) qua PayOS. **Rút tiền** qua cổng thanh toán **chưa** có API end-to-end trong đồ án; tiền ra phía nhà đầu tư thực hiện qua **bán chứng chỉ quỹ**, còn rút vốn cấp danh mục qua module luồng tiền (FR-CF-01).
 
 ```mermaid
 sequenceDiagram
@@ -1203,7 +1437,7 @@ sequenceDiagram
   MQ->>NT: Notify
 ```
 
-*Hình 2.7 — Biểu đồ tuần tự thanh toán*
+*Hình 2.7 — Biểu đồ tuần tự nạp tiền (PayOS → ví / chứng chỉ quỹ)*
 
 ### 2.3.6 Biểu đồ tuần tự Công bố báo cáo NAV
 
@@ -1243,9 +1477,9 @@ Mục 2.4 mô tả **cấu trúc dữ liệu** của SmartFund ở hai tầng: (
 | 4 | AuditService | `sfms_audit` | `audit` | Nhật ký kiểm toán bất biến |
 | 5 | TradingService | `sfms_trading` | `trading` | Danh mục, lệnh, vị thế, chứng chỉ quỹ |
 | 6 | FundBalanceService | `sfms_fund_balance` | `fund_balance` | Ví, số dư CCQ, báo cáo NAV đã công bố |
-| 7 | PaymentService | `sfms_payment` | `public` | Giao dịch nạp/rút, PayOS |
+| 7 | PaymentService | `sfms_payment` | `public` | Giao dịch **nạp** PayOS (Deposit); webhook idempotent |
 | 8 | MarketDataService | `sfms_market_data` | `market_data` | Mã CK, giá, nến EOD |
-| 9 | AccountingService | `sfms_accounting` / `accounting` | `accounting` | Quỹ, holdings, NAV calculation |
+| 9 | AccountingService | `sfms_accounting` / `accounting` | `accounting` | Quỹ, holdings, **Liabilities**, NAV calculation |
 | 10 | FinancialRAGService | `sfms_rag` | `rag` | Tài liệu PDF, chunk vector, log hỏi đáp |
 
 ### 2.4.2 ERD tổng thể hệ thống
@@ -1393,6 +1627,7 @@ Chỉ mục: `timestamp`, `user_id`, `(entity_type, entity_id)`, `action` — h�
 | Nhóm | Bảng tiêu biểu | Quan hệ |
 | :--- | :--- | :--- |
 | Danh mục | `portfolios`, `positions`, `cash_ledger` | `portfolio_id` → một quỹ (logic) |
+| Luồng tiền | `portfolio_money_flows` | `CapitalContribution` (tiền vào) / `CapitalWithdrawal` (tiền ra) cấp danh mục |
 | Lệnh | `orders`, `order_status_history`, `executions` | `order` → `portfolio` |
 | Chứng chỉ quỹ | `fund_certificate_types`, `fund_certificate_balances`, `fund_certificate_transfers` | Số dư CCQ theo loại chứng chỉ |
 | Phân bổ | `allocation_plans`, `allocation_targets` | Mục tiêu tỷ trọng danh mục |
@@ -1492,7 +1727,7 @@ erDiagram
 | `Funds` | 1–N `FundShareClasses`, `Holdings`, `Liabilities` | Mã quỹ, tiền tệ |
 | `FundShareClasses` | FK `FundId` | Số CCQ lưu hành, NAV khởi tạo |
 | `Holdings` | FK `FundId` | `symbol`, `quantity`, `asset_class` (Stock/Bond/Cash/ETF) |
-| `Liabilities` | FK `FundId` | Nợ phải trả, phí trích |
+| `Liabilities` | FK `FundId` | Nợ phải trả: loại, số tiền, ngày phát sinh, hạn, trạng thái Pending/Paid; API và UI **Công nợ** |
 | `MarketPrices` | theo symbol/date | Giá định giá tại ngày tính |
 | `NavCalculations` | FK `FundId` | `total_assets`, `total_liabilities`, `nav_per_share`, JSON chi tiết |
 
@@ -1722,9 +1957,11 @@ Bảng dưới đây tóm tắt ánh xạ các họa tiết kiến trúc vào tr
 
 # CHƯƠNG 3: CÀI ĐẶT CHƯƠNG TRÌNH
 
-Chương 3 trình bày quá trình cài đặt phần mềm, mô tả các chức năng đã hiện thực trên giao diện và kết quả kiểm thử. Mỗi chức năng được mô tả theo **mô tả**, **người thực hiện** và **cách thao tác trên màn hình** — tương tự cách trình bày mẫu báo cáo tham khảo. Hình minh họa được chèn tại từng mục (thư mục `docs/final_report/screenshots/`).
+Chương 3 trình bày quá trình cài đặt phần mềm, mô tả các chức năng đã hiện thực trên giao diện và kết quả kiểm thử. Mỗi chức năng được mô tả theo **mô tả**, **người thực hiện** và **cách thao tác trên màn hình** — tương tự cách trình bày mẫu báo cáo tham khảo. Hình minh họa lấy từ bộ chụp `docs/final_report/screenshots/` (môi trường lab, ngày 19/05/2026); bảng ánh xạ đầy đủ nằm trong `screenshots/README.md`.
 
 Môi trường cài đặt (máy phát triển, cơ sở dữ liệu, cổng API) đã nêu ở mục 1.5; chương này tập trung vào **hành vi người dùng** khi vận hành hệ thống SmartFund.
+
+> **Đối chiếu ảnh — điểm cần lưu ý:** (1) Màn **eKYC** nhà đầu tư và **eKYC Processing** quản trị trong ảnh hiện trạng thái *coming soon* / *not implemented* (API/backend vẫn có trong kiểm thử lab). (2) **Góp/rút vốn danh mục** nằm trên **Portfolio Holdings**, không phải màn **Net Flows & Liquidity** (`14-admin-flows.png` — theo dõi & dự báo AI). (3) **Nạp tiền** nhà đầu tư thể hiện rõ trên **Balances** (PayOS, ManualBankTransfer); quản trị dùng **Deposit Approvals** để duyệt giao dịch chưa tự động khớp.
 
 ---
 
@@ -1737,7 +1974,7 @@ Môi trường cài đặt (máy phát triển, cơ sở dữ liệu, cổng API
 - Khi chọn **Bắt đầu miễn phí** hoặc **Đăng ký** từ trang chủ, người dùng điền họ tên, email, mật khẩu và thông tin hồ sơ theo biểu mẫu. Hệ thống kiểm tra email chưa tồn tại và các trường bắt buộc. Nếu hợp lệ, tài khoản được tạo ở trạng thái chờ hoàn tất xác minh điện tử; nếu không hợp lệ, hiển thị thông báo lỗi.
 - Đăng ký chuyên viên quỹ: sau khi gửi hồ sơ, tài khoản ở trạng thái chờ quản trị viên phê duyệt.
 
-*Hình 3.3 — Giao diện đăng ký nhà đầu tư.*
+![Hình 3.3 — Đăng ký nhà đầu tư](screenshots/03-register.png)
 
 ### 3.1.2 Module "Đăng nhập"
 
@@ -1745,7 +1982,7 @@ Môi trường cài đặt (máy phát triển, cơ sở dữ liệu, cổng API
 - **Người thực hiện:** Nhà đầu tư; chuyên viên / quản trị viên.
 - Người dùng chọn **Đăng nhập**, nhập email và mật khẩu trên trang xác thực tập trung. Hệ thống kiểm tra thông tin; nếu đúng, chuyển tới **bảng điều khiển nhà đầu tư** hoặc **khu vực quản trị** tùy vai được cấp. Nếu sai, hiển thị thông báo và không mở các chức năng nghiệp vụ.
 
-*Hình 3.2 — Giao diện đăng nhập.*
+![Hình 3.2 — Đăng nhập OIDC](screenshots/02-signin-oidc.png)
 
 ### 3.1.3 Module "Xác minh điện tử (eKYC)"
 
@@ -1753,17 +1990,17 @@ Môi trường cài đặt (máy phát triển, cơ sở dữ liệu, cổng API
 
 - **Mô tả:** Cho phép nhà đầu tư gửi giấy tờ tùy thân và ảnh chân dung để xác minh danh tính.
 - **Người thực hiện:** Nhà đầu tư đã đăng nhập.
-- Sau khi đăng nhập, nhà đầu tư vào mục **Xác minh điện tử**, tải ảnh căn cước/chứng minh và ảnh chân dung. Hệ thống kiểm tra định dạng file; hồ sơ chuyển trạng thái **Chờ duyệt**. Trước khi được duyệt, một số chức năng giao dịch và nạp tiền bị giới hạn.
+- Sau khi đăng nhập, nhà đầu tư vào mục **eKYC Verification**. Trên bản triển khai được chụp ảnh, màn hình hiển thị thông báo **Module coming soon** (đang tích hợp nhà cung cấp KYC); luồng backend và kiểm thử lab (UC-03) vẫn mô tả ở Chương 1.
 
-*Hình 3.6 — Giao diện nộp hồ sơ xác minh điện tử (nhà đầu tư).*
+![Hình 3.6 — eKYC nhà đầu tư (placeholder trên UI)](screenshots/06-ekyc.png)
 
 **Duyệt hồ sơ (chuyên viên quỹ)**
 
 - **Mô tả:** Chuyên viên xem danh sách hồ sơ chờ duyệt và quyết định chấp nhận hoặc từ chối.
 - **Người thực hiện:** Chuyên viên / quản trị viên.
-- Trên màn hình quản trị **Duyệt eKYC**, chuyên viên mở từng hồ sơ, đối chiếu ảnh và thông tin. Chọn **Duyệt** hoặc **Từ chối** kèm lý do. Khi duyệt thành công, nhà đầu tư có thể đặt lệnh và nạp tiền đầy đủ.
+- Menu quản trị có mục **eKYC Processing** (Investor Management). Trên ảnh chụp, nội dung chính vẫn là placeholder *This section is not implemented yet*; khi hoàn thiện UI, chuyên viên sẽ **Duyệt** / **Từ chối** và đồng bộ trạng thái sang hồ sơ nhà đầu tư.
 
-*Hình 3.17 — Giao diện duyệt hồ sơ xác minh điện tử.*
+![Hình 3.17 — eKYC Processing (quản trị)](screenshots/17-admin-ekyc.png)
 
 ### 3.1.4 Module "Tra cứu nhật ký kiểm toán"
 
@@ -1771,7 +2008,7 @@ Môi trường cài đặt (máy phát triển, cơ sở dữ liệu, cổng API
 - **Người thực hiện:** Chuyên viên / quản trị viên.
 - Tại mục **Nhật ký kiểm toán**, chuyên viên lọc theo thời gian, người dùng hoặc loại thao tác để xem lịch sử. Nhà đầu tư **không** truy cập màn hình này.
 
-*Hình 3.15 — Giao diện nhật ký kiểm toán.*
+![Hình 3.15 — Nhật ký kiểm toán](screenshots/15-admin-audit.png)
 
 ---
 
@@ -1781,9 +2018,9 @@ Môi trường cài đặt (máy phát triển, cơ sở dữ liệu, cổng API
 
 - **Mô tả:** Cung cấp thông tin giới thiệu quỹ, dữ liệu thị trường và điểm vào đăng ký/đăng nhập cho người chưa có tài khoản.
 - **Người thực hiện:** Khách (chưa đăng nhập).
-- Trang chủ hiển thị dải **chỉ số thị trường** (ví dụ VN-Index), **bản đồ hiệu suất theo ngành**, **tin tài chính** và khối **phân tích tâm lý** các mã tiêu biểu. Khách có thể cuộn xem mà không cần đăng nhập; cuối trang có liên kết tham gia quỹ.
+- Trang chủ hiển thị dải **chỉ số** (VN-INDEX, HNX, UPCOM, VN30), **bản đồ ngành**, **hiệu suất quỹ** (NAV/AUM), **tin tài chính** và khối giới thiệu SmartFund. Khách cuộn xem không cần đăng nhập; có nút **Start Investing Free** / **Sign in to Dashboard**.
 
-*Hình 3.1 — Giao diện trang chủ (cổng công khai).*
+![Hình 3.1 — Trang chủ cổng công khai](screenshots/01-landing.png)
 
 ### 3.2.2 Module "Hỏi đáp tài liệu quỹ (khách)"
 
@@ -1791,7 +2028,7 @@ Môi trường cài đặt (máy phát triển, cơ sở dữ liệu, cổng API
 - **Người thực hiện:** Khách.
 - Trên trang chủ, khách chọn quỹ và nhập câu hỏi tại khối **Trợ lý tài liệu quỹ**. Hệ thống trả lời kèm **đoạn trích nguồn** từ báo cáo đã được đưa vào kho tài liệu. Khách không thực hiện giao dịch tại đây.
 
-*Hình 3.1 (phần trợ lý hỏi đáp) — Khối hỏi đáp tài liệu trên trang chủ.*
+*Khối hỏi đáp tài liệu công khai (UC-14) nằm trên cùng trang chủ — xem Hình 3.1.*
 
 ---
 
@@ -1801,33 +2038,35 @@ Môi trường cài đặt (máy phát triển, cơ sở dữ liệu, cổng API
 
 - **Mô tả:** Sau đăng nhập, nhà đầu tư xem tổng quan tài khoản và cập nhật thông tin liên hệ.
 - **Người thực hiện:** Nhà đầu tư đã đăng nhập.
-- **Bảng điều khiển** hiển thị tóm tắt số dư, trạng thái xác minh và lối tắt tới các chức năng thường dùng. Mục **Hồ sơ** cho phép xem và chỉnh sửa thông tin cá nhân, tài khoản ngân hàng liên kết (nếu có).
+- **Dashboard** hiển thị chỉ số thị trường, **Total Portfolio Value**, **Cash Balance**, **Fund Holdings** (ví dụ VIETNAM-GROWTH-FUND, tỷ lệ sở hữu) và lối tắt **Subscribe to Fund** / **Market Sentiment**.
 
-*Hình 3.4 — Bảng điều khiển nhà đầu tư.*
+![Hình 3.4 — Bảng điều khiển nhà đầu tư](screenshots/04-investor-dashboard.png)
 
-### 3.3.2 Module "Xem số dư và chứng chỉ quỹ"
+### 3.3.2 Module "Số dư, ví và chứng chỉ quỹ"
 
-- **Mô tả:** Cho phép nhà đầu tư theo dõi số dư chứng chỉ quỹ và lịch sử biến động.
-- **Người thực hiện:** Nhà đầu tư đã xác minh (hoặc đang chờ duyệt với quyền xem hạn chế).
-- Tại mục **Số dư / Chứng chỉ quỹ**, nhà đầu tư xem số lượng chứng chỉ, giá trị tham chiếu và các giao dịch gần đây. Dữ liệu đồng bộ sau khi có lệnh mua/bán hoặc nạp tiền thành công.
+- **Mô tả:** Theo dõi **tiền mặt trong ví**, **chứng chỉ quỹ**, lịch sử nạp và yêu cầu phát hành/rút CCQ — gộp quản lý **tiền vào/ra** phía nhà đầu tư.
+- **Người thực hiện:** Nhà đầu tư đã đăng nhập.
+- Màn **Balances & History** gồm: (1) **Wallet Balances** — tổng số dư, tổng đã ghi có; (2) **Fund Certificates** — số CCQ, tỷ lệ sở hữu; (3) form **Request Subscription or Redemption** (Issuance / Redemption); (4) bảng **Recent Deposits** (PayOS, ManualBankTransfer, trạng thái Pending/Completed); (5) **Transaction History** (ví dụ bút toán **CertificateTrade** âm — tiền ra khi mua/rút CCQ).
 
-*Hình 3.5 — Giao diện số dư và chứng chỉ quỹ.*
+![Hình 3.5 — Số dư, nạp tiền và chứng chỉ quỹ](screenshots/05-investor-balances.png)
 
-### 3.3.3 Module "Nạp tiền"
+### 3.3.3 Module "Nạp tiền (tiền vào)"
 
-- **Mô tả:** Cho phép nhà đầu tư chuyển tiền vào quỹ qua cổng thanh toán PayOS.
-- **Người thực hiện:** Nhà đầu tư đã xác minh.
-- Nhà đầu tư chọn **Nạp tiền**, nhập số tiền và chọn phương thức (**quét mã VietQR** hoặc **cổng thanh toán**). Hệ thống hiển thị mã hoặc liên kết thanh toán. Sau khi thanh toán thành công trên PayOS, số dư chứng chỉ quỹ được cập nhật và có **thông báo** trong ứng dụng. Chuyên viên có thể đối soát danh sách giao dịch nạp trên màn hình quản trị.
+- **Mô tả:** Nạp qua PayOS (VietQR / ví điện tử) hoặc chuyển khoản thủ công; hiển thị và theo dõi trên **Balances** và được quản trị duyệt khi cần.
+- **Người thực hiện:** Nhà đầu tư; chuyên viên duyệt ngoại lệ.
+- Nhà đầu tư tạo lệnh nạp (menu **Deposit** hoặc khu vực deposits trên Balances). Sau PayOS, giao dịch **Completed** và cộng ví. Giao dịch **Pending** hoặc lệch số tiền chuyển sang **Deposit Approvals** (quản trị): duyệt VietQR PayOS, ghi **Record offline**, xem **History**.
 
-*Hình 3.18 — Giao diện đối soát thanh toán (quản trị; minh họa luồng nạp tiền).*
+![Hình 3.18 — Deposit Approvals (quản trị)](screenshots/18-admin-payments.png)
 
-### 3.3.4 Module "Đặt lệnh mua/bán chứng chỉ quỹ"
+> **Tiền ra (nhà đầu tư):** Không có rút PayOS end-to-end. Thu hồi vốn qua **Redemption** / giao dịch **CertificateTrade** (mục 3.3.2). **Rút vốn** cấp danh mục: chuyên viên ghi trên **Portfolio Holdings** (mục 3.4.5).
 
-- **Mô tả:** Cho phép nhà đầu tư gửi yêu cầu mua hoặc bán chứng chỉ quỹ.
-- **Người thực hiện:** Nhà đầu tư đã xác minh.
-- Nhà đầu tư chọn loại lệnh (mua/bán), loại tài sản và số lượng. Hệ thống kiểm tra: đã hoàn tất eKYC; **cổ phiếu/trái phiếu phải nhập số nguyên**; tiền mặt hoặc quỹ hoán đổi có thể nhập số thập phân. Nếu không hợp lệ, hiển thị lý do và không ghi nhận lệnh. Lệnh hợp lệ được xác nhận và phản ánh trên số dư.
+### 3.3.4 Module "Yêu cầu phát hành / rút chứng chỉ quỹ"
 
-*Hình 3.4 / 3.5 — Luồng đặt lệnh gắn với bảng điều khiển và số dư (bổ sung ảnh màn đặt lệnh khi chụp).*
+- **Mô tả:** Nhà đầu tư gửi yêu cầu **Issuance (subscribe)** hoặc **Redemption**; đây là kênh ghi nhận tham gia/rút khỏi quỹ trên sổ CCQ (khác lệnh CK danh mục quỹ ở mục 3.4.8).
+- **Người thực hiện:** Nhà đầu tư.
+- Trên **Balances & History**, chọn hành động, số lượng CCQ, tham chiếu thanh toán (nếu có) và **Submit request**. Biến động hiển thị tại **Certificate Movements** và **Transaction History**.
+
+*Minh họa: Hình 3.5 (form Request Subscription or Redemption).*
 
 ### 3.3.5 Module "Tải báo cáo đã công bố"
 
@@ -1835,7 +2074,7 @@ Môi trường cài đặt (máy phát triển, cơ sở dữ liệu, cổng API
 - **Người thực hiện:** Nhà đầu tư.
 - Tại mục **Báo cáo quỹ**, nhà đầu tư chỉ thấy các báo cáo ở trạng thái **Đã công bố**; chọn kỳ báo cáo và định dạng (PDF hoặc tương đương) để tải về. Báo cáo nháp hoặc chưa công bố không hiển thị.
 
-*Hình 3.10 — Giao diện báo cáo giá trị tài sản ròng (quản trị; nhà đầu tư xem bản đã công bố tương tự).*
+*Nhà đầu tư tải bản **Published** tương tự màn quản trị Hình 3.10.*
 
 ### 3.3.6 Module "Xem tâm lý thị trường"
 
@@ -1843,7 +2082,7 @@ Môi trường cài đặt (máy phát triển, cơ sở dữ liệu, cổng API
 - **Người thực hiện:** Nhà đầu tư (hoặc khách trên trang công khai tùy bố cục).
 - Màn hình **Tâm lý thị trường** hiển thị nhãn (tích cực / trung tính / tiêu cực) và điểm số tham chiếu, hỗ trợ theo dõi tin tức nhanh. Đây là chức năng **tham khảo**, không tự động đặt lệnh.
 
-*Hình 3.7 — Giao diện phân tích tâm lý (nhà đầu tư).*
+![Hình 3.7 — Tâm lý thị trường (nhà đầu tư)](screenshots/07-investor-sentiment.png)
 
 ---
 
@@ -1853,9 +2092,9 @@ Môi trường cài đặt (máy phát triển, cơ sở dữ liệu, cổng API
 
 - **Mô tả:** Cho phép chuyên viên xem danh sách ví/số dư của nhà đầu tư trong quỹ.
 - **Người thực hiện:** Chuyên viên / quản trị viên.
-- Tại mục **Ví nhà đầu tư** (hoặc tương đương trên bảng điều khiển quản trị), chuyên viên tra cứu theo tên, email hoặc quỹ; xem số dư và lịch sử giao dịch gần đây để hỗ trợ đối soát.
+- Màn **Wallet Search** (Investor Management): tìm theo tên, email, số định danh; cột **Balance**, **Wallet currencies**, **Last activity**; nút **Open** xem chi tiết điều chỉnh ví.
 
-*Hình 3.8 — Giao diện quản lý ví nhà đầu tư.*
+![Hình 3.8 — Wallet Search](screenshots/08-admin-wallets.png)
 
 ### 3.4.2 Module "Tính giá trị tài sản ròng"
 
@@ -1863,9 +2102,9 @@ Môi trường cài đặt (máy phát triển, cơ sở dữ liệu, cổng API
 
 - **Mô tả:** Cho phép chuyên viên chọn quỹ và ngày giao dịch để tính giá trị tài sản ròng và giá một chứng chỉ quỹ.
 - **Người thực hiện:** Chuyên viên / quản trị viên.
-- Trên màn hình **Tính giá trị tài sản ròng**, chuyên viên chọn mã quỹ, ngày tính và bấm **Tính toán**. Hệ thống lấy danh mục đầu tư và giá thị trường cuối phiên, áp dụng công thức đã nêu ở Chương 1. Nếu thiếu giá một mã, hệ thống báo lỗi và không cho công bố cho đến khi bổ sung dữ liệu.
+- Màn **NAV Calculation**: chọn **Trading date**, **Fund**, bấm **Calculate NAV**; bảng **Recent NAV Calculations** có cột **Total assets**, **Total liabilities**, **NAV/share**; có **Export Report** (PDF, Excel, CSV, HTML).
 
-*Hình 3.9 — Giao diện tính giá trị tài sản ròng.*
+![Hình 3.9 — NAV Calculation](screenshots/09-admin-nav.png)
 
 **Tính tự động theo lịch**
 
@@ -1877,17 +2116,41 @@ Môi trường cài đặt (máy phát triển, cơ sở dữ liệu, cổng API
 
 - **Mô tả:** Cho phép chuyên viên tạo bản nháp báo cáo, xem trước và **công bố** chính thức cho nhà đầu tư.
 - **Người thực hiện:** Chuyên viên / quản trị viên.
-- Quy trình: (1) Tạo báo cáo mới ở trạng thái **Nháp** sau kỳ tính NAV; (2) Xem trước nội dung PDF/bảng tính; (3) **Công bố** — từ thời điểm đó nhà đầu tư mới tải được. Có thể xuất nhanh bảng NAV theo khoảng ngày phục vụ báo cáo nội bộ.
+- Màn **Published NAV Reports**: **+ Create Report**, lọc fund/status; cột **Draft** / **Published**; thao tác Preview, Download (HTML/PDF/XLSX), **Publish**.
 
-*Hình 3.10 — Giao diện quản lý báo cáo giá trị tài sản ròng.*
+![Hình 3.10 — Published NAV Reports](screenshots/10-admin-nav-reports.png)
 
-### 3.4.4 Module "Tra cứu thị trường (quản trị)"
+### 3.4.4 Module "Bảng điều khiển quản trị"
 
-- **Mô tả:** Cho phép chuyên viên tra cứu giá, chỉ số và chi tiết từng mã.
+- **Mô tả:** Tổng quan AUM, số quỹ active, biểu đồ hiệu suất danh mục và cảnh báo.
 - **Người thực hiện:** Chuyên viên / quản trị viên.
-- Màn hình **Thị trường** hiển thị danh sách mã, giá cập nhật và biểu đồ tham chiếu; có thể mở chi tiết từng mã để phục vụ họp giao ban quản lý quỹ.
+- **Admin Dashboard** hiển thị **Total AUM**, **Active Funds**, **Portfolio Performance Timeline**, liên kết **View full audit log**.
 
-*Hình 3.12 / 3.16 — Giao diện thị trường và bảng điều khiển quản trị (tùy bố cục triển khai).*
+![Hình 3.16 — Admin Dashboard](screenshots/16-admin-dashboard.png)
+
+### 3.4.5 Module "Quản lý danh mục tài sản và luồng tiền danh mục"
+
+- **Mô tả:** Theo dõi **vị thế** danh mục quỹ và ghi **góp vốn / rút vốn** (`CapitalContribution` / `CapitalWithdrawal`) — bổ sung cho nạp PayOS từng nhà đầu tư.
+- **Người thực hiện:** Chuyên viên / quản trị viên.
+- Menu **Portfolio & Trading → Portfolio Holdings**: xem `positions`, `cash_ledger`; form chọn **Capital contribution** hoặc **Capital withdrawal**, nhập số tiền, nguồn/lý do, lưu vào `portfolio_money_flows`. (Chạy lại `capture-report-screenshots.mjs` để có file `20-admin-portfolio.png`.)
+
+*Hình 3.19 — Portfolio Holdings (file `20-admin-portfolio.png` sau khi chụp lại; cấu trúc menu xác nhận trên UI).*
+
+### 3.4.6 Module "Quản lý lệnh chứng khoán danh mục"
+
+- **Mô tả:** Tạo, duyệt và theo dõi lệnh mua/bán mã CK trong danh mục quỹ (VCB, VIC, FPT…), tách khỏi lệnh CCQ nhà đầu tư.
+- **Người thực hiện:** Chuyên viên / quản trị viên.
+- **Order Management**: **+ New order**, **Settlements**, bảng ORDER / SIDE / QTY / EXECUTED; panel lịch sử trạng thái từng lệnh.
+
+![Hình 3.20 — Order Management](screenshots/19-admin-orders.png)
+
+### 3.4.7 Module "Quản lý công nợ phải trả"
+
+- **Mô tả:** Quản lý **Debt & Payables** — phí quản lý và khoản phải trả khác; ảnh hưởng cột **Total liabilities** khi tính NAV (Hình 3.9).
+- **Người thực hiện:** Chuyên viên / quản trị viên.
+- Menu **NAV & Accounting → Debt & Payables**: tạo khoản nợ, sửa, **Mark paid**. (File `21-admin-liabilities.png` khi chụp lại script.)
+
+*Hình 3.21 — Debt & Payables (file `21-admin-liabilities.png` sau khi chụp lại).*
 
 ---
 
@@ -1899,7 +2162,7 @@ Môi trường cài đặt (máy phát triển, cơ sở dữ liệu, cổng API
 - **Người thực hiện:** Chuyên viên / quản trị viên (xem); dữ liệu cũng hiển thị cho khách/nhà đầu tư ở mức tổng hợp.
 - Trên màn hình **Tâm lý thị trường** (quản trị), chuyên viên chọn mã hoặc khoảng thời gian, xem biểu đồ và danh sách tin đã phân loại. Kết quả mang tính **hỗ trợ theo dõi**, không thay thế quyết định đầu tư của con người.
 
-*Hình 3.12 — Giao diện phân tích tâm lý (quản trị).*
+![Hình 3.12 — Market Sentiment (quản trị)](screenshots/12-admin-sentiment.png)
 
 ### 3.5.2 Module "Hỏi đáp tài liệu quỹ (chuyên viên)"
 
@@ -1915,15 +2178,23 @@ Môi trường cài đặt (máy phát triển, cơ sở dữ liệu, cổng API
 - **Người thực hiện:** Chuyên viên / quản trị viên.
 - Nhập câu hỏi (ví dụ về cơ cấu danh mục, rủi ro, kết quả kinh doanh). Hệ thống hiển thị câu trả lời và danh sách **nguồn trích dẫn** để kiểm chứng. Thời gian phản hồi phụ thuộc độ dài tài liệu và tải hệ thống (thường vài giây).
 
-*Hình 3.11 — Giao diện hỏi đáp tài liệu quỹ (quản trị).*
+![Hình 3.11 — Financial RAG](screenshots/11-admin-rag.png)
 
-### 3.5.3 Module "Dự báo dòng tiền và dự báo giá"
+### 3.5.3 Module "Dự báo dòng tiền (AI)"
 
-- **Mô tả:** Cung cấp biểu đồ dự báo luồng tiền và kịch bản giá tham khảo.
+- **Mô tả:** Dự báo luồng tiền nộp/rút và thanh khoản bằng mô hình học máy (UC-11) — **tham khảo**, không thay ghi sổ góp/rút thủ công.
 - **Người thực hiện:** Chuyên viên / quản trị viên.
-- Màn hình **Dự báo dòng tiền** và **Dự báo giá** cho phép chọn quỹ hoặc mã, xem đồ thị và tải file báo cáo (bảng tính hoặc tài liệu Word tùy chức năng). Kết quả chỉ dùng **tham khảo** trong họp nội bộ.
+- **Flow Forecast** (`/admin/ai/forecast`): chọn quỹ, biểu đồ **AI Cash Flow Forecast**, **Liquidity Intelligence**, cấu hình scheduler và **Run now**.
 
-*Hình 3.13 — Giao diện dự báo giá. Hình 3.14 — Giao diện dự báo dòng tiền.*
+![Hình 3.13 — Flow Forecast](screenshots/13-admin-forecast.png)
+
+### 3.5.4 Module "Theo dõi thanh khoản (Net Flows)"
+
+- **Mô tả:** Theo dõi subscription/redemption và dự báo AI trên một màn hình riêng — khác form **CapitalContribution** trên Portfolio Holdings.
+- **Người thực hiện:** Chuyên viên / quản trị viên.
+- **Net Flows & Liquidity** (`/admin/flows`): lọc theo thời gian/quỹ, bảng DATE / PORTFOLIO / TYPE / NET AMOUNT; widget **AI Forecast** và **Market Price Pulse**.
+
+![Hình 3.14 — Net Flows & Liquidity](screenshots/14-admin-flows.png)
 
 ---
 
@@ -1931,7 +2202,7 @@ Môi trường cài đặt (máy phát triển, cơ sở dữ liệu, cổng API
 
 ### 3.6.1 Kết quả kiểm thử chức năng
 
-Các chức năng ở mục 3.1–3.5 được kiểm thử lại trên môi trường thử nghiệm theo **ca sử dụng** Chương 1. Mỗi kịch bản gắn mã ca (UC) để truy vết yêu cầu → thiết kế → kiểm chứng.
+Các chức năng ở mục 3.1–3.5 (gồm quản lý **tài sản danh mục**, **luồng tiền** và **công nợ** tại mục 3.4.5–3.4.7) được kiểm thử lại trên môi trường thử nghiệm theo **ca sử dụng** Chương 1. Mỗi kịch bản gắn mã ca (UC) để truy vết yêu cầu → thiết kế → kiểm chứng.
 
 #### Bảng 3.1 — Đăng nhập và đăng ký (UC-02)
 
@@ -2045,7 +2316,7 @@ Tính giá trị tài sản ròng và hỏi đáp chậm hơn vì tổng hợp n
 Hệ thống đã hiện thực được các nhóm nghiệp vụ chính của quỹ thành viên:
 
 - **Onboarding số:** đăng ký, đăng nhập, eKYC, nhật ký kiểm toán.
-- **Vận hành quỹ:** tính và công bố giá trị tài sản ròng, nạp tiền PayOS, đặt lệnh có kiểm tra hợp lệ, báo cáo cho nhà đầu tư.
+- **Vận hành quỹ:** quản lý **tài sản danh mục**, **tiền vào** (PayOS), **tiền ra** (bán chứng chỉ quỹ / luồng rút vốn danh mục), **công nợ**, tính và công bố giá trị tài sản ròng, đặt lệnh có kiểm tra hợp lệ, báo cáo cho nhà đầu tư.
 - **Cổng công khai:** thị trường, tin, tâm lý, hỏi đáp tài liệu cho khách.
 - **Hỗ trợ quyết định:** phân tích tâm lý, hỏi đáp tài liệu có nguồn, dự báo tham khảo.
 - **Giao diện:** 18 màn hình minh họa trong thư mục ảnh báo cáo; đủ bám các ca sử dụng Chương 1.
@@ -2064,7 +2335,7 @@ Hệ thống đã hiện thực được các nhóm nghiệp vụ chính của q
 
 Qua đồ án, các hướng kỹ năng được củng cố gồm: phân tích nghiệp vụ quỹ thành viên, thiết kế giao diện theo vai người dùng, tích hợp thanh toán và trí tuệ nhân tạo có kiểm chứng nguồn, cùng quy trình kiểm thử và viết báo cáo kỹ thuật — làm cơ sở cho triển khai thực tế sau này.
 
-**Kết luận chương:** Chương 3 đã trình bày các module chức năng trên giao diện, minh họa bằng hình ảnh và đánh giá kết quả kiểm thử. Hệ thống đáp ứng các yêu cầu cốt lõi đã đặt ra ở Chương 1 và Chương 2 trong phạm vi môi trường thử nghiệm của đồ án.
+**Kết luận chương:** Chương 3 đã trình bày các module chức năng trên giao diện — trong đó có **quản lý tài sản danh mục**, **quản lý tiền** (tiền vào PayOS; tiền ra qua bán chứng chỉ quỹ và luồng góp/rút vốn danh mục), **quản lý công nợ** — minh họa bằng hình ảnh và đánh giá kết quả kiểm thử. Hệ thống đáp ứng các yêu cầu cốt lõi đã đặt ra ở Chương 1 và Chương 2 trong phạm vi môi trường thử nghiệm của đồ án.
 
 # KẾT LUẬN
 
