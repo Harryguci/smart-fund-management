@@ -22,10 +22,6 @@ services:
     image: chuhuy/sfms:investor-profile-db-migrator
     pull_policy: always
 
-  etl-pipeline-db-migrator:
-    image: chuhuy/sfms:etl-pipeline-service
-    pull_policy: always
-
   identity-service:
     image: chuhuy/sfms:identity-service
     pull_policy: always

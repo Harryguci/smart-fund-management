@@ -39,7 +39,7 @@ until docker exec sfms-postgres pg_isready -U sfms -d postgres >/dev/null 2>&1; 
 
 echo "==> Migrators (optional if DB already restored)..."
 docker compose $COMPOSE_FILES --profile apps up -d --no-build \
-  identity-db-migrator investor-profile-db-migrator etl-pipeline-db-migrator || true
+  identity-db-migrator investor-profile-db-migrator || true
 sleep 15
 
 echo "==> Application services..."

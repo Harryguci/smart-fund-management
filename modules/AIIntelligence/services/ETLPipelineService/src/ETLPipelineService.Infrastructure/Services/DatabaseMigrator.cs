@@ -1,4 +1,5 @@
 using Dapper;
+using ETLPipelineService.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -20,7 +21,7 @@ public class DatabaseMigrator
     {
         _logger.LogInformation("Starting database migration...");
 
-        var defaultConnection = _configuration.GetConnectionString("DefaultConnection");
+        var defaultConnection = _configuration.GetNormalizedConnectionString("DefaultConnection");
         if (string.IsNullOrWhiteSpace(defaultConnection))
         {
             throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
@@ -32,13 +33,13 @@ public class DatabaseMigrator
 
         var optionalConnectionStrings = new List<(string Name, string? Value)>
         {
-            ("MarketDataConnection", _configuration.GetConnectionString("MarketDataConnection")),
-            ("FundBalanceConnection", _configuration.GetConnectionString("FundBalanceConnection")),
+            ("MarketDataConnection", _configuration.GetNormalizedConnectionString("MarketDataConnection")),
+            ("FundBalanceConnection", _configuration.GetNormalizedConnectionString("FundBalanceConnection")),
         };
 
         if (!useNewsApi)
         {
-            optionalConnectionStrings.Add(("NewsCrawlerConnection", _configuration.GetConnectionString("NewsCrawlerConnection")));
+            optionalConnectionStrings.Add(("NewsCrawlerConnection", _configuration.GetNormalizedConnectionString("NewsCrawlerConnection")));
         }
         else
         {
@@ -224,7 +225,14 @@ public class DatabaseMigrator
 
 
         // Initialize source tables in MarketData database
-        var marketBuilder = new NpgsqlConnectionStringBuilder(_configuration.GetConnectionString("MarketDataConnection"));
+        var marketCs = _configuration.GetNormalizedConnectionString("MarketDataConnection");
+        if (string.IsNullOrWhiteSpace(marketCs))
+        {
+            _logger.LogWarning("MarketDataConnection not configured — skipping market_data bootstrap");
+        }
+        else
+        {
+        var marketBuilder = new NpgsqlConnectionStringBuilder(marketCs);
         using var marketConn = new NpgsqlConnection(marketBuilder.ToString());
         await marketConn.OpenAsync();
         
@@ -268,15 +276,19 @@ public class DatabaseMigrator
                 ('MSFT', CURRENT_DATE, 300.00, 305.00, 298.00, 302.00, 500000, 'eoddata', 'NASDAQ'),
                 ('GOOG', CURRENT_DATE, 2800.00, 2850.00, 2790.00, 2820.00, 100000, 'eoddata', 'NASDAQ');");
         }
-
-
-
-
+        }
 
         if (!useNewsApi)
         {
             // Initialize source tables in NewsCrawler database
-            var newsBuilder = new NpgsqlConnectionStringBuilder(_configuration.GetConnectionString("NewsCrawlerConnection"));
+            var newsCs = _configuration.GetNormalizedConnectionString("NewsCrawlerConnection");
+            if (string.IsNullOrWhiteSpace(newsCs))
+            {
+                _logger.LogWarning("NewsCrawlerConnection not configured — skipping news DB bootstrap");
+            }
+            else
+            {
+            var newsBuilder = new NpgsqlConnectionStringBuilder(newsCs);
             using var newsConn = new NpgsqlConnection(newsBuilder.ToString());
             await newsConn.OpenAsync();
 
@@ -340,6 +352,7 @@ public class DatabaseMigrator
                 ('https://news.com/1', 'Reuters', 'AAPL hits record high', 'Apple stock price increased today.', 'Full content about Apple...', ARRAY['AAPL'], CURRENT_TIMESTAMP),
                 ('https://news.com/2', 'Bloomberg', 'Tech sector growth', 'Tech stocks are seeing massive inflows.', 'General tech news...', ARRAY['AAPL','MSFT','GOOG'], CURRENT_TIMESTAMP);");
             }
+            }
         }
 
         _logger.LogInformation("Migration completed successfully.");
@@ -347,7 +360,7 @@ public class DatabaseMigrator
 
     private async Task EnsureDatabaseExistsAsync(string connectionString, string connectionName)
     {
-        var builder = new NpgsqlConnectionStringBuilder(connectionString);
+        var builder = new NpgsqlConnectionStringBuilder(ConnectionStringNormalizer.ToNpgsql(connectionString));
         var targetDb = builder.Database;
 
         builder.Database = "postgres";

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.Json;
 using Dapper;
 using ETLPipelineService.Core.Contracts.Models;
 using ETLPipelineService.Core.Contracts.Providers;
@@ -10,35 +11,39 @@ namespace ETLPipelineService.Infrastructure.Providers;
 
 public sealed class FundNarrativeDbProvider : INarrativeDocumentProvider
 {
-    private sealed record SnapshotRow(
-        string FundId,
-        string TenantId,
-        DateOnly SnapshotDate,
-        decimal? Nav,
-        decimal? Aum,
-        decimal? DailyReturn,
-        decimal? WeekToDateReturn,
-        decimal? MonthToDateReturn,
-        decimal? NetFundFlow,
-        decimal? SubscriptionAmount,
-        decimal? RedemptionAmount,
-        decimal? CashRatio,
-        decimal? UnrealizedPnl,
-        decimal? RealizedPnl,
-        string[]? RiskFlags);
+    private sealed class SnapshotRow
+    {
+        public string FundId { get; set; } = "";
+        public string TenantId { get; set; } = "";
+        public DateOnly SnapshotDate { get; set; }
+        public decimal? Nav { get; set; }
+        public decimal? Aum { get; set; }
+        public decimal? DailyReturn { get; set; }
+        public decimal? WeekToDateReturn { get; set; }
+        public decimal? MonthToDateReturn { get; set; }
+        public decimal? NetFundFlow { get; set; }
+        public decimal? SubscriptionAmount { get; set; }
+        public decimal? RedemptionAmount { get; set; }
+        public decimal? CashRatio { get; set; }
+        public decimal? UnrealizedPnl { get; set; }
+        public decimal? RealizedPnl { get; set; }
+        public string? RiskFlagsRaw { get; set; }
+    }
 
-    private sealed record CohortRow(
-        string FundId,
-        string TenantId,
-        DateOnly SnapshotDate,
-        int InvestorCount,
-        int ActiveInvestorCount,
-        int NewInvestorCount,
-        int RetainedInvestorCount,
-        decimal? AverageTicketSize,
-        decimal? NetFundFlow,
-        int SubscriptionCount,
-        int RedemptionCount);
+    private sealed class CohortRow
+    {
+        public string FundId { get; set; } = "";
+        public string TenantId { get; set; } = "";
+        public DateOnly SnapshotDate { get; set; }
+        public int InvestorCount { get; set; }
+        public int ActiveInvestorCount { get; set; }
+        public int NewInvestorCount { get; set; }
+        public int RetainedInvestorCount { get; set; }
+        public decimal? AverageTicketSize { get; set; }
+        public decimal? NetFundFlow { get; set; }
+        public int SubscriptionCount { get; set; }
+        public int RedemptionCount { get; set; }
+    }
 
     private readonly string _connectionString;
     private readonly ILogger<FundNarrativeDbProvider> _logger;
@@ -77,13 +82,13 @@ public sealed class FundNarrativeDbProvider : INarrativeDocumentProvider
                 cash_ratio as CashRatio,
                 unrealized_pnl as UnrealizedPnl,
                 realized_pnl as RealizedPnl,
-                risk_flags as RiskFlags
+                risk_flags::text as RiskFlagsRaw
             from ai.fund_snapshots
             where (@tenantId is null or tenant_id = @tenantId)
               and (@fundId is null or fund_id = @fundId)
-              and (@documentType is null or @documentType = '' or 'daily_fund_commentary' = @documentType)
-              and (@fromDate is null or snapshot_date >= @fromDate)
-              and (@toDate is null or snapshot_date <= @toDate)
+              and (@includeFundDocs = true)
+              and snapshot_date >= @effectiveFrom
+              and snapshot_date <= @effectiveTo
             order by snapshot_date desc
             limit 10;
             """;
@@ -104,17 +109,29 @@ public sealed class FundNarrativeDbProvider : INarrativeDocumentProvider
             from ai.investor_cohort_snapshots
             where (@tenantId is null or tenant_id = @tenantId)
               and (@fundId is null or fund_id = @fundId)
-              and (@documentType is null or @documentType = '' or 'investor_cohort_summary' = @documentType)
-              and (@fromDate is null or snapshot_date >= @fromDate)
-              and (@toDate is null or snapshot_date <= @toDate)
+              and (@includeCohortDocs = true)
+              and snapshot_date >= @effectiveFrom
+              and snapshot_date <= @effectiveTo
             order by snapshot_date desc
             limit 10;
             """;
 
-        var fundRows = (await connection.QueryAsync<SnapshotRow>(
-            new CommandDefinition(fundSql, new { tenantId, fundId, documentType, fromDate, toDate }, cancellationToken: ct))).AsList();
-        var cohortRows = (await connection.QueryAsync<CohortRow>(
-            new CommandDefinition(cohortSql, new { tenantId, fundId, documentType, fromDate, toDate }, cancellationToken: ct))).AsList();
+        var effectiveFrom = fromDate ?? DateOnly.MinValue;
+        var effectiveTo = toDate ?? DateOnly.MaxValue;
+
+        var includeFundDocs = string.IsNullOrEmpty(documentType)
+            || documentType == "daily_fund_commentary";
+        var includeCohortDocs = string.IsNullOrEmpty(documentType)
+            || documentType == "investor_cohort_summary";
+
+        var fundRows = includeFundDocs
+            ? (await connection.QueryAsync<SnapshotRow>(
+                new CommandDefinition(fundSql, new { tenantId, fundId, includeFundDocs, effectiveFrom, effectiveTo }, cancellationToken: ct))).AsList()
+            : [];
+        var cohortRows = includeCohortDocs
+            ? (await connection.QueryAsync<CohortRow>(
+                new CommandDefinition(cohortSql, new { tenantId, fundId, includeCohortDocs, effectiveFrom, effectiveTo }, cancellationToken: ct))).AsList()
+            : [];
 
         _logger.LogInformation(
             "Loaded narrative source rows fund={FundId} fundRows={FundCount} cohortRows={CohortCount}",
@@ -130,6 +147,23 @@ public sealed class FundNarrativeDbProvider : INarrativeDocumentProvider
         foreach (var row in cohortRows)
         {
             yield return BuildCohortNarrative(row);
+        }
+    }
+
+    private static string[] ParseRiskFlags(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return [];
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<string[]>(raw) ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
         }
     }
 
@@ -180,7 +214,8 @@ public sealed class FundNarrativeDbProvider : INarrativeDocumentProvider
     private static NarrativeDocument BuildFundNarrative(SnapshotRow row)
     {
         var qualityNotes = CollectFundQualityNotes(row);
-        var riskFlags = row.RiskFlags is { Length: > 0 } ? string.Join(", ", row.RiskFlags) : "none";
+        var parsedRiskFlags = ParseRiskFlags(row.RiskFlagsRaw);
+        var riskFlags = parsedRiskFlags.Length > 0 ? string.Join(", ", parsedRiskFlags) : "none";
         var derivedProfitLoss = row.UnrealizedPnl
             ?? (row.Aum.HasValue && row.DailyReturn.HasValue ? row.Aum.Value * row.DailyReturn.Value : null);
         var title = $"Daily fund commentary - {row.FundId} - {row.SnapshotDate:yyyy-MM-dd}";

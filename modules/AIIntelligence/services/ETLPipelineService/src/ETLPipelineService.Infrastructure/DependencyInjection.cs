@@ -16,7 +16,8 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         // Redis - Lazy connection to avoid startup blocking
-        var redisConfig = configuration.GetSection("Redis:Configuration").Value ?? "localhost:6379";
+        var redisConfig = ConnectionStringNormalizer.ToRedisConfiguration(
+            configuration.GetSection("Redis:Configuration").Value ?? "localhost:6379");
         services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redisConfig));
 
 

@@ -9,18 +9,20 @@ namespace ETLPipelineService.Infrastructure.Providers;
 
 public sealed class InvestorCohortDbProvider : IInvestorCohortProvider
 {
-    private sealed record InvestorCohortRow(
-        string FundId,
-        string FundName,
-        decimal Nav,
-        decimal Aum,
-        decimal? CashPercentage,
-        int InvestorCount,
-        int ActiveInvestorCount,
-        decimal? NetFundFlow,
-        decimal? SubscriptionAmount,
-        decimal? RedemptionAmount,
-        DateOnly SnapshotDate);
+    private sealed class InvestorCohortRow
+    {
+        public string FundId { get; set; } = "";
+        public string FundName { get; set; } = "";
+        public decimal Nav { get; set; }
+        public decimal Aum { get; set; }
+        public decimal? CashPercentage { get; set; }
+        public int InvestorCount { get; set; }
+        public int ActiveInvestorCount { get; set; }
+        public decimal? NetFundFlow { get; set; }
+        public decimal? SubscriptionAmount { get; set; }
+        public decimal? RedemptionAmount { get; set; }
+        public DateOnly SnapshotDate { get; set; }
+    }
 
     private readonly string _connectionString;
     private readonly ILogger<InvestorCohortDbProvider> _logger;

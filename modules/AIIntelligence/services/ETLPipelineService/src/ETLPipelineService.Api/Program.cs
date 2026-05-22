@@ -18,6 +18,7 @@ using Npgsql;
 
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Configuration.AddNormalizedConnectionStrings();
 
 
 

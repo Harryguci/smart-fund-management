@@ -122,6 +122,10 @@ class ArticleRepository:
             CrawledArticle.id.asc(),
         )
 
+        # crawled_at is stored as naive UTC; FastAPI may pass timezone-aware values.
+        if after_crawled_at is not None and after_crawled_at.tzinfo is not None:
+            after_crawled_at = after_crawled_at.replace(tzinfo=None)
+
         if after_crawled_at is not None:
             tie_breaker = after_id or uuid.UUID(int=0)
             stmt = stmt.where(

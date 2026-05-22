@@ -9,22 +9,26 @@ namespace ETLPipelineService.Infrastructure.Providers;
 
 public sealed class FundBalanceDbProvider : IFundBalanceProvider
 {
-    private sealed record FundSummaryRow(
-        string FundId,
-        string Name,
-        string Currency,
-        decimal Nav,
-        DateTimeOffset NavDate,
-        decimal Aum,
-        decimal? AumChange1d,
-        decimal? CashPercentage,
-        int? InvestorCount,
-        string Status);
+    private sealed class FundSummaryRow
+    {
+        public string FundId { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Currency { get; set; } = "";
+        public decimal Nav { get; set; }
+        public DateTimeOffset NavDate { get; set; }
+        public decimal Aum { get; set; }
+        public decimal? AumChange1d { get; set; }
+        public decimal? CashPercentage { get; set; }
+        public int? InvestorCount { get; set; }
+        public string Status { get; set; } = "";
+    }
 
-    private sealed record FundFlowAggregateRow(
-        decimal? Subscriptions,
-        decimal? Redemptions,
-        decimal? NetFlow);
+    private sealed class FundFlowAggregateRow
+    {
+        public decimal? Subscriptions { get; set; }
+        public decimal? Redemptions { get; set; }
+        public decimal? NetFlow { get; set; }
+    }
 
     private readonly string _connectionString;
     private readonly ILogger<FundBalanceDbProvider> _logger;
