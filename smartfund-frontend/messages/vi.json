@@ -53,6 +53,29 @@
     "html": "HTML",
     "exportHtml": "Xuất báo cáo HTML"
   },
+  "Liabilities": {
+    "title": "Công nợ & khoản phải trả",
+    "description": "Quản lý nợ phải trả của quỹ dùng trong NAV (phí, hoàn trả, thuế).",
+    "fund": "Quỹ",
+    "allFunds": "Tất cả các quỹ",
+    "selectFund": "— Chọn một quỹ —",
+    "addPayable": "Thêm khoản phải trả",
+    "type": "Loại",
+    "amountVnd": "Số tiền (VND)",
+    "accruedDate": "Ngày phát sinh",
+    "loading": "Đang tải…",
+    "empty": "Không có nợ chưa thanh toán. Phí được tích lũy tự động trước khi tính NAV theo lịch.",
+    "colFund": "Quỹ",
+    "colType": "Loại",
+    "colAmount": "Số tiền",
+    "colAccrued": "Ngày phát sinh",
+    "colStatus": "Trạng thái",
+    "markPaid": "Đánh dấu đã trả",
+    "status": {
+      "Pending": "Chờ thanh toán",
+      "Paid": "Đã trả"
+    }
+  },
   "Investor": {
     "pageTitle": "Quản lý nhà đầu tư",
     "description": "Quản lý tất cả nhà đầu tư đã đăng ký trên nền tảng.",
@@ -1600,7 +1623,8 @@
       "deposit": "Nạp tiền",
       "news": "Tin tức",
       "certificates": "Chứng chỉ quỹ",
-      "reports": "Báo cáo"
+      "reports": "Báo cáo",
+      "liabilities": "Công nợ & khoản phải trả"
     }
   },
   "Sidebar": {

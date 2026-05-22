@@ -85,6 +85,29 @@
     "html": "HTML",
     "exportHtml": "Export HTML Report"
   },
+  "Liabilities": {
+    "title": "Debt & payables",
+    "description": "Manage fund liabilities used in NAV (fees, redemptions, taxes).",
+    "fund": "Fund",
+    "allFunds": "All funds",
+    "selectFund": "— Select a fund —",
+    "addPayable": "Add payable",
+    "type": "Type",
+    "amountVnd": "Amount (VND)",
+    "accruedDate": "Accrued date",
+    "loading": "Loading…",
+    "empty": "No unpaid liabilities. Fee accrual runs automatically before scheduled NAV.",
+    "colFund": "Fund",
+    "colType": "Type",
+    "colAmount": "Amount",
+    "colAccrued": "Accrued",
+    "colStatus": "Status",
+    "markPaid": "Mark paid",
+    "status": {
+      "Pending": "Pending",
+      "Paid": "Paid"
+    }
+  },
   "Layout": {
     "dashboard": "Dashboard",
     "accounting": "Accounting",
@@ -1596,7 +1619,8 @@
       "deposit": "Deposit",
       "news": "News",
       "certificates": "Fund Certificates",
-      "reports": "Reports"
+      "reports": "Reports",
+      "liabilities": "Debt & Payables"
     }
   },
   "Sidebar": {

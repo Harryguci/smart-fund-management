@@ -55,6 +55,7 @@ function deriveTitle(pathname: string, labels: Record<string, string>): string {
     news: labels.news,
     certificates: labels.certificates,
     reports: labels.reports,
+    liabilities: labels.liabilities,
   };
 
   return labelMap[last] ?? last.charAt(0).toUpperCase() + last.slice(1);
@@ -103,6 +104,7 @@ export function TopBar({ pageTitle, userRole, onMenuClick, showLanguageSwitcher 
     news: t("route.news"),
     certificates: t("route.certificates"),
     reports: t("route.reports"),
+    liabilities: t("route.liabilities"),
   });
   const { data: session } = useSession();
   const unread = useMyUnreadNotificationCount();
