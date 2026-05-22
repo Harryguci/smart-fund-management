@@ -21,8 +21,12 @@ from app.schemas.sentiment import (
     TickerAggregatePoint,
     TickerSentimentHistoryResponse,
     TickerSentimentResult,
+    SentimentExplainResponse,
 )
 from app.services.sentiment_service import SentimentService
+from app.services.sentiment_explain_service import SentimentExplainService
+from app.utils.language_utils import normalize_language_code
+from app.core.config import settings as app_settings
 from app.utils import cache as cache_utils
 import logging
 from app.services.providers.provider_factory import NewsProviderFactory, ProviderType
@@ -199,6 +203,73 @@ async def get_ticker_sentiment(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Internal server error while analyzing ticker sentiment",
+        ) from e
+
+
+@router.get(
+    "/ticker/{ticker}/explain",
+    response_model=SentimentExplainResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Explain ticker sentiment with DeepSeek",
+    description=(
+        "Build a Markdown narrative that interprets the current FinBERT sentiment "
+        "snapshot and recent headlines (Vietnamese by default)."
+    ),
+)
+async def explain_ticker_sentiment(
+    ticker: str,
+    lookback_hours: int = Query(default=24, ge=1, le=168),
+    limit: int = Query(default=50, ge=1, le=200),
+    language: str = Query(default="vi", description="Response language: vi or en"),
+    service: SentimentService = Depends(get_sentiment_service),
+    current_user: UserContext = Depends(get_current_user),
+):
+    """Generate a DeepSeek explanation for the admin sentiment dashboard."""
+    lang = normalize_language_code(
+        language, default=app_settings.SENTIMENT_EXPLAIN_DEFAULT_LANGUAGE
+    )
+    try:
+        snapshot = await service.analyze_ticker(
+            ticker=ticker,
+            lookback_hours=lookback_hours,
+            limit=limit,
+        )
+        news_items = await service.get_news_with_sentiment(
+            ticker=ticker,
+            limit=min(limit, 8),
+        )
+        headline_lines = []
+        for item in news_items:
+            title = (item.get("title") or "").strip()
+            if not title:
+                continue
+            source = item.get("source") or "news"
+            sentiment_label = item.get("sentiment") or "neutral"
+            headline_lines.append(f"- [{source}] ({sentiment_label}) {title}")
+
+        explain_service = SentimentExplainService()
+        explanation, model, provider = await explain_service.explain(
+            snapshot,
+            headline_lines,
+            language=lang,
+        )
+        return SentimentExplainResponse(
+            ticker=snapshot.ticker,
+            explanation=explanation,
+            model=model,
+            provider=provider,
+            language=lang,
+        )
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        ) from e
+    except Exception as e:
+        logger.error("Sentiment explain failed for %s: %s", ticker, e, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to generate sentiment explanation",
         ) from e
 
 

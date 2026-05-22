@@ -1,0 +1,46 @@
+            cohort_id,
+            cohort_name,
+            snapshot_date,
+            investor_count,
+            active_investor_count,
+            new_investor_count,
+            retained_investor_count,
+            average_ticket_size,
+            net_fund_flow,
+            subscription_count,
+            redemption_count,
+            compliance_summary_json,
+            source_metadata
+        from ai.investor_cohort_snapshots
+        where fund_id = $1
+          and tenant_id = $2
+        order by snapshot_date desc
+        limit $3
+        
+2026-05-22 18:55:00,217 INFO sqlalchemy.engine.Engine [cached since 29.24s ago] ('VIETNAM-GROWTH-FUND', 'default', 3)
+2026-05-22 18:55:00,291 INFO sqlalchemy.engine.Engine 
+        select
+            document_key,
+            document_type,
+            title,
+            coalesce(summary_text, '') as summary_text,
+            body,
+            language,
+            tags,
+            published_at,
+            effective_from,
+            effective_to,
+            source_metadata
+        from ai.narrative_documents
+        where fund_id = $1
+          and tenant_id = $2
+        order by published_at desc nulls last, processed_at desc
+        limit $3
+        
+2026-05-22 18:55:00,291 INFO sqlalchemy.engine.Engine [cached since 29.17s ago] ('VIETNAM-GROWTH-FUND', 'default', 24)
+2026-05-22 18:55:00,363 INFO sqlalchemy.engine.Engine ROLLBACK
+2026-05-22 18:55:00,438 INFO sqlalchemy.engine.Engine ROLLBACK
+2026-05-22 18:55:00,511 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+2026-05-22 18:55:00,512 INFO sqlalchemy.engine.Engine INSERT INTO rag.rag_query_logs (id, fund_id, tenant_id, user_id, conversation_id, question, answer, confidence, latency_ms, source_count, language, sources) VALUES ($1::UUID, $2::VARCHAR, $3::VARCHAR, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::VARCHAR, $8::FLOAT, $9::FLOAT, $10::INTEGER, $11::VARCHAR, $12::JSON) RETURNING rag.rag_query_logs.created_at
+2026-05-22 18:55:00,512 INFO sqlalchemy.engine.Engine [cached since 29.09s ago] ('b74d8223-b053-4184-a00d-a789a5f6f919', 'VIETNAM-GROWTH-FUND', 'default', '3a2105f5-bafe-c3b4-30cf-3df431bb0594', None, 'thông tin về tập đoàn Vingroup - VIC', 'I could not find any relevant information in the uploaded documents or recent web search results for this fund, and no live fund summary was available. The question may be outside the scope of the available data. Upload documents or configure fund admin API access for operational metrics.', 0.0, 800.92, 0, 'vi', '[]')
+2026-05-22 18:55:00,728 INFO sqlalchemy.engine.Engine ROLLBACK

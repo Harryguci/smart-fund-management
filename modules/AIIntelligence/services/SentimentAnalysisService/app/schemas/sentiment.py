@@ -194,3 +194,13 @@ class TickerAggregateHistoryResponse(BaseModel):
     period_type: Literal["hourly", "daily", "weekly"] = Field(..., description="Aggregation period")
     points: list[TickerAggregatePoint] = Field(default_factory=list)
 
+
+class SentimentExplainResponse(BaseModel):
+    """DeepSeek narrative explanation of a ticker sentiment snapshot."""
+
+    ticker: str
+    explanation: str = Field(..., description="Markdown explanation for admins")
+    model: str = Field(..., description="LLM model id used")
+    provider: str = Field(..., description="LLM provider, e.g. deepseek")
+    language: str = Field(default="vi", description="Response language code")
+

@@ -97,9 +97,9 @@ class SentimentService:
 
         normalized_ticker = ticker.upper()
 
-        # 1. Check Feature Store first (pre-calculated via ETL)
+        # 1. Check Feature Store first (pre-calculated via ETL market/news pipelines)
         db_result = await self.get_ticker_sentiment_from_feature_store(normalized_ticker)
-        if db_result:
+        if db_result and db_result.get("article_count", 0) > 0:
             logger.info("Feature Store hit for ticker %s", normalized_ticker)
             return TickerSentimentResult(**db_result)
 

@@ -5,9 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useSession } from "next-auth/react";
 import { useTickerSentiment } from "@/features/sentiment/queries/use-ticker-sentiment";
-import { useTickerSentimentHistory } from "@/features/sentiment/queries/use-ticker-sentiment-history";
 import { TickerSentimentCard } from "@/features/sentiment/components/ticker-sentiment-card";
-import { TickerSentimentHistoryChart } from "@/features/sentiment/components/ticker-sentiment-history-chart";
+import { SentimentAiExplain } from "@/features/sentiment/components/sentiment-ai-explain";
 import { getTickerNewsWithSentiment } from "@/lib/api/sentiment";
 import {
   DEFAULT_SENTIMENT_PRESETS,
@@ -27,12 +26,6 @@ export default function AdminAiSentimentPage() {
     ticker,
     lookbackHours: 24,
     limit: 50,
-  });
-
-  const historyQuery = useTickerSentimentHistory({
-    ticker,
-    periodType: "daily",
-    days: 30,
   });
 
   const newsQuery = useQuery({
@@ -74,7 +67,7 @@ export default function AdminAiSentimentPage() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 className="h-10 w-40 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-4 text-sm text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:border-[var(--mg-accent-start)] focus:outline-none focus:ring-1 focus:ring-[var(--mg-accent-start)] transition-all font-bold tracking-wider"
-              placeholder={DEFAULT_SENTIMENT_SYMBOL}
+                placeholder={DEFAULT_SENTIMENT_SYMBOL}
               />
               <button
                 type="submit"
@@ -155,30 +148,13 @@ export default function AdminAiSentimentPage() {
           {sentimentQuery.data && <TickerSentimentCard data={sentimentQuery.data} />}
         </div>
 
-        <div className="mg-card">
-          <div className="flex items-center gap-2 mb-5">
-            <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-400">
-              <TrendingUp className="w-4 h-4" />
-            </div>
-            <p className="text-xs font-bold text-[var(--mg-text-muted)] uppercase tracking-wider">
-              {t("historicalTrend") || "Historical Trend (30d)"}
-            </p>
-          </div>
-          {historyQuery.isLoading && (
-            <div className="h-64 w-full animate-pulse rounded-2xl bg-[var(--mg-bg-subtle)]" />
-          )}
-          {historyQuery.error && (
-            <p className="text-xs text-rose-400">
-              {t("failedHistory") || "Historical data unavailable for"}{" "}
-              <span className="font-bold">{ticker}</span>.
-            </p>
-          )}
-          {historyQuery.data && (
-            <div className="bg-[var(--mg-bg-subtle)] p-4 rounded-2xl border border-[var(--mg-border-ghost)]">
-              <TickerSentimentHistoryChart data={historyQuery.data} />
-            </div>
-          )}
-        </div>
+        <SentimentAiExplain
+          ticker={ticker}
+          accessToken={accessToken}
+          sentiment={sentimentQuery.data}
+          lookbackHours={24}
+          limit={50}
+        />
       </div>
 
       <div className="mg-card">

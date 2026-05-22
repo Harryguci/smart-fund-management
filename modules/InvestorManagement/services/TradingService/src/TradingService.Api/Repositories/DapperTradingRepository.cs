@@ -669,21 +669,21 @@ internal sealed class DapperTradingRepository : ITradingRepository
     {
         const string lockOrderSql = """
             select
-                order_id as OrderId,
+                o.order_id as OrderId,
                 o.portfolio_id as PortfolioId,
                 p.fund_id as FundId,
                 p.base_currency as BaseCurrency,
-                side as Side,
-                symbol as Symbol,
-                asset_class as AssetClass,
-                quantity as Quantity,
-                status as Status,
-                executed_quantity as ExecutedQuantity,
-                executed_notional as ExecutedNotional
+                o.side as Side,
+                o.symbol as Symbol,
+                o.asset_class as AssetClass,
+                o.quantity as Quantity,
+                o.status as Status,
+                o.executed_quantity as ExecutedQuantity,
+                o.executed_notional as ExecutedNotional
             from trading.orders o
             join trading.portfolios p on p.portfolio_id = o.portfolio_id
-            where order_id = @orderId
-            for update;
+            where o.order_id = @orderId
+            for update of o;
             """;
 
         const string insertExecutionSql = """

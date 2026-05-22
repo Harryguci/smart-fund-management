@@ -1,0 +1,82 @@
+=== Add 2G swap if missing ===
+Setting up swapspace version 1, size = 2 GiB (2147479552 bytes)
+no label, UUID=1d0d6012-a458-49e6-b919-19458190cd5e
+NAME      TYPE SIZE USED PRIO
+/swapfile file   2G   0B   -2
+               total        used        free      shared  buff/cache   available
+Mem:           3.8Gi       1.5Gi       1.2Gi       601Mi       1.1Gi       1.5Gi
+Swap:          2.0Gi          0B       2.0Gi
+
+=== Update .env for ETL (embedding pipelines off, news on gateway VPS) ===
+PipelineScheduling__EnableEmbeddingPipelines=false
+NewsCrawler__ApiBaseUrl=http://152.42.254.211:8007
+
+=== Pull latest ETL image (if published) ===
+ Image chuhuy/sfms:etl-pipeline-service Pulling 
+ Image chuhuy/sfms:etl-pipeline-service Pulled 
+
+=== Restart ETL ===
+ Container sfms-rabbitmq Running 
+ Container sfms-postgres Running 
+ Container sfms-redis Running 
+ Container sfms-etl-pipeline-service Running 
+ Container sfms-postgres Waiting 
+ Container sfms-postgres Healthy 
+ Container sfms-etl-pipeline-db-migrator Starting 
+ Container sfms-etl-pipeline-db-migrator Started 
+ ETL health FAIL
+sfms-etl-pipeline-service Up About a minute
+
+=== POST trigger/fund-balance ===
+HTTP 000
+
+
+=== POST trigger/investor-cohort ===
+HTTP 000
+
+
+=== POST trigger/narrative-docs ===
+HTTP 000
+
+
+=== ETL row counts ===
+fund_snapshots|0
+cohort|0
+narratives|0
+
+=== Recent ETL logs ===
+[18:57:02 INF] Initialized Scheduler Signaller of type: Quartz.Core.SchedulerSignalerImpl
+[18:57:02 INF] Quartz Scheduler created
+[18:57:02 INF] JobFactory set to: Quartz.Simpl.MicrosoftDependencyInjectionJobFactory
+[18:57:02 INF] RAMJobStore initialized.
+[18:57:02 INF] Quartz Scheduler 3.13.1.0 - 'QuartzScheduler' with instanceId 'NON_CLUSTERED' initialized
+[18:57:02 INF] Using thread pool 'Quartz.Simpl.DefaultThreadPool', size: 10
+[18:57:02 INF] Using job store 'Quartz.Simpl.RAMJobStore', supports persistence: False, clustered: False
+[18:57:02 INF] Adding 5 jobs, 5 triggers.
+[18:57:02 INF] Adding job: DEFAULT.MarketDataETLJob
+[18:57:02 INF] Adding job: DEFAULT.NewsDataETLJob
+[18:57:02 INF] Adding job: DEFAULT.FundBalanceETLJob
+[18:57:02 INF] Adding job: DEFAULT.InvestorCohortETLJob
+[18:57:02 INF] Adding job: DEFAULT.NarrativeDocumentETLJob
+[18:57:02 INF] Scheduler QuartzScheduler_$_NON_CLUSTERED started.
+[19:00:00 INF] Loading ONNX model from /app/MLModels/model.onnx
+[19:12:33 INF] Starting SmartFund ETL Pipeline API on http://localhost:5202
+[19:12:33 INF] Initialized Scheduler Signaller of type: Quartz.Core.SchedulerSignalerImpl
+[19:12:33 INF] Quartz Scheduler created
+[19:12:33 INF] JobFactory set to: Quartz.Simpl.MicrosoftDependencyInjectionJobFactory
+[19:12:33 INF] RAMJobStore initialized.
+[19:12:33 INF] Quartz Scheduler 3.13.1.0 - 'QuartzScheduler' with instanceId 'NON_CLUSTERED' initialized
+[19:12:33 INF] Using thread pool 'Quartz.Simpl.DefaultThreadPool', size: 10
+[19:12:33 INF] Using job store 'Quartz.Simpl.RAMJobStore', supports persistence: False, clustered: False
+[19:12:33 INF] Adding 5 jobs, 5 triggers.
+[19:12:33 INF] Adding job: DEFAULT.MarketDataETLJob
+[19:12:33 INF] Adding job: DEFAULT.NewsDataETLJob
+[19:12:33 INF] Adding job: DEFAULT.FundBalanceETLJob
+[19:12:33 INF] Adding job: DEFAULT.InvestorCohortETLJob
+[19:12:33 INF] Adding job: DEFAULT.NarrativeDocumentETLJob
+[19:12:33 INF] Scheduler QuartzScheduler_$_NON_CLUSTERED started.
+
+STDERR:
+curl: (52) Empty reply from server
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer

@@ -1,0 +1,60 @@
+WHERE rag.rag_documents.fund_id = $1::VARCHAR AND rag.rag_documents.tenant_id = $2::VARCHAR ORDER BY rag.rag_documents.uploaded_at DESC
+2026-05-22 18:37:13,536 INFO sqlalchemy.engine.Engine [generated in 0.00016s] ('VIETNAM-GROWTH-FUND', 'default')
+INFO  [sqlalchemy.engine.Engine] ROLLBACK
+2026-05-22 18:37:13,728 INFO sqlalchemy.engine.Engine ROLLBACK
+INFO  [sqlalchemy.engine.Engine] BEGIN (implicit)
+2026-05-22 18:37:53,675 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+INFO  [sqlalchemy.engine.Engine] SELECT rag.rag_documents.id, rag.rag_documents.fund_id, rag.rag_documents.tenant_id, rag.rag_documents.title, rag.rag_documents.storage_path, rag.rag_documents.doc_type, rag.rag_documents.uploaded_at, rag.rag_documents.status, rag.rag_documents.processed_at, rag.rag_documents.error_message, rag.rag_documents.uploaded_by 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.fund_id = $1::VARCHAR AND rag.rag_documents.tenant_id = $2::VARCHAR ORDER BY rag.rag_documents.uploaded_at DESC
+2026-05-22 18:37:53,675 INFO sqlalchemy.engine.Engine SELECT rag.rag_documents.id, rag.rag_documents.fund_id, rag.rag_documents.tenant_id, rag.rag_documents.title, rag.rag_documents.storage_path, rag.rag_documents.doc_type, rag.rag_documents.uploaded_at, rag.rag_documents.status, rag.rag_documents.processed_at, rag.rag_documents.error_message, rag.rag_documents.uploaded_by 
+INFO  [sqlalchemy.engine.Engine] [cached since 40.14s ago] ('VIETNAM-GROWTH-FUND', 'default')
+FROM rag.rag_documents 
+WHERE rag.rag_documents.fund_id = $1::VARCHAR AND rag.rag_documents.tenant_id = $2::VARCHAR ORDER BY rag.rag_documents.uploaded_at DESC
+2026-05-22 18:37:53,675 INFO sqlalchemy.engine.Engine [cached since 40.14s ago] ('VIETNAM-GROWTH-FUND', 'default')
+2026-05-22 18:37:55,429 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+INFO  [sqlalchemy.engine.Engine] BEGIN (implicit)
+INFO  [sqlalchemy.engine.Engine] SELECT rag.rag_documents.id, rag.rag_documents.fund_id, rag.rag_documents.tenant_id, rag.rag_documents.title, rag.rag_documents.storage_path, rag.rag_documents.doc_type, rag.rag_documents.uploaded_at, rag.rag_documents.status, rag.rag_documents.processed_at, rag.rag_documents.error_message, rag.rag_documents.uploaded_by 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.fund_id = $1::VARCHAR AND rag.rag_documents.tenant_id = $2::VARCHAR ORDER BY rag.rag_documents.uploaded_at DESC
+INFO  [sqlalchemy.engine.Engine] [cached since 41.9s ago] ('VIETNAM-GROWTH-FUND', 'default')
+2026-05-22 18:37:55,430 INFO sqlalchemy.engine.Engine SELECT rag.rag_documents.id, rag.rag_documents.fund_id, rag.rag_documents.tenant_id, rag.rag_documents.title, rag.rag_documents.storage_path, rag.rag_documents.doc_type, rag.rag_documents.uploaded_at, rag.rag_documents.status, rag.rag_documents.processed_at, rag.rag_documents.error_message, rag.rag_documents.uploaded_by 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.fund_id = $1::VARCHAR AND rag.rag_documents.tenant_id = $2::VARCHAR ORDER BY rag.rag_documents.uploaded_at DESC
+2026-05-22 18:37:55,430 INFO sqlalchemy.engine.Engine [cached since 41.9s ago] ('VIETNAM-GROWTH-FUND', 'default')
+2026-05-22 18:37:55,627 INFO sqlalchemy.engine.Engine ROLLBACK
+INFO  [sqlalchemy.engine.Engine] ROLLBACK
+2026-05-22 18:38:46,344 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+INFO  [sqlalchemy.engine.Engine] BEGIN (implicit)
+2026-05-22 18:38:46,360 INFO sqlalchemy.engine.Engine SELECT rag.rag_documents.id, rag.rag_documents.fund_id, rag.rag_documents.tenant_id, rag.rag_documents.title, rag.rag_documents.storage_path, rag.rag_documents.doc_type, rag.rag_documents.uploaded_at, rag.rag_documents.status, rag.rag_documents.processed_at, rag.rag_documents.error_message, rag.rag_documents.uploaded_by 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.fund_id = $1::VARCHAR AND rag.rag_documents.tenant_id = $2::VARCHAR ORDER BY rag.rag_documents.uploaded_at DESC
+INFO  [sqlalchemy.engine.Engine] SELECT rag.rag_documents.id, rag.rag_documents.fund_id, rag.rag_documents.tenant_id, rag.rag_documents.title, rag.rag_documents.storage_path, rag.rag_documents.doc_type, rag.rag_documents.uploaded_at, rag.rag_documents.status, rag.rag_documents.processed_at, rag.rag_documents.error_message, rag.rag_documents.uploaded_by 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.fund_id = $1::VARCHAR AND rag.rag_documents.tenant_id = $2::VARCHAR ORDER BY rag.rag_documents.uploaded_at DESC
+2026-05-22 18:38:46,366 INFO sqlalchemy.engine.Engine [cached since 92.84s ago] ('VIETNAM-GROWTH-FUND', 'default')
+INFO  [sqlalchemy.engine.Engine] [cached since 92.84s ago] ('VIETNAM-GROWTH-FUND', 'default')
+2026-05-22 18:38:46,606 INFO sqlalchemy.engine.Engine ROLLBACK
+INFO  [sqlalchemy.engine.Engine] ROLLBACK
+2026-05-22 18:39:04,071 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+INFO  [sqlalchemy.engine.Engine] BEGIN (implicit)
+INFO  [sqlalchemy.engine.Engine] INSERT INTO rag.rag_query_logs (id, fund_id, tenant_id, user_id, conversation_id, question, answer, confidence, latency_ms, source_count, language, sources) VALUES ($1::UUID, $2::VARCHAR, $3::VARCHAR, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::VARCHAR, $8::FLOAT, $9::FLOAT, $10::INTEGER, $11::VARCHAR, $12::JSON) RETURNING rag.rag_query_logs.created_at
+2026-05-22 18:39:04,305 INFO sqlalchemy.engine.Engine INSERT INTO rag.rag_query_logs (id, fund_id, tenant_id, user_id, conversation_id, question, answer, confidence, latency_ms, source_count, language, sources) VALUES ($1::UUID, $2::VARCHAR, $3::VARCHAR, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::VARCHAR, $8::FLOAT, $9::FLOAT, $10::INTEGER, $11::VARCHAR, $12::JSON) RETURNING rag.rag_query_logs.created_at
+2026-05-22 18:39:04,309 INFO sqlalchemy.engine.Engine [generated in 0.00614s] ('58a469ca-2aea-4097-aa1d-b5f1c58ccca7', 'VIETNAM-GROWTH-FUND', 'default', '3a2105f5-bafe-c3b4-30cf-3df431bb0594', None, 'tin tức mới nhất về giá vàng', 'AI backend is unreachable. Verify provider credentials/endpoints.', 0.0, 1744.3, 0, 'en', '[]')
+INFO  [sqlalchemy.engine.Engine] [generated in 0.00614s] ('58a469ca-2aea-4097-aa1d-b5f1c58ccca7', 'VIETNAM-GROWTH-FUND', 'default', '3a2105f5-bafe-c3b4-30cf-3df431bb0594', None, 'tin tức mới nhất về giá vàng', 'AI backend is unreachable. Verify provider credentials/endpoints.', 0.0, 1744.3, 0, 'en', '[]')
+INFO  [sqlalchemy.engine.Engine] ROLLBACK
+2026-05-22 18:39:09,442 INFO sqlalchemy.engine.Engine ROLLBACK
+2026-05-22 18:39:15,786 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+INFO  [sqlalchemy.engine.Engine] BEGIN (implicit)
+2026-05-22 18:39:15,831 INFO sqlalchemy.engine.Engine INSERT INTO rag.rag_query_logs (id, fund_id, tenant_id, user_id, conversation_id, question, answer, confidence, latency_ms, source_count, language, sources) VALUES ($1::UUID, $2::VARCHAR, $3::VARCHAR, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::VARCHAR, $8::FLOAT, $9::FLOAT, $10::INTEGER, $11::VARCHAR, $12::JSON) RETURNING rag.rag_query_logs.created_at
+INFO  [sqlalchemy.engine.Engine] INSERT INTO rag.rag_query_logs (id, fund_id, tenant_id, user_id, conversation_id, question, answer, confidence, latency_ms, source_count, language, sources) VALUES ($1::UUID, $2::VARCHAR, $3::VARCHAR, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::VARCHAR, $8::FLOAT, $9::FLOAT, $10::INTEGER, $11::VARCHAR, $12::JSON) RETURNING rag.rag_query_logs.created_at
+2026-05-22 18:39:15,835 INFO sqlalchemy.engine.Engine [cached since 11.54s ago] ('59c7ad7f-cfc2-49f5-8560-4bddd72c7ee7', 'VIETNAM-GROWTH-FUND', 'default', '3a2105f5-bafe-c3b4-30cf-3df431bb0594', None, 'thông tin về quỹ đầu tư', 'AI backend is unreachable. Verify provider credentials/endpoints.', 0.0, 1686.71, 0, 'vi', '[]')
+INFO  [sqlalchemy.engine.Engine] [cached since 11.54s ago] ('59c7ad7f-cfc2-49f5-8560-4bddd72c7ee7', 'VIETNAM-GROWTH-FUND', 'default', '3a2105f5-bafe-c3b4-30cf-3df431bb0594', None, 'thông tin về quỹ đầu tư', 'AI backend is unreachable. Verify provider credentials/endpoints.', 0.0, 1686.71, 0, 'vi', '[]')
+INFO  [sqlalchemy.engine.Engine] ROLLBACK
+2026-05-22 18:39:16,210 INFO sqlalchemy.engine.Engine ROLLBACK
+Exception ignored in: <coroutine object Connection.connect at 0x7002f5f4c970>
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.11/asyncio/tasks.py", line 384, in create_task
+    task = loop.create_task(coro)
+           ^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: coroutine ignored GeneratorExit

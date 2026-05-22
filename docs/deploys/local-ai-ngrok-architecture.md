@@ -39,6 +39,7 @@ flowchart LR
 | Financial RAG | 8001 | sfms-financial-rag-service |
 | Predictive | 8002 | sfms-predictive-analytics-service |
 | Price forecasting | 8005 | sfms-price-forecasting-service |
+| **ETL pipeline** | **5202** | sfms-etl-pipeline-service |
 | Ekyc | 5011 | sfms-ekyc-service |
 | Sub-gateway (internal) | — | sfms-sub-gateway:8080 |
 | **Nginx (ngrok target)** | **5079** | sfms-local-ai-nginx |
@@ -48,7 +49,7 @@ flowchart LR
 ```powershell
 cd C:\Users\87xua\source\repos\Finace\SmartFund
 
-# 1) AI + Ekyc on sfms-network (DB on IM VPS)
+# 1) AI + ETL + Ekyc on sfms-network (DB on IM VPS)
 copy env.local-ai-services.example modules\AIIntelligence\services\SentimentAnalysisService\.env
 # ... or:
 .\etc\scripts\start-local-ai-stack.ps1 -Build
@@ -85,6 +86,7 @@ docker compose -f docker-compose.gateway.yml up -d --no-build --force-recreate a
 - `predictive-analytics-service`
 - `price-forecasting-service`
 - `financial-rag-service`
+- `etl-pipeline-service` (`/api/etl/*` → local ONNX pipelines; DB stays on IM VPS Postgres)
 
 Paths match the main gateway (e.g. `/api/sentiment/v1/...`, `/api/rag/v1/...`).
 

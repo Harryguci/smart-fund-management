@@ -28,6 +28,7 @@ services:
       ReverseProxy__Clusters__predictive-analytics-service-cluster__Destinations__predictive-analytics-service__Address: ${PREDICTIVE_UPSTREAM:-http://sfms-predictive-analytics-service:8002}/
       ReverseProxy__Clusters__price-forecasting-service-cluster__Destinations__price-forecasting-service__Address: ${PRICE_FORECAST_UPSTREAM:-http://sfms-price-forecasting-service:8000}/
       ReverseProxy__Clusters__financial-rag-service-cluster__Destinations__financial-rag-service__Address: ${RAG_UPSTREAM:-http://sfms-financial-rag-service:8001}/
+      ReverseProxy__Clusters__etl-pipeline-service-cluster__Destinations__etl-pipeline-service__Address: ${ETL_UPSTREAM:-http://sfms-etl-pipeline-service:5202}/
     networks:
       - sfms-network
 

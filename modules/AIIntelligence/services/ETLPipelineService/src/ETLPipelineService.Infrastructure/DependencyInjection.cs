@@ -20,17 +20,29 @@ public static class DependencyInjection
         services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redisConfig));
 
 
-        // Embedding Services - Using local ONNX for better reliability
-        services.AddSingleton<IEmbeddingService, OnnxEmbeddingService>(sp =>
+        // Embeddings: ONNX loads ~1.5GB+ RAM — disable on small VPS via PipelineScheduling:EnableEmbeddingPipelines=false
+        var enableEmbeddingPipelines = configuration.GetValue("PipelineScheduling:EnableEmbeddingPipelines", true);
+        if (!enableEmbeddingPipelines)
         {
-            var config = sp.GetRequiredService<IConfiguration>();
-            var logger = sp.GetRequiredService<ILogger<OnnxEmbeddingService>>();
+            services.AddSingleton<IEmbeddingService, DisabledEmbeddingService>();
+        }
+        else
+        {
+            services.AddSingleton<IEmbeddingService>(sp =>
+            {
+                var config = sp.GetRequiredService<IConfiguration>();
+                var logger = sp.GetRequiredService<ILogger<OnnxEmbeddingService>>();
 
-            var modelPath = Path.Combine(AppContext.BaseDirectory, config["EmbeddingSettings:ModelPath"] ?? "MLModels/model.onnx");
-            var vocabPath = Path.Combine(AppContext.BaseDirectory, config["EmbeddingSettings:VocabPath"] ?? "MLModels/vocab.txt");
+                var modelPath = Path.Combine(
+                    AppContext.BaseDirectory,
+                    config["EmbeddingSettings:ModelPath"] ?? "MLModels/model.onnx");
+                var vocabPath = Path.Combine(
+                    AppContext.BaseDirectory,
+                    config["EmbeddingSettings:VocabPath"] ?? "MLModels/vocab.txt");
 
-            return new OnnxEmbeddingService(modelPath, vocabPath, logger);
-        });
+                return new OnnxEmbeddingService(modelPath, vocabPath, logger);
+            });
+        }
 
 
 

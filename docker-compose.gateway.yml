@@ -44,7 +44,7 @@ services:
       ServiceAddresses__NotificationService: http://${IM_VPS_HOST:-157.245.48.34}:5201
       ServiceAddresses__MarketDataService: http://${IM_VPS_HOST:-157.245.48.34}:5200
       ServiceAddresses__TradingService: http://${IM_VPS_HOST:-157.245.48.34}:5010
-      ServiceAddresses__ETLPipelineService: http://${IM_VPS_HOST:-157.245.48.34}:5202
+      ServiceAddresses__ETLPipelineService: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}
       ServiceAddresses__AccountingService: ${ACCOUNTING_SERVICE_BASE_URL:-http://smartfund.ddns.net:5008}
       ServiceAddresses__NewsCrawlerService: ${NEWS_CRAWLER_API_BASE_URL:-http://smartfund.ddns.net:8007}
       ServiceAddresses__SentimentAnalysisService: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}
@@ -62,18 +62,19 @@ services:
       ReverseProxy__Clusters__notification-service-cluster__Destinations__notification-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:5201/
       ReverseProxy__Clusters__market-data-service-cluster__Destinations__market-data-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:5200/
       ReverseProxy__Clusters__trading-service-cluster__Destinations__trading-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:5010/
-      ReverseProxy__Clusters__etl-pipeline-service-cluster__Destinations__etl-pipeline-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:5202/
+      ReverseProxy__Clusters__etl-pipeline-service-cluster__Destinations__etl-pipeline-service__Address: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}/
       ReverseProxy__Clusters__ekyc-service-cluster__Destinations__ekyc-service__Address: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}/
       ReverseProxy__Clusters__sentiment-analysis-service-cluster__Destinations__sentiment-analysis-service__Address: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}/
       ReverseProxy__Clusters__predictive-analytics-service-cluster__Destinations__predictive-analytics-service__Address: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}/
       ReverseProxy__Clusters__price-forecasting-service-cluster__Destinations__price-forecasting-service__Address: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}/
       ReverseProxy__Clusters__financial-rag-service-cluster__Destinations__financial-rag-service__Address: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}/
       ReverseProxy__Clusters__accounting-service-cluster__Destinations__accounting-service__Address: ${ACCOUNTING_SERVICE_BASE_URL:-http://smartfund.ddns.net:5008}/
-      ReverseProxy__Clusters__news-crawler-service-cluster__Destinations__news-crawler-service__Address: ${NEWS_CRAWLER_API_BASE_URL:-http://127.0.0.1:8007}/
+      # Do not use 127.0.0.1 from inside the gateway container — news crawler runs on the host/VPS.
+      ReverseProxy__Clusters__news-crawler-service-cluster__Destinations__news-crawler-service__Address: ${NEWS_CRAWLER_API_BASE_URL:-http://smartfund.ddns.net:8007}/
     ports:
       - "5000:8080"
     volumes:
-      # AI routes proxy to sub-gateway (ngrok); paths must not be rewritten here (sub-gateway maps to backends).
+      # AI routes proxy to ngrok → local sub-gateway. appsettings.json rewrites /api/sentiment/v1 → /api/v1/sentiment.
       - ./gateway/appsettings.json:/app/appsettings.json:ro
     networks:
       - sfms-network

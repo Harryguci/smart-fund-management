@@ -65,9 +65,8 @@ services:
     image: chuhuy/sfms:market-data-service
     pull_policy: always
 
-  etl-pipeline-service:
-    image: chuhuy/sfms:etl-pipeline-service
-    pull_policy: always
+  # ETL runs on developer machine (see ETLPipelineService/docker-compose.local.yml + ngrok).
+  # Optional on this VPS only with: --profile etl-on-im-vps (needs swap + enough RAM).
 
   vnstock-service:
     image: chuhuy/sfms:vnstock-service

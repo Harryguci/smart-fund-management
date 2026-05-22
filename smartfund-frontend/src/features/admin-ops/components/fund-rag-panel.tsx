@@ -77,9 +77,10 @@ export function FundRagPanel({
   const [question, setQuestion] = React.useState("");
   const [language, setLanguage] = React.useState(() => {
     try {
-      return localStorage.getItem(LANGUAGE_STORAGE_KEY) || "en";
+      const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+      return stored === "en" || stored === "vi" ? stored : "vi";
     } catch {
-      return "en";
+      return "vi";
     }
   });
   const [conversations, setConversations] = React.useState<ChatConversation[]>(

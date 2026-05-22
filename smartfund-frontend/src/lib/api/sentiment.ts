@@ -139,3 +139,35 @@ export async function getTickerNewsWithSentiment(
   return apiRequest<SentimentNewsItem[]>(path, { accessToken });
 }
 
+export type SentimentExplainResult = {
+  ticker: string;
+  explanation: string;
+  model: string;
+  provider: string;
+  language: string;
+};
+
+type SentimentExplainParams = {
+  lookbackHours?: number;
+  limit?: number;
+  language?: string;
+};
+
+export async function getSentimentExplain(
+  ticker: string,
+  accessToken: string,
+  params: SentimentExplainParams = {},
+): Promise<SentimentExplainResult> {
+  const search = new URLSearchParams();
+  const lang = (params.language ?? "vi").toLowerCase().startsWith("en") ? "en" : "vi";
+  search.set("language", lang);
+  if (params.lookbackHours !== undefined) {
+    search.set("lookback_hours", String(params.lookbackHours));
+  }
+  if (params.limit !== undefined) {
+    search.set("limit", String(params.limit));
+  }
+  const path = `/api/sentiment/v1/ticker/${encodeURIComponent(ticker)}/explain?${search.toString()}`;
+  return apiRequest<SentimentExplainResult>(path, { accessToken });
+}
+

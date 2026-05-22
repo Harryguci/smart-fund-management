@@ -60,9 +60,9 @@ services:
       # Provider selection
       - LLM_PROVIDER=${LLM_PROVIDER:-deepseek}
       - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-self_hosted}
-      - FUND_ADMIN_API_BASE_URL=${FUND_ADMIN_API_BASE_URL:-http://sfms-api-gateway:8080}
-      - MARKET_DATA_API_BASE_URL=${MARKET_DATA_API_BASE_URL:-http://sfms-api-gateway:8080}
-      - NEWS_CRAWLER_API_BASE_URL=${NEWS_CRAWLER_API_BASE_URL:-http://sfms-api-gateway:8080}
+      - FUND_ADMIN_API_BASE_URL=${FUND_ADMIN_API_BASE_URL:-${GATEWAY_PUBLIC_URL:-http://smartfund.ddns.net:5000}}
+      - MARKET_DATA_API_BASE_URL=${MARKET_DATA_API_BASE_URL:-${GATEWAY_PUBLIC_URL:-http://smartfund.ddns.net:5000}}
+      - NEWS_CRAWLER_API_BASE_URL=${NEWS_CRAWLER_API_BASE_URL:-${GATEWAY_PUBLIC_URL:-http://smartfund.ddns.net:5000}}
       # Shared Redis (from InvestorManagement)
       - CELERY_BROKER_URL=${CELERY_BROKER_URL:-redis://:changeme_redis@157.245.48.34:6379/0}
       - CELERY_RESULT_BACKEND=${CELERY_RESULT_BACKEND:-redis://:changeme_redis@157.245.48.34:6379/1}
@@ -75,6 +75,7 @@ services:
       - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-REDACTED_DEEPSEEK_KEY}
       - DEEPSEEK_BASE_URL=${DEEPSEEK_BASE_URL:-https://api.deepseek.com/v1}
       - DEEPSEEK_LLM_MODEL=${DEEPSEEK_LLM_MODEL:-deepseek-v4-flash}
+      - RAG_DEFAULT_LANGUAGE=${RAG_DEFAULT_LANGUAGE:-vi}
       # Optional: set when api-gateway is on the same Docker network, e.g.
       # FUND_ADMIN_API_BASE_URL=http://sfms-api-gateway:8080
     volumes:
@@ -105,9 +106,9 @@ services:
       - ETL_DATABASE_URL=${ETL_DATABASE_URL:-postgresql://sfms:changeme_postgres@157.245.48.34:5432/SmartFund_ETL}
       - LLM_PROVIDER=${LLM_PROVIDER:-deepseek}
       - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-self_hosted}
-      - FUND_ADMIN_API_BASE_URL=${FUND_ADMIN_API_BASE_URL:-http://sfms-api-gateway:8080}
-      - MARKET_DATA_API_BASE_URL=${MARKET_DATA_API_BASE_URL:-http://sfms-api-gateway:8080}
-      - NEWS_CRAWLER_API_BASE_URL=${NEWS_CRAWLER_API_BASE_URL:-http://sfms-api-gateway:8080}
+      - FUND_ADMIN_API_BASE_URL=${FUND_ADMIN_API_BASE_URL:-${GATEWAY_PUBLIC_URL:-http://smartfund.ddns.net:5000}}
+      - MARKET_DATA_API_BASE_URL=${MARKET_DATA_API_BASE_URL:-${GATEWAY_PUBLIC_URL:-http://smartfund.ddns.net:5000}}
+      - NEWS_CRAWLER_API_BASE_URL=${NEWS_CRAWLER_API_BASE_URL:-${GATEWAY_PUBLIC_URL:-http://smartfund.ddns.net:5000}}
       # Shared Redis (from InvestorManagement)
       - CELERY_BROKER_URL=${CELERY_BROKER_URL:-redis://:changeme_redis@157.245.48.34:6379/0}
       - CELERY_RESULT_BACKEND=${CELERY_RESULT_BACKEND:-redis://:changeme_redis@157.245.48.34:6379/1}
@@ -118,6 +119,7 @@ services:
       - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-REDACTED_DEEPSEEK_KEY}
       - DEEPSEEK_BASE_URL=${DEEPSEEK_BASE_URL:-https://api.deepseek.com/v1}
       - DEEPSEEK_LLM_MODEL=${DEEPSEEK_LLM_MODEL:-deepseek-v4-flash}
+      - RAG_DEFAULT_LANGUAGE=${RAG_DEFAULT_LANGUAGE:-vi}
       - STORAGE_BASE_PATH=/app/data/documents
     volumes:
       - rag-documents:/app/data/documents

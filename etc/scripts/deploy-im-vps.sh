@@ -50,6 +50,6 @@ curl -sf "http://127.0.0.1:44301/.well-known/openid-configuration" >/dev/null &&
 curl -sf "http://127.0.0.1:44302/health" >/dev/null && echo "investor-profile OK"
 curl -sf "http://127.0.0.1:5191/health" >/dev/null && echo "fund-balance OK"
 curl -sf "http://127.0.0.1:5007/health" >/dev/null && echo "payment OK"
-curl -sf "http://127.0.0.1:5202/health" >/dev/null && echo "etl OK"
+echo "etl: runs on dev machine via ngrok (not on IM VPS --profile apps)"
 
 docker compose $COMPOSE_FILES --profile apps ps

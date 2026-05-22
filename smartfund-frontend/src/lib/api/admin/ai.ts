@@ -62,7 +62,7 @@ export async function postFundRagQuery(
   accessToken: string,
   context?: FundRagQueryContext,
   conversationId?: string,
-  language: string = "en",
+  language: string = "vi",
   useWebSearch: boolean = false,
   webSearchFreshness?: string,
   webSearchMaxResults?: number,

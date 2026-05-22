@@ -21,6 +21,18 @@ def contains_vietnamese(text: str) -> bool:
     return bool(_VIETNAMESE_CHAR_RE.search(text or ""))
 
 
+def _normalize_language_code(code: str | None) -> str | None:
+    """Map locale codes (e.g. ``vi-VN``, ``en-US``) to ``vi`` or ``en``."""
+    text = (code or "").strip().lower()
+    if not text:
+        return None
+    if text == "vi" or text.startswith("vi-"):
+        return "vi"
+    if text == "en" or text.startswith("en-"):
+        return "en"
+    return None
+
+
 def resolve_response_language(
     *,
     requested: str | None,
@@ -29,11 +41,11 @@ def resolve_response_language(
     """
     Choose response language with Vietnamese priority.
 
-    - Explicit ``en`` or ``vi`` in the request is honored.
+    - Explicit ``en`` or ``vi`` (or locale prefix) in the request is honored.
     - Otherwise use ``RAG_DEFAULT_LANGUAGE`` (default ``vi``).
     - When default is ``vi`` and the question contains Vietnamese text, keep ``vi``.
   """
-    normalized = (requested or "").strip().lower()
+    normalized = _normalize_language_code(requested)
     if normalized in ("en", "vi"):
         return normalized
 

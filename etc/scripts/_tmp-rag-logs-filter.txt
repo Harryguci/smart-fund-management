@@ -1,0 +1,331 @@
+2026-05-22 15:08:09,901 - app.main - INFO - Starting FinancialRAGService v2.0.0
+2026-05-22 15:33:17,072 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+INFO  [sqlalchemy.engine.Engine] SELECT count(DISTINCT rag.rag_documents.fund_id) AS count_1 
+2026-05-22 15:33:17,262 INFO sqlalchemy.engine.Engine SELECT count(DISTINCT rag.rag_documents.fund_id) AS count_1 
+FROM rag.rag_documents 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+2026-05-22 15:33:17,380 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs
+2026-05-22 15:33:17,510 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs 
+WHERE rag.rag_query_logs.created_at >= $1::TIMESTAMP WITH TIME ZONE
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs 
+WHERE rag.rag_query_logs.created_at >= $1::TIMESTAMP WITH TIME ZONE
+2026-05-22 15:33:43,874 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+2026-05-22 15:33:43,993 INFO sqlalchemy.engine.Engine SELECT count(DISTINCT rag.rag_documents.fund_id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+INFO  [sqlalchemy.engine.Engine] SELECT count(DISTINCT rag.rag_documents.fund_id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+2026-05-22 15:33:44,055 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs
+2026-05-22 15:33:44,136 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs 
+WHERE rag.rag_query_logs.created_at >= $1::TIMESTAMP WITH TIME ZONE
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs 
+WHERE rag.rag_query_logs.created_at >= $1::TIMESTAMP WITH TIME ZONE
+2026-05-22 15:35:51,885 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+INFO  [sqlalchemy.engine.Engine] SELECT count(DISTINCT rag.rag_documents.fund_id) AS count_1 
+2026-05-22 15:35:52,007 INFO sqlalchemy.engine.Engine SELECT count(DISTINCT rag.rag_documents.fund_id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs
+2026-05-22 15:35:52,076 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs
+2026-05-22 15:35:52,144 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs 
+WHERE rag.rag_query_logs.created_at >= $1::TIMESTAMP WITH TIME ZONE
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs 
+WHERE rag.rag_query_logs.created_at >= $1::TIMESTAMP WITH TIME ZONE
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+2026-05-22 15:35:59,775 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+2026-05-22 15:35:59,927 INFO sqlalchemy.engine.Engine SELECT count(DISTINCT rag.rag_documents.fund_id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+INFO  [sqlalchemy.engine.Engine] SELECT count(DISTINCT rag.rag_documents.fund_id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+2026-05-22 15:35:59,999 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs 
+WHERE rag.rag_query_logs.created_at >= $1::TIMESTAMP WITH TIME ZONE
+2026-05-22 15:36:00,065 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs 
+WHERE rag.rag_query_logs.created_at >= $1::TIMESTAMP WITH TIME ZONE
+2026-05-22 16:07:58,523 - app.main - INFO - Starting FinancialRAGService v2.0.0
+2026-05-22 16:19:31,338 INFO sqlalchemy.engine.Engine SELECT rag.rag_documents.fund_id, count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR GROUP BY rag.rag_documents.fund_id ORDER BY rag.rag_documents.fund_id ASC
+INFO  [sqlalchemy.engine.Engine] SELECT rag.rag_documents.fund_id, count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR GROUP BY rag.rag_documents.fund_id ORDER BY rag.rag_documents.fund_id ASC
+INFO  [sqlalchemy.engine.Engine] SELECT rag.rag_documents.fund_id, count(rag.rag_documents.id) AS count_1 
+2026-05-22 16:21:16,205 INFO sqlalchemy.engine.Engine SELECT rag.rag_documents.fund_id, count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR GROUP BY rag.rag_documents.fund_id ORDER BY rag.rag_documents.fund_id ASC
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR GROUP BY rag.rag_documents.fund_id ORDER BY rag.rag_documents.fund_id ASC
+2026-05-22 16:38:35,422 INFO sqlalchemy.engine.Engine SELECT rag.rag_documents.fund_id, count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR GROUP BY rag.rag_documents.fund_id ORDER BY rag.rag_documents.fund_id ASC
+INFO  [sqlalchemy.engine.Engine] SELECT rag.rag_documents.fund_id, count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR GROUP BY rag.rag_documents.fund_id ORDER BY rag.rag_documents.fund_id ASC
+INFO  [sqlalchemy.engine.Engine] SELECT rag.rag_documents.fund_id, count(rag.rag_documents.id) AS count_1 
+2026-05-22 16:39:49,948 INFO sqlalchemy.engine.Engine SELECT rag.rag_documents.fund_id, count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR GROUP BY rag.rag_documents.fund_id ORDER BY rag.rag_documents.fund_id ASC
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR GROUP BY rag.rag_documents.fund_id ORDER BY rag.rag_documents.fund_id ASC
+INFO  [sqlalchemy.engine.Engine] SELECT rag.rag_documents.tenant_id 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.fund_id = $1::VARCHAR AND rag.rag_documents.status = $2::VARCHAR AND rag.rag_documents.doc_type != $3::VARCHAR 
+2026-05-22 16:40:20,255 INFO sqlalchemy.engine.Engine SELECT rag.rag_documents.tenant_id 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.fund_id = $1::VARCHAR AND rag.rag_documents.status = $2::VARCHAR AND rag.rag_documents.doc_type != $3::VARCHAR 
+2026-05-22 16:40:23,600 INFO sqlalchemy.engine.Engine SELECT rag.rag_chunks.id, rag.rag_chunks.document_id, rag.rag_chunks.content, rag.rag_chunks.page, rag.rag_chunks.chunk_index, rag.rag_chunks.embedding, rag.rag_documents.id AS id_1, rag.rag_documents.fund_id, rag.rag_documents.tenant_id, rag.rag_documents.title, rag.rag_documents.storage_path, rag.rag_documents.doc_type, rag.rag_documents.uploaded_at, rag.rag_documents.status, rag.rag_documents.processed_at, rag.rag_documents.error_message, rag.rag_documents.uploaded_by, rag.rag_chunks.embedding <=> $1 AS score 
+FROM rag.rag_chunks JOIN rag.rag_documents ON rag.rag_chunks.document_id = rag.rag_documents.id 
+WHERE rag.rag_documents.fund_id = $2::VARCHAR AND rag.rag_documents.tenant_id = $3::VARCHAR AND rag.rag_documents.status = $4::VARCHAR AND rag.rag_chunks.embedding IS NOT NULL ORDER BY rag.rag_chunks.embedding <=> $5 
+INFO  [sqlalchemy.engine.Engine] SELECT rag.rag_chunks.id, rag.rag_chunks.document_id, rag.rag_chunks.content, rag.rag_chunks.page, rag.rag_chunks.chunk_index, rag.rag_chunks.embedding, rag.rag_documents.id AS id_1, rag.rag_documents.fund_id, rag.rag_documents.tenant_id, rag.rag_documents.title, rag.rag_documents.storage_path, rag.rag_documents.doc_type, rag.rag_documents.uploaded_at, rag.rag_documents.status, rag.rag_documents.processed_at, rag.rag_documents.error_message, rag.rag_documents.uploaded_by, rag.rag_chunks.embedding <=> $1 AS score 
+FROM rag.rag_chunks JOIN rag.rag_documents ON rag.rag_chunks.document_id = rag.rag_documents.id 
+WHERE rag.rag_documents.fund_id = $2::VARCHAR AND rag.rag_documents.tenant_id = $3::VARCHAR AND rag.rag_documents.status = $4::VARCHAR AND rag.rag_chunks.embedding IS NOT NULL ORDER BY rag.rag_chunks.embedding <=> $5 
+2026-05-22 16:40:29,781 INFO sqlalchemy.engine.Engine INSERT INTO rag.rag_query_logs (id, fund_id, tenant_id, user_id, conversation_id, question, answer, confidence, latency_ms, source_count, language, sources) VALUES ($1::UUID, $2::VARCHAR, $3::VARCHAR, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::VARCHAR, $8::FLOAT, $9::FLOAT, $10::INTEGER, $11::VARCHAR, $12::JSON) RETURNING rag.rag_query_logs.created_at
+2026-05-22 16:40:29,781 INFO sqlalchemy.engine.Engine [generated in 0.00034s] ('e9dedb2c-243d-4ba2-abd5-24140d7e8315', 'fund-alpha-growth', 'default', 'guest', '1779468018982-e750vzl7y', 'Tin tức về tập đoàn FPT', '**Tóm tắt:** Không có thông tin tin tức nào về tập đoàn FPT trong các tài liệu đã tải lên.  \n\n**Tác động:** Hiện tại không thể cung cấp phân tích hay diễn biến liên quan đến FPT từ ngữ cảnh đã cho. Vui lòng bổ sung tài liệu hoặc đặt câu hỏi cụ thể hơn để được hỗ trợ.', 0.3, 9235.19, 0, 'vi', '[]')
+INFO  [sqlalchemy.engine.Engine] INSERT INTO rag.rag_query_logs (id, fund_id, tenant_id, user_id, conversation_id, question, answer, confidence, latency_ms, source_count, language, sources) VALUES ($1::UUID, $2::VARCHAR, $3::VARCHAR, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::VARCHAR, $8::FLOAT, $9::FLOAT, $10::INTEGER, $11::VARCHAR, $12::JSON) RETURNING rag.rag_query_logs.created_at
+INFO  [sqlalchemy.engine.Engine] [generated in 0.00034s] ('e9dedb2c-243d-4ba2-abd5-24140d7e8315', 'fund-alpha-growth', 'default', 'guest', '1779468018982-e750vzl7y', 'Tin tức về tập đoàn FPT', '**Tóm tắt:** Không có thông tin tin tức nào về tập đoàn FPT trong các tài liệu đã tải lên.  \n\n**Tác động:** Hiện tại không thể cung cấp phân tích hay diễn biến liên quan đến FPT từ ngữ cảnh đã cho. Vui lòng bổ sung tài liệu hoặc đặt câu hỏi cụ thể hơn để được hỗ trợ.', 0.3, 9235.19, 0, 'vi', '[]')
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+2026-05-22 16:43:09,350 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+INFO  [sqlalchemy.engine.Engine] SELECT count(DISTINCT rag.rag_documents.fund_id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+2026-05-22 16:43:09,565 INFO sqlalchemy.engine.Engine SELECT count(DISTINCT rag.rag_documents.fund_id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+2026-05-22 16:43:09,699 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs
+2026-05-22 16:43:09,837 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs 
+WHERE rag.rag_query_logs.created_at >= $1::TIMESTAMP WITH TIME ZONE
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs 
+WHERE rag.rag_query_logs.created_at >= $1::TIMESTAMP WITH TIME ZONE
+2026-05-22 16:43:10,437 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+2026-05-22 16:43:10,576 INFO sqlalchemy.engine.Engine SELECT count(DISTINCT rag.rag_documents.fund_id) AS count_1 
+INFO  [sqlalchemy.engine.Engine] SELECT count(DISTINCT rag.rag_documents.fund_id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_query_logs.id) AS count_1 
+2026-05-22 16:43:10,643 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs
+FROM rag.rag_query_logs
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs 
+WHERE rag.rag_query_logs.created_at >= $1::TIMESTAMP WITH TIME ZONE
+2026-05-22 16:43:10,710 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs 
+WHERE rag.rag_query_logs.created_at >= $1::TIMESTAMP WITH TIME ZONE
+2026-05-22 16:43:11,589 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_documents.id) AS count_1 
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+2026-05-22 16:43:11,719 INFO sqlalchemy.engine.Engine SELECT count(DISTINCT rag.rag_documents.fund_id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+INFO  [sqlalchemy.engine.Engine] SELECT count(DISTINCT rag.rag_documents.fund_id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+2026-05-22 16:43:11,787 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs
+2026-05-22 16:43:11,854 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs 
+WHERE rag.rag_query_logs.created_at >= $1::TIMESTAMP WITH TIME ZONE
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs 
+WHERE rag.rag_query_logs.created_at >= $1::TIMESTAMP WITH TIME ZONE
+2026-05-22 16:45:43,065 - app.main - INFO - Starting FinancialRAGService v2.0.0
+2026-05-22 17:21:58,254 - app.main - INFO - Starting FinancialRAGService v2.0.0
+2026-05-22 17:29:57,205 INFO sqlalchemy.engine.Engine SELECT rag.rag_documents.fund_id, count(rag.rag_documents.id) AS count_1 
+INFO  [sqlalchemy.engine.Engine] SELECT rag.rag_documents.fund_id, count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR GROUP BY rag.rag_documents.fund_id ORDER BY rag.rag_documents.fund_id ASC
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR GROUP BY rag.rag_documents.fund_id ORDER BY rag.rag_documents.fund_id ASC
+2026-05-22 17:29:57,208 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+INFO  [sqlalchemy.engine.Engine] SELECT count(DISTINCT rag.rag_documents.fund_id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+2026-05-22 17:29:57,588 INFO sqlalchemy.engine.Engine SELECT count(DISTINCT rag.rag_documents.fund_id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_query_logs.id) AS count_1 
+2026-05-22 17:29:57,813 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs
+FROM rag.rag_query_logs
+2026-05-22 17:29:58,071 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs 
+WHERE rag.rag_query_logs.created_at >= $1::TIMESTAMP WITH TIME ZONE
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs 
+WHERE rag.rag_query_logs.created_at >= $1::TIMESTAMP WITH TIME ZONE
+INFO  [sqlalchemy.engine.Engine] SELECT rag.rag_documents.fund_id, count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR GROUP BY rag.rag_documents.fund_id ORDER BY rag.rag_documents.fund_id ASC
+2026-05-22 17:30:17,224 INFO sqlalchemy.engine.Engine SELECT rag.rag_documents.fund_id, count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR GROUP BY rag.rag_documents.fund_id ORDER BY rag.rag_documents.fund_id ASC
+2026-05-22 18:05:58,580 - app.main - INFO - Starting FinancialRAGService v2.0.0
+2026-05-22 18:18:51,139 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+2026-05-22 18:18:51,143 INFO sqlalchemy.engine.Engine SELECT rag.rag_documents.fund_id, count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR GROUP BY rag.rag_documents.fund_id ORDER BY rag.rag_documents.fund_id ASC
+INFO  [sqlalchemy.engine.Engine] SELECT rag.rag_documents.fund_id, count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR GROUP BY rag.rag_documents.fund_id ORDER BY rag.rag_documents.fund_id ASC
+2026-05-22 18:18:51,353 INFO sqlalchemy.engine.Engine SELECT count(DISTINCT rag.rag_documents.fund_id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+INFO  [sqlalchemy.engine.Engine] SELECT count(DISTINCT rag.rag_documents.fund_id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+2026-05-22 18:18:51,510 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs
+2026-05-22 18:18:51,649 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs 
+WHERE rag.rag_query_logs.created_at >= $1::TIMESTAMP WITH TIME ZONE
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs 
+WHERE rag.rag_query_logs.created_at >= $1::TIMESTAMP WITH TIME ZONE
+2026-05-22 18:20:30,099 INFO sqlalchemy.engine.Engine SELECT rag.rag_documents.fund_id, count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR GROUP BY rag.rag_documents.fund_id ORDER BY rag.rag_documents.fund_id ASC
+INFO  [sqlalchemy.engine.Engine] SELECT rag.rag_documents.fund_id, count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR GROUP BY rag.rag_documents.fund_id ORDER BY rag.rag_documents.fund_id ASC
+2026-05-22 18:20:30,115 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_documents.id) AS count_1 
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+2026-05-22 18:20:30,247 INFO sqlalchemy.engine.Engine SELECT count(DISTINCT rag.rag_documents.fund_id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+INFO  [sqlalchemy.engine.Engine] SELECT count(DISTINCT rag.rag_documents.fund_id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+2026-05-22 18:20:30,313 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs
+2026-05-22 18:20:30,385 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs 
+WHERE rag.rag_query_logs.created_at >= $1::TIMESTAMP WITH TIME ZONE
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_query_logs.id) AS count_1 
+FROM rag.rag_query_logs 
+WHERE rag.rag_query_logs.created_at >= $1::TIMESTAMP WITH TIME ZONE
+INFO  [sqlalchemy.engine.Engine] SELECT count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+2026-05-22 18:25:16,312 INFO sqlalchemy.engine.Engine SELECT count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR
+2026-05-22 18:25:16,699 INFO sqlalchemy.engine.Engine SELECT rag.rag_documents.fund_id, count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR GROUP BY rag.rag_documents.fund_id ORDER BY rag.rag_documents.fund_id ASC
+INFO  [sqlalchemy.engine.Engine] SELECT rag.rag_documents.fund_id, count(rag.rag_documents.id) AS count_1 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.status = $1::VARCHAR AND rag.rag_documents.doc_type != $2::VARCHAR GROUP BY rag.rag_documents.fund_id ORDER BY rag.rag_documents.fund_id ASC
+INFO  [sqlalchemy.engine.Engine] SELECT rag.rag_documents.id, rag.rag_documents.fund_id, rag.rag_documents.tenant_id, rag.rag_documents.title, rag.rag_documents.storage_path, rag.rag_documents.doc_type, rag.rag_documents.uploaded_at, rag.rag_documents.status, rag.rag_documents.processed_at, rag.rag_documents.error_message, rag.rag_documents.uploaded_by 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.fund_id = $1::VARCHAR AND rag.rag_documents.tenant_id = $2::VARCHAR ORDER BY rag.rag_documents.uploaded_at DESC
+2026-05-22 18:37:13,536 INFO sqlalchemy.engine.Engine SELECT rag.rag_documents.id, rag.rag_documents.fund_id, rag.rag_documents.tenant_id, rag.rag_documents.title, rag.rag_documents.storage_path, rag.rag_documents.doc_type, rag.rag_documents.uploaded_at, rag.rag_documents.status, rag.rag_documents.processed_at, rag.rag_documents.error_message, rag.rag_documents.uploaded_by 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.fund_id = $1::VARCHAR AND rag.rag_documents.tenant_id = $2::VARCHAR ORDER BY rag.rag_documents.uploaded_at DESC
+INFO  [sqlalchemy.engine.Engine] SELECT rag.rag_documents.id, rag.rag_documents.fund_id, rag.rag_documents.tenant_id, rag.rag_documents.title, rag.rag_documents.storage_path, rag.rag_documents.doc_type, rag.rag_documents.uploaded_at, rag.rag_documents.status, rag.rag_documents.processed_at, rag.rag_documents.error_message, rag.rag_documents.uploaded_by 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.fund_id = $1::VARCHAR AND rag.rag_documents.tenant_id = $2::VARCHAR ORDER BY rag.rag_documents.uploaded_at DESC
+2026-05-22 18:37:53,675 INFO sqlalchemy.engine.Engine SELECT rag.rag_documents.id, rag.rag_documents.fund_id, rag.rag_documents.tenant_id, rag.rag_documents.title, rag.rag_documents.storage_path, rag.rag_documents.doc_type, rag.rag_documents.uploaded_at, rag.rag_documents.status, rag.rag_documents.processed_at, rag.rag_documents.error_message, rag.rag_documents.uploaded_by 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.fund_id = $1::VARCHAR AND rag.rag_documents.tenant_id = $2::VARCHAR ORDER BY rag.rag_documents.uploaded_at DESC
+INFO  [sqlalchemy.engine.Engine] SELECT rag.rag_documents.id, rag.rag_documents.fund_id, rag.rag_documents.tenant_id, rag.rag_documents.title, rag.rag_documents.storage_path, rag.rag_documents.doc_type, rag.rag_documents.uploaded_at, rag.rag_documents.status, rag.rag_documents.processed_at, rag.rag_documents.error_message, rag.rag_documents.uploaded_by 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.fund_id = $1::VARCHAR AND rag.rag_documents.tenant_id = $2::VARCHAR ORDER BY rag.rag_documents.uploaded_at DESC
+2026-05-22 18:37:55,430 INFO sqlalchemy.engine.Engine SELECT rag.rag_documents.id, rag.rag_documents.fund_id, rag.rag_documents.tenant_id, rag.rag_documents.title, rag.rag_documents.storage_path, rag.rag_documents.doc_type, rag.rag_documents.uploaded_at, rag.rag_documents.status, rag.rag_documents.processed_at, rag.rag_documents.error_message, rag.rag_documents.uploaded_by 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.fund_id = $1::VARCHAR AND rag.rag_documents.tenant_id = $2::VARCHAR ORDER BY rag.rag_documents.uploaded_at DESC
+2026-05-22 18:38:46,360 INFO sqlalchemy.engine.Engine SELECT rag.rag_documents.id, rag.rag_documents.fund_id, rag.rag_documents.tenant_id, rag.rag_documents.title, rag.rag_documents.storage_path, rag.rag_documents.doc_type, rag.rag_documents.uploaded_at, rag.rag_documents.status, rag.rag_documents.processed_at, rag.rag_documents.error_message, rag.rag_documents.uploaded_by 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.fund_id = $1::VARCHAR AND rag.rag_documents.tenant_id = $2::VARCHAR ORDER BY rag.rag_documents.uploaded_at DESC
+INFO  [sqlalchemy.engine.Engine] SELECT rag.rag_documents.id, rag.rag_documents.fund_id, rag.rag_documents.tenant_id, rag.rag_documents.title, rag.rag_documents.storage_path, rag.rag_documents.doc_type, rag.rag_documents.uploaded_at, rag.rag_documents.status, rag.rag_documents.processed_at, rag.rag_documents.error_message, rag.rag_documents.uploaded_by 
+FROM rag.rag_documents 
+WHERE rag.rag_documents.fund_id = $1::VARCHAR AND rag.rag_documents.tenant_id = $2::VARCHAR ORDER BY rag.rag_documents.uploaded_at DESC
+INFO  [sqlalchemy.engine.Engine] INSERT INTO rag.rag_query_logs (id, fund_id, tenant_id, user_id, conversation_id, question, answer, confidence, latency_ms, source_count, language, sources) VALUES ($1::UUID, $2::VARCHAR, $3::VARCHAR, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::VARCHAR, $8::FLOAT, $9::FLOAT, $10::INTEGER, $11::VARCHAR, $12::JSON) RETURNING rag.rag_query_logs.created_at
+2026-05-22 18:39:04,305 INFO sqlalchemy.engine.Engine INSERT INTO rag.rag_query_logs (id, fund_id, tenant_id, user_id, conversation_id, question, answer, confidence, latency_ms, source_count, language, sources) VALUES ($1::UUID, $2::VARCHAR, $3::VARCHAR, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::VARCHAR, $8::FLOAT, $9::FLOAT, $10::INTEGER, $11::VARCHAR, $12::JSON) RETURNING rag.rag_query_logs.created_at
+2026-05-22 18:39:15,831 INFO sqlalchemy.engine.Engine INSERT INTO rag.rag_query_logs (id, fund_id, tenant_id, user_id, conversation_id, question, answer, confidence, latency_ms, source_count, language, sources) VALUES ($1::UUID, $2::VARCHAR, $3::VARCHAR, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::VARCHAR, $8::FLOAT, $9::FLOAT, $10::INTEGER, $11::VARCHAR, $12::JSON) RETURNING rag.rag_query_logs.created_at
+INFO  [sqlalchemy.engine.Engine] INSERT INTO rag.rag_query_logs (id, fund_id, tenant_id, user_id, conversation_id, question, answer, confidence, latency_ms, source_count, language, sources) VALUES ($1::UUID, $2::VARCHAR, $3::VARCHAR, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR, $7::VARCHAR, $8::FLOAT, $9::FLOAT, $10::INTEGER, $11::VARCHAR, $12::JSON) RETURNING rag.rag_query_logs.created_at
+Exception ignored in: <coroutine object Connection.connect at 0x7002f5f4c970>
+RuntimeError: coroutine ignored GeneratorExit

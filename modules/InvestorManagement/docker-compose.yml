@@ -520,9 +520,9 @@ services:
     networks:
       - sfms-network
 
-  # ETL Pipeline Service - Data Processing & Embedding
+  # ETL Pipeline Service - run locally (docker-compose.local.yml) or IM VPS (--profile etl-on-im-vps)
   etl-pipeline-service:
-    profiles: ["apps"]
+    profiles: ["etl-on-im-vps"]
     build:
       context: ../AIIntelligence/services/ETLPipelineService
       dockerfile: Dockerfile
@@ -549,7 +549,7 @@ services:
 
   # ETL Pipeline DB Migrator
   etl-pipeline-db-migrator:
-    profiles: ["apps"]
+    profiles: ["etl-on-im-vps"]
     build:
       context: ../AIIntelligence/services/ETLPipelineService
       dockerfile: Dockerfile

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Start local AI + Ekyc Docker stacks on sfms-network (infra on IM VPS).
+  Start local AI + ETL + Ekyc Docker stacks on sfms-network (infra on IM VPS).
 
 .EXAMPLE
   .\etc\scripts\start-local-ai-stack.ps1
@@ -57,6 +57,7 @@ $stacks = @(
     @{ Dir = Join-Path $aiRoot "services/PredictiveAnalyticsService" },
     @{ Dir = Join-Path $aiRoot "services/PriceForecastingService" },
     @{ Dir = Join-Path $aiRoot "services/FinancialRAGService" },
+    @{ Dir = Join-Path $aiRoot "services/ETLPipelineService"; File = "docker-compose.local.yml" },
     @{ Dir = Join-Path $repoRoot "modules/InvestorManagement/services/EkycService"; File = "docker-compose.local.yml" }
 )
 

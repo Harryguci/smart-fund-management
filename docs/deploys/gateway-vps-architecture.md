@@ -120,7 +120,7 @@ All clusters below use `IM_VPS_HOST` (default `157.245.48.34`). Gateway reaches 
 | `fund-balance-service` | `:5191` | 5191 |
 | `notification-service` | `:5201` | 5201 |
 | `market-data-service` | `:5200` | 5200 |
-| `etl-pipeline-service` | `:5202` | 5202 |
+| `etl-pipeline-service` | `LOCAL_AI_TUNNEL_URL` (local dev, port 5202) | — |
 
 **PaymentService** on IM VPS may call the gateway for internal investor APIs; the gateway then routes `investor-profile` back to `IM_VPS_HOST:44302`.
 

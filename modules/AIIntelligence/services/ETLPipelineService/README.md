@@ -6,6 +6,35 @@ Downstream consumers (notably **[Financial RAG](../FinancialRAGService/README.md
 
 ---
 
+## Low-memory VPS (e.g. 4GB IM host)
+
+Market/news pipelines load a local **ONNX** model (~1.5GB RSS) and can **OOM-kill** the container (exit 137) when Quartz runs at `:00` / `:30`.
+
+On small VPS hosts, set:
+
+```env
+PipelineScheduling__EnableEmbeddingPipelines=false
+```
+
+This skips **market-data** and **news-data** Quartz jobs (and manual triggers for those names). **fund-balance**, **investor-cohort**, and **narrative-docs** still run — they are what Financial RAG reads from `SmartFund_ETL`.
+
+Also add **swap** (2GB+) on the VPS and point `NewsCrawler__ApiBaseUrl` at the gateway news service (`http://152.42.254.211:8007`).
+
+**Recommended:** run ETL on a **developer machine** with embeddings enabled; keep Postgres on IM VPS.
+
+```powershell
+# From repo root (after sfms-network exists)
+copy env.local-ai-services.example modules\AIIntelligence\services\ETLPipelineService\.env
+.\etc\scripts\start-local-ai-stack.ps1 -Build
+# Or only ETL:
+cd modules\AIIntelligence\services\ETLPipelineService
+docker compose -f docker-compose.local.yml up -d --build
+```
+
+Expose via ngrok: `docker-compose.local-ai-tunnel.yml` proxies `/api/etl/*` → local `:5202`. Set **`LOCAL_AI_TUNNEL_URL`** on gateway VPS (`docker-compose.gateway.yml`). IM VPS **`docker-compose.yml`** no longer starts ETL under `--profile apps` (use `--profile etl-on-im-vps` only if you must run on VPS).
+
+---
+
 ## Getting started
 
 From **`src/ETLPipelineService.Api`**:

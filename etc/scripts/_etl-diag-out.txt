@@ -1,0 +1,157 @@
+=== ETL container status ===
+
+=== Restart count / OOM ===
+RestartCount=0 OOMKilled=true Status=exited ExitCode=137 Error=
+
+=== Host memory / disk ===
+               total        used        free      shared  buff/cache   available
+Mem:           3.8Gi       1.5Gi       1.3Gi       584Mi       1.0Gi       1.6Gi
+Swap:             0B          0B          0B
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda1        78G   25G   53G  32% /
+/dev/vda1        78G   25G   53G  32% /
+
+=== dmesg OOM (last 15) ===
+[Fri May 22 16:00:09 2026] snapd invoked oom-killer: gfp_mask=0x1100cca(GFP_HIGHUSER_MOVABLE), order=0, oom_score_adj=-900
+[Fri May 22 16:00:09 2026]  oom_kill_process.cold+0xb/0x10
+[Fri May 22 16:00:09 2026] [  pid  ]   uid  tgid total_vm      rss pgtables_bytes swapents oom_score_adj name
+[Fri May 22 16:00:09 2026] oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=snapd.service,mems_allowed=0,global_oom,task_memcg=/system.slice/docker-579adf5619bb79638b0376d6439213d3c86d88d8804eca99f8fe0e88b660f125.scope,task=dotnet,pid=523838,uid=0
+[Fri May 22 16:00:09 2026] Out of memory: Killed process 523838 (dotnet) total-vm:276843616kB, anon-rss:1847984kB, file-rss:0kB, shmem-rss:12128kB, UID:0 pgtables:4284kB oom_score_adj:0
+[Fri May 22 19:00:08 2026] 1_scheduler invoked oom-killer: gfp_mask=0x1100cca(GFP_HIGHUSER_MOVABLE), order=0, oom_score_adj=0
+[Fri May 22 19:00:08 2026]  oom_kill_process.cold+0xb/0x10
+[Fri May 22 19:00:08 2026] [  pid  ]   uid  tgid total_vm      rss pgtables_bytes swapents oom_score_adj name
+[Fri May 22 19:00:08 2026] oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=docker-32bdfe00a264662e2342815747634ba70e90daeb97d976623957086b1a7ade83.scope,mems_allowed=0,global_oom,task_memcg=/system.slice/docker-579adf5619bb79638b0376d6439213d3c86d88d8804eca99f8fe0e88b660f125.scope,task=dotnet,pid=663548,uid=0
+[Fri May 22 19:00:08 2026] Out of memory: Killed process 663548 (dotnet) total-vm:276712532kB, anon-rss:1750264kB, file-rss:0kB, shmem-rss:12004kB, UID:0 pgtables:4104kB oom_score_adj:0
+
+=== ETL logs (last 120 lines) ===
+[12:28:16 INF] Starting SmartFund ETL Pipeline API on http://localhost:5202
+[12:28:17 INF] Initialized Scheduler Signaller of type: Quartz.Core.SchedulerSignalerImpl
+[12:28:17 INF] Quartz Scheduler created
+[12:28:17 INF] JobFactory set to: Quartz.Simpl.MicrosoftDependencyInjectionJobFactory
+[12:28:17 INF] RAMJobStore initialized.
+[12:28:17 INF] Quartz Scheduler 3.13.1.0 - 'QuartzScheduler' with instanceId 'NON_CLUSTERED' initialized
+[12:28:17 INF] Using thread pool 'Quartz.Simpl.DefaultThreadPool', size: 10
+[12:28:17 INF] Using job store 'Quartz.Simpl.RAMJobStore', supports persistence: False, clustered: False
+[12:28:17 INF] Adding 5 jobs, 5 triggers.
+[12:28:17 INF] Adding job: DEFAULT.MarketDataETLJob
+[12:28:17 INF] Adding job: DEFAULT.NewsDataETLJob
+[12:28:17 INF] Adding job: DEFAULT.FundBalanceETLJob
+[12:28:17 INF] Adding job: DEFAULT.InvestorCohortETLJob
+[12:28:17 INF] Adding job: DEFAULT.NarrativeDocumentETLJob
+[12:28:18 INF] Scheduler QuartzScheduler_$_NON_CLUSTERED started.
+[12:30:00 INF] Loading ONNX model from /app/MLModels/model.onnx
+[12:33:25 INF] Starting SmartFund ETL Pipeline API on http://localhost:5202
+[12:33:26 INF] Initialized Scheduler Signaller of type: Quartz.Core.SchedulerSignalerImpl
+[12:33:26 INF] Quartz Scheduler created
+[12:33:26 INF] JobFactory set to: Quartz.Simpl.MicrosoftDependencyInjectionJobFactory
+[12:33:26 INF] RAMJobStore initialized.
+[12:33:26 INF] Quartz Scheduler 3.13.1.0 - 'QuartzScheduler' with instanceId 'NON_CLUSTERED' initialized
+[12:33:26 INF] Using thread pool 'Quartz.Simpl.DefaultThreadPool', size: 10
+[12:33:26 INF] Using job store 'Quartz.Simpl.RAMJobStore', supports persistence: False, clustered: False
+[12:33:26 INF] Adding 5 jobs, 5 triggers.
+[12:33:26 INF] Adding job: DEFAULT.MarketDataETLJob
+[12:33:26 INF] Adding job: DEFAULT.NewsDataETLJob
+[12:33:26 INF] Adding job: DEFAULT.FundBalanceETLJob
+[12:33:26 INF] Adding job: DEFAULT.InvestorCohortETLJob
+[12:33:26 INF] Adding job: DEFAULT.NarrativeDocumentETLJob
+[12:33:26 INF] Scheduler QuartzScheduler_$_NON_CLUSTERED started.
+[13:00:00 INF] Loading ONNX model from /app/MLModels/model.onnx
+[15:45:04 INF] Starting SmartFund ETL Pipeline API on http://localhost:5202
+[15:45:04 INF] Initialized Scheduler Signaller of type: Quartz.Core.SchedulerSignalerImpl
+[15:45:04 INF] Quartz Scheduler created
+[15:45:04 INF] JobFactory set to: Quartz.Simpl.MicrosoftDependencyInjectionJobFactory
+[15:45:04 INF] RAMJobStore initialized.
+[15:45:04 INF] Quartz Scheduler 3.13.1.0 - 'QuartzScheduler' with instanceId 'NON_CLUSTERED' initialized
+[15:45:04 INF] Using thread pool 'Quartz.Simpl.DefaultThreadPool', size: 10
+[15:45:04 INF] Using job store 'Quartz.Simpl.RAMJobStore', supports persistence: False, clustered: False
+[15:45:04 INF] Adding 5 jobs, 5 triggers.
+[15:45:04 INF] Adding job: DEFAULT.MarketDataETLJob
+[15:45:04 INF] Adding job: DEFAULT.NewsDataETLJob
+[15:45:04 INF] Adding job: DEFAULT.FundBalanceETLJob
+[15:45:04 INF] Adding job: DEFAULT.InvestorCohortETLJob
+[15:45:04 INF] Adding job: DEFAULT.NarrativeDocumentETLJob
+[15:45:05 INF] Scheduler QuartzScheduler_$_NON_CLUSTERED started.
+[16:00:00 INF] Loading ONNX model from /app/MLModels/model.onnx
+[18:57:02 INF] Starting SmartFund ETL Pipeline API on http://localhost:5202
+[18:57:02 INF] Initialized Scheduler Signaller of type: Quartz.Core.SchedulerSignalerImpl
+[18:57:02 INF] Quartz Scheduler created
+[18:57:02 INF] JobFactory set to: Quartz.Simpl.MicrosoftDependencyInjectionJobFactory
+[18:57:02 INF] RAMJobStore initialized.
+[18:57:02 INF] Quartz Scheduler 3.13.1.0 - 'QuartzScheduler' with instanceId 'NON_CLUSTERED' initialized
+[18:57:02 INF] Using thread pool 'Quartz.Simpl.DefaultThreadPool', size: 10
+[18:57:02 INF] Using job store 'Quartz.Simpl.RAMJobStore', supports persistence: False, clustered: False
+[18:57:02 INF] Adding 5 jobs, 5 triggers.
+[18:57:02 INF] Adding job: DEFAULT.MarketDataETLJob
+[18:57:02 INF] Adding job: DEFAULT.NewsDataETLJob
+[18:57:02 INF] Adding job: DEFAULT.FundBalanceETLJob
+[18:57:02 INF] Adding job: DEFAULT.InvestorCohortETLJob
+[18:57:02 INF] Adding job: DEFAULT.NarrativeDocumentETLJob
+[18:57:02 INF] Scheduler QuartzScheduler_$_NON_CLUSTERED started.
+[19:00:00 INF] Loading ONNX model from /app/MLModels/model.onnx
+
+=== Postgres / deps for ETL ===
+sfms-fund-balance-service Up 3 hours
+sfms-market-data-service Up 7 hours
+sfms-rabbitmq Up 7 hours (healthy)
+sfms-postgres Up 7 hours (healthy)
+sfms-redis Up 7 hours (healthy)
+
+=== Health if up ===
+ health FAIL
+
+=== Try start ETL ===
+ Container sfms-rabbitmq Running 
+ Container sfms-redis Running 
+ Container sfms-postgres Waiting 
+ Container sfms-postgres Healthy 
+ Container sfms-etl-pipeline-db-migrator Starting 
+ Container sfms-etl-pipeline-db-migrator Started 
+ Container sfms-etl-pipeline-service Starting 
+ Container sfms-etl-pipeline-service Started 
+sfms-etl-pipeline-service Up 5 seconds
+sfms-etl-pipeline-db-migrator Exited (0) 3 seconds ago
+
+=== Logs after start (tail 40) ===
+[15:45:04 INF] Using job store 'Quartz.Simpl.RAMJobStore', supports persistence: False, clustered: False
+[15:45:04 INF] Adding 5 jobs, 5 triggers.
+[15:45:04 INF] Adding job: DEFAULT.MarketDataETLJob
+[15:45:04 INF] Adding job: DEFAULT.NewsDataETLJob
+[15:45:04 INF] Adding job: DEFAULT.FundBalanceETLJob
+[15:45:04 INF] Adding job: DEFAULT.InvestorCohortETLJob
+[15:45:04 INF] Adding job: DEFAULT.NarrativeDocumentETLJob
+[15:45:05 INF] Scheduler QuartzScheduler_$_NON_CLUSTERED started.
+[16:00:00 INF] Loading ONNX model from /app/MLModels/model.onnx
+[18:57:02 INF] Starting SmartFund ETL Pipeline API on http://localhost:5202
+[18:57:02 INF] Initialized Scheduler Signaller of type: Quartz.Core.SchedulerSignalerImpl
+[18:57:02 INF] Quartz Scheduler created
+[18:57:02 INF] JobFactory set to: Quartz.Simpl.MicrosoftDependencyInjectionJobFactory
+[18:57:02 INF] RAMJobStore initialized.
+[18:57:02 INF] Quartz Scheduler 3.13.1.0 - 'QuartzScheduler' with instanceId 'NON_CLUSTERED' initialized
+[18:57:02 INF] Using thread pool 'Quartz.Simpl.DefaultThreadPool', size: 10
+[18:57:02 INF] Using job store 'Quartz.Simpl.RAMJobStore', supports persistence: False, clustered: False
+[18:57:02 INF] Adding 5 jobs, 5 triggers.
+[18:57:02 INF] Adding job: DEFAULT.MarketDataETLJob
+[18:57:02 INF] Adding job: DEFAULT.NewsDataETLJob
+[18:57:02 INF] Adding job: DEFAULT.FundBalanceETLJob
+[18:57:02 INF] Adding job: DEFAULT.InvestorCohortETLJob
+[18:57:02 INF] Adding job: DEFAULT.NarrativeDocumentETLJob
+[18:57:02 INF] Scheduler QuartzScheduler_$_NON_CLUSTERED started.
+[19:00:00 INF] Loading ONNX model from /app/MLModels/model.onnx
+[19:12:33 INF] Starting SmartFund ETL Pipeline API on http://localhost:5202
+[19:12:33 INF] Initialized Scheduler Signaller of type: Quartz.Core.SchedulerSignalerImpl
+[19:12:33 INF] Quartz Scheduler created
+[19:12:33 INF] JobFactory set to: Quartz.Simpl.MicrosoftDependencyInjectionJobFactory
+[19:12:33 INF] RAMJobStore initialized.
+[19:12:33 INF] Quartz Scheduler 3.13.1.0 - 'QuartzScheduler' with instanceId 'NON_CLUSTERED' initialized
+[19:12:33 INF] Using thread pool 'Quartz.Simpl.DefaultThreadPool', size: 10
+[19:12:33 INF] Using job store 'Quartz.Simpl.RAMJobStore', supports persistence: False, clustered: False
+[19:12:33 INF] Adding 5 jobs, 5 triggers.
+[19:12:33 INF] Adding job: DEFAULT.MarketDataETLJob
+[19:12:33 INF] Adding job: DEFAULT.NewsDataETLJob
+[19:12:33 INF] Adding job: DEFAULT.FundBalanceETLJob
+[19:12:33 INF] Adding job: DEFAULT.InvestorCohortETLJob
+[19:12:33 INF] Adding job: DEFAULT.NarrativeDocumentETLJob
+[19:12:33 INF] Scheduler QuartzScheduler_$_NON_CLUSTERED started.
+
+STDERR:
+failed to execute template: template: :1:33: executing "" at <.ExitCode>: can't evaluate field ExitCode in type *formatter.ContainerContext

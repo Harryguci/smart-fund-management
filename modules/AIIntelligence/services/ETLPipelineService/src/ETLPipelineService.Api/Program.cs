@@ -127,24 +127,28 @@ builder.Services.AddScoped<IExtractor<NarrativeDocument>, NarrativeDocumentExtra
 
 
 
-// Configure Quartz
+// Configure Quartz (market/news load ONNX ~1.5GB — disable on low-memory VPS)
+var enableEmbeddingPipelines = builder.Configuration.GetValue("PipelineScheduling:EnableEmbeddingPipelines", true);
 builder.Services.AddQuartz(q =>
 {
-    var marketJobKey = new JobKey("MarketDataETLJob");
-    q.AddJob<ETLPipelineService.Api.Workers.ETLPipelineJob>(opts => opts.WithIdentity(marketJobKey));
+    if (enableEmbeddingPipelines)
+    {
+        var marketJobKey = new JobKey("MarketDataETLJob");
+        q.AddJob<ETLPipelineService.Api.Workers.ETLPipelineJob>(opts => opts.WithIdentity(marketJobKey));
 
-    q.AddTrigger(opts => opts
-        .ForJob(marketJobKey)
-        .WithIdentity("MarketDataETLTrigger")
-        .WithCronSchedule("0 0 * * * ?")); // Every hour
+        q.AddTrigger(opts => opts
+            .ForJob(marketJobKey)
+            .WithIdentity("MarketDataETLTrigger")
+            .WithCronSchedule("0 0 * * * ?")); // Every hour
 
-    var newsJobKey = new JobKey("NewsDataETLJob");
-    q.AddJob<ETLPipelineService.Api.Workers.NewsDataETLJob>(opts => opts.WithIdentity(newsJobKey));
+        var newsJobKey = new JobKey("NewsDataETLJob");
+        q.AddJob<ETLPipelineService.Api.Workers.NewsDataETLJob>(opts => opts.WithIdentity(newsJobKey));
 
-    q.AddTrigger(opts => opts
-        .ForJob(newsJobKey)
-        .WithIdentity("NewsDataETLTrigger")
-        .WithCronSchedule("0 30 * * * ?")); // Every hour at :30
+        q.AddTrigger(opts => opts
+            .ForJob(newsJobKey)
+            .WithIdentity("NewsDataETLTrigger")
+            .WithCronSchedule("0 30 * * * ?")); // Every hour at :30
+    }
 
     var fundBalanceJobKey = new JobKey("FundBalanceETLJob");
     q.AddJob<ETLPipelineService.Api.Workers.FundBalanceETLJob>(opts => opts.WithIdentity(fundBalanceJobKey));
@@ -223,7 +227,13 @@ pipelineGroup.MapPost("/trigger/{name}", (string name, HttpContext httpContext, 
         using var scope = serviceProvider.CreateScope();
         try 
         {
-            if (name.ToLower() == "market-data")
+            if (name.ToLower() is "market-data" or "news-data" && !enableEmbeddingPipelines)
+            {
+                logger.LogWarning(
+                    "Pipeline {Name} skipped: PipelineScheduling:EnableEmbeddingPipelines=false (ONNX disabled on this host)",
+                    name);
+            }
+            else if (name.ToLower() == "market-data")
             {
                 var pipeline = scope.ServiceProvider.GetRequiredService<MarketDataPipeline>();
                 await pipeline.ExecuteAsync();
@@ -297,8 +307,9 @@ pipelineGroup.MapGet("/debug/count", async (IConfiguration config) =>
 
 try
 {
-    Log.Information("Starting SmartFund ETL Pipeline API on http://localhost:5202");
-    app.Run("http://localhost:5202");
+    var listenUrl = builder.Configuration["ASPNETCORE_URLS"] ?? "http://+:5202";
+    Log.Information("Starting SmartFund ETL Pipeline API on {ListenUrl}", listenUrl);
+    app.Run(listenUrl);
 }
 
 catch (Exception ex)

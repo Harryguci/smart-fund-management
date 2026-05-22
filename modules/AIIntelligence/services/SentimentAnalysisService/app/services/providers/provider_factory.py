@@ -10,6 +10,8 @@ from app.services.providers.newsapi_provider import NewsAPIProvider
 from app.services.providers.custom_crawler_provider import CustomCrawlerProvider
 from app.services.providers.provider_system_provider import ProviderSystemNewsProvider
 from app.services.providers.etl_news_db_provider import EtlNewsDbProvider
+from app.services.providers.gateway_news_provider import GatewayNewsProvider
+from app.services.providers.composite_news_provider import CompositeNewsProvider
 
 logger = logging.getLogger(__name__)
 
@@ -116,11 +118,18 @@ class NewsProviderFactory:
         Returns:
             Default NewsProvider instance
         """
-        # Prefer ETL materialized news archive (SmartFund_ETL.etl_news_articles).
+        # ETL feature store first, then live news from gateway (fund/market news crawler).
+        chain: list[NewsProvider] = []
         try:
-            return NewsProviderFactory.create_provider(ProviderType.ETL_DB)
+            chain.append(NewsProviderFactory.create_provider(ProviderType.ETL_DB))
         except ValueError:
             pass
+        if settings.GATEWAY_NEWS_API_BASE_URL:
+            chain.append(GatewayNewsProvider())
+        if chain:
+            if len(chain) == 1:
+                return chain[0]
+            return CompositeNewsProvider(chain)
 
         # Try ProviderSystem next
         try:

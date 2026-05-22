@@ -62,7 +62,7 @@ export async function postInvestorRagQuery(
   accessToken: string,
   context?: FundRagQueryContext,
   conversationId?: string,
-  language: string = "en",
+  language: string = "vi",
 ): Promise<FundRagAnswer> {
   return apiRequest<FundRagAnswer>(investorFundPath(fundId, "/query"), {
     accessToken,

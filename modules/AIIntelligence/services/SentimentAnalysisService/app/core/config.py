@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     ALPHA_VANTAGE_API_KEY: str = "your_key_here"
     NEWSAPI_KEY: str = "your_key_here"
 
+    # News via API gateway (NewsCrawler at /api/news/v1/articles) — used when ETL table is empty
+    GATEWAY_NEWS_API_BASE_URL: str = "http://smartfund.ddns.net:5000/api/news/v1"
+    GATEWAY_PUBLIC_URL: str = "http://smartfund.ddns.net:5000"
+
     # ProviderSystem (finance news provider) (optional)
     PROVIDER_SYSTEM_BASE_URL: str = ""
     PROVIDER_SYSTEM_API_KEY: str = ""
@@ -64,6 +68,15 @@ class Settings(BaseSettings):
     PROVIDER_SYSTEM_BATCH_PATH: str = "/v1/news/by-tickers"
     PROVIDER_SYSTEM_SEARCH_PATH: str = "/v1/news/search"
     PROVIDER_SYSTEM_NEWS_MODE: str = "ticker"  # ticker | batch
+
+    # LLM (DeepSeek) for admin sentiment explanations
+    LLM_PROVIDER: str = "deepseek"
+    DEEPSEEK_API_KEY: Optional[str] = None
+    DEEPSEEK_BASE_URL: str = "https://api.deepseek.com/v1"
+    LLM_MODEL: str = "deepseek-v4-flash"
+    LLM_TEMPERATURE: float = 0.3
+    LLM_MAX_TOKENS: int = 800
+    SENTIMENT_EXPLAIN_DEFAULT_LANGUAGE: str = "vi"
 
     # ML Model
     MODEL_PROVIDER: str = "finbert"
