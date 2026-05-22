@@ -25,22 +25,20 @@ public sealed class InvestorRegisteredConsumer : IConsumer<InvestorRegisteredInt
     public async Task Consume(ConsumeContext<InvestorRegisteredIntegrationEvent> context)
     {
         var msg = context.Message;
-        var roles = _roleResolver.GetNewInvestorSpecialistRoles();
-        if (roles.Count == 0)
+        if (_roleResolver.GetFinanceStaffRoles().Count == 0)
         {
-            _logger.LogWarning("No specialist roles configured for investor registration notifications.");
+            _logger.LogWarning("No finance staff roles configured for investor registration notifications.");
             return;
         }
 
         var correlationId = string.IsNullOrWhiteSpace(msg.CorrelationId) ? msg.InvestorId.ToString("N") : msg.CorrelationId;
         var actionContext = string.IsNullOrWhiteSpace(msg.ActionContext) ? "pending_review" : msg.ActionContext;
 
-        foreach (var role in roles)
-        {
-            await _orchestrator.EnqueueAsync(new SendNotificationCommand
+        await FinanceStaffNotificationEnqueue.EnqueueForFinanceStaffAsync(
+            _orchestrator,
+            _roleResolver,
+            new SendNotificationCommand
             {
-                RecipientType = NotificationRecipientType.Role,
-                RecipientKey = role,
                 Channels = [NotificationChannel.InApp],
                 Title = "New investor registration requires review",
                 Body = $"Investor {msg.FullName} ({msg.Email}) registered a new account.",
@@ -49,7 +47,7 @@ public sealed class InvestorRegisteredConsumer : IConsumer<InvestorRegisteredInt
                 SourceEvent = "investor.registered",
                 SourceCorrelationId = correlationId,
                 Variables = NotificationDeepLinkBuilder.ForInvestor(msg.InvestorId, actionContext)
-            }, context.CancellationToken);
-        }
+            },
+            context.CancellationToken);
     }
 }

@@ -12,6 +12,7 @@ const serverEnvSchema = z.object({
     .optional()
     .default("false"),
   NEXT_PUBLIC_API_URL: z.string().url(),
+  INTERNAL_API_URL: z.string().url().optional(),
 });
 
 type ServerEnv = z.infer<typeof serverEnvSchema>;

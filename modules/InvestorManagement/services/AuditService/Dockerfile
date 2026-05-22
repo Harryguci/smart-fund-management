@@ -1,18 +1,17 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-# Copy project file and restore
-COPY src/AuditService.Api/AuditService.Api.csproj src/AuditService.Api/
-RUN dotnet restore src/AuditService.Api/AuditService.Api.csproj
+COPY SmartFund.Audit.Contracts/SmartFund.Audit.Contracts.csproj SmartFund.Audit.Contracts/
+COPY AuditService/src/AuditService.Api/AuditService.Api.csproj AuditService/src/AuditService.Api/
+RUN dotnet restore AuditService/src/AuditService.Api/AuditService.Api.csproj
 
-# Copy the rest and publish
-COPY . .
-RUN dotnet publish src/AuditService.Api/AuditService.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
+COPY SmartFund.Audit.Contracts/ SmartFund.Audit.Contracts/
+COPY AuditService/ AuditService/
+RUN dotnet publish AuditService/src/AuditService.Api/AuditService.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 
-# Install system dependencies
 RUN apt-get update && apt-get install -y \
     libgssapi-krb5-2 \
     && rm -rf /var/lib/apt/lists/*

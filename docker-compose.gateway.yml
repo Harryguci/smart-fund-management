@@ -1,14 +1,15 @@
 name: sfms-gateway
 
-# YARP routes live in gateway/appsettings.json (baked into the image on build).
-# Investor Management runs on a remote VPS; set IM_VPS_HOST (default 157.245.48.34).
-# Host ports must match modules/InvestorManagement/docker-compose.yml published ports.
+# Public entry: smartfund.ddns.net -> 152.42.254.211 (frontend :3000, gateway :5000).
+# OpenIddict issuer / browser authority: GATEWAY_PUBLIC_URL (proxied to IM identity).
+# Investor Management runs on IM VPS; set IM_VPS_HOST (default 157.245.48.34).
 #
+#   cp env.gateway.example .env
 #   docker compose -f docker-compose.gateway.yml pull api-gateway
 #   docker compose -f docker-compose.gateway.yml up -d --no-build
 #
-# Co-located AI services (sentiment, RAG, etc.) still use Docker DNS on sfms-network
-# when those stacks are started on this host with external network sfms-network.
+# AI + Ekyc on developer machine via ngrok (docker-compose.local-ai-tunnel.yml).
+# Override LOCAL_AI_TUNNEL_URL in .env when the tunnel URL changes.
 #
 # PaymentService (on IM VPS) calls gateway for internal investor APIs; gateway routes
 # investor-profile via IM_VPS_HOST:44302.
@@ -25,9 +26,14 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       IM_VPS_HOST: ${IM_VPS_HOST:-157.245.48.34}
-      Cors__AllowedOrigins: "http://localhost:3000,https://localhost:3000,http://localhost:3001,https://localhost:3001,http://152.42.254.211:3000,https://152.42.254.211:3000,http://localhost:5000,https://localhost:5000"
-      # JWT / OIDC metadata from Identity on IM VPS
+      GATEWAY_PUBLIC_URL: ${GATEWAY_PUBLIC_URL:-http://smartfund.ddns.net:5000}
+      FRONTEND_URL: ${FRONTEND_URL:-http://smartfund.ddns.net:3000}
+      Cors__AllowedOrigins: "${CORS_ALLOWED_ORIGINS:-http://localhost:3000,https://localhost:3000,http://localhost:3001,https://localhost:3001,http://152.42.254.211:3000,https://152.42.254.211:3000,http://smartfund.ddns.net:3000,https://smartfund.ddns.net:3000,http://localhost:5000,https://localhost:5000,http://smartfund.ddns.net:5000,https://smartfund.ddns.net:5000}"
+      # JWT signing keys: fetch metadata from IM identity (avoid gateway hairpin to public DNS).
+      # Tokens may still list issuer as the public gateway URL — allow via AdditionalValidIssuers.
       Jwt__Authority: http://${IM_VPS_HOST:-157.245.48.34}:44301
+      Jwt__AdditionalValidIssuers__0: ${GATEWAY_PUBLIC_URL:-http://smartfund.ddns.net:5000}
+      Jwt__AdditionalValidIssuers__1: http://sfms-api-gateway:8080
       # ServiceAddresses (used by gateway code)
       ServiceAddresses__IdentityService: http://${IM_VPS_HOST:-157.245.48.34}:44301
       ServiceAddresses__InvestorProfileService: http://${IM_VPS_HOST:-157.245.48.34}:44302
@@ -39,8 +45,13 @@ services:
       ServiceAddresses__MarketDataService: http://${IM_VPS_HOST:-157.245.48.34}:5200
       ServiceAddresses__TradingService: http://${IM_VPS_HOST:-157.245.48.34}:5010
       ServiceAddresses__ETLPipelineService: http://${IM_VPS_HOST:-157.245.48.34}:5202
-      ServiceAddresses__AccountingService: ${ACCOUNTING_SERVICE_BASE_URL:-http://152.42.254.211:5008}
-      ServiceAddresses__NewsCrawlerService: ${NEWS_CRAWLER_API_BASE_URL:-http://152.42.254.211:8007}
+      ServiceAddresses__AccountingService: ${ACCOUNTING_SERVICE_BASE_URL:-http://smartfund.ddns.net:5008}
+      ServiceAddresses__NewsCrawlerService: ${NEWS_CRAWLER_API_BASE_URL:-http://smartfund.ddns.net:8007}
+      ServiceAddresses__SentimentAnalysisService: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}
+      ServiceAddresses__PredictiveAnalyticsService: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}
+      ServiceAddresses__EkycService: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}
+      ServiceAddresses__FinancialRagService: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}
+      ServiceAddresses__PriceForecastingService: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}
       # YARP cluster upstreams (Investor Management on IM VPS)
       ReverseProxy__Clusters__identity-service-cluster__Destinations__identity-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:44301/
       ReverseProxy__Clusters__investor-profile-service-cluster__Destinations__investor-profile-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:44302/
@@ -52,10 +63,18 @@ services:
       ReverseProxy__Clusters__market-data-service-cluster__Destinations__market-data-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:5200/
       ReverseProxy__Clusters__trading-service-cluster__Destinations__trading-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:5010/
       ReverseProxy__Clusters__etl-pipeline-service-cluster__Destinations__etl-pipeline-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:5202/
-      ReverseProxy__Clusters__accounting-service-cluster__Destinations__accounting-service__Address: ${ACCOUNTING_SERVICE_BASE_URL:-http://152.42.254.211:5008}/
-      ReverseProxy__Clusters__news-crawler-service-cluster__Destinations__news-crawler-service__Address: ${NEWS_CRAWLER_API_BASE_URL:-http://152.42.254.211:8007}/
+      ReverseProxy__Clusters__ekyc-service-cluster__Destinations__ekyc-service__Address: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}/
+      ReverseProxy__Clusters__sentiment-analysis-service-cluster__Destinations__sentiment-analysis-service__Address: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}/
+      ReverseProxy__Clusters__predictive-analytics-service-cluster__Destinations__predictive-analytics-service__Address: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}/
+      ReverseProxy__Clusters__price-forecasting-service-cluster__Destinations__price-forecasting-service__Address: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}/
+      ReverseProxy__Clusters__financial-rag-service-cluster__Destinations__financial-rag-service__Address: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}/
+      ReverseProxy__Clusters__accounting-service-cluster__Destinations__accounting-service__Address: ${ACCOUNTING_SERVICE_BASE_URL:-http://smartfund.ddns.net:5008}/
+      ReverseProxy__Clusters__news-crawler-service-cluster__Destinations__news-crawler-service__Address: ${NEWS_CRAWLER_API_BASE_URL:-http://127.0.0.1:8007}/
     ports:
       - "5000:8080"
+    volumes:
+      # AI routes proxy to sub-gateway (ngrok); paths must not be rewritten here (sub-gateway maps to backends).
+      - ./gateway/appsettings.json:/app/appsettings.json:ro
     networks:
       - sfms-network
 

@@ -1,6 +1,8 @@
-import { getClientEnv } from "@/lib/env/client";
+import { Agent as HttpsAgent } from "https";
+import { getApiBaseUrl } from "@/lib/api/base-url";
 import { ApiError } from "@/lib/api/errors";
 import { buildApiFetchHeaders } from "@/lib/api/fetch-headers";
+import { getServerEnv } from "@/lib/env/server";
 
 type RequestOptions = {
   accessToken?: string;
@@ -8,24 +10,54 @@ type RequestOptions = {
   body?: string;
 };
 
+type NodeFetchInit = RequestInit & {
+  agent?: HttpsAgent;
+};
+
+function buildServerFetchInit(baseUrl: string, init: RequestInit): NodeFetchInit {
+  if (typeof window !== "undefined") {
+    return init;
+  }
+
+  try {
+    const serverEnv = getServerEnv();
+    const allowSelfSigned = serverEnv.AUTH_ACCEPT_SELF_SIGNED_CERTS === "true";
+    const parsed = new URL(baseUrl);
+
+    if (allowSelfSigned && parsed.protocol === "https:") {
+      return {
+        ...init,
+        agent: new HttpsAgent({ rejectUnauthorized: false }),
+      };
+    }
+  } catch {
+    // Fall back to default fetch options when server env is unavailable.
+  }
+
+  return init;
+}
+
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const env = getClientEnv();
+  const baseUrl = getApiBaseUrl();
   const correlationId = globalThis.crypto?.randomUUID?.() ?? `cid-${Date.now()}`;
-  const requestUrl = `${env.NEXT_PUBLIC_API_URL}${path}`;
+  const requestUrl = `${baseUrl}${path}`;
 
   if (process.env.NODE_ENV !== "production") {
     console.info(`[api] ${options.method ?? "GET"} ${requestUrl} (${correlationId})`);
   }
 
-  const response = await fetch(`${env.NEXT_PUBLIC_API_URL}${path}`, {
+  const fetchInit = buildServerFetchInit(baseUrl, {
     method: options.method ?? "GET",
-    headers: buildApiFetchHeaders(env.NEXT_PUBLIC_API_URL, {
+    headers: buildApiFetchHeaders(baseUrl, {
       "X-Correlation-Id": correlationId,
       ...(options.accessToken ? { Authorization: `Bearer ${options.accessToken}` } : {}),
     }),
     body: options.body,
     cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
   });
+
+  const response = await fetch(requestUrl, fetchInit);
 
   if (!response.ok) {
     let apiCode: string | undefined;

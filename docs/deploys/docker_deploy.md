@@ -4,6 +4,8 @@ This document explains how to build and deploy the **Smart Fund Management Syste
 
 The repository ships with multiple `docker-compose.*.yml` files (one per logical module) that share a single Docker network (`sfms-network`) and a single set of infrastructure containers (PostgreSQL, Redis, RabbitMQ). The deployment is split intentionally so each domain team can build and operate its services independently while still talking to the same shared backbone.
 
+> **Production (split VPS):** Gateway on `152.42.254.211`, Investor Management on `157.245.48.34`, local AI via ngrok — see [gateway-vps-architecture.md](./gateway-vps-architecture.md).
+
 ---
 
 ## 1. Architecture Overview
@@ -46,6 +48,18 @@ The repository ships with multiple `docker-compose.*.yml` files (one per logical
 | `smartfund-frontend/docker-compose.frontend.yml` (optional) | sfms-frontend (Next.js) | `3000:3000` |
 
 > The **only file that creates the shared resources** (Postgres, Redis, RabbitMQ, the `sfms-network` Docker network, and all `sfms_*` databases via `init-databases.sql`) is `modules/InvestorManagement/docker-compose.yml`. All other compose files attach to `sfms-network` as `external: true` and reuse those containers. **It must be started first.**
+
+### Notifications in this stack
+
+| Layer | Component | Role |
+|-------|-----------|------|
+| Browser / Next.js | `smartfund-frontend` | Calls `GET/POST /api/notifications/v1/*` on the API gateway |
+| Edge | `api-gateway` (`docker-compose.gateway.yml`) | Proxies to `notification-service` (`:5201` host port, or IM VPS in split deploy) |
+| API | `notification-service` | JWT-protected inbox + admin broadcast; Postgres `sfms_notification` |
+| Events | RabbitMQ + MassTransit | Consumers on exchanges `SFMS.InvestorManagement`, `SFMS.FundBalance`, `SFMS.Payments`, `SFMS.MarketData`, `SFMS.AIIntelligence` |
+| Publishers | `fund-balance-service`, `payment-service`, `investor-profile-service`, `market-data-service`, AI services | Must set `RabbitMQ__Host=sfms-rabbitmq` (not only ABP `Connections:Default`) |
+
+Event-driven in-app alerts require both **notification-service** and **publisher** services connected to the same RabbitMQ vhost (`sfms`).
 
 ---
 
@@ -323,6 +337,8 @@ All containers should report `Up` and (where defined) `(healthy)`.
 | `http://localhost:44301/.well-known/openid-configuration` | IdentityService OIDC metadata |
 | `http://localhost:44302/swagger` | InvestorProfile Swagger UI |
 | `http://localhost:5191/health` | FundBalanceService |
+| `http://localhost:5201/health` | NotificationService |
+| `http://localhost:5000/api/notifications/v1/me` | Notification inbox via gateway (401 without JWT; 200 with valid token) |
 | `http://localhost:5200/health` | MarketDataService |
 | `http://localhost:5202/health` | ETL Pipeline |
 | `http://localhost:8000/health` | Sentiment Analysis |
@@ -409,6 +425,8 @@ docker images "chuhuy/sfms:*" --format "{{.Repository}}:{{.Tag}}" | ForEach-Obje
 | Service can't reach Postgres | Using `localhost` inside a container instead of the service DNS name | Connection strings must use `postgres` / `sfms-postgres`, **not** `localhost` |
 | Port already in use | Local dev process bound to same port | Stop the local dev process or change the host-side port mapping |
 | RabbitMQ "access refused" | Vhost `sfms` not created | Confirm `RABBITMQ_DEFAULT_VHOST=sfms` is set; recreate the container with `down -v` |
+| In-app notifications never appear; `notification-service` logs show RabbitMQ connection to `localhost` | `notification-service` env used ABP `RabbitMQ__Connections__Default__*` only; MassTransit reads `RabbitMQ__Host` / `RabbitMQ__VirtualHost` | Ensure compose sets flat `RabbitMQ__Host=sfms-rabbitmq` (and vhost `sfms`); recreate `notification-service` and publishers (`fund-balance-service`, `payment-service`, `market-data-service`) |
+| `GET /api/notifications/v1/me` returns 401 via gateway | Missing or expired JWT | Sign in through frontend; confirm gateway routes `/api/notifications/v1/*` → notification cluster (`:5201` on IM host in split-VPS deploy) |
 | FinancialRAG `pgvector type "vector" does not exist` | Wrong Postgres image | Ensure `pgvector/pgvector:pg14` (default in compose), not plain `postgres:*` |
 | AI services crash on first start | Hugging Face model download interrupted | Re-run `docker compose up -d` to resume cache fill |
 | Out of disk space | Old images + dangling volumes | `docker system prune -af --volumes` (destructive) |

@@ -197,7 +197,7 @@ class ChartGenerator:
             colors = {
                 'lstm': '#1f77b4',
                 'transformer': '#ff7f0e',
-                'vllm': '#2ca02c',
+                'deepseek': '#2ca02c',
                 'prophet': '#d62728',
                 'ensemble': '#9467bd'
             }

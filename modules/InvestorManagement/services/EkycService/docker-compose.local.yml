@@ -1,0 +1,31 @@
+# EkycService on local dev machine — Postgres/Redis/RabbitMQ on IM VPS (157.245.48.34).
+#   docker compose -f docker-compose.local.yml up -d --build
+
+services:
+  ekyc-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: chuhuy/sfms:ekyc-service
+    container_name: sfms-ekyc-service
+    restart: unless-stopped
+    ports:
+      - "5011:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Host=${POSTGRES_HOST:-157.245.48.34};Port=${POSTGRES_PORT:-5432};Database=${EKYC_DB:-sfms_ekyc};User ID=${POSTGRES_USER:-sfms};Password=${POSTGRES_PASSWORD:-changeme_postgres};
+      Redis__Configuration: ${REDIS_HOST:-157.245.48.34}:6379,password=${REDIS_PASSWORD:-changeme_redis}
+      RabbitMQ__Connections__Default__HostName: ${RABBITMQ_HOST:-157.245.48.34}
+      RabbitMQ__Connections__Default__Port: "5672"
+      RabbitMQ__Connections__Default__UserName: sfms
+      RabbitMQ__Connections__Default__Password: changeme_rabbit
+      RabbitMQ__Connections__Default__VirtualHost: sfms
+      AuthServer__Authority: ${GATEWAY_PUBLIC_URL:-http://smartfund.ddns.net:5000}
+      AuthServer__RequireHttpsMetadata: "false"
+    networks:
+      - sfms-network
+
+networks:
+  sfms-network:
+    external: true
+    name: sfms-network

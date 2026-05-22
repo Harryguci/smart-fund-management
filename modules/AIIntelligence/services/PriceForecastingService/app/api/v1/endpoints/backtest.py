@@ -36,7 +36,7 @@ class BacktestRequest(BaseModel):
     step_size: int = Field(default=5, ge=1, le=30, description="Walk-forward step size")
     include_models: Optional[List[str]] = Field(
         default=None,
-        description="Models to evaluate (default: ['prophet']). Options: lstm, transformer, vllm, prophet"
+        description="Models to evaluate (default: ['prophet']). Options: lstm, transformer, deepseek, prophet"
     )
 
 

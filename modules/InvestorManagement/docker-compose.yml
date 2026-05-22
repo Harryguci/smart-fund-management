@@ -90,10 +90,10 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Default: Host=postgres;Port=5432;Database=sfms_identity;User ID=sfms;Password=changeme_postgres;
       OpenIddict__Applications__InvestorPortal_App__ClientId: InvestorPortal_App
-      OpenIddict__Applications__InvestorPortal_App__RootUrl: ${FRONTEND_URL:-http://152.42.254.211:3000}
+      OpenIddict__Applications__InvestorPortal_App__RootUrl: ${FRONTEND_URL:-http://smartfund.ddns.net:3000}
       OpenIddict__Applications__InvestorPortal_App__ClientSecret: "1q2w3e*"
-      OpenIddict__Applications__InvestorPortal_App__ExtraRedirectUris: "http://localhost:3000/api/auth/callback/abp,https://localhost:3000/api/auth/callback/abp,https://152.42.254.211:3000/api/auth/callback/abp"
-      OpenIddict__Applications__InvestorPortal_App__ExtraPostLogoutRedirectUris: "http://localhost:3000,http://localhost:3000/auth/signout,https://localhost:3000,https://localhost:3000/auth/signout,https://152.42.254.211:3000,https://152.42.254.211:3000/auth/signout"
+      OpenIddict__Applications__InvestorPortal_App__ExtraRedirectUris: "http://localhost:3000/api/auth/callback/abp,https://localhost:3000/api/auth/callback/abp,http://152.42.254.211:3000/api/auth/callback/abp,https://152.42.254.211:3000/api/auth/callback/abp,http://smartfund.ddns.net:3000/api/auth/callback/abp,https://smartfund.ddns.net:3000/api/auth/callback/abp"
+      OpenIddict__Applications__InvestorPortal_App__ExtraPostLogoutRedirectUris: "http://localhost:3000,http://localhost:3000/auth/signout,https://localhost:3000,https://localhost:3000/auth/signout,http://152.42.254.211:3000,http://152.42.254.211:3000/auth/signout,https://152.42.254.211:3000,https://152.42.254.211:3000/auth/signout,http://smartfund.ddns.net:3000,http://smartfund.ddns.net:3000/auth/signout,https://smartfund.ddns.net:3000,https://smartfund.ddns.net:3000/auth/signout"
       OpenIddict__Applications__AccountingService_App__ClientId: AccountingService_App
       OpenIddict__Applications__AccountingService_App__ClientSecret: "1q2w3e*"
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
@@ -178,14 +178,14 @@ services:
       RabbitMQ__Connections__Default__VirtualHost: sfms
       RabbitMQ__EventBus__ClientName: IdentityService
       RabbitMQ__EventBus__ExchangeName: SFMS.InvestorManagement
-      App__SelfUrl: ${GATEWAY_PUBLIC_URL:-http://152.42.254.211:5000}
-      App__RedirectAllowedUrls: ${FRONTEND_URL:-http://152.42.254.211:3000},https://152.42.254.211:3000,http://localhost:3000,https://localhost:3000,http://localhost:3001,https://localhost:3001
-      App__CorsOrigins: ${FRONTEND_URL:-http://152.42.254.211:3000},https://152.42.254.211:3000,http://localhost:3000,https://localhost:3000,http://localhost:3001,https://localhost:3001
-      AuthServer__Authority: ${GATEWAY_PUBLIC_URL:-http://152.42.254.211:5000}
+      App__SelfUrl: ${GATEWAY_PUBLIC_URL:-http://smartfund.ddns.net:5000}
+      App__RedirectAllowedUrls: ${FRONTEND_URL:-http://smartfund.ddns.net:3000},https://smartfund.ddns.net:3000,http://152.42.254.211:3000,https://152.42.254.211:3000,http://localhost:3000,https://localhost:3000,http://localhost:3001,https://localhost:3001
+      App__CorsOrigins: ${FRONTEND_URL:-http://smartfund.ddns.net:3000},https://smartfund.ddns.net:3000,http://152.42.254.211:3000,https://152.42.254.211:3000,http://localhost:3000,https://localhost:3000,http://localhost:3001,https://localhost:3001
+      AuthServer__Authority: ${GATEWAY_PUBLIC_URL:-http://smartfund.ddns.net:5000}
       AuthServer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
       AuthServer__RequireHttpsMetadata: "false"
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
-      ForwardedHeaders__AllowedHosts: "localhost:5000,152.42.254.211:5000"
+      ForwardedHeaders__AllowedHosts: "localhost:5000,152.42.254.211:5000,smartfund.ddns.net:5000"
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
       RemoteServices__InvestorProfile__BaseUrl: http://sfms-investor-profile-service:8080
       Registration__InternalApiKey: *sfms_internal_api_key
@@ -261,8 +261,8 @@ services:
   compliance-service:
     profiles: ["apps"]
     build:
-      context: ./services/ComplianceService
-      dockerfile: Dockerfile
+      context: ./services
+      dockerfile: ComplianceService/Dockerfile
     image: chuhuy/sfms:compliance-service
     container_name: sfms-compliance-service
     environment:
@@ -292,8 +292,8 @@ services:
   audit-service:
     profiles: ["apps"]
     build:
-      context: ./services/AuditService
-      dockerfile: Dockerfile
+      context: ./services
+      dockerfile: AuditService/Dockerfile
     image: chuhuy/sfms:audit-service
     container_name: sfms-audit-service
     environment:
@@ -321,13 +321,18 @@ services:
   fund-balance-service:
     profiles: ["apps"]
     build:
-      context: ./services/FundBalanceService
-      dockerfile: Dockerfile
+      context: ./services
+      dockerfile: FundBalanceService/Dockerfile
     image: chuhuy/sfms:fund-balance-service
     container_name: sfms-fund-balance-service
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Default: Host=postgres;Port=5432;Database=sfms_fund_balance;User ID=sfms;Password=changeme_postgres;
+      RabbitMQ__Host: sfms-rabbitmq
+      RabbitMQ__Port: "5672"
+      RabbitMQ__VirtualHost: sfms
+      RabbitMQ__Username: sfms
+      RabbitMQ__Password: changeme_rabbit
       RabbitMQ__Connections__Default__HostName: sfms-rabbitmq
       RabbitMQ__Connections__Default__Port: "5672"
       RabbitMQ__Connections__Default__UserName: sfms
@@ -357,8 +362,8 @@ services:
   payment-service:
     profiles: ["apps"]
     build:
-      context: ./services/PaymentService
-      dockerfile: Dockerfile
+      context: ./services
+      dockerfile: PaymentService/Dockerfile
     image: chuhuy/sfms:payment-service
     container_name: sfms-payment-service
     environment:
@@ -419,21 +424,31 @@ services:
   notification-service:
     profiles: ["apps"]
     build:
-      context: ./services/NotificationService
-      dockerfile: Dockerfile
+      context: ./services
+      dockerfile: NotificationService/Dockerfile
     image: chuhuy/sfms:notification-service
     container_name: sfms-notification-service
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Default: Host=postgres;Port=5432;Database=sfms_notification;User ID=sfms;Password=changeme_postgres;
+      # MassTransit reads flat RabbitMQ:* (see NotificationService.Api Program.cs).
+      RabbitMQ__Host: sfms-rabbitmq
+      RabbitMQ__Port: "5672"
+      RabbitMQ__VirtualHost: sfms
+      RabbitMQ__Username: sfms
+      RabbitMQ__Password: changeme_rabbit
       RabbitMQ__Connections__Default__HostName: sfms-rabbitmq
       RabbitMQ__Connections__Default__Port: "5672"
       RabbitMQ__Connections__Default__UserName: sfms
       RabbitMQ__Connections__Default__Password: changeme_rabbit
+      RabbitMQ__Connections__Default__VirtualHost: sfms
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
       Authentication__JwtBearer__Authority: http://sfms-identity-service:8080
+      Authentication__JwtBearer__Audience: SmartFundManagementSystemApplication
       Authentication__JwtBearer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
       Authentication__JwtBearer__RequireHttpsMetadata: "false"
+      Authentication__JwtBearer__ValidateIssuer: "false"
+      Authentication__JwtBearer__ValidateAudience: "false"
     ports:
       - "5201:8080"
     depends_on:

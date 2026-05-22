@@ -34,6 +34,31 @@ public sealed class NotificationOrchestratorTests
     }
 
     [Fact]
+    public async Task EnqueueAsync_NormalizesRoleRecipientKeyToLowercase()
+    {
+        var ingestion = new FakeIngestion();
+        var sut = new NotificationOrchestrator(
+            ingestion,
+            new TemplateRenderService(),
+            new NotificationPreferenceService(),
+            new NotificationRateLimitService());
+
+        await sut.EnqueueAsync(new SendNotificationCommand
+        {
+            RecipientType = NotificationRecipientType.Role,
+            RecipientKey = "FinanceSpecialist",
+            Channels = [NotificationChannel.InApp],
+            Title = "Title",
+            Body = "Body",
+            SourceEvent = "test",
+            SourceCorrelationId = "cid"
+        }, CancellationToken.None);
+
+        Assert.Single(ingestion.Stored);
+        Assert.Equal("financespecialist", ingestion.Stored[0].RecipientKey);
+    }
+
+    [Fact]
     public async Task EnqueueOtpDeliveryAsync_DoesNotStoreRawOtpOutsideBody()
     {
         var ingestion = new FakeIngestion();

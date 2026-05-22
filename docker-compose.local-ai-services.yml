@@ -1,0 +1,9 @@
+# Orchestrator placeholder — use etc/scripts/start-local-ai-stack.ps1 to start each stack.
+# Individual compose files:
+#   modules/AIIntelligence/services/SentimentAnalysisService/docker-compose.yml
+#   modules/AIIntelligence/services/PredictiveAnalyticsService/docker-compose.yml
+#   modules/AIIntelligence/services/PriceForecastingService/docker-compose.yml
+#   modules/AIIntelligence/services/FinancialRAGService/docker-compose.yml
+#   modules/InvestorManagement/services/EkycService/docker-compose.local.yml
+
+name: sfms-local-ai-services

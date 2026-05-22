@@ -13,7 +13,7 @@ class EnsembleForecaster:
     This class implements a weighted ensemble approach combining:
     1. LSTM Neural Network (technical patterns)
     2. Time Series Transformer (long-term dependencies)
-    3. vLLM LLM (qualitative analysis)
+    3. DeepSeek LLM (qualitative analysis)
     4. Prophet (trend + seasonality)
     
     The ensemble uses adaptive weighting based on recent model performance
@@ -24,32 +24,32 @@ class EnsembleForecaster:
         self,
         lstm_model_path: Optional[str] = None,
         transformer_model_name: str = "huggingface/ts-transformer-forecast",
-        vllm_model_name: str = "mistralai/Mistral-7B-Instruct-v0.2",
+        deepseek_model_name: str = "deepseek-v4-flash",
         device: str = "cpu"
     ):
         self.device = device
         self.lstm_model = None
         self.transformer_model = None
-        self.vllm_model = None
+        self.deepseek_model = None
         
         # Model weights (will be dynamically adjusted)
         self.weights = {
             'lstm': 0.30,
             'transformer': 0.30,
-            'vllm': 0.25,
+            'deepseek': 0.25,
             'prophet': 0.15
         }
         
         # Model configuration
         self.lstm_model_path = lstm_model_path
         self.transformer_model_name = transformer_model_name
-        self.vllm_model_name = vllm_model_name
+        self.deepseek_model_name = deepseek_model_name
         
         # Performance tracking
         self.model_performance = {
             'lstm': {'accuracy': 0.7, 'last_updated': datetime.utcnow()},
             'transformer': {'accuracy': 0.7, 'last_updated': datetime.utcnow()},
-            'vllm': {'accuracy': 0.65, 'last_updated': datetime.utcnow()},
+            'deepseek': {'accuracy': 0.65, 'last_updated': datetime.utcnow()},
             'prophet': {'accuracy': 0.6, 'last_updated': datetime.utcnow()}
         }
         
@@ -80,15 +80,15 @@ class EnsembleForecaster:
             logger.warning(f"Failed to initialize Transformer: {e}")
         
         try:
-            # Initialize vLLM
-            from app.ml.vllm_forecaster import VLLMForecaster
-            self.vllm_model = VLLMForecaster(
-                model_name=self.vllm_model_name,
+            # Initialize DeepSeek forecaster
+            from app.ml.vllm_forecaster import DeepSeekForecaster
+            self.deepseek_model = DeepSeekForecaster(
+                model_name=self.deepseek_model_name,
                 device=self.device
             )
-            logger.info("vLLM model initialized")
+            logger.info("DeepSeek forecaster initialized")
         except Exception as e:
-            logger.warning(f"Failed to initialize vLLM: {e}")
+            logger.warning(f"Failed to initialize DeepSeek forecaster: {e}")
     
     def forecast(
         self,
@@ -142,8 +142,8 @@ class EnsembleForecaster:
             except Exception as e:
                 logger.warning(f"Transformer forecast failed: {e}")
         
-        # 3. vLLM LLM Forecast
-        if self.vllm_model:
+        # 3. DeepSeek LLM Forecast
+        if self.deepseek_model:
             try:
                 # Prepare historical data for LLM
                 hist_dict = {
@@ -157,16 +157,16 @@ class EnsembleForecaster:
                     'macd': self._calculate_macd(historical_data[:, 3])
                 }
                 
-                vllm_forecast = self.vllm_model.generate_forecast(
+                deepseek_forecast = self.deepseek_model.generate_forecast(
                     symbol,
                     hist_dict,
                     sentiment_data,
                     fundamental_data,
                     horizon
                 )
-                forecasts['vllm'] = vllm_forecast
+                forecasts['deepseek'] = deepseek_forecast
             except Exception as e:
-                logger.warning(f"vLLM forecast failed: {e}")
+                logger.warning(f"DeepSeek forecast failed: {e}")
         
         # 4. Prophet Forecast (simplified)
         try:

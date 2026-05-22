@@ -13,6 +13,7 @@ internal static class PermissionClaims
     {
         "FinanceSpecialist",
         "Backoffice",
+        "Account",
         "Admin",
         "admin"
     };

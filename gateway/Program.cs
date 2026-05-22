@@ -6,6 +6,7 @@ using OpenTelemetry.Trace;
 using Serilog;
 using System.Net.Sockets;
 using Yarp.ReverseProxy.Configuration;
+using Yarp.ReverseProxy.Transforms;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -53,8 +54,12 @@ if (corsOrigins.Length == 0)
         "https://localhost:3001",
         "http://152.42.254.211:3000",
         "https://152.42.254.211:3000",
+        "http://smartfund.ddns.net:3000",
+        "https://smartfund.ddns.net:3000",
         "http://localhost:5000",
         "https://localhost:5000",
+        "http://smartfund.ddns.net:5000",
+        "https://smartfund.ddns.net:5000",
         "http://localhost:5001",
     ];
 }
@@ -93,11 +98,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         options.Authority = jwtConfig["Authority"] ?? "http://sfms-identity-service:8080";
         options.Audience = jwtConfig["Audience"];
         options.RequireHttpsMetadata = false;
+        var additionalValidIssuers = jwtConfig.GetSection("AdditionalValidIssuers").Get<string[]>();
 
         options.TokenValidationParameters = new Microsoft.IdentityModel.Tokens.TokenValidationParameters
         {
             ValidateIssuer = true,
-            ValidIssuers = new[] { options.Authority, "http://localhost:5000", "https://localhost:5000", "http://sfms-api-gateway:8080" },
+            ValidIssuers = BuildValidIssuers(options.Authority, additionalValidIssuers),
             ValidateAudience = true,
             ValidAudience = options.Audience,
             ValidateLifetime = true
@@ -125,9 +131,21 @@ builder.Services.AddOpenTelemetry()
 // Add YARP Reverse Proxy with custom error handling and logging
 builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
-    .AddTransforms(builderContext =>
+    .AddTransforms(transformBuilderContext =>
     {
-        // Add custom transforms if needed
+        var usesNgrokTunnel = transformBuilderContext.Cluster?.Destinations?.Values
+            .Any(d => d.Address.Contains("ngrok", StringComparison.OrdinalIgnoreCase)) == true;
+        if (!usesNgrokTunnel)
+        {
+            return;
+        }
+
+        transformBuilderContext.AddRequestTransform(transformContext =>
+        {
+            transformContext.ProxyRequest.Headers.TryAddWithoutValidation(
+                "ngrok-skip-browser-warning", "true");
+            return ValueTask.CompletedTask;
+        });
     });
 
 
@@ -364,4 +382,41 @@ app.Map("/debug/{*path}", (HttpContext context) =>
 });
 
 app.Run();
+
+static string[] BuildValidIssuers(string? authority, string[]? additionalIssuers)
+{
+    var issuers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    AddIssuerVariants(issuers, authority);
+    AddIssuerVariants(issuers, "http://localhost:5000");
+    AddIssuerVariants(issuers, "https://localhost:5000");
+    AddIssuerVariants(issuers, "http://sfms-api-gateway:8080");
+
+    if (additionalIssuers is not null)
+    {
+        foreach (var issuer in additionalIssuers)
+        {
+            AddIssuerVariants(issuers, issuer);
+        }
+    }
+
+    return issuers.ToArray();
+}
+
+static void AddIssuerVariants(HashSet<string> issuers, string? issuer)
+{
+    if (string.IsNullOrWhiteSpace(issuer))
+    {
+        return;
+    }
+
+    var trimmed = issuer.Trim().TrimEnd('/');
+    if (trimmed.Length == 0)
+    {
+        return;
+    }
+
+    issuers.Add(trimmed);
+    issuers.Add($"{trimmed}/");
+}
 

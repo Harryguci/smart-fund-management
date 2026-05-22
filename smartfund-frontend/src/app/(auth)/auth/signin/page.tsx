@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, Suspense } from "react";
+import { useCallback, useEffect, useRef, useState, Suspense } from "react";
 import { signIn, useSession } from "next-auth/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -14,10 +14,14 @@ function SignInForm() {
   const searchParams = useSearchParams();
   const { status } = useSession();
   const redirectedRef = useRef(false);
-  const signInTriggeredRef = useRef(false);
+  const [isRedirecting, setIsRedirecting] = useState(false);
   const registered = searchParams.get("registered");
   const isRegistered = registered === "true";
   const isSpecialistPending = registered === "specialist-pending";
+  const rawError = searchParams.get("error");
+  // NextAuth GET /api/auth/signin/abp sets error=abp (provider id fallback) — not a real failure.
+  const error =
+    rawError && rawError !== "abp" ? rawError : null;
 
   useEffect(() => {
     if (typeof window !== "undefined" && sessionStorage.getItem("abp_logout_in_progress")) {
@@ -31,21 +35,18 @@ function SignInForm() {
     }
   }, [pathname, router, status]);
 
-  useEffect(() => {
-    const error = searchParams.get("error");
-    if (status !== "unauthenticated" || signInTriggeredRef.current || error) {
-      return;
-    }
-
-    signInTriggeredRef.current = true;
+  const handleSignIn = useCallback(() => {
+    setIsRedirecting(true);
     void signIn("abp", { callbackUrl: "/dashboard" });
-  }, [status, searchParams]);
+  }, []);
+
+  const isLoading = status === "loading" || isRedirecting;
 
   return (
     <div className="mx-auto flex min-h-[calc(100vh-6rem)] max-w-md items-center justify-center">
       <div className="w-full rounded-xl border bg-white p-8 shadow-sm">
         {isRegistered && (
-          <div className="mb-6 rounded-md bg-green-50 p-4 text-sm text-green-800 border border-green-200">
+          <div className="mb-6 rounded-md border border-green-200 bg-green-50 p-4 text-sm text-green-800">
             {t("registeredSuccess")}
           </div>
         )}
@@ -54,16 +55,25 @@ function SignInForm() {
             {t("specialistPending")}
           </div>
         )}
-        {searchParams.get("error") && (
+        {error && (
           <div className="mb-6 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-            <span className="font-semibold">{tCommon("error")}:</span> {searchParams.get("error")}
+            <span className="font-semibold">{tCommon("error")}:</span> {error}
+            <p className="mt-2 text-xs text-red-700">
+              Clear cookies for this site or use a private window, then try again.
+            </p>
           </div>
         )}
         <h1 className="text-2xl font-semibold">{t("title")}</h1>
         <p className="mt-2 text-sm text-slate-600">{t("subtitle")}</p>
-        <div className="mt-6 rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-center text-sm text-slate-700">
-          {t("loading")}
-        </div>
+
+        <button
+          type="button"
+          onClick={handleSignIn}
+          disabled={isLoading}
+          className="mt-6 w-full rounded-md bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isLoading ? t("loading") : t("button")}
+        </button>
 
         <div className="mt-6 text-center text-sm text-slate-600">
           {t("noAccount")}{" "}

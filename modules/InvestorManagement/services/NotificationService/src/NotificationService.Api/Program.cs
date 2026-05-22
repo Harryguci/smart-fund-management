@@ -86,10 +86,19 @@ builder.Services.AddScoped<INavCalculatedNotificationHandler, NavCalculatedNotif
 builder.Services.AddScoped<INotificationBroadcastService, NotificationBroadcastService>();
 
 // MassTransit + RabbitMQ consumer for market alerts (SFMS.MarketData)
-var rabbitHost = configuration["RabbitMQ:Host"] ?? "localhost";
-var rabbitVHost = configuration["RabbitMQ:VirtualHost"] ?? "/";
-var rabbitUser = configuration["RabbitMQ:Username"] ?? "guest";
-var rabbitPass = configuration["RabbitMQ:Password"] ?? "guest";
+var rabbitSection = configuration.GetSection("RabbitMQ");
+var rabbitHost = rabbitSection["Host"]
+    ?? rabbitSection.GetSection("Connections:Default")["HostName"]
+    ?? "localhost";
+var rabbitVHost = rabbitSection["VirtualHost"]
+    ?? rabbitSection.GetSection("Connections:Default")["VirtualHost"]
+    ?? "/";
+var rabbitUser = rabbitSection["Username"]
+    ?? rabbitSection.GetSection("Connections:Default")["UserName"]
+    ?? "guest";
+var rabbitPass = rabbitSection["Password"]
+    ?? rabbitSection.GetSection("Connections:Default")["Password"]
+    ?? "guest";
 
 builder.Services.AddMassTransit(x =>
 {

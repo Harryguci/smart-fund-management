@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useSession } from "next-auth/react";
@@ -13,6 +13,7 @@ import {
   markLiabilityPaid,
   type CreateLiabilityRequest,
 } from "@/lib/api/accounting";
+import { mapApiError } from "@/lib/api/errors";
 import { useFundsSummary } from "@/features/admin-ops/queries/use-funds-summary";
 
 const PageHeader = dynamic(
@@ -22,6 +23,23 @@ const PageHeader = dynamic(
 
 const inputClassName =
   "w-full rounded-md border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-3 py-2 text-[var(--mg-text-primary)] shadow-sm focus:outline-none focus:ring-2 focus:ring-[var(--mg-accent-start)]/35";
+
+const vndNumberFormatter = new Intl.NumberFormat("vi-VN", {
+  maximumFractionDigits: 0,
+});
+
+function parseVndInput(value: string): number {
+  const digits = value.replace(/[^\d]/g, "");
+  return digits ? Number.parseInt(digits, 10) : 0;
+}
+
+function formatVndInput(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) {
+    return "";
+  }
+
+  return vndNumberFormatter.format(Math.trunc(value));
+}
 
 function formatStatus(
   status: string | undefined,
@@ -42,13 +60,16 @@ export default function AccountingLiabilitiesPage() {
 
   const [fundCode, setFundCode] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [form, setForm] = useState<CreateLiabilityRequest>({
     fundCode: "",
-    liabilityType: "ManagementFee",
+    liabilityType: "",
     amount: 0,
     accruedDate: new Date().toISOString().split("T")[0],
     status: "Pending",
+    currency: "VND",
   });
+  const [amountInput, setAmountInput] = useState("");
 
   const fundsQuery = useFundsSummary();
   const funds = useMemo(
@@ -81,7 +102,14 @@ export default function AccountingLiabilitiesPage() {
     mutationFn: (body: CreateLiabilityRequest) => createLiability(body, token),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["liabilities"] });
+      setFormError(null);
       setShowForm(false);
+      setAmountInput("");
+    },
+    onError: (error: { status?: number; code?: string; message?: string }) => {
+      setFormError(
+        error.status ? mapApiError(error.status, error.code) : error.message ?? t("createError"),
+      );
     },
   });
 
@@ -92,12 +120,29 @@ export default function AccountingLiabilitiesPage() {
 
   const items = liabilitiesQuery.data?.items ?? [];
 
+  useEffect(() => {
+    const firstType = typesQuery.data?.[0]?.code;
+    if (!firstType) {
+      return;
+    }
+
+    setForm((current) =>
+      current.liabilityType ? current : { ...current, liabilityType: firstType },
+    );
+  }, [typesQuery.data]);
+
+  const liabilityTypes = typesQuery.data ?? [];
+  const canSubmit =
+    Boolean(form.fundCode) &&
+    Boolean(form.liabilityType) &&
+    form.amount > 0 &&
+    Boolean(form.accruedDate);
+
   return (
     <div className="space-y-6">
       <PageHeader
         title={t("title")}
         description={t("description")}
-        icon={Wallet}
       />
 
       <div className="mg-card space-y-4 p-4">
@@ -124,7 +169,14 @@ export default function AccountingLiabilitiesPage() {
             type="button"
             className="mg-btn-primary inline-flex items-center gap-2 px-4 py-2"
             onClick={() => {
-              setForm((prev) => ({ ...prev, fundCode: fundCode || prev.fundCode }));
+              setFormError(null);
+              setForm((prev) => ({
+                ...prev,
+                fundCode: fundCode || prev.fundCode,
+                liabilityType: prev.liabilityType || liabilityTypes[0]?.code || "",
+                currency: "VND",
+              }));
+              setAmountInput(formatVndInput(form.amount));
               setShowForm(true);
             }}
           >
@@ -138,6 +190,7 @@ export default function AccountingLiabilitiesPage() {
             className="grid gap-3 border-t border-[var(--mg-border)] pt-4 md:grid-cols-2"
             onSubmit={(e) => {
               e.preventDefault();
+              setFormError(null);
               createMutation.mutate(form);
             }}
           >
@@ -168,29 +221,44 @@ export default function AccountingLiabilitiesPage() {
                 className={inputClassName}
                 value={form.liabilityType}
                 onChange={(e) => setForm({ ...form, liabilityType: e.target.value })}
+                disabled={typesQuery.isLoading || liabilityTypes.length === 0}
+                required
               >
-                {(typesQuery.data ?? []).map((typeItem) => (
+                <option value="" disabled>
+                  {typesQuery.isLoading ? t("loadingTypes") : t("selectType")}
+                </option>
+                {liabilityTypes.map((typeItem) => (
                   <option key={typeItem.code} value={typeItem.code}>
                     {typeItem.displayName}
                   </option>
                 ))}
               </select>
+              {typesQuery.isError ? (
+                <p className="mt-1 text-xs text-red-500">{t("loadTypesError")}</p>
+              ) : null}
             </div>
             <div>
               <label className="mb-1 block text-xs text-[var(--mg-text-muted)]">
                 {t("amountVnd")}
               </label>
-              <input
-                type="number"
-                min={0}
-                step="0.01"
-                className={inputClassName}
-                required
-                value={form.amount || ""}
-                onChange={(e) =>
-                  setForm({ ...form, amount: Number.parseFloat(e.target.value) || 0 })
-                }
-              />
+              <div className="relative">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  className={`${inputClassName} pr-14`}
+                  required
+                  placeholder={t("amountPlaceholder")}
+                  value={amountInput}
+                  onChange={(e) => {
+                    const amount = parseVndInput(e.target.value);
+                    setAmountInput(formatVndInput(amount));
+                    setForm({ ...form, amount });
+                  }}
+                />
+                <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-medium uppercase text-[var(--mg-text-muted)]">
+                  VND
+                </span>
+              </div>
             </div>
             <div>
               <label className="mb-1 block text-xs text-[var(--mg-text-muted)]">
@@ -204,11 +272,14 @@ export default function AccountingLiabilitiesPage() {
                 onChange={(e) => setForm({ ...form, accruedDate: e.target.value })}
               />
             </div>
+            {formError ? (
+              <p className="text-sm text-red-500 md:col-span-2">{formError}</p>
+            ) : null}
             <div className="flex gap-2 md:col-span-2">
               <button
                 type="submit"
                 className="mg-btn-primary inline-flex items-center gap-2 px-4 py-2"
-                disabled={createMutation.isPending}
+                disabled={createMutation.isPending || !canSubmit}
               >
                 {createMutation.isPending ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -230,6 +301,8 @@ export default function AccountingLiabilitiesPage() {
       <div className="mg-card overflow-x-auto">
         {liabilitiesQuery.isLoading ? (
           <p className="p-6 text-sm text-[var(--mg-text-muted)]">{t("loading")}</p>
+        ) : liabilitiesQuery.isError ? (
+          <p className="p-6 text-sm text-red-500">{t("loadLiabilitiesError")}</p>
         ) : items.length === 0 ? (
           <p className="p-6 text-sm text-[var(--mg-text-muted)]">{t("empty")}</p>
         ) : (
@@ -250,7 +323,7 @@ export default function AccountingLiabilitiesPage() {
                   <td className="p-3">{row.fundCode}</td>
                   <td className="p-3">{row.liabilityTypeDisplay || row.liabilityType}</td>
                   <td className="p-3 text-right tabular-nums">
-                    {row.amount.toLocaleString()} {row.currency}
+                    {vndNumberFormatter.format(row.amount)} {row.currency}
                   </td>
                   <td className="p-3">{new Date(row.accruedDate).toLocaleDateString()}</td>
                   <td className="p-3">{formatStatus(row.status, t)}</td>

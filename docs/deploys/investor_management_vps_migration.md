@@ -202,7 +202,7 @@ docker compose -f docker-compose.yml -f docker-compose.vps.yml --profile apps im
 
 ## 7. Phase F — Wire external API Gateway
 
-Gateway stays on another host; route YARP clusters to VPS host ports.
+Gateway stays on another host; route YARP clusters to VPS host ports. Full gateway topology: [gateway-vps-architecture.md](./gateway-vps-architecture.md).
 
 On the **gateway host** (e.g. `152.42.254.211`):
 

@@ -204,14 +204,14 @@ def test_query_includes_live_portfolio_context_when_available(client: TestClient
     assert response.json()["answer"] == "Portfolio is profitable."
 
 
-def test_query_returns_config_message_when_gemini_missing_api_key(
+def test_query_returns_config_message_when_deepseek_missing_api_key(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ):
     monkeypatch.setattr(settings, "DATABASE_URL", "postgresql://test/test")
-    monkeypatch.setattr(settings, "LLM_PROVIDER", "gemini")
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "deepseek")
     monkeypatch.setattr(settings, "EMBEDDING_PROVIDER", "voyage")
     monkeypatch.setattr(settings, "VOYAGE_API_KEY", "voyage-test-key")
-    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
+    monkeypatch.setattr(settings, "DEEPSEEK_API_KEY", "")
     monkeypatch.setattr(rag, "get_async_session_local", lambda: _FakeSessionFactory())
 
     response = client.post(
@@ -223,7 +223,7 @@ def test_query_returns_config_message_when_gemini_missing_api_key(
     assert response.status_code == 200
     body = response.json()
     assert body["confidence"] == 0.0
-    assert "llm.gemini.api_key:not_configured" in body["answer"]
+    assert "llm.deepseek.api_key:not_configured" in body["answer"]
 
 
 def test_upload_rejects_non_pdf_file(client: TestClient, monkeypatch: pytest.MonkeyPatch):

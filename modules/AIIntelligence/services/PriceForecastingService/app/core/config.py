@@ -66,12 +66,11 @@ class Settings(BaseSettings):
     TRANSFORMER_PREDICTION_LENGTH: int = int(os.getenv("TRANSFORMER_PREDICTION_LENGTH", "30"))
     TRANSFORMER_CONTEXT_LENGTH: int = int(os.getenv("TRANSFORMER_CONTEXT_LENGTH", "60"))
     
-    # vLLM Configuration
-    VLLM_MODEL_NAME: str = os.getenv("VLLM_MODEL_NAME", "mistralai/Mistral-7B-Instruct-v0.2")
-    VLLM_TENSOR_PARALLEL_SIZE: int = int(os.getenv("VLLM_TENSOR_PARALLEL_SIZE", "1"))
-    VLLM_MAX_MODEL_LEN: int = int(os.getenv("VLLM_MAX_MODEL_LEN", "2048"))
-    VLLM_GPU_MEMORY_UTILIZATION: float = float(os.getenv("VLLM_GPU_MEMORY_UTILIZATION", "0.9"))
-    VLLM_ENABLED: bool = os.getenv("VLLM_ENABLED", "False").lower() == "true"
+    # DeepSeek LLM configuration
+    DEEPSEEK_MODEL_NAME: str = os.getenv("DEEPSEEK_MODEL_NAME", "deepseek-v4-flash")
+    DEEPSEEK_BASE_URL: str = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1")
+    DEEPSEEK_API_KEY: Optional[str] = os.getenv("DEEPSEEK_API_KEY")
+    DEEPSEEK_ENABLED: bool = os.getenv("DEEPSEEK_ENABLED", "True").lower() == "true"
     
     # Device
     @property
@@ -92,7 +91,7 @@ class Settings(BaseSettings):
     ENSEMBLE_ENABLED: bool = os.getenv("ENSEMBLE_ENABLED", "True").lower() == "true"
     ENSEMBLE_LSTM_WEIGHT: float = float(os.getenv("ENSEMBLE_LSTM_WEIGHT", "0.30"))
     ENSEMBLE_TRANSFORMER_WEIGHT: float = float(os.getenv("ENSEMBLE_TRANSFORMER_WEIGHT", "0.30"))
-    ENSEMBLE_VLLM_WEIGHT: float = float(os.getenv("ENSEMBLE_VLLM_WEIGHT", "0.25"))
+    ENSEMBLE_DEEPSEEK_WEIGHT: float = float(os.getenv("ENSEMBLE_DEEPSEEK_WEIGHT", "0.25"))
     ENSEMBLE_PROPHET_WEIGHT: float = float(os.getenv("ENSEMBLE_PROPHET_WEIGHT", "0.15"))
     
     class Config:

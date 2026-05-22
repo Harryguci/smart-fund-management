@@ -61,7 +61,7 @@ async def forecast_price(
     """
     UC1: Generate price forecast for a symbol.
     
-    This endpoint uses an ensemble of ML models (LSTM, Transformer, vLLM, Prophet)
+    This endpoint uses an ensemble of ML models (LSTM, Transformer, DeepSeek, Prophet)
     combined with sentiment analysis to predict future price movements.
     """
     try:

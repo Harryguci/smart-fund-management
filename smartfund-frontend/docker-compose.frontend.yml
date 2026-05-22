@@ -16,10 +16,19 @@ services:
       - "3000:3000"
     env_file:
       - .env.prod
+    environment:
+      # Server-side fetches (SSR, NextAuth) must use Docker network — public DNS hairpin fails in-container.
+      INTERNAL_AUTH_AUTHORITY: http://sfms-api-gateway:8080
+      INTERNAL_API_URL: http://sfms-api-gateway:8080
+      # Runtime override for SSR (getApiBaseUrl); browser bundle still uses smartfund.ddns.net from build.
+      NEXT_PUBLIC_API_URL: http://sfms-api-gateway:8080
+    # Browser OAuth still uses NEXT_PUBLIC_* from .env.prod (smartfund.ddns.net:5000).
+    extra_hosts:
+      - "smartfund.ddns.net:host-gateway"
     networks:
       - sfms-network
 
 networks:
   sfms-network:
+    external: true
     name: sfms-network
-    driver: bridge

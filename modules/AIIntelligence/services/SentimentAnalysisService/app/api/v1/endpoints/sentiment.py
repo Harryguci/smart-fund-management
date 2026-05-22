@@ -306,6 +306,7 @@ async def get_public_ticker_sentiment(
     """Anonymous guest sentiment snapshot (public landing)."""
     return await get_ticker_sentiment_internal(
         ticker=ticker,
+        provider=None,
         lookback_hours=lookback_hours,
         limit=limit,
         service=service,

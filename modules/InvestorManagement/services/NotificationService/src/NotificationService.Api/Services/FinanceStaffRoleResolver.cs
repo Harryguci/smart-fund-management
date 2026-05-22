@@ -20,8 +20,7 @@ public sealed class FinanceStaffRoleResolver : IFinanceStaffRoleResolver
 
     public IReadOnlyList<string> GetFinanceStaffRoles() => NormalizeRoles(_options.FinanceStaffRoles);
 
-    public IReadOnlyList<string> GetNewInvestorSpecialistRoles() =>
-        NormalizeRoles(_options.NewInvestorSpecialistRoles);
+    public IReadOnlyList<string> GetNewInvestorSpecialistRoles() => GetFinanceStaffRoles();
 
     private static string[] NormalizeRoles(IEnumerable<string> roles) =>
         roles

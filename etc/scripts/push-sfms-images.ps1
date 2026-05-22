@@ -66,12 +66,13 @@ function Push-Image {
 
 $images = @(
     New-ImageSpec -Name "api-gateway" -Context (Join-Path $repoRoot "gateway")
+    New-ImageSpec -Name "sub-gateway" -Context (Join-Path $repoRoot "sub-gateway")
     New-ImageSpec -Name "identity-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services/IdentityService")
     New-ImageSpec -Name "investor-profile-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services/InvestorProfileService")
     New-ImageSpec -Name "compliance-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services") -Dockerfile "ComplianceService/Dockerfile"
-    New-ImageSpec -Name "audit-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services/AuditService")
+    New-ImageSpec -Name "audit-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services") -Dockerfile "AuditService/Dockerfile"
     New-ImageSpec -Name "fund-balance-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services") -Dockerfile "FundBalanceService/Dockerfile"
-    New-ImageSpec -Name "payment-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services/PaymentService")
+    New-ImageSpec -Name "payment-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services") -Dockerfile "PaymentService/Dockerfile"
     New-ImageSpec -Name "notification-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services") -Dockerfile "NotificationService/Dockerfile"
     New-ImageSpec -Name "trading-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services/TradingService")
     New-ImageSpec -Name "market-data-service" -Context (Join-Path $repoRoot "modules/InvestorManagement/services/MarketDataService")

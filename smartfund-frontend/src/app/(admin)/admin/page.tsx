@@ -8,7 +8,7 @@ import {
   TrendingDown,
   Minus,
 } from "lucide-react";
-import { requireFinanceSession } from "@/lib/auth/session";
+import { getSession } from "@/lib/auth/session";
 import { getFundsSummary, getAdminDashboardChart } from "@/lib/api/admin/funds";
 import { getAuditStream } from "@/lib/api/admin/audit";
 import { getAlertEvents } from "@/lib/api/market-data";
@@ -48,24 +48,29 @@ function formatCurrency(value: number) {
 
 export default async function AdminDashboardPage() {
   const t = await getTranslations("AdminDashboard");
-  const session = await requireFinanceSession();
-  const accessToken = session.accessToken as string;
+  const session = await getSession();
+  const accessToken = session?.accessToken as string | undefined;
 
-  // Fetch real data
-  const [funds, chartResult, allAlerts, allActivities, breaches] =
-    await Promise.all([
-      getFundsSummary(accessToken).catch(() => [] as FundSummary[]),
-      getAdminDashboardChart(6, accessToken).then(
-        (data) => ({ data, error: null as string | null }),
-        (error: unknown) => ({
-          data: [] as Awaited<ReturnType<typeof getAdminDashboardChart>>,
-          error: error instanceof Error ? error.message : t("chartErrorFallback"),
-        }),
-      ),
-      getAlertEvents(accessToken, { limit: 5 }).catch(() => []),
-      getAuditStream(accessToken).catch(() => []),
-      getComplianceBreaches(accessToken).catch(() => [] as ComplianceBreach[]),
-    ]);
+  const emptyChart = {
+    data: [] as Awaited<ReturnType<typeof getAdminDashboardChart>>,
+    error: null as string | null,
+  };
+
+  const [funds, chartResult, allAlerts, allActivities, breaches] = accessToken
+    ? await Promise.all([
+        getFundsSummary(accessToken).catch(() => [] as FundSummary[]),
+        getAdminDashboardChart(6, accessToken).then(
+          (data) => ({ data, error: null as string | null }),
+          (error: unknown) => ({
+            data: [] as Awaited<ReturnType<typeof getAdminDashboardChart>>,
+            error: error instanceof Error ? error.message : t("chartErrorFallback"),
+          }),
+        ),
+        getAlertEvents(accessToken, { limit: 5 }).catch(() => []),
+        getAuditStream(accessToken, { limit: 4 }).catch(() => []),
+        getComplianceBreaches(accessToken).catch(() => [] as ComplianceBreach[]),
+      ])
+    : [[], emptyChart, [], [], []];
 
   const chartData = chartResult.data;
   const chartError = chartResult.error;

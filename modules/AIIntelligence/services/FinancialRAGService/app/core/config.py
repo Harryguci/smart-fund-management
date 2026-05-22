@@ -2,7 +2,7 @@
 
 from typing import Literal, Optional
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings
 
 
@@ -41,16 +41,17 @@ class Settings(BaseSettings):
     # ──────────────────────────────────────────────────
     # AI provider configuration
     # ──────────────────────────────────────────────────
-    LLM_PROVIDER: Literal["self_hosted", "gemini"] = "self_hosted"
+    LLM_PROVIDER: Literal["self_hosted", "deepseek"] = "deepseek"
     EMBEDDING_PROVIDER: Literal["voyage", "self_hosted"] = "voyage"
 
     # Self-hosted LLM (OpenAI-compatible endpoint, e.g. vLLM)
     SELF_HOSTED_LLM_BASE_URL: str = "http://localhost:8003/v1"
     SELF_HOSTED_LLM_API_KEY: str = "EMPTY"
 
-    # Gemini (direct API)
-    GEMINI_API_KEY: str = ""
-    GEMINI_LLM_MODEL: str = "gemini-2.5-flash"
+    # DeepSeek (direct API via OpenAI-compatible endpoint)
+    DEEPSEEK_API_KEY: str = ""
+    DEEPSEEK_BASE_URL: str = "https://api.deepseek.com/v1"
+    DEEPSEEK_LLM_MODEL: str = "deepseek-v4-flash"
 
     # Hosted embeddings (VoyageAI)
     VOYAGE_API_KEY: str = ""
@@ -165,11 +166,30 @@ class Settings(BaseSettings):
     JWT_EXPECTED_ISSUER: Optional[str] = None
     JWT_EXPECTED_AUDIENCE: Optional[str] = None
 
+    @field_validator("LLM_PROVIDER", mode="before")
+    @classmethod
+    def normalize_llm_provider(cls, value: str) -> str:
+        if value == "gemini":
+            return "deepseek"
+        return value
+
     @property
     def effective_llm_model(self) -> str:
-        if self.LLM_PROVIDER == "gemini":
-            return self.GEMINI_LLM_MODEL
+        if self.LLM_PROVIDER == "deepseek":
+            return self.DEEPSEEK_LLM_MODEL
         return self.RAG_LLM_MODEL
+
+    @property
+    def effective_llm_base_url(self) -> str:
+        if self.LLM_PROVIDER == "deepseek":
+            return self.DEEPSEEK_BASE_URL
+        return self.effective_self_hosted_llm_base_url
+
+    @property
+    def effective_llm_api_key(self) -> str:
+        if self.LLM_PROVIDER == "deepseek":
+            return self.DEEPSEEK_API_KEY
+        return self.effective_self_hosted_llm_api_key
 
     @property
     def effective_self_hosted_llm_base_url(self) -> str:
@@ -200,11 +220,13 @@ class Settings(BaseSettings):
                 issues.append("llm.self_hosted.base_url:not_configured")
             if not self.effective_llm_model:
                 issues.append("llm.self_hosted.model:not_configured")
-        elif self.LLM_PROVIDER == "gemini":
-            if not self.GEMINI_API_KEY:
-                issues.append("llm.gemini.api_key:not_configured")
+        elif self.LLM_PROVIDER == "deepseek":
+            if not self.DEEPSEEK_BASE_URL:
+                issues.append("llm.deepseek.base_url:not_configured")
+            if not self.DEEPSEEK_API_KEY:
+                issues.append("llm.deepseek.api_key:not_configured")
             if not self.effective_llm_model:
-                issues.append("llm.gemini.model:not_configured")
+                issues.append("llm.deepseek.model:not_configured")
         return issues
 
     def validate_embedding_provider_config(self) -> list[str]:
@@ -240,6 +262,7 @@ class Settings(BaseSettings):
         # Resolve .env relative to this file (app/core/config.py), not CWD
         env_file = str(Path(__file__).resolve().parents[2] / ".env")
         case_sensitive = True
+        extra = "ignore"
 
 
 settings = Settings()

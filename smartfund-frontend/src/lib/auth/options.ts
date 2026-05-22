@@ -88,9 +88,6 @@ export function getAuthOptions(): NextAuthOptions {
     ? new HttpsAgent({ rejectUnauthorized: false })
     : undefined;
   
-  // The issuer usually needs a trailing slash if the server provides one (like OpenIddict does by default for the root)
-  const issuerUrl = `${publicAuthority}/`;
-
   const abpProvider: OAuthConfig<OidcProfile> = {
     id: "abp",
     name: "ABP Identity",
@@ -98,6 +95,9 @@ export function getAuthOptions(): NextAuthOptions {
     clientId: env.NEXT_PUBLIC_CLIENT_ID,
     clientSecret: env.AUTH_CLIENT_SECRET,
     checks: ["pkce", "state"],
+    // Issuer metadata for openid-client (no wellKnown — avoids server-side discovery hairpin).
+    issuer: `${publicAuthority}/`,
+    jwks_endpoint: `${publicAuthority}/.well-known/jwks`,
     authorization: {
       url: `${publicAuthority}/connect/authorize`,
       params: {
@@ -236,6 +236,10 @@ export function getAuthOptions(): NextAuthOptions {
         }
       },
       async redirect({ url, baseUrl }) {
+        // Block accidental redirects to Docker-only hostnames (from stale OIDC metadata).
+        if (/sfms-api-gateway|127\.0\.0\.1:8080/i.test(url)) {
+          return `${baseUrl}/auth/signin?error=Configuration`;
+        }
         if (url.startsWith(baseUrl)) {
           return url;
         }

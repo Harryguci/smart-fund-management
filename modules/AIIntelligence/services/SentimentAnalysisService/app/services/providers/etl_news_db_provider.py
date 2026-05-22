@@ -107,11 +107,17 @@ class EtlNewsDbProvider(NewsProvider):
             return []
 
         clauses: List[str] = []
+        date_clauses: List[str] = []
         params: dict[str, object] = {
-            "from_date": from_date,
-            "to_date": to_date,
             "limit": min(max(limit, 1), 200),
         }
+        if from_date is not None:
+            date_clauses.append("COALESCE(published_at, crawled_at) >= :from_date")
+            params["from_date"] = from_date
+        if to_date is not None:
+            date_clauses.append("COALESCE(published_at, crawled_at) <= :to_date")
+            params["to_date"] = to_date
+        date_filter = " AND ".join(date_clauses) if date_clauses else "TRUE"
 
         for index, keyword in enumerate(sanitized_keywords):
             like_key = f"kw_like_{index}"
@@ -154,8 +160,7 @@ class EtlNewsDbProvider(NewsProvider):
                 metadata::text AS metadata_json
             FROM etl_news_articles
             WHERE
-                (:from_date IS NULL OR COALESCE(published_at, crawled_at) >= :from_date)
-                AND (:to_date IS NULL OR COALESCE(published_at, crawled_at) <= :to_date)
+                {date_filter}
                 AND ({' OR '.join(clauses)})
             ORDER BY COALESCE(published_at, crawled_at) DESC, crawled_at DESC
             LIMIT :limit

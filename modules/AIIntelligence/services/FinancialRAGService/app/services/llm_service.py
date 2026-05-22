@@ -87,23 +87,13 @@ def get_llm():
     """Return a singleton chat model selected by LLM_PROVIDER."""
     global _llm
     if _llm is None:
-        if settings.LLM_PROVIDER == "gemini":
-            from langchain_google_genai import ChatGoogleGenerativeAI
-
-            _llm = ChatGoogleGenerativeAI(
-                model=settings.effective_llm_model,
-                google_api_key=settings.GEMINI_API_KEY,
-                temperature=settings.RAG_LLM_TEMPERATURE,
-                max_output_tokens=settings.RAG_LLM_MAX_TOKENS,
-            )
-        else:
-            _llm = ChatOpenAI(
-                model=settings.effective_llm_model,
-                base_url=settings.effective_self_hosted_llm_base_url,
-                api_key=settings.effective_self_hosted_llm_api_key,
-                temperature=settings.RAG_LLM_TEMPERATURE,
-                max_tokens=settings.RAG_LLM_MAX_TOKENS,
-            )
+        _llm = ChatOpenAI(
+            model=settings.effective_llm_model,
+            base_url=settings.effective_llm_base_url,
+            api_key=settings.effective_llm_api_key,
+            temperature=settings.RAG_LLM_TEMPERATURE,
+            max_tokens=settings.RAG_LLM_MAX_TOKENS,
+        )
     return _llm
 
 

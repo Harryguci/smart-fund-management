@@ -191,47 +191,32 @@ Report:
         """Call the configured LLM provider."""
         provider = settings.LLM_PROVIDER.strip().lower()
 
-        if provider == "fingpt":
-            result = await self._call_fingpt(prompt)
+        if provider == "deepseek" and settings.DEEPSEEK_API_KEY:
+            result = await self._call_deepseek(prompt)
             if result:
                 return result
-            logger.warning("FinGPT call failed, falling back to Gemini/mock report")
-
-        if provider == "gemini" and settings.GEMINI_API_KEY:
-            try:
-                from langchain_google_genai import ChatGoogleGenerativeAI
-
-                llm = ChatGoogleGenerativeAI(
-                    model=settings.LLM_MODEL,
-                    google_api_key=settings.GEMINI_API_KEY,
-                    temperature=settings.LLM_TEMPERATURE,
-                    max_output_tokens=settings.LLM_MAX_TOKENS,
-                )
-                response = await llm.ainvoke(prompt)
-                return response.content or ""
-            except Exception as e:
-                logger.error("Gemini call failed: %s", e)
-                return self._generate_mock_report()
+            logger.warning("DeepSeek call failed, falling back to mock report")
         return self._generate_mock_report()
 
-    async def _call_fingpt(self, prompt: str) -> str:
-        """Call a FinGPT checkpoint exposed through an OpenAI-compatible endpoint."""
-        base_url = (settings.FINGPT_LLM_BASE_URL or "").rstrip("/")
+    async def _call_deepseek(self, prompt: str) -> str:
+        """Call the DeepSeek chat completion API."""
+        base_url = settings.DEEPSEEK_BASE_URL.rstrip("/")
         if not base_url:
             return ""
 
         url = f"{base_url}/chat/completions"
-        headers = {"Content-Type": "application/json"}
-        if settings.FINGPT_LLM_API_KEY:
-            headers["Authorization"] = f"Bearer {settings.FINGPT_LLM_API_KEY}"
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {settings.DEEPSEEK_API_KEY}",
+        }
 
         payload = {
-            "model": settings.FINGPT_LLM_MODEL,
+            "model": settings.LLM_MODEL,
             "messages": [
                 {
                     "role": "system",
                     "content": (
-                        "You are FinGPT, a finance-specialized analysis model. "
+                        "You are DeepSeek, a finance-specialized analysis model. "
                         "Produce concise, evidence-based investment commentary."
                     ),
                 },
@@ -253,7 +238,7 @@ Report:
                     if content:
                         return str(content)
         except Exception as e:
-            logger.error("FinGPT call failed: %s", e)
+            logger.error("DeepSeek call failed: %s", e)
         return ""
 
     def _generate_mock_report(self) -> str:

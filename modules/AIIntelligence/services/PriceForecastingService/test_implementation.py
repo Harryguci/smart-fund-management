@@ -126,7 +126,7 @@ def test_ensemble_forecaster():
         assert forecaster.device == "cpu"
         assert 'lstm' in forecaster.weights
         assert 'transformer' in forecaster.weights
-        assert 'vllm' in forecaster.weights
+        assert 'deepseek' in forecaster.weights
         assert 'prophet' in forecaster.weights
         print("✓ EnsembleForecaster instance created")
         

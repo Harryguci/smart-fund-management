@@ -58,13 +58,10 @@ class Settings(BaseSettings):
     CONFIDENCE_LEVEL: float = 0.95
 
     # LLM Settings
-    LLM_PROVIDER: str = "gemini"  # gemini, openai, or fingpt
-    GEMINI_API_KEY: Optional[str] = None
-    OPENAI_API_KEY: Optional[str] = None
-    LLM_MODEL: str = "gemini-3.1-flash-lite"  # or gpt-4o, gemini-1.5-pro, gemini-2.0-flash
-    FINGPT_LLM_BASE_URL: Optional[str] = None
-    FINGPT_LLM_API_KEY: Optional[str] = None
-    FINGPT_LLM_MODEL: str = "FinGPT-forecast"
+    LLM_PROVIDER: str = "deepseek"
+    DEEPSEEK_API_KEY: Optional[str] = None
+    DEEPSEEK_BASE_URL: str = "https://api.deepseek.com/v1"
+    LLM_MODEL: str = "deepseek-v4-flash"
     LLM_TEMPERATURE: float = 0.2
     LLM_MAX_TOKENS: int = 1000
 

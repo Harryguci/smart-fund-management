@@ -47,10 +47,11 @@ public sealed class NotificationOrchestrator : INotificationOrchestrator
                 continue;
             }
 
+            var recipientKey = NormalizeRecipientKey(command.RecipientType, command.RecipientKey);
             var model = new NotificationCreateModel
             {
                 RecipientType = command.RecipientType,
-                RecipientKey = command.RecipientKey,
+                RecipientKey = recipientKey,
                 Channel = channel,
                 Title = rendered.Title,
                 Body = rendered.Body,
@@ -90,6 +91,14 @@ public sealed class NotificationOrchestrator : INotificationOrchestrator
             .Select(c => c.Trim().ToLowerInvariant())
             .Distinct()
             .ToArray();
+
+    private static string NormalizeRecipientKey(string recipientType, string recipientKey)
+    {
+        var trimmed = recipientKey.Trim();
+        return recipientType.Equals(NotificationRecipientType.Role, StringComparison.OrdinalIgnoreCase)
+            ? trimmed.ToLowerInvariant()
+            : trimmed;
+    }
 
     private static void Validate(string recipientType, string recipientKey)
     {

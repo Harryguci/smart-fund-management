@@ -1,0 +1,85 @@
+=== pwd / compose ===
+/root/sfms-im
+-rw-r--r-- 1 root root   729 May 22 12:44 .env
+-rw-r--r-- 1 root root 26374 May 22 16:18 docker-compose.yml
+
+=== containers (identity/frontend related) ===
+sfms-identity-service Up 4 hours
+sfms-identity-db-migrator Exited (0) About an hour ago
+
+=== .env auth-related ===
+GATEWAY_PUBLIC_URL=http://smartfund.ddns.net:5000
+FRONTEND_URL=http://smartfund.ddns.net:3000
+
+=== identity logs (login/oauth/redirect, last 100) ===
+  "redirect_uri": "http://smartfund.ddns.net:3000/api/auth/callback/abp",
+  "client_id": "InvestorPortal_App",
+UPDATE "OpenIddictTokens" AS o
+[17:01:25 WRN] An error occurred while trying to revoke the tokens associated with the authorization '3a210fb7-c4b8-1d4e-dbd4-167b575eb127'.
+Npgsql.NpgsqlException (0x80004005): Received backend message BindComplete while expecting ReadyForQueryMessage. Please file a bug.
+   at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+   at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+   at Npgsql.NpgsqlDataReader.Consume(Boolean async, Exception firstException)
+   at Npgsql.NpgsqlDataReader.Consume(Boolean async, Exception firstException)
+   at Castle.DynamicProxy.NoCoverage.RethrowHelper.Rethrow(Exception exception)
+   at Castle.DynamicProxy.NoCoverage.RethrowHelper.RethrowInnerIfAggregate(Exception exception)
+   at Castle.Proxies.IBasicRepository`1Proxy_14.RevokeByAuthorizationIdAsync(Guid id, CancellationToken cancellationToken)
+   at Volo.Abp.OpenIddict.Tokens.AbpOpenIddictTokenStore.RevokeByAuthorizationIdAsync(String identifier, CancellationToken cancellationToken)
+   at OpenIddict.Server.OpenIddictServerHandlers.Protection.ValidateTokenEntry.HandleAsync(ValidateTokenContext context)
+[17:01:25 INF] The token '3a2162cb-31f6-780d-2631-2471873f7747' has already been redeemed.
+  "error": "invalid_grant",
+  "error_description": "The specified authorization code has already been redeemed.",
+  "error_uri": "https://documentation.openiddict.com/errors/ID2010"
+[17:01:26 INF] Request finished HTTP/1.1 POST http://sfms-api-gateway:8080/connect/token - 400 185 application/json;charset=UTF-8 60.911ms
+[17:01:39 INF] Request starting HTTP/1.1 HEAD http://157.245.48.34:44301/Account/Login - null null
+[17:01:39 INF] Executing endpoint '/Account/Login'
+[17:01:39 INF] Route matched with {page = "/Account/Login", action = "", controller = "", area = ""}. Executing page /Account/Login
+[17:01:39 INF] Executing handler method Volo.Abp.Account.Web.Pages.Account.LoginModel.OnGetAsync - ModelState is Invalid
+[17:01:39 INF] Executed page /Account/Login in 30.6372ms
+[17:01:39 INF] Executed endpoint '/Account/Login'
+[17:01:39 INF] Request finished HTTP/1.1 HEAD http://smartfund.ddns.net:5000/Account/Login - 200 null text/html; charset=utf-8 35.3206ms
+[17:01:40 INF] Request starting HTTP/1.1 GET http://157.245.48.34:44301/Account/Login - null null
+[17:01:40 INF] Executing endpoint '/Account/Login'
+[17:01:40 INF] Route matched with {page = "/Account/Login", action = "", controller = "", area = ""}. Executing page /Account/Login
+[17:01:40 INF] Executing handler method Volo.Abp.Account.Web.Pages.Account.LoginModel.OnGetAsync - ModelState is Valid
+[17:01:40 INF] Executed page /Account/Login in 17.3687ms
+[17:01:40 INF] Executed endpoint '/Account/Login'
+[17:01:40 INF] Request finished HTTP/1.1 GET http://smartfund.ddns.net:5000/Account/Login - 200 null text/html; charset=utf-8 21.701ms
+[17:01:40 INF] Request starting HTTP/1.1 GET http://157.245.48.34:44301/Account/Login - null null
+[17:01:40 INF] Executing endpoint '/Account/Login'
+[17:01:40 INF] Route matched with {page = "/Account/Login", action = "", controller = "", area = ""}. Executing page /Account/Login
+[17:01:40 INF] Executing handler method Volo.Abp.Account.Web.Pages.Account.LoginModel.OnGetAsync - ModelState is Valid
+[17:01:40 INF] Executed page /Account/Login in 14.8336ms
+[17:01:40 INF] Executed endpoint '/Account/Login'
+[17:01:40 INF] Request finished HTTP/1.1 GET http://smartfund.ddns.net:5000/Account/Login - 200 null text/html; charset=utf-8 20.5146ms
+
+=== identity logs (last 25 raw) ===
+[17:01:40 INF] Request finished HTTP/1.1 GET http://smartfund.ddns.net:5000/Account/Login - 200 null text/html; charset=utf-8 20.5146ms
+[17:01:40 INF] Start processing HTTP request GET http://127.0.0.1:8080/health-status
+[17:01:40 INF] Sending HTTP request GET http://127.0.0.1:8080/health-status
+[17:01:40 INF] Request starting HTTP/1.1 GET http://127.0.0.1:8080/health-status - null null
+[17:01:40 INF] Executing endpoint 'Health checks'
+[17:01:40 INF] Received HTTP response headers after 13.235ms - 200
+[17:01:40 INF] End processing HTTP request after 14.2436ms - 200
+[17:01:40 INF] Executed endpoint 'Health checks'
+[17:01:40 INF] Request finished HTTP/1.1 GET http://127.0.0.1:8080/health-status - 200 null application/json 13.9158ms
+[17:01:50 INF] Start processing HTTP request GET http://127.0.0.1:8080/health-status
+[17:01:50 INF] Sending HTTP request GET http://127.0.0.1:8080/health-status
+[17:01:50 INF] Request starting HTTP/1.1 GET http://127.0.0.1:8080/health-status - null null
+[17:01:50 INF] Executing endpoint 'Health checks'
+[17:01:50 INF] Executed endpoint 'Health checks'
+[17:01:50 INF] Request finished HTTP/1.1 GET http://127.0.0.1:8080/health-status - 200 null application/json 7.7464ms
+[17:01:50 INF] Received HTTP response headers after 7.2082ms - 200
+[17:01:50 INF] End processing HTTP request after 9.4484ms - 200
+[17:02:00 INF] Start processing HTTP request GET http://127.0.0.1:8080/health-status
+[17:02:00 INF] Sending HTTP request GET http://127.0.0.1:8080/health-status
+[17:02:00 INF] Request starting HTTP/1.1 GET http://127.0.0.1:8080/health-status - null null
+[17:02:00 INF] Executing endpoint 'Health checks'
+[17:02:00 INF] Executed endpoint 'Health checks'
+[17:02:00 INF] Request finished HTTP/1.1 GET http://127.0.0.1:8080/health-status - 200 null application/json 6.0537ms
+[17:02:00 INF] Received HTTP response headers after 6.5305ms - 200
+[17:02:00 INF] End processing HTTP request after 7.5366ms - 200
+
+=== OpenIddict InvestorPortal_App (if psql available) ===
+sfms-postgres
+

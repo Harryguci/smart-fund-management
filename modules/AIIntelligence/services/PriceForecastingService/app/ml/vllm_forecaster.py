@@ -1,62 +1,39 @@
-import asyncio
-from typing import Dict, List, Optional, Tuple
-import numpy as np
+from typing import Dict, List, Optional
 import logging
+import json
+
+import httpx
+import numpy as np
+
+from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
 
-class VLLMForecaster:
+class DeepSeekForecaster:
     """
-    LLM-based price forecasting using vLLM for high-performance inference.
-    
-    This model leverages large language models fine-tuned on financial data
-    to generate price forecasts and analysis. vLLM provides optimized inference
-    with continuous batching and PagedAttention for maximum throughput.
-    
-    Supported models:
-    - meta-llama/Llama-2-7b-chat-hf (fine-tuned on financial data)
-    - mistralai/Mistral-7B-Instruct-v0.2 (financial analysis variant)
-    - BloombergGPT (if available)
+    LLM-based price forecasting using the DeepSeek API.
     """
     
     def __init__(
         self,
-        model_name: str = "mistralai/Mistral-7B-Instruct-v0.2",
-        tensor_parallel_size: int = 1,
-        max_model_len: int = 2048,
-        gpu_memory_utilization: float = 0.9,
+        model_name: str = "deepseek-v4-flash",
         device: str = "cuda"
     ):
         self.model_name = model_name
         self.device = device
-        self.llm = None
-        
-        # vLLM configuration
-        self.config = {
-            "model": model_name,
-            "tensor_parallel_size": tensor_parallel_size,
-            "max_model_len": max_model_len,
-            "gpu_memory_utilization": gpu_memory_utilization,
-            "trust_remote_code": True,
-            "dtype": "float16" if device == "cuda" else "float32",
-        }
-        
-        logger.info(f"vLLM Forecaster initialized with model: {model_name}")
+        self.enabled = settings.DEEPSEEK_ENABLED
+        self.base_url = settings.DEEPSEEK_BASE_URL.rstrip("/")
+        self.api_key = settings.DEEPSEEK_API_KEY or ""
+
+        logger.info("DeepSeek forecaster initialized with model: %s", model_name)
     
     def initialize(self):
-        """Initialize the vLLM engine (call this once at startup)."""
-        try:
-            from vllm import LLM
-            
-            logger.info("Initializing vLLM engine...")
-            self.llm = LLM(**self.config)
-            logger.info("vLLM engine initialized successfully")
-            
-        except ImportError:
-            logger.warning("vLLM not installed. Install with: pip install vllm")
-        except Exception as e:
-            logger.error(f"Failed to initialize vLLM: {e}")
+        """Validate DeepSeek configuration before use."""
+        if not self.enabled:
+            logger.info("DeepSeek forecasting is disabled")
+        elif not self.api_key:
+            logger.warning("DeepSeek API key is not configured")
     
     def create_forecast_prompt(
         self,
@@ -123,7 +100,7 @@ Format your response as JSON with the following structure:
 """
         return prompt
     
-    async def generate_forecast(
+    def generate_forecast(
         self,
         symbol: str,
         historical_data: Dict,
@@ -148,46 +125,23 @@ Format your response as JSON with the following structure:
         Returns:
             Dictionary with forecast results
         """
-        if self.llm is None:
-            self.initialize()
-        
-        if self.llm is None:
+        if not self.enabled or not self.api_key:
             return self._get_fallback_forecast(symbol, historical_data, forecast_horizon)
-        
-        # Create prompt
+
         prompt = self.create_forecast_prompt(
             symbol, historical_data, sentiment_data, fundamental_data, forecast_horizon
         )
-        
+
         try:
-            # Generate response using vLLM
-            from vllm import SamplingParams
-            
-            sampling_params = SamplingParams(
-                temperature=temperature,
-                max_tokens=max_tokens,
-                top_p=0.95,
-                frequency_penalty=0.1,
-                presence_penalty=0.1
-            )
-            
-            # Run generation
-            outputs = self.llm.generate([prompt], sampling_params)
-            
-            # Parse response
-            response_text = outputs[0].outputs[0].text
-            
-            # Try to parse as JSON
-            import json
+            response_text = self._chat_completion(prompt, temperature=temperature, max_tokens=max_tokens)
             try:
                 result = json.loads(response_text)
                 return self._process_llm_forecast(result, historical_data)
             except json.JSONDecodeError:
                 logger.warning("LLM response is not valid JSON, using fallback")
                 return self._parse_text_forecast(response_text, historical_data)
-                
         except Exception as e:
-            logger.error(f"vLLM forecasting failed: {e}")
+            logger.error("DeepSeek forecasting failed: %s", e)
             return self._get_fallback_forecast(symbol, historical_data, forecast_horizon)
     
     def generate_forecast_batch(
@@ -207,14 +161,10 @@ Format your response as JSON with the following structure:
         Returns:
             List of forecast results
         """
-        if self.llm is None:
-            self.initialize()
-        
-        if self.llm is None:
-            return [self._get_fallback_forecast(d['symbol'], d['historical_data'], 30) 
+        if not self.enabled or not self.api_key:
+            return [self._get_fallback_forecast(d['symbol'], d['historical_data'], 30)
                     for d in symbols_data]
-        
-        # Create prompts for all symbols
+
         prompts = []
         for data in symbols_data:
             prompt = self.create_forecast_prompt(
@@ -226,35 +176,66 @@ Format your response as JSON with the following structure:
             )
             prompts.append(prompt)
         
-        try:
-            from vllm import SamplingParams
-            
-            sampling_params = SamplingParams(
-                temperature=temperature,
-                max_tokens=max_tokens,
-                top_p=0.95
-            )
-            
-            # Batch generation
-            outputs = self.llm.generate(prompts, sampling_params)
-            
-            results = []
-            for output, data in zip(outputs, symbols_data):
-                response_text = output.outputs[0].text
-                
+        results = []
+        for prompt, data in zip(prompts, symbols_data):
+            try:
+                response_text = self._chat_completion(
+                    prompt,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                )
                 try:
-                    import json
                     result = json.loads(response_text)
                     results.append(self._process_llm_forecast(result, data['historical_data']))
                 except json.JSONDecodeError:
                     results.append(self._parse_text_forecast(response_text, data['historical_data']))
-            
-            return results
-            
-        except Exception as e:
-            logger.error(f"Batch vLLM forecasting failed: {e}")
-            return [self._get_fallback_forecast(d['symbol'], d['historical_data'], 30) 
-                    for d in symbols_data]
+            except Exception as e:
+                logger.error("Batch DeepSeek forecasting failed for %s: %s", data["symbol"], e)
+                results.append(
+                    self._get_fallback_forecast(
+                        data["symbol"],
+                        data["historical_data"],
+                        data.get("forecast_horizon", 30),
+                    )
+                )
+
+        return results
+
+    def _chat_completion(self, prompt: str, *, temperature: float, max_tokens: int) -> str:
+        payload = {
+            "model": self.model_name,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a financial analyst AI specializing in structured stock price forecasting. "
+                        "Return valid JSON when the user asks for JSON."
+                    ),
+                },
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        with httpx.Client(timeout=60.0) as client:
+            response = client.post(
+                f"{self.base_url}/chat/completions",
+                headers=headers,
+                json=payload,
+            )
+            response.raise_for_status()
+            body = response.json()
+            choices = body.get("choices") or []
+            if not choices:
+                raise ValueError("DeepSeek returned no choices")
+            content = choices[0].get("message", {}).get("content")
+            if not content:
+                raise ValueError("DeepSeek returned empty content")
+            return str(content)
     
     def _process_llm_forecast(self, llm_result: Dict, historical_data: Dict) -> Dict:
         """Process LLM forecast result into standard format."""
@@ -276,7 +257,7 @@ Format your response as JSON with the following structure:
             'risk_factors': llm_result.get('risk_factors', []),
             'support_levels': llm_result.get('support_levels', []),
             'resistance_levels': llm_result.get('resistance_levels', []),
-            'model_type': 'vLLM-LLM',
+            'model_type': 'deepseek-llm',
             'current_price': current_price
         }
     
@@ -301,7 +282,7 @@ Format your response as JSON with the following structure:
             'risk_factors': [],
             'support_levels': [],
             'resistance_levels': [],
-            'model_type': 'vLLM-LLM-Fallback',
+            'model_type': 'deepseek-llm-fallback',
             'current_price': current_price
         }
     
@@ -315,7 +296,7 @@ Format your response as JSON with the following structure:
                          for i in range(horizon)],
             'confidence': 0.6,
             'recommendation': 'Hold',
-            'reasoning': 'Fallback forecast - LLM service unavailable',
+            'reasoning': 'Fallback forecast - DeepSeek service unavailable',
             'risk_factors': ['Model unavailable'],
             'support_levels': [current_price * 0.95],
             'resistance_levels': [current_price * 1.05],
@@ -324,8 +305,8 @@ Format your response as JSON with the following structure:
         }
     
     def shutdown(self):
-        """Cleanly shutdown the vLLM engine."""
-        if self.llm is not None:
-            del self.llm
-            self.llm = None
-            logger.info("vLLM engine shutdown complete")
+        """DeepSeek uses stateless HTTP calls, so no local shutdown is required."""
+        logger.info("DeepSeek forecaster shutdown complete")
+
+
+VLLMForecaster = DeepSeekForecaster

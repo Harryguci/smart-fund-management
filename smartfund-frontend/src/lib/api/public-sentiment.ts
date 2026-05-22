@@ -1,6 +1,6 @@
+import { getApiBaseUrl } from "@/lib/api/base-url";
 import { buildApiFetchHeaders } from "@/lib/api/fetch-headers";
 import { getClientEnv } from "@/lib/env/client";
-import { getServerEnv } from "@/lib/env/server";
 import type { SentimentNewsItem, TickerSentimentResult } from "@/lib/api/sentiment";
 
 type PublicSentimentParams = {
@@ -9,9 +9,9 @@ type PublicSentimentParams = {
 };
 
 async function publicGet<T>(path: string): Promise<T> {
-  const env = getServerEnv();
-  const response = await fetch(`${env.NEXT_PUBLIC_API_URL}${path}`, {
-    headers: buildApiFetchHeaders(env.NEXT_PUBLIC_API_URL),
+  const baseUrl = getApiBaseUrl();
+  const response = await fetch(`${baseUrl}${path}`, {
+    headers: buildApiFetchHeaders(baseUrl),
     cache: "no-store",
   });
 
