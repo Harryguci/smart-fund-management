@@ -1,0 +1,20 @@
+{
+  "Culture": "vi",
+  "Texts": {
+    "Login": "Đăng nhập",
+    "Register": "Đăng ký",
+    "UserNameOrEmailAddress": "Tên đăng nhập hoặc email",
+    "Password": "Mật khẩu",
+    "RememberMe": "Ghi nhớ đăng nhập",
+    "ForgotPassword": "Quên mật khẩu?",
+    "Tenant": "Đơn vị",
+    "Switch": "Chuyển",
+    "NotSelected": "Chưa chọn",
+    "Cancel": "Hủy",
+    "Save": "Lưu",
+    "InvalidUserNameOrPassword": "Tên đăng nhập hoặc mật khẩu không đúng.",
+    "InvalidLoginRequest": "Yêu cầu đăng nhập không hợp lệ.",
+    "AreYouANewUser": "Bạn là người dùng mới?",
+    "AlreadyRegistered": "Đã đăng ký?"
+  }
+}

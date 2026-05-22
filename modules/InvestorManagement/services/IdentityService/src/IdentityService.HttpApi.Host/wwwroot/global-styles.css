@@ -7,19 +7,24 @@
     background-position: left;
 }
 
-/* SmartFund login page */
-:root {
-    --sf-bg: #0b1220;
-    --sf-surface: rgba(255, 255, 255, 0.06);
-    --sf-surface-2: rgba(255, 255, 255, 0.10);
-    --sf-border: rgba(255, 255, 255, 0.14);
-    --sf-text: rgba(255, 255, 255, 0.92);
-    --sf-muted: rgba(255, 255, 255, 0.68);
-    --sf-primary: #3b82f6;
-    --sf-primary-2: #60a5fa;
-    --sf-danger: #ef4444;
+/* SmartFund login page (light theme) */
+body.sf-login-route,
+.sf-login-page {
+    --sf-bg: #f1f5f9;
+    --sf-surface: #ffffff;
+    --sf-surface-2: #f8fafc;
+    --sf-border: #e2e8f0;
+    --sf-text: #0f172a;
+    --sf-muted: #64748b;
+    --sf-primary: #2563eb;
+    --sf-primary-2: #1d4ed8;
+    --sf-danger: #dc2626;
     --sf-radius: 16px;
-    --sf-shadow: 0 18px 70px rgba(0, 0, 0, 0.42);
+    --sf-shadow: 0 20px 50px rgba(15, 23, 42, 0.08), 0 4px 14px rgba(15, 23, 42, 0.04);
+    --sf-input-bg: #ffffff;
+    --sf-input-placeholder: #94a3b8;
+    --sf-divider: #e2e8f0;
+    --sf-aside-bg: linear-gradient(160deg, #eff6ff 0%, #f8fafc 55%, #ffffff 100%);
 }
 
 .sf-login-page {
@@ -32,17 +37,16 @@
     margin-left: calc(50% - 50vw);
     margin-right: calc(50% - 50vw);
     background:
-        radial-gradient(1200px 600px at 15% 10%, rgba(59, 130, 246, 0.35), transparent 60%),
-        radial-gradient(900px 550px at 80% 25%, rgba(96, 165, 250, 0.18), transparent 55%),
-        radial-gradient(800px 600px at 50% 95%, rgba(16, 185, 129, 0.10), transparent 55%),
+        radial-gradient(1100px 520px at 12% 8%, rgba(59, 130, 246, 0.14), transparent 58%),
+        radial-gradient(900px 480px at 88% 18%, rgba(37, 99, 235, 0.08), transparent 55%),
+        radial-gradient(700px 500px at 50% 100%, rgba(16, 185, 129, 0.06), transparent 55%),
         var(--sf-bg);
     color: var(--sf-text);
 }
 
-/* Ensure no dark side gutters from parent layout wrappers. */
-html,
-body {
+body.sf-login-route {
     background-color: var(--sf-bg);
+    color-scheme: light;
 }
 
 .sf-login-shell {
@@ -56,16 +60,29 @@ body {
 .sf-login-card {
     border-radius: var(--sf-radius);
     border: 1px solid var(--sf-border);
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.04));
+    background: var(--sf-surface);
     box-shadow: var(--sf-shadow);
     overflow: hidden;
+    animation: sf-login-fade-in 0.45s ease-out both;
+}
+
+@keyframes sf-login-fade-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 .sf-login-brand {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 18px 18px 10px 18px;
+    padding: 20px 20px 14px 20px;
+    border-bottom: 1px solid var(--sf-border);
 }
 
 .sf-login-logo {
@@ -88,12 +105,21 @@ body {
 }
 
 .sf-login-body {
-    padding: 8px 18px 18px 18px;
+    padding: 16px 20px 22px 20px;
 }
 
 .sf-login-heading {
-    font-size: 22px;
-    margin: 4px 0 6px 0;
+    font-size: 24px;
+    font-weight: 800;
+    margin: 0 0 6px 0;
+    letter-spacing: -0.02em;
+}
+
+.sf-login-lead {
+    margin: 0 0 14px 0;
+    color: var(--sf-muted);
+    font-size: 14px;
+    line-height: 1.5;
 }
 
 .sf-login-links {
@@ -109,7 +135,7 @@ body {
 }
 
 .sf-login-link {
-    color: var(--sf-primary-2);
+    color: var(--sf-primary);
     text-decoration: none;
     font-weight: 600;
     font-size: 13px;
@@ -150,18 +176,27 @@ body {
     width: 100%;
     border-radius: 12px;
     border: 1px solid var(--sf-border);
-    background: rgba(0, 0, 0, 0.22);
+    background: var(--sf-input-bg);
     color: var(--sf-text);
     padding: 11px 12px;
     outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
+.sf-input::placeholder {
+    color: var(--sf-input-placeholder);
+}
+
 .sf-input:focus {
-    border-color: rgba(96, 165, 250, 0.55);
-    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.18);
+    border-color: #93c5fd;
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+}
+
+.sf-input:focus-visible {
+    outline: none;
 }
 
 .sf-validation {
-    color: rgba(239, 68, 68, 0.9);
+    color: var(--sf-danger);
     font-size: 12px;
 }
 
@@ -179,15 +214,16 @@ body {
     top: 50%;
     transform: translateY(-50%);
     border: 1px solid var(--sf-border);
-    background: rgba(255, 255, 255, 0.06);
-    color: var(--sf-text);
+    background: var(--sf-surface-2);
+    color: var(--sf-muted);
     border-radius: 10px;
     padding: 6px 10px;
     font-weight: 700;
     font-size: 12px;
 }
 .sf-password-toggle:hover {
-    background: rgba(255, 255, 255, 0.10);
+    background: #e2e8f0;
+    color: var(--sf-text);
 }
 
 .sf-login-row {
@@ -223,6 +259,28 @@ body {
     filter: brightness(1.03);
 }
 
+.sf-login-submit:focus-visible {
+    outline: 2px solid #93c5fd;
+    outline-offset: 2px;
+}
+
+.sf-login-divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--sf-muted);
+    font-size: 12px;
+    text-transform: lowercase;
+}
+
+.sf-login-divider::before,
+.sf-login-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--sf-divider);
+}
+
 .sf-login-secondary-cta {
     display: inline-flex;
     align-items: center;
@@ -234,20 +292,20 @@ body {
     color: var(--sf-text);
     text-decoration: none;
     font-weight: 700;
-    background: rgba(255, 255, 255, 0.06);
+    background: var(--sf-surface-2);
 }
 .sf-login-secondary-cta:hover {
-    background: rgba(255, 255, 255, 0.1);
+    background: #e2e8f0;
     color: var(--sf-text);
 }
 
 .sf-tenant-advanced {
     margin-top: 4px;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 1px solid var(--sf-border);
     padding-top: 10px;
 }
 .sf-tenant-toggle {
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid var(--sf-border);
     background: transparent;
     color: var(--sf-muted);
     border-radius: 12px;
@@ -256,7 +314,7 @@ body {
     font-size: 12px;
 }
 .sf-tenant-toggle:hover {
-    background: rgba(255, 255, 255, 0.06);
+    background: var(--sf-surface-2);
     color: var(--sf-text);
 }
 .sf-tenant-slot {
@@ -270,16 +328,17 @@ body {
 .sf-login-aside {
     display: none;
     border-radius: var(--sf-radius);
-    border: 1px solid var(--sf-border);
-    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid #bfdbfe;
+    background: var(--sf-aside-bg);
     box-shadow: var(--sf-shadow);
     overflow: hidden;
+    animation: sf-login-fade-in 0.55s ease-out 0.08s both;
 }
 .sf-aside-inner {
     padding: 22px;
 }
 .sf-aside-kicker {
-    color: var(--sf-primary-2);
+    color: var(--sf-primary);
     font-weight: 800;
     font-size: 12px;
     text-transform: uppercase;
@@ -298,9 +357,47 @@ body {
     line-height: 1.55;
 }
 
+.sf-aside-features {
+    margin: 18px 0 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 10px;
+}
+
+.sf-aside-features li {
+    position: relative;
+    padding-left: 22px;
+    color: #334155;
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.sf-aside-features li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.45em;
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, var(--sf-primary), #22c55e);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+@media (max-width: 991px) {
+    .sf-login-page {
+        padding: 16px 12px;
+    }
+
+    .sf-login-heading {
+        font-size: 22px;
+    }
+}
+
 @media (min-width: 992px) {
     .sf-login-shell {
-        grid-template-columns: 420px 1fr;
+        grid-template-columns: 440px 1fr;
         gap: 22px;
     }
     .sf-login-aside {
@@ -333,10 +430,10 @@ body {
 }
 
 .sf-login-route .alert.alert-danger {
-    color: #fff6f8;
-    background: rgba(127, 29, 29, 0.94);
-    border: 1px solid rgba(254, 202, 202, 0.35);
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+    color: #991b1b;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
 }
 
 .sf-login-route .alert.alert-danger .alert-heading,
@@ -347,14 +444,14 @@ body {
 
 .sf-login-route .alert.alert-danger .btn-close,
 .sf-login-route .alert.alert-danger .close {
-    filter: invert(1) contrast(1.3);
-    opacity: 0.9;
+    filter: none;
+    opacity: 0.65;
 }
 
 .sf-social-divider {
     margin-top: 14px;
     padding-top: 12px;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-top: 1px solid var(--sf-border);
     color: var(--sf-muted);
     font-size: 12px;
     font-weight: 700;
@@ -375,9 +472,9 @@ body {
     border-radius: 10px;
     padding: 10px 12px;
     font-weight: 700;
-    background: rgba(255, 255, 255, 0.06);
+    background: var(--sf-surface-2);
     color: var(--sf-text);
 }
 .sf-social-btn:hover {
-    background: rgba(255, 255, 255, 0.1);
+    background: #e2e8f0;
 }

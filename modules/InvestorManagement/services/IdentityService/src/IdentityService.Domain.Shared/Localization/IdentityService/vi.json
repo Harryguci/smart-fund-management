@@ -1,0 +1,21 @@
+{
+  "Culture": "vi",
+  "Texts": {
+    "AppName": "SFMS",
+    "Login:Subtitle": "Hệ thống quản lý quỹ thông minh",
+    "Login:Welcome": "Đăng nhập SFMS",
+    "Login:WelcomeHint": "Tiếp tục bằng tài khoản của bạn để truy cập bảng điều khiển.",
+    "Login:NewUser": "Chưa có tài khoản?",
+    "Login:SignUp": "Đăng ký",
+    "Login:CreateAccount": "Tạo tài khoản mới",
+    "Login:AsideKicker": "Truy cập an toàn",
+    "Login:AsideHeadline": "Quản lý nhà đầu tư, danh tính và quỹ trên một nền tảng.",
+    "Login:AsideCopy": "Đăng nhập để tiếp tục. Nếu bạn chưa có tài khoản, hãy tạo mới qua luồng đăng ký.",
+    "Login:AsideFeature1": "Xác thực OpenID Connect bảo mật",
+    "Login:AsideFeature2": "Quản lý vai trò và phân quyền tập trung",
+    "Login:AsideFeature3": "Tích hợp với cổng SFMS",
+    "Login:ShowPassword": "Hiện",
+    "Login:HidePassword": "Ẩn",
+    "Login:Tenant": "Đơn vị (tenant)"
+  }
+}

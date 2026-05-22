@@ -20,7 +20,9 @@
         input.type = nextType;
 
         const label = passwordToggle.querySelector(".sf-password-toggle-text");
-        if (label) label.textContent = nextType === "password" ? "Show" : "Hide";
+        const showText = passwordToggle.getAttribute("data-show-text") ?? "Show";
+        const hideText = passwordToggle.getAttribute("data-hide-text") ?? "Hide";
+        if (label) label.textContent = nextType === "password" ? showText : hideText;
       });
     });
 

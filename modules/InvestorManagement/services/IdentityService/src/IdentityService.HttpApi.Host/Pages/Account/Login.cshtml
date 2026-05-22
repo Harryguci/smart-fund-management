@@ -1,118 +1,276 @@
 @page
+
 @using Microsoft.AspNetCore.Mvc.Localization
+
 @using Microsoft.Extensions.Configuration
+
+@using IdentityService.Localization
+
 @using Volo.Abp.Account.Localization
+
 @using Volo.Abp.AspNetCore.Mvc.UI.Theming
+
 @using Volo.Abp.Ui.Branding
+
 @model Volo.Abp.Account.Web.Pages.Account.LoginModel
+
 @inject IHtmlLocalizer<AccountResource> L
+
+@inject IHtmlLocalizer<IdentityServiceResource> Li
+
 @inject IBrandingProvider BrandingProvider
+
 @inject ITheme Theme
+
 @inject IConfiguration Configuration
+
 @{
-    // Keep ABP theme assets/layout, only override the page markup.
-    // The exact layout method varies by theme, so we keep the default layout behavior here.
+
     ViewData["Title"] = L["Login"].Value;
+
     Layout = Theme.GetEmptyLayout();
+
     var frontendBaseUrl = (Configuration["App:RedirectAllowedUrls"] ?? string.Empty)
+
         .Split(',', StringSplitOptions.RemoveEmptyEntries)
+
         .Select(x => x.Trim())
+
         .FirstOrDefault() ?? "http://localhost:3000";
+
     var registerUrl = $"{frontendBaseUrl.TrimEnd('/')}/auth/register";
+
 }
 
+
+
 <div class="sf-login-page">
+
     <div class="sf-login-shell">
+
         <div class="sf-login-card">
+
             <div class="sf-login-brand">
+
                 @if (!BrandingProvider.LogoUrl.IsNullOrWhiteSpace())
+
                 {
+
                     <img class="sf-login-logo" src="@BrandingProvider.LogoUrl" alt="@BrandingProvider.AppName" />
+
                 }
+
                 <div class="sf-login-title">
+
                     <div class="sf-login-app">@BrandingProvider.AppName</div>
-                    <div class="sf-login-subtitle">Smart Fund Management System</div>
+
+                    <div class="sf-login-subtitle">@Li["Login:Subtitle"]</div>
+
                 </div>
+
             </div>
+
+
 
             <div class="sf-login-body">
-                <h2 class="sf-login-heading">@L["Login"]</h2>
+
+                <h1 class="sf-login-heading">@Li["Login:Welcome"]</h1>
+
+                <p class="sf-login-lead">@Li["Login:WelcomeHint"]</p>
+
+
 
                 <div class="sf-login-links">
-                    <span class="sf-login-links-label">New to @BrandingProvider.AppName?</span>
-                    <a class="sf-login-link" href="@registerUrl">Sign up</a>
+
+                    <span class="sf-login-links-label">@Li["Login:NewUser"]</span>
+
+                    <a class="sf-login-link" href="@registerUrl">@Li["Login:SignUp"]</a>
+
                 </div>
+
+
 
                 @if (!ViewContext.ViewData.ModelState.IsValid)
+
                 {
+
                     <abp-alert alert-type="Danger" dismissible="false" class="sf-login-alert" asp-validation-summary="All"></abp-alert>
+
                 }
 
-                <form method="post" class="sf-login-form">
+
+
+                <form method="post" class="sf-login-form" novalidate>
+
                     <input type="hidden" asp-for="ReturnUrl" />
+
                     <input type="hidden" asp-for="ReturnUrlHash" />
 
+
+
                     <div class="sf-form-grid">
-                        <div class="sf-field">
-                            <label class="sf-label" asp-for="LoginInput.UserNameOrEmailAddress"></label>
-                            <input class="sf-input" asp-for="LoginInput.UserNameOrEmailAddress" autocomplete="username" />
-                            <span class="sf-validation" asp-validation-for="LoginInput.UserNameOrEmailAddress"></span>
-                        </div>
 
                         <div class="sf-field">
-                            <label class="sf-label" asp-for="LoginInput.Password"></label>
-                            <div class="sf-password">
-                                <input class="sf-input" asp-for="LoginInput.Password" autocomplete="current-password" />
-                                <button class="sf-password-toggle" type="button" data-sf-toggle-password>
-                                    <span class="sf-password-toggle-text">Show</span>
-                                </button>
-                            </div>
-                            <span class="sf-validation" asp-validation-for="LoginInput.Password"></span>
+
+                            <label class="sf-label" asp-for="LoginInput.UserNameOrEmailAddress"></label>
+
+                            <input class="sf-input"
+
+                                   asp-for="LoginInput.UserNameOrEmailAddress"
+
+                                   autocomplete="username"
+
+                                   placeholder="username@example.com" />
+
+                            <span class="sf-validation" asp-validation-for="LoginInput.UserNameOrEmailAddress"></span>
+
                         </div>
+
+
+
+                        <div class="sf-field">
+
+                            <label class="sf-label" asp-for="LoginInput.Password"></label>
+
+                            <div class="sf-password">
+
+                                <input class="sf-input"
+
+                                       asp-for="LoginInput.Password"
+
+                                       autocomplete="current-password"
+
+                                       placeholder="••••••••" />
+
+                                <button class="sf-password-toggle"
+
+                                        type="button"
+
+                                        data-sf-toggle-password
+
+                                        data-show-text="@Li["Login:ShowPassword"].Value"
+
+                                        data-hide-text="@Li["Login:HidePassword"].Value"
+
+                                        aria-label="@Li["Login:ShowPassword"]">
+
+                                    <span class="sf-password-toggle-text">@Li["Login:ShowPassword"]</span>
+
+                                </button>
+
+                            </div>
+
+                            <span class="sf-validation" asp-validation-for="LoginInput.Password"></span>
+
+                        </div>
+
                     </div>
+
+
 
                     <div class="sf-login-row">
+
                         <label class="sf-checkbox">
+
                             <input asp-for="LoginInput.RememberMe" />
+
                             <span>@L["RememberMe"]</span>
+
                         </label>
 
+
+
                         <a class="sf-login-link" asp-page="/Account/ForgotPassword">@L["ForgotPassword"]</a>
+
                     </div>
+
+
 
                     <button type="submit" class="sf-login-submit">
+
                         @L["Login"]
+
                     </button>
 
+
+
+                    <div class="sf-login-divider" role="presentation">
+
+                        <span>hoặc</span>
+
+                    </div>
+
+
+
                     <a class="sf-login-secondary-cta" href="@registerUrl">
-                        Create a new account
+
+                        @Li["Login:CreateAccount"]
+
                     </a>
 
+
+
                     <div class="sf-tenant-advanced">
+
                         <button type="button" class="sf-tenant-toggle" data-sf-toggle-tenant>
-                            Tenant
+
+                            @Li["Login:Tenant"]
+
                         </button>
+
                         <div class="sf-tenant-slot" data-sf-tenant-slot>
+
                             @* ABP renders the tenant switch UI via layout/components; we keep it available but visually tucked away. *@
+
                         </div>
+
                     </div>
+
                 </form>
+
             </div>
+
         </div>
 
-        <div class="sf-login-aside">
+
+
+        <aside class="sf-login-aside" aria-label="Giới thiệu SFMS">
+
             <div class="sf-aside-inner">
-                <div class="sf-aside-kicker">Secure access</div>
-                <div class="sf-aside-headline">Manage investors, identity, and funds in one place.</div>
-                <div class="sf-aside-copy">
-                    Sign in to continue. If you do not have an account yet, create one from the Sign up flow.
-                </div>
+
+                <div class="sf-aside-kicker">@Li["Login:AsideKicker"]</div>
+
+                <div class="sf-aside-headline">@Li["Login:AsideHeadline"]</div>
+
+                <p class="sf-aside-copy">@Li["Login:AsideCopy"]</p>
+
+                <ul class="sf-aside-features">
+
+                    <li>@Li["Login:AsideFeature1"]</li>
+
+                    <li>@Li["Login:AsideFeature2"]</li>
+
+                    <li>@Li["Login:AsideFeature3"]</li>
+
+                </ul>
+
             </div>
-        </div>
+
+        </aside>
+
     </div>
+
 </div>
 
+
+
 <script>
+
+    document.documentElement.lang = "vi";
+
     document.body.classList.add("sf-login-route");
+
 </script>
+
+
 
