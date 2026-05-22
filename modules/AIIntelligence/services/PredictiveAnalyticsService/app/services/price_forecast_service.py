@@ -7,7 +7,7 @@ from typing import List, Dict, Any, Optional
 
 from app.db.repositories.feature_store import FeatureStoreRepository
 from app.integrations.redis_client import redis_client
-from app.services.market_data_client import fetch_eod_bars
+from app.services.market_data_client import fetch_eod_bars, fetch_live_quote
 from app.services.forecast_visualization import build_forecast_chart_data, render_forecast_chart
 from app.schemas.price import PriceForecastPoint, PriceForecastResponse
 from app.core.config import settings
@@ -36,7 +36,8 @@ class PriceForecastService:
         symbol: str, 
         horizon_days: int = 30,
         include_confidence: bool = True,
-        force_refresh: bool = False
+        force_refresh: bool = False,
+        bearer_token: Optional[str] = None,
     ) -> PriceForecastResponse:
         """
         Generate or fetch price forecast for a symbol.
@@ -47,6 +48,12 @@ class PriceForecastService:
         # 1. Try to fetch from DB first
         if not force_refresh:
             latest = await self.repository.get_latest_forecast(symbol)
+            if latest and str(latest.model_version).startswith("fallback"):
+                logger.info(
+                    "Ignoring cached fallback forecast for %s; regenerating",
+                    symbol,
+                )
+                latest = None
             if latest:
                 stored = latest.generated_at
                 if hasattr(stored, 'tzinfo') and stored.tzinfo is not None:
@@ -78,7 +85,12 @@ class PriceForecastService:
             return self._generate_fallback_forecast(symbol, horizon_days)
 
         # 3. Fetch historical EOD price bars for mean-return & volatility estimation
-        eod_bars = await fetch_eod_bars(symbol, bearer_token="", from_date=(date.today() - timedelta(days=365)), limit=252)
+        eod_bars = await fetch_eod_bars(
+            symbol,
+            bearer_token=bearer_token or "",
+            from_date=(date.today() - timedelta(days=365)),
+            limit=252,
+        )
         historical_prices = self._extract_close_prices(eod_bars)
 
         # 4. Fetch technical features (RSI, sentiment) for supplementary context
@@ -175,30 +187,11 @@ class PriceForecastService:
         except Exception as e:
             logger.warning("Redis read failed for %s: %s", sym_upper, e)
 
-        # --- Attempt 2: HTTP call to MarketDataService /api/v1/quotes/{symbol} ---
-        base = (settings.MARKET_DATA_SERVICE_URL or "").rstrip("/")
-        if base:
-            import httpx
-            try:
-                url = f"{base}/quotes/{sym_upper}"
-                async with httpx.AsyncClient(timeout=10.0) as client:
-                    resp = await client.get(url)
-                    if resp.status_code == 200:
-                        data = resp.json()
-                        # MarketDataService returns QuoteDto with a 'lastPrice' field
-                        price = _safe_float(
-                            data.get("lastPrice") or
-                            data.get("LastPrice") or
-                            data.get("price") or
-                            data.get("close")
-                        )
-                        if price and price > 0:
-                            logger.info("Live price for %s from MarketDataService HTTP: %s", sym_upper, price)
-                            return price
-                    elif resp.status_code != 404:
-                        logger.warning("MarketDataService HTTP %s for %s: %s", resp.status_code, sym_upper, resp.text[:200])
-            except Exception as e:
-                logger.warning("HTTP fallback for %s failed: %s", sym_upper, e)
+        # --- Attempt 2: internal MarketDataService quote (no JWT) ---
+        internal_price = await fetch_live_quote(sym_upper)
+        if internal_price and internal_price > 0:
+            logger.info("Live price for %s from internal MarketData API: %s", sym_upper, internal_price)
+            return internal_price
 
         # --- No price could be determined ---
         logger.error("Could not determine live price for %s from any source", sym_upper)

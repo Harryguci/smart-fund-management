@@ -13,6 +13,47 @@ from app.core.config import settings
 logger = logging.getLogger(__name__)
 
 
+def _internal_api_base() -> str:
+    """MarketDataService internal S2S base (no JWT), e.g. http://host:5200/api/internal/v1."""
+    base = (settings.MARKET_DATA_SERVICE_URL or "").rstrip("/")
+    if not base:
+        return ""
+    if "/api/v1" in base:
+        return base.replace("/api/v1", "/api/internal/v1", 1)
+    return f"{base}/api/internal/v1"
+
+
+async def fetch_live_quote(symbol: str) -> Optional[float]:
+    """
+    GET /api/internal/v1/quotes/{symbol} — server-to-server, no bearer token.
+    """
+    base = _internal_api_base()
+    sym = (symbol or "").strip().upper()
+    if not base or not sym:
+        return None
+
+    url = f"{base}/quotes/{sym}"
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(url)
+            if resp.status_code != 200:
+                logger.warning(
+                    "Internal quote HTTP %s for %s: %s",
+                    resp.status_code,
+                    sym,
+                    resp.text[:200],
+                )
+                return None
+            data = resp.json()
+            price = data.get("lastPrice") or data.get("LastPrice") or data.get("price")
+            if price is None:
+                return None
+            return float(price)
+    except Exception as e:
+        logger.warning("Internal quote fetch failed for %s: %s", sym, e)
+        return None
+
+
 async def fetch_eod_bars(
     symbol: str,
     bearer_token: str,
@@ -46,11 +87,13 @@ async def fetch_eod_bars(
     if to_date:
         params["to"] = to_date.isoformat()
 
-    headers = {"Authorization": f"Bearer {bearer_token}"}
+    headers: dict[str, str] = {}
+    if bearer_token:
+        headers["Authorization"] = f"Bearer {bearer_token}"
 
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
-            resp = await client.get(url, params=params, headers=headers)
+            resp = await client.get(url, params=params, headers=headers or None)
             resp.raise_for_status()
             data = resp.json()
     except Exception as e:

@@ -88,10 +88,11 @@ class FeatureStoreRepository:
         return report
 
     async def get_latest_analysis_report(self, symbol: str) -> Optional[AnalysisReport]:
-        """Fetch the most recent analysis report for a symbol."""
+        """Fetch the most recent completed analysis report for a symbol."""
         stmt = (
             select(AnalysisReport)
             .where(AnalysisReport.symbol == symbol.upper())
+            .where(AnalysisReport.status == "completed")
             .order_by(desc(AnalysisReport.generated_at))
             .limit(1)
         )

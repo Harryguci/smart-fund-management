@@ -48,10 +48,12 @@ class Settings(BaseSettings):
     RABBITMQ_EXCHANGE: str = "SFMS.AIIntelligence"
 
     # Feature Store (PostgreSQL)
-    FEATURE_STORE_DATABASE_URL: str = "postgresql://sfms:changeme_postgres@localhost:5432/SmartFund_ETL"
+    FEATURE_STORE_DATABASE_URL: str = (
+        "postgresql+asyncpg://sfms:changeme_postgres@157.245.48.34:5432/SmartFund_ETL"
+    )
 
     # Redis (Real-time data recalibration)
-    REDIS_URL: Optional[str] = "redis://localhost:6379/0"
+    REDIS_URL: Optional[str] = "redis://:changeme_redis@157.245.48.34:6379/0"
 
     # Forecast Settings
     DEFAULT_FORECAST_HORIZON: int = 30
@@ -61,7 +63,7 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "deepseek"
     DEEPSEEK_API_KEY: Optional[str] = None
     DEEPSEEK_BASE_URL: str = "https://api.deepseek.com/v1"
-    LLM_MODEL: str = "deepseek-v4-flash"
+    LLM_MODEL: str = "deepseek-chat"
     LLM_TEMPERATURE: float = 0.2
     LLM_MAX_TOKENS: int = 1000
 

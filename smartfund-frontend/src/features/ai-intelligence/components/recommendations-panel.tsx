@@ -7,7 +7,17 @@ type Props = {
   compact?: boolean;
 };
 
+const RECOMMENDATION_LABEL_VI: Record<string, string> = {
+  "STRONG BUY": "MUA MẠNH",
+  BUY: "MUA",
+  HOLD: "GIỮ",
+  SELL: "BÁN",
+  "STRONG SELL": "BÁN MẠNH",
+};
+
 export function RecommendationsPanel({ data, compact = false }: Props) {
+  const recommendationLabel =
+    RECOMMENDATION_LABEL_VI[data.recommendation] ?? data.recommendation;
   const formatCurrency = (value: number) =>
     value.toLocaleString(undefined, {
       style: "currency",
@@ -57,30 +67,30 @@ export function RecommendationsPanel({ data, compact = false }: Props) {
     return (
       <div className={`rounded-lg border p-4 ${style.bg} ${style.border}`}>
         <div className="mb-2 flex items-center justify-between">
-          <span className="text-xs text-[var(--mg-text-muted)]">AI Recommendation</span>
+          <span className="text-xs text-[var(--mg-text-muted)]">Khuyến nghị AI</span>
           <span className={`rounded px-2 py-1 text-xs font-bold ${style.badge}`}>
-            {data.recommendation}
+            {recommendationLabel}
           </span>
         </div>
         <div className="grid grid-cols-2 gap-2 text-xs">
           <div>
-            <span className="text-[var(--mg-text-muted)]">Target: </span>
+            <span className="text-[var(--mg-text-muted)]">Mục tiêu: </span>
             <span className="font-semibold text-[var(--mg-text-primary)]">{formatCurrency(data.targetPrice)}</span>
           </div>
           <div>
-            <span className="text-[var(--mg-text-muted)]">Take Profit: </span>
+            <span className="text-[var(--mg-text-muted)]">Chốt lời: </span>
             <span className="font-semibold text-[var(--mg-text-primary)]">
               {data.takeProfit ? formatCurrency(data.takeProfit) : "—"}
             </span>
           </div>
           <div>
-            <span className="text-[var(--mg-text-muted)]">Confidence: </span>
+            <span className="text-[var(--mg-text-muted)]">Tin cậy: </span>
             <span className="font-semibold text-[var(--mg-text-primary)]">
               {Math.round(data.confidence * 100)}%
             </span>
           </div>
           <div>
-            <span className="text-[var(--mg-text-muted)]">Horizon: </span>
+            <span className="text-[var(--mg-text-muted)]">Khung TG: </span>
             <span className="font-semibold text-[var(--mg-text-primary)]">{data.timeHorizon}d</span>
           </div>
         </div>
@@ -92,33 +102,33 @@ export function RecommendationsPanel({ data, compact = false }: Props) {
     <div className={`space-y-4 rounded-lg border p-5 ${style.bg} ${style.border}`}>
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">AI Recommendation</h3>
+          <h3 className="text-sm font-semibold text-[var(--mg-text-primary)]">Khuyến nghị AI</h3>
           <p className="text-xs text-[var(--mg-text-muted)]">{data.symbol}</p>
         </div>
         <span className={`rounded px-3 py-1 text-lg font-black ${style.badge}`}>
-          {data.recommendation}
+          {recommendationLabel}
         </span>
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <MetricCard label="Target Price" value={formatCurrency(data.targetPrice)} />
+        <MetricCard label="Giá mục tiêu" value={formatCurrency(data.targetPrice)} />
         <MetricCard
-          label="Stop Loss"
+          label="Cắt lỗ"
           value={data.stopLoss ? formatCurrency(data.stopLoss) : "—"}
         />
         <MetricCard
-          label="Take Profit"
+          label="Chốt lời"
           value={data.takeProfit ? formatCurrency(data.takeProfit) : "—"}
         />
         <MetricCard
-          label="Confidence"
+          label="Độ tin cậy"
           value={`${Math.round(data.confidence * 100)}%`}
         />
       </div>
 
       <div>
         <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--mg-text-muted)]">
-          Reasoning
+          Luận giải
         </h4>
         <p className="text-sm text-[var(--mg-text-secondary)]">{data.reasoning}</p>
       </div>
@@ -126,7 +136,7 @@ export function RecommendationsPanel({ data, compact = false }: Props) {
       {data.riskFactors.length > 0 && (
         <div>
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--mg-text-muted)]">
-            Risk Factors
+            Rủi ro
           </h4>
           <ul className="space-y-1">
             {data.riskFactors.map((factor, idx) => (
@@ -143,7 +153,7 @@ export function RecommendationsPanel({ data, compact = false }: Props) {
       )}
 
       <div className="text-xs text-[var(--mg-text-muted)]">
-        Time Horizon: {data.timeHorizon} days
+        Khung thời gian: {data.timeHorizon} ngày
       </div>
     </div>
   );

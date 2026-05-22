@@ -14,6 +14,7 @@ export default function AdminSymbolDetailPage() {
       symbol={symbol}
       backHref="/admin/market"
       translationNamespace="AdminMarket"
+      showAdminAnalysisActions
     />
   );
 }

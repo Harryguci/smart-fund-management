@@ -195,7 +195,17 @@ Report:
             result = await self._call_deepseek(prompt)
             if result:
                 return result
-            logger.warning("DeepSeek call failed, falling back to mock report")
+            logger.error(
+                "DeepSeek returned no content (model=%s); refusing sample fallback — "
+                "check DEEPSEEK_API_KEY and LLM_MODEL",
+                settings.LLM_MODEL,
+            )
+            raise RuntimeError(
+                f"LLM provider '{provider}' failed for analysis report "
+                f"(model={settings.LLM_MODEL})"
+            )
+        if not settings.DEEPSEEK_API_KEY:
+            logger.error("DEEPSEEK_API_KEY is not set; cannot generate AI analysis report")
         return self._generate_mock_report()
 
     async def _call_deepseek(self, prompt: str) -> str:
@@ -238,7 +248,14 @@ Report:
                     if content:
                         return str(content)
         except Exception as e:
-            logger.error("DeepSeek call failed: %s", e)
+            logger.error(
+                "DeepSeek call failed (model=%s, url=%s): %s",
+                settings.LLM_MODEL,
+                url,
+                e,
+            )
+            if hasattr(e, "response") and e.response is not None:
+                logger.error("DeepSeek response body: %s", e.response.text[:500])
         return ""
 
     def _generate_mock_report(self) -> str:

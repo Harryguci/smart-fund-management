@@ -66,7 +66,8 @@ export function useRecommendations(symbol: string, enabled = true) {
     queryKey: ["ai-intelligence", "recommendations", symbol],
     queryFn: () => getRecommendations(symbol, accessToken!),
     enabled: Boolean(accessToken) && enabled && Boolean(symbol),
-    staleTime: 15 * 60 * 1000, // 15 minutes
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 }
 
@@ -217,7 +218,16 @@ export function useRealTimeForecast(symbol: string, horizon = 30) {
       const forecast = await getPredictivePriceForecast(symbol, accessToken!, {
         horizon_days: horizon,
         include_confidence: true,
+        force_refresh: true,
       });
+
+      const modelVersion =
+        forecast.model_version ??
+        (forecast as unknown as { modelVersion?: string }).modelVersion ??
+        "";
+      if (modelVersion.startsWith("fallback") || (forecast.current_price ?? 0) <= 0) {
+        throw new Error("Forecast unavailable (no market data or fallback model)");
+      }
 
       const rawPoints =
         forecast.points ??
@@ -284,6 +294,7 @@ export function useRealTimeForecast(symbol: string, horizon = 30) {
     enabled: Boolean(accessToken) && Boolean(symbol),
     refetchInterval: 60 * 1000, // 1 minute
     refetchIntervalInBackground: true,
-    staleTime: 30 * 1000, // 30 seconds
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 }

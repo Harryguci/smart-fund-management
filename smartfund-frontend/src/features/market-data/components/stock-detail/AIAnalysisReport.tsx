@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useSession } from "next-auth/react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAnalysisReport } from "../../queries/use-analysis-report";
 import {
   downloadAnalysisReportDocx,
@@ -31,6 +32,7 @@ export function AIAnalysisReport({
 }: AIAnalysisReportProps) {
   const t = useTranslations("MarketData");
   const { data: session } = useSession();
+  const queryClient = useQueryClient();
   const { data, isLoading, error, refetch } = useAnalysisReport(symbol);
   const [regenerating, setRegenerating] = React.useState(false);
   const [downloading, setDownloading] = React.useState(false);
@@ -70,6 +72,9 @@ export function AIAnalysisReport({
     try {
       const blob = await downloadAnalysisReportDocx(symbol, session.accessToken);
       await downloadBlob(blob, filename);
+      await queryClient.invalidateQueries({
+        queryKey: ["ai-analysis-report", symbol],
+      });
     } catch {
       message.error("Failed to download DOCX report");
     } finally {

@@ -30,12 +30,15 @@ type StockDetailViewProps = {
   symbol: string;
   backHref: string;
   translationNamespace?: "AdminMarket" | "MarketBoard";
+  /** Show regenerate control on the AI analysis card (admin market pages). */
+  showAdminAnalysisActions?: boolean;
 };
 
 export function StockDetailView({
   symbol,
   backHref,
   translationNamespace = "MarketBoard",
+  showAdminAnalysisActions = false,
 }: StockDetailViewProps) {
   const t = useTranslations(translationNamespace);
   const { data: session } = useSession();
@@ -245,7 +248,10 @@ export function StockDetailView({
             />
           )}
           <PriceHistoryChart symbol={symbol} />
-          <AIAnalysisReport symbol={symbol} />
+          <AIAnalysisReport
+            symbol={symbol}
+            isAdmin={showAdminAnalysisActions}
+          />
           <KeyMetricsPanel symbol={symbol} />
         </div>
 

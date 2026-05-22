@@ -58,13 +58,14 @@ class TransformerForecastService:
         horizon_days: int = 30,
         include_confidence: bool = True,
         force_refresh: bool = False,
+        bearer_token: Optional[str] = None,
     ) -> PriceForecastResponse:
         """Generate price forecast using the best available model."""
         sym_upper = symbol.upper()
 
         eod_bars = await fetch_eod_bars(
             sym_upper,
-            bearer_token="",
+            bearer_token=bearer_token or "",
             from_date=(date.today() - timedelta(days=730)),
             limit=600,
         )
@@ -94,6 +95,7 @@ class TransformerForecastService:
                     horizon_days=horizon_days,
                     include_confidence=include_confidence,
                     force_refresh=force_refresh,
+                    bearer_token=bearer_token,
                 )
                 if result and result.current_price > 0:
                     return result
@@ -108,6 +110,7 @@ class TransformerForecastService:
                     horizon_days=horizon_days,
                     include_confidence=include_confidence,
                     force_refresh=force_refresh,
+                    bearer_token=bearer_token,
                 )
                 if result and result.current_price > 0:
                     return result
@@ -121,6 +124,7 @@ class TransformerForecastService:
             horizon_days=horizon_days,
             include_confidence=include_confidence,
             force_refresh=force_refresh,
+            bearer_token=bearer_token,
         )
 
     async def _try_tft_forecast(

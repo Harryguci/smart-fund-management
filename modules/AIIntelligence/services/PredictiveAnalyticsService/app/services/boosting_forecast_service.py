@@ -47,12 +47,13 @@ class BoostingForecastService:
         horizon_days: int = 30,
         include_confidence: bool = True,
         force_refresh: bool = False,
+        bearer_token: Optional[str] = None,
     ) -> PriceForecastResponse:
         sym_upper = symbol.upper()
 
         eod_bars = await fetch_eod_bars(
             sym_upper,
-            bearer_token="",
+            bearer_token=bearer_token or "",
             from_date=(date.today() - timedelta(days=730)),
             limit=600,
         )

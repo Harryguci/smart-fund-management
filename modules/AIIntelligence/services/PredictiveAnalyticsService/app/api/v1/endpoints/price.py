@@ -2,6 +2,7 @@ import logging
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import UserContext, require_finance_admin
@@ -18,6 +19,7 @@ from app.services.transformer_forecast_service import TransformerForecastService
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+_bearer_scheme = HTTPBearer(auto_error=False)
 
 
 async def get_forecast_orchestrator(
@@ -76,8 +78,10 @@ async def get_price_forecast(
     statistical_service: PriceForecastService = Depends(get_statistical_service),
     sarima_service: SarimaForecastService = Depends(get_sarima_dependency),
     current_user: UserContext = Depends(require_finance_admin),
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
 ):
     """Generate a forecast over short or medium horizon."""
+    bearer_token = credentials.credentials if credentials else None
     try:
         if model_type == "statistical":
             return await statistical_service.get_price_forecast(
@@ -85,6 +89,7 @@ async def get_price_forecast(
                 horizon_days=horizon_days,
                 include_confidence=include_confidence,
                 force_refresh=force_refresh,
+                bearer_token=bearer_token,
             )
 
         if model_type == "boosting":
@@ -93,6 +98,7 @@ async def get_price_forecast(
                 horizon_days=horizon_days,
                 include_confidence=include_confidence,
                 force_refresh=force_refresh,
+                bearer_token=bearer_token,
             )
 
         if model_type == "sarima":
@@ -101,6 +107,7 @@ async def get_price_forecast(
                 horizon_days=horizon_days,
                 include_confidence=include_confidence,
                 force_refresh=force_refresh,
+                bearer_token=bearer_token,
             )
 
         return await orchestrator.get_price_forecast(
@@ -108,6 +115,7 @@ async def get_price_forecast(
             horizon_days=horizon_days,
             include_confidence=include_confidence,
             force_refresh=force_refresh,
+            bearer_token=bearer_token,
         )
 
     except Exception as e:

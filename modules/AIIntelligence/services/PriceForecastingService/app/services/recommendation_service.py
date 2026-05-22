@@ -8,6 +8,7 @@ from app.services.forecast_service import ForecastService
 from app.services.valuation_service import ValuationService
 from app.integrations.sentiment_client import SentimentClient
 from app.integrations.market_data_client import MarketDataClient
+from app.services import recommendation_copy_vi as vi
 
 logger = logging.getLogger(__name__)
 
@@ -366,7 +367,7 @@ class RecommendationService:
             ):
                 recommendation = "STRONG BUY"
                 confidence = max(confidence, 0.9)
-                reasoning_parts.append(f"Strong positive signals across all dimensions")
+                reasoning_parts.append(vi.strong_positive_signals())
             elif (
                 upside_pct < -strong_sell_downside_threshold_pct
                 and forecast_trend < -(negative_forecast_threshold * 2)
@@ -374,41 +375,41 @@ class RecommendationService:
             ):
                 recommendation = "STRONG SELL"
                 confidence = max(confidence, 0.9)
-                reasoning_parts.append(f"Strong negative signals across all dimensions")
+                reasoning_parts.append(vi.strong_negative_signals())
             
             # Regular signals
             elif positive_signals >= 2 and negative_signals <= 1:
                 recommendation = "BUY"
                 confidence = max(confidence, 0.75)
-                reasoning_parts.append(f"Multiple positive indicators")
+                reasoning_parts.append(vi.multiple_positive_indicators())
             elif negative_signals >= 2 and positive_signals <= 1:
                 recommendation = "SELL"
                 confidence = max(confidence, 0.75)
-                reasoning_parts.append(f"Multiple negative indicators")
+                reasoning_parts.append(vi.multiple_negative_indicators())
             else:
                 recommendation = "HOLD"
                 confidence = max(confidence, 0.6 if allow_hold_recommendations else min_confidence_threshold)
-                reasoning_parts.append(f"Mixed or neutral signals")
+                reasoning_parts.append(vi.mixed_or_neutral_signals())
 
             if confidence < min_confidence_threshold:
                 recommendation = "HOLD"
                 reasoning_parts.append(
-                    f"Confidence {confidence:.2f} is below configured threshold {min_confidence_threshold:.2f}"
+                    vi.confidence_below_threshold(confidence, min_confidence_threshold)
                 )
             
             # Add specific reasoning
             if upside_pct > 0:
-                reasoning_parts.append(f"Valuation suggests {upside_pct:.1f}% upside")
+                reasoning_parts.append(vi.valuation_upside(upside_pct))
             elif upside_pct < 0:
-                reasoning_parts.append(f"Valuation suggests {abs(upside_pct):.1f}% downside")
+                reasoning_parts.append(vi.valuation_downside(abs(upside_pct)))
             
             if forecast_trend > 0:
-                reasoning_parts.append(f"Price forecast shows {forecast_trend*100:.1f}% positive trend")
+                reasoning_parts.append(vi.forecast_positive_trend(forecast_trend * 100))
             elif forecast_trend < 0:
-                reasoning_parts.append(f"Price forecast shows {abs(forecast_trend)*100:.1f}% negative trend")
+                reasoning_parts.append(vi.forecast_negative_trend(abs(forecast_trend) * 100))
             
             if sentiment_direction != "neutral":
-                reasoning_parts.append(f"Market sentiment is {sentiment_direction}")
+                reasoning_parts.append(vi.market_sentiment(sentiment_direction))
             
             # Calculate target price (simplified)
             if recommendation in ["BUY", "STRONG BUY"]:
@@ -427,22 +428,20 @@ class RecommendationService:
             # Portfolio-specific considerations
             if portfolio_weight is not None:
                 if portfolio_weight > max_portfolio_weight_for_buy and recommendation == "BUY":
-                    risk_factors.append("Already significant portfolio exposure")
+                    risk_factors.append(vi.risk_portfolio_exposure())
                 elif portfolio_weight > 0.05 and recommendation == "STRONG BUY":
-                    reasoning_parts.append(f"Consider adding to existing {portfolio_weight:.1%} position")
+                    reasoning_parts.append(vi.consider_adding_position(portfolio_weight))
             
             # Risk factors based on signal strength
             if forecast_confidence < 0.6:
-                risk_factors.append("Low forecast confidence")
+                risk_factors.append(vi.risk_low_forecast_confidence())
             if valuation_confidence < 0.6:
-                risk_factors.append("Low valuation confidence")
+                risk_factors.append(vi.risk_low_valuation_confidence())
             if sentiment_score < 0.4 or sentiment_score > 0.6:
-                risk_factors.append("Extreme sentiment reading")
+                risk_factors.append(vi.risk_extreme_sentiment())
             
-            # Combine reasoning
-            reasoning = ". ".join(reasoning_parts) + "."
-            if risk_factors:
-                reasoning += f" Risk factors: {', '.join(risk_factors)}."
+            # Combine reasoning (Vietnamese prose for SmartFund UI)
+            reasoning = vi.append_risk_factors(". ".join(reasoning_parts) + ".", risk_factors)
             
             return {
                 "recommendation": recommendation,
@@ -481,22 +480,22 @@ class RecommendationService:
         
         # Overall portfolio sentiment
         if buy_signals > sell_signals * 2:
-            insights.append("Portfolio shows strong bullish bias - consider taking profits on some winners")
+            insights.append(vi.portfolio_insight_bullish_bias())
         elif sell_signals > buy_signals * 2:
-            insights.append("Portfolio shows strong bearish bias - consider defensive positioning")
+            insights.append(vi.portfolio_insight_bearish_bias())
         
         # Concentration risk
         buy_symbols = [r for r in recommendations if r.get("recommendation") in ["BUY", "STRONG BUY"]]
         if len(buy_symbols) > 5:
-            insights.append("High number of buy signals - consider prioritizing top 3-5 opportunities")
+            insights.append(vi.portfolio_insight_many_buys())
         
         # Risk management
         if portfolio_metrics["weighted_confidence"] < 0.6:
-            insights.append("Overall confidence is low - consider reducing position sizes")
+            insights.append(vi.portfolio_insight_low_confidence())
         
         # Default insight if none generated
         if not insights:
-            insights.append("Portfolio appears balanced - maintain current allocation with regular rebalancing")
+            insights.append(vi.portfolio_insight_balanced())
         
         return insights
 
@@ -511,12 +510,12 @@ class RecommendationService:
             recommendation = "BUY"
             confidence = 0.7
             target_price = current_price * 1.1
-            reasoning = "Fallback: Large-cap tech with strong fundamentals"
+            reasoning = vi.fallback_large_cap_buy()
         else:
             recommendation = "HOLD"
             confidence = 0.5
             target_price = current_price
-            reasoning = "Fallback: Insufficient data for detailed analysis"
+            reasoning = vi.fallback_insufficient_data()
         
         return {
             "symbol": symbol,
@@ -526,7 +525,7 @@ class RecommendationService:
             "stop_loss_price": round(current_price * 0.9, 2) if recommendation == "BUY" else None,
             "take_profit_price": round(current_price * 1.12, 2) if recommendation == "BUY" else None,
             "reasoning": reasoning,
-            "risk_factors": ["Fallback recommendation - limited data"],
+            "risk_factors": [vi.fallback_limited_data_risk()],
             "time_horizon": 30,
             "current_price": current_price,
             "generated_at": datetime.utcnow().isoformat()
@@ -542,8 +541,8 @@ class RecommendationService:
             "target_price": round(current_price, 2),
             "stop_loss_price": None,
             "take_profit_price": None,
-            "reasoning": "Technical analysis inconclusive - maintain current position",
-            "risk_factors": ["Analysis error"],
+            "reasoning": vi.fallback_inconclusive(),
+            "risk_factors": [vi.fallback_analysis_error()],
             "time_horizon": 30
         }
 
@@ -569,7 +568,7 @@ class RecommendationService:
                 "weighted_confidence": 0.5,
                 "overall_sentiment": "neutral"
             },
-            "portfolio_insights": ["Fallback analysis - limited data available"],
+            "portfolio_insights": [vi.fallback_portfolio_limited()],
             "generated_at": datetime.utcnow().isoformat(),
             "symbol_count": len(portfolio)
         }

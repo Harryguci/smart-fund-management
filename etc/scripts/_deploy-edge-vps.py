@@ -16,6 +16,7 @@ PASSWORD = "ngoc2806Anh"
 UPLOADS = [
     (REPO / "docker-compose.gateway.yml", "/root/sfms-gateway/docker-compose.gateway.yml"),
     (REPO / "gateway" / "appsettings.json", "/root/sfms-gateway/gateway/appsettings.json"),
+    (REPO / "sub-gateway" / "appsettings.json", "/root/sfms-gateway/sub-gateway.appsettings.json"),
     (REPO / "env.gateway.example", "/root/sfms-gateway/env.gateway.example"),
     (
         REPO / "smartfund-frontend" / "docker-compose.frontend.yml",
