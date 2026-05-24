@@ -360,3 +360,4 @@ modules/AIIntelligence/services/PriceForecastingService/poetry.lock
 
 # Local Postgres migration dumps (see docs/deploys/investor_management_vps_migration.md)
 backups/*.sql
+.antigravitycli/*
