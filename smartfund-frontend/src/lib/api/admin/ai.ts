@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/api/http";
+import { RAG_QUERY_TIMEOUT_MS } from "@/lib/api/rag-timeout";
 import { getClientEnv } from "@/lib/env/client";
 import type {
   FlowsForecastResponse,
@@ -71,6 +72,7 @@ export async function postFundRagQuery(
   return apiRequest<FundRagAnswer>(path, {
     accessToken,
     method: "POST",
+    timeoutMs: RAG_QUERY_TIMEOUT_MS,
     body: JSON.stringify({
       question,
       context,

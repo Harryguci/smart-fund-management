@@ -4,12 +4,18 @@ name: sfms-gateway
 # OpenIddict issuer / browser authority: GATEWAY_PUBLIC_URL (proxied to IM identity).
 # Investor Management runs on IM VPS; set IM_VPS_HOST (default 157.245.48.34).
 #
+# Deploy (no gateway image rebuild when only appsettings.json / env change):
 #   cp env.gateway.example .env
+#   # sync gateway/appsettings.json to this host (RAG PathPattern + routes)
 #   docker compose -f docker-compose.gateway.yml pull api-gateway
 #   docker compose -f docker-compose.gateway.yml up -d --no-build
 #
-# AI + Ekyc on developer machine via ngrok (docker-compose.local-ai-tunnel.yml).
-# Override LOCAL_AI_TUNNEL_URL in .env when the tunnel URL changes.
+# AI (RAG, sentiment, ETL, Ekyc) on developer machine via ngrok:
+#   docker compose -f docker-compose.local-ai-tunnel.yml --profile tunnel up -d
+# Set LOCAL_AI_TUNNEL_URL in .env when the ngrok URL changes (http://127.0.0.1:4040/api/tunnels).
+#
+# Investor RAG: /api/rag/v1/investor/* -> ngrok -> sub-gateway -> FinancialRAGService.
+# Long queries need ActivityTimeout on gateway + sub-gateway + tunnel nginx (see local-ai-tunnel).
 #
 # PaymentService (on IM VPS) calls gateway for internal investor APIs; gateway routes
 # investor-profile via IM_VPS_HOST:44302.
@@ -52,6 +58,9 @@ services:
       ServiceAddresses__EkycService: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}
       ServiceAddresses__FinancialRagService: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}
       ServiceAddresses__PriceForecastingService: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}
+      # YARP: allow long RAG queries (retrieval + LLM) through ngrok without 502 Bad Gateway
+      Kestrel__Limits__KeepAliveTimeout: ${GATEWAY_KEEP_ALIVE_TIMEOUT:-01:00:00}
+      ReverseProxy__Clusters__financial-rag-service-cluster__HttpRequest__ActivityTimeout: ${RAG_PROXY_ACTIVITY_TIMEOUT:-01:00:00}
       # YARP cluster upstreams (Investor Management on IM VPS)
       ReverseProxy__Clusters__identity-service-cluster__Destinations__identity-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:44301/
       ReverseProxy__Clusters__investor-profile-service-cluster__Destinations__investor-profile-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:44302/
@@ -74,7 +83,8 @@ services:
     ports:
       - "5000:8080"
     volumes:
-      # AI routes proxy to ngrok → local sub-gateway. appsettings.json rewrites /api/sentiment/v1 → /api/v1/sentiment.
+      # Mounted config overrides image defaults — edit on VPS and restart (no image rebuild).
+      # Includes RAG routes: /api/rag/v1/investor|public|funds -> /api/v1/...
       - ./gateway/appsettings.json:/app/appsettings.json:ro
     networks:
       - sfms-network

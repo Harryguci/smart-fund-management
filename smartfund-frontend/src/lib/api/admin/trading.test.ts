@@ -82,6 +82,7 @@ describe("admin trading APIs", () => {
       portfolioId: "portfolio-uuid",
       side: "Buy" as const,
       symbol: "AAPL",
+      assetClass: "Stock" as const,
       orderType: "Limit" as const,
       quantity: 10,
       limitPrice: 190,

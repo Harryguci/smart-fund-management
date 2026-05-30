@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useTranslations } from "next-intl";
 import {
   useFundRagDocuments,
   useFundRagQuery,
@@ -58,14 +59,14 @@ type FundRagPanelProps = {
   queryContext?: FundRagQueryContext;
 };
 
-function getRagErrorMessage(error: unknown): string {
+function getRagErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error) {
     const message = error.message?.trim();
     if (message) {
       return message;
     }
   }
-  return "Sorry, I encountered an error while processing your question. Please try again.";
+  return fallback;
 }
 
 export function FundRagPanel({
@@ -73,6 +74,8 @@ export function FundRagPanel({
   fundName,
   queryContext,
 }: FundRagPanelProps) {
+  const t = useTranslations("AdminFundRag");
+
   // ── State ──────────────────────────────────────────
   const [question, setQuestion] = React.useState("");
   const [language, setLanguage] = React.useState(() => {
@@ -252,7 +255,7 @@ export function FundRagPanel({
           const errorMessage: ChatMessage = {
             id: generateId(),
             role: "assistant",
-            content: getRagErrorMessage(error),
+            content: getRagErrorMessage(error, t("queryError")),
             timestamp: new Date().toISOString(),
           };
           appendMessage(errorMessage);
@@ -266,6 +269,7 @@ export function FundRagPanel({
     queryContext,
     language,
     appendMessage,
+    t,
   ]);
 
   // ── Conversation management ────────────────────────
@@ -340,7 +344,10 @@ export function FundRagPanel({
             )}
           </button>
           <div>
-            <p className="text-[9px] text-[var(--mg-text-muted)] mt-1 font-bold uppercase tracking-wider">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--mg-text-primary)]">
+              {t("chatbotLabel")}
+            </p>
+            <p className="text-[9px] text-[var(--mg-text-muted)] mt-0.5 font-bold uppercase tracking-wider">
               {fundName}
             </p>
           </div>
@@ -376,12 +383,10 @@ export function FundRagPanel({
               <div className="flex flex-col items-center justify-center h-full text-center opacity-30">
                 <MessageSquare className="w-10 h-10 mb-3 text-[var(--mg-text-muted)]" />
                 <p className="text-xs font-bold uppercase tracking-widest text-[var(--mg-text-muted)]">
-                  Ask a question to get started
+                  {t("emptyTitle")}
                 </p>
                 <p className="text-[10px] text-[var(--mg-text-muted)] mt-1 max-w-sm">
-                  Answers use uploaded documents and, when configured, live fund
-                  metrics (NAV, AUM, investor count) from Fund Balance. Press Enter
-                  to send, Shift+Enter for new line.
+                  {t("emptyHint")}
                 </p>
               </div>
             )}
@@ -421,8 +426,8 @@ export function FundRagPanel({
                 <p className="text-[10px] text-rose-400 font-medium">
                   {ragMutation.error?.message?.includes("503") ||
                   ragMutation.error?.message?.includes("unavailable")
-                    ? "AI service is currently unavailable. Please ensure the RAG service is running and try again."
-                    : "Network error during AI inference. Please try again."}
+                    ? t("serviceUnavailable")
+                    : t("networkError")}
                 </p>
                 <button
                   type="button"

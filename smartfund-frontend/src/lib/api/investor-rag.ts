@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/api/http";
+import { RAG_QUERY_TIMEOUT_MS } from "@/lib/api/rag-timeout";
 import { getClientEnv } from "@/lib/env/client";
 import type {
   FundRagAnswer,
@@ -67,6 +68,7 @@ export async function postInvestorRagQuery(
   return apiRequest<FundRagAnswer>(investorFundPath(fundId, "/query"), {
     accessToken,
     method: "POST",
+    timeoutMs: RAG_QUERY_TIMEOUT_MS,
     body: JSON.stringify({
       question,
       context,

@@ -13,8 +13,17 @@ import { getFundsSummary, getAdminDashboardChart } from "@/lib/api/admin/funds";
 import { getAuditStream } from "@/lib/api/admin/audit";
 import { getAlertEvents } from "@/lib/api/market-data";
 import { getComplianceBreaches } from "@/lib/api/admin/compliance";
-import { DashboardChart } from "@/features/admin-ops/components/admin-dashboard-chart";
+import { AdminDashboardChartPanel } from "@/features/admin-ops/components/admin-dashboard-chart-panel";
 import type { FundSummary, ComplianceBreach } from "@/lib/api/admin/types";
+import {
+  computeAumPeriodGrowth,
+  DASHBOARD_CHART_MAX_MONTHS,
+  filterChartDataByRange,
+  formatAumCompact,
+  formatGrowthPct,
+  resolveDashboardCurrency,
+  sumActiveAum,
+} from "@/lib/format/aum";
 
 function formatRelativeTime(
   t: (key: string, values?: Record<string, string | number>) => string,
@@ -40,12 +49,6 @@ function formatRelativeTime(
 }
 
 
-function formatCurrency(value: number) {
-  if (value >= 1e9) return `$${(value / 1e9).toFixed(2)}B`;
-  if (value >= 1e6) return `$${(value / 1e6).toFixed(2)}M`;
-  return `$${value.toLocaleString()}`;
-}
-
 export default async function AdminDashboardPage() {
   const t = await getTranslations("AdminDashboard");
   const session = await getSession();
@@ -59,7 +62,7 @@ export default async function AdminDashboardPage() {
   const [funds, chartResult, allAlerts, allActivities, breaches] = accessToken
     ? await Promise.all([
         getFundsSummary(accessToken).catch(() => [] as FundSummary[]),
-        getAdminDashboardChart(6, accessToken).then(
+        getAdminDashboardChart(DASHBOARD_CHART_MAX_MONTHS, accessToken).then(
           (data) => ({ data, error: null as string | null }),
           (error: unknown) => ({
             data: [] as Awaited<ReturnType<typeof getAdminDashboardChart>>,
@@ -75,32 +78,30 @@ export default async function AdminDashboardPage() {
   const chartData = chartResult.data;
   const chartError = chartResult.error;
 
-  const totalAum = funds.reduce((sum, f) => sum + (f.aum || 0), 0);
+  const dashboardCurrency = resolveDashboardCurrency(funds);
+  const totalAum = sumActiveAum(funds, dashboardCurrency);
   const activeFunds = funds.filter((f) => f.status === "active").length;
   const pendingFunds = funds.filter((f) => f.status === "pending").length;
 
-  // Compute monthly growth from chartData
+  const defaultRangeChart = filterChartDataByRange(chartData, "6M");
+  const periodGrowth = computeAumPeriodGrowth(defaultRangeChart);
   let monthlyGrowthValue = "+0.0%";
   let GrowthIcon = Minus;
-  if (chartData.length >= 2) {
-    const firstAum = chartData[0].totalAum;
-    const lastAum = chartData[chartData.length - 1].totalAum;
-    if (firstAum > 0) {
-      const pct = ((lastAum - firstAum) / firstAum) * 100;
-      monthlyGrowthValue = `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`;
-      GrowthIcon = pct > 0 ? TrendingUp : pct < 0 ? TrendingDown : Minus;
-    }
+  if (periodGrowth) {
+    monthlyGrowthValue = formatGrowthPct(periodGrowth.pct);
+    GrowthIcon =
+      periodGrowth.pct > 0
+        ? TrendingUp
+        : periodGrowth.pct < 0
+          ? TrendingDown
+          : Minus;
   }
 
-  // Compute AUM change vs previous month for meta
   let aumChangeStr = t("kpiMetaAum");
-  if (chartData.length >= 2 && chartData[0].totalAum > 0) {
-    const firstAum = chartData[0].totalAum;
-    const lastAum = chartData[chartData.length - 1].totalAum;
-    const pctChange = ((lastAum - firstAum) / firstAum) * 100;
-    aumChangeStr = `${pctChange >= 0 ? "+" : ""}${pctChange.toFixed(1)}% vs ${chartData[0].date}`;
+  if (periodGrowth) {
+    aumChangeStr = `${formatGrowthPct(periodGrowth.pct)} vs ${periodGrowth.baselineDate}`;
   } else if (chartData.length === 0) {
-    aumChangeStr = "0.0% vs LY";
+    aumChangeStr = t("kpiMetaAumNoHistory");
   }
 
   const alerts = allAlerts.slice(0, 3);
@@ -109,7 +110,7 @@ export default async function AdminDashboardPage() {
   const KPI_ITEMS = [
     {
       label: t("kpiTotalAum"),
-      value: formatCurrency(totalAum),
+      value: formatAumCompact(totalAum, dashboardCurrency),
       meta: aumChangeStr,
       icon: Layers,
     },
@@ -137,7 +138,7 @@ export default async function AdminDashboardPage() {
     .slice(0, 4);
   const DISTRIBUTION_ITEMS = sortedFunds.map((f) => ({
     name: f.name,
-    value: formatCurrency(f.aum || 0),
+    value: formatAumCompact(f.aum || 0, f.currency),
     delta:
       f.aumChange1d != null
         ? `${f.aumChange1d >= 0 ? "+" : ""}${f.aumChange1d.toFixed(1)}%`
@@ -148,7 +149,7 @@ export default async function AdminDashboardPage() {
     const idx = DISTRIBUTION_ITEMS.length + 1;
     DISTRIBUTION_ITEMS.push({
       name: t("distPlaceholder", { index: idx }),
-      value: "$0",
+      value: formatAumCompact(0, dashboardCurrency),
       delta: "0.0%",
     });
   }
@@ -223,33 +224,11 @@ export default async function AdminDashboardPage() {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="mg-card p-6 rounded-2xl">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h3 className="text-[28px] leading-tight font-semibold text-[var(--mg-text-primary)] tracking-[-0.015em]">
-                {t("chartTitle")}
-              </h3>
-              <p className="text-xs text-[var(--mg-text-secondary)] mt-1">
-                {t("chartSubtitle")}
-              </p>
-            </div>
-            <div className="inline-flex items-center border border-[var(--mg-border-ghost)] rounded-xl p-1 text-xs">
-              <span className="px-2 py-1 rounded-md bg-[var(--mg-surface-hover)] text-[var(--mg-text-primary)]">
-                {t("range6M")}
-              </span>
-              <span className="px-2 py-1 text-[var(--mg-text-muted)]">
-                {t("range1Y")}
-              </span>
-              <span className="px-2 py-1 text-[var(--mg-text-muted)]">
-                {t("rangeMax")}
-              </span>
-            </div>
-          </div>
-
-          <div className="mt-5 rounded-2xl bg-[var(--mg-bg-subtle)] border border-[var(--mg-border-ghost)] p-4 overflow-hidden">
-            <DashboardChart data={chartData} errorMessage={chartError} />
-          </div>
-        </div>
+        <AdminDashboardChartPanel
+          data={chartData}
+          errorMessage={chartError}
+          currency={dashboardCurrency}
+        />
 
         <div className="space-y-4">
           <aside className="rounded-2xl mg-callout p-5 shadow-[var(--mg-shadow-float)]">

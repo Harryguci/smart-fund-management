@@ -4701,22 +4701,22 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         await using var connection = _connectionFactory();
         try
         {
-            // Aggregate the latest NAV run for each fund per day so repeated recalculations
-            // on the same date do not inflate the chart.
+            // Match fund summary metrics: latest completed NAV run per fund/day using net assets.
             const string sql = """
                 WITH latest_daily_runs AS (
                     SELECT DISTINCT ON (fund_id, calculation_date::date)
                         calculation_date::date AS date,
                         fund_id,
-                        total_assets,
+                        (total_assets - total_liabilities) AS net_assets,
                         calculated_at_utc
                     FROM fund_balance.nav_calculation_runs
                     WHERE calculation_date >= @StartDate
+                      AND lower(trim(coalesce(status, ''))) = 'completed'
                     ORDER BY fund_id, calculation_date::date, calculated_at_utc DESC
                 )
                 SELECT
                     date AS Date,
-                    SUM(total_assets) AS TotalAum
+                    SUM(net_assets) AS TotalAum
                 FROM latest_daily_runs
                 GROUP BY date
                 ORDER BY date ASC
@@ -4740,6 +4740,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 SUM(aum) AS TotalAum
             FROM fund_balance.fund_admin_summaries
             WHERE is_deleted = false
+              AND lower(status) = 'active'
             GROUP BY COALESCE(nav_date, CURRENT_DATE)::date
             ORDER BY Date ASC
             """;

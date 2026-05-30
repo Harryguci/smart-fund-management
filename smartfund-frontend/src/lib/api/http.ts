@@ -4,10 +4,14 @@ import { ApiError } from "@/lib/api/errors";
 import { buildApiFetchHeaders } from "@/lib/api/fetch-headers";
 import { getServerEnv } from "@/lib/env/server";
 
+const DEFAULT_REQUEST_TIMEOUT_MS = 20_000;
+
 type RequestOptions = {
   accessToken?: string;
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: string;
+  /** Override fetch abort timeout (default 20s). Use {@link RAG_QUERY_TIMEOUT_MS} for RAG queries. */
+  timeoutMs?: number;
 };
 
 type NodeFetchInit = RequestInit & {
@@ -54,7 +58,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     }),
     body: options.body,
     cache: "no-store",
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS),
   });
 
   const response = await fetch(requestUrl, fetchInit);

@@ -30,6 +30,7 @@ describe("admin ai api", () => {
     expect(apiRequest).toHaveBeenCalledWith("/api/rag/v1/funds/FUND-01/query", {
       accessToken: "token",
       method: "POST",
+      timeoutMs: 3_600_000,
       body: JSON.stringify({
         question: "What changed?",
         context: { portfolioId: "PORT-01", symbols: ["AAPL", "MSFT"], view: "holdings" },

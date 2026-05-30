@@ -1,6 +1,5 @@
 "use client";
 
-import * as React from "react";
 import { useTranslations } from "next-intl";
 import {
   AreaChart,
@@ -12,26 +11,22 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { AlertTriangle, Layout } from "lucide-react";
+import { formatAumCompact } from "@/lib/format/aum";
 
 interface DashboardChartProps {
   data: { date: string; totalAum: number }[];
   errorMessage?: string | null;
-  initialRange?: string;
+  currency?: string;
 }
 
 export function DashboardChart({
   data,
   errorMessage,
-  initialRange = "6M",
+  currency = "VND",
 }: DashboardChartProps) {
   const t = useTranslations("AdminDashboard");
-  const [range, setRange] = React.useState(initialRange);
 
-  const formatCurrency = (value: number) => {
-    if (value >= 1e9) return `$${(value / 1e9).toFixed(2)}B`;
-    if (value >= 1e6) return `$${(value / 1e6).toFixed(2)}M`;
-    return `$${value.toLocaleString()}`;
-  };
+  const formatCurrency = (value: number) => formatAumCompact(value, currency);
 
   const isEmpty = !data || data.length === 0;
 

@@ -61,6 +61,7 @@ services:
       - LLM_PROVIDER=${LLM_PROVIDER:-deepseek}
       - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-self_hosted}
       - FUND_ADMIN_API_BASE_URL=${FUND_ADMIN_API_BASE_URL:-${GATEWAY_PUBLIC_URL:-http://smartfund.ddns.net:5000}}
+      - FUND_BALANCE_API_BASE_URL=${FUND_BALANCE_API_BASE_URL:-${GATEWAY_PUBLIC_URL:-http://smartfund.ddns.net:5000}}
       - MARKET_DATA_API_BASE_URL=${MARKET_DATA_API_BASE_URL:-${GATEWAY_PUBLIC_URL:-http://smartfund.ddns.net:5000}}
       - NEWS_CRAWLER_API_BASE_URL=${NEWS_CRAWLER_API_BASE_URL:-${GATEWAY_PUBLIC_URL:-http://smartfund.ddns.net:5000}}
       # Shared Redis (from InvestorManagement)

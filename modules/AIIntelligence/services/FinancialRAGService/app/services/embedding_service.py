@@ -29,6 +29,7 @@ def get_embeddings():
                 model=settings.effective_embedding_model,
                 base_url=settings.effective_self_hosted_embedding_base_url,
                 api_key=settings.effective_self_hosted_embedding_api_key,
+                request_timeout=settings.RAG_LLM_REQUEST_TIMEOUT_SECONDS,
             )
     return _embeddings
 

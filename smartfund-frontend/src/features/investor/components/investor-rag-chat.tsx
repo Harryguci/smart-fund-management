@@ -13,6 +13,7 @@ import {
   useInvestorRagUpload,
 } from "@/features/investor/queries/use-investor-rag";
 import { resolveFundName } from "@/features/investor/utils/fund-name";
+import { ApiError } from "@/lib/api/errors";
 import type { ChatConversation, ChatMessage, FundRagQueryContext } from "@/lib/api/rag-types";
 
 const STORAGE_KEY_PREFIX = "investor-rag-conversations-";
@@ -42,10 +43,16 @@ function saveConversations(fundId: string, conversations: ChatConversation[]): v
   }
 }
 
-function getRagErrorMessage(error: unknown, fallback: string): string {
+function getRagErrorMessage(error: unknown, fallback: string, serviceUnavailable: string): string {
+  if (error instanceof ApiError && (error.status === 502 || error.status === 503)) {
+    return serviceUnavailable;
+  }
   if (error instanceof Error) {
     const message = error.message?.trim();
     if (message) {
+      if (message.includes("502") || message.includes("503") || message.includes("unavailable")) {
+        return serviceUnavailable;
+      }
       try {
         const parsed = JSON.parse(message) as { detail?: string };
         if (parsed.detail) return parsed.detail;
@@ -109,7 +116,6 @@ export function InvestorRagChat({ onClose }: InvestorRagChatProps) {
     return {
       view: "holdings",
       fundName: resolveFundName(fundId),
-      includePortfolioContext: true,
     };
   }, [fundId]);
 
@@ -192,7 +198,7 @@ export function InvestorRagChat({ onClose }: InvestorRagChatProps) {
           appendMessage({
             id: generateId(),
             role: "assistant",
-            content: getRagErrorMessage(error, t("queryError")),
+            content: getRagErrorMessage(error, t("queryError"), t("serviceUnavailable")),
             timestamp: new Date().toISOString(),
           });
         },

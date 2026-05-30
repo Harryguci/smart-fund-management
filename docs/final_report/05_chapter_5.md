@@ -244,19 +244,15 @@ flowchart LR
 
 ## 5.4 Kết luận chung
 
-Đồ án **“Xây dựng Hệ thống Quản lý Quỹ đầu tư thông minh tích hợp Trí tuệ Nhân tạo (SFMS)”** đã hiện thực một **nền tảng quản lý quỹ phân tán** gồm:
+Đồ án **“Xây dựng Hệ thống Quản lý Quỹ đầu tư thông minh tích hợp Trí tuệ Nhân tạo (SFMS)”** đã xây dựng được một **nền tảng quản lý quỹ thành viên** có thể vận hành thử nghiệm trọn luồng: từ tiếp nhận và xác minh nhà đầu tư, theo dõi chứng chỉ quỹ (CCQ) và số dư, giao dịch và thanh toán, tính giá trị tài sản ròng (NAV), đến hỗ trợ đọc hiểu tài liệu quỹ và theo dõi tâm lý thị trường bằng AI. AI được định vị là **công cụ hỗ trợ quyết định**, có trích dẫn nguồn và không thay thế trách nhiệm của ban quản lý quỹ.
 
-- **18 microservice** backend (11 Investor Management, 6 AI Intelligence, 1 Accounting), **API Gateway YARP**, và **ứng dụng Next.js** thống nhất;
-- Thiết kế đầy đủ **yêu cầu, BFD/DFD, use case, sequence, ERD** (Chương 3);
-- Triển khai và kiểm thử có **số liệu minh họa**: API đọc p95 <500 ms, NAV/CCQ tính được, RAG có nguồn, **tiền kiểm** (UC-18) và **rào cản quỹ thành viên** (FR-IM-01), **93,3%** functional TC Pass (Chương 4.4.13 — **Bảng 4.11**, gồm UC-23…28 với **TC-RP-01…06** ở **Bảng 4.12**).
+So với mục tiêu ban đầu, đồ án **đạt** các yêu cầu cốt lõi về số hóa nghiệp vụ quỹ: giới hạn **99 nhà đầu tư** trên một quỹ, **kiểm tra tuân thủ trước giao dịch**, tính NAV có thể truy vết, báo cáo và xuất dữ liệu phục vụ vận hành. Kiểm thử trên môi trường thử nghiệm cho thấy **phần lớn kịch bản nghiệp vụ đạt yêu cầu** (khoảng **93%** testcase chức năng thành công); có thể minh họa NAV/CCQ cho quỹ mẫu và trả lời câu hỏi trên báo cáo quỹ kèm nguồn tham chiếu.
 
-So với **mục tiêu Chương 1**, đồ án **đạt** các mục tiêu kiến trúc và sản phẩm nền; **đạt một phần** các mục tiêu AI production, thanh toán thật và multi-tenant toàn cục — đúng với **giới hạn phạm vi** đã cam kết từ đầu.
+Đồ án **chưa đạt** mức sản phẩm đưa vào vận hành thương mại toàn diện: thanh toán và đối soát với ngân hàng thật mới ở mức minh họa; đối chiếu NAV với đơn vị giám sát/lưu ký chưa kết nối thực tế; quản lý đa quỹ/đa tổ chức chưa hoàn thiện; các chức năng AI cần đánh giá chất lượng và chi phí ở quy mô lớn hơn. Các giới hạn này phù hợp phạm vi đồ án tốt nghiệp và đã được nêu từ đầu.
 
-**Hạn chế then chốt** không làm mất giá trị đồ án mà xác định rõ ranh giới **demo kỹ sư** và **sản phẩm vận hành thương mại**: cần thêm tenant isolation, SRE, CI/CD, và hardening RAG/PayOS trước go-live.
+**Giá trị** của đồ án nằm ở chỗ góp phần minh họa hướng **chuyển đổi số có kiểm soát** cho quỹ thành viên: minh bạch sổ cái nội bộ, chủ động tuân thủ thay vì chỉ hậu kiểm, và tích hợp AI có ranh giới trách nhiệm. Hướng phát triển tiếp theo gồm hoàn thiện vận hành thực tế (thanh toán, đối chiếu NAV), mở rộng kênh phục vụ nhà đầu tư, và nâng cao năng lực phân tích rủi ro.
 
-**Hướng phát triển** (mục 5.3) xếp theo ưu tiên P1→P4, từ nền tảng kỹ thuật (tenant, observability) đến mở rộng kênh (mobile) và năng lực phân tích (risk, blockchain nghiên cứu).
-
-Quá trình thực hiện giúp em hình thành tư duy **thiết kế theo miền**, **an toàn theo lớp**, và **đánh giá trung thực** giữa khả năng demo và yêu cầu vận hành thực tế — nền tảng để tiếp tục trong lĩnh vực **công nghệ tài chính (Fintech)** và **kiến trúc hệ thống phân tán**.
+Tóm lại, SFMS **đáp ứng mục tiêu đồ án** về một hệ thống quản lý quỹ thông minh có thể triển khai thử và mở rộng tiếp. Quá trình thực hiện giúp em hình thành tư duy phân tích nghiệp vụ tài chính gắn với thiết kế phần mềm, và nhận thức rõ ranh giữa **bản demo chứng minh khả thi** và **sản phẩm sẵn sàng cho thị trường**.
 
 ---
 

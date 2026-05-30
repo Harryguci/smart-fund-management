@@ -13,7 +13,6 @@ import {
   ArrowLeftRight,
   CirclePlus,
   Cog,
-  ShieldAlert,
   Users,
   User,
   BadgeCheck,
@@ -27,8 +26,6 @@ import {
   Briefcase,
   LineChart,
   Calculator,
-  ShieldCheck,
-  History,
   Search,
   Zap,
   ChevronDown,
@@ -36,7 +33,6 @@ import {
   ScrollText,
   FileText,
   Bell,
-  Megaphone,
   Building,
   Newspaper,
   type LucideIcon,
@@ -87,12 +83,6 @@ const ADMIN_NAV: NavGroup[] = [
         label: "eKYC Processing",
         icon: Fingerprint,
         requiredPermission: "SmartFund.Investors.Ekyc",
-      },
-      {
-        href: "/admin/investors/accounts",
-        label: "Account Management",
-        icon: User,
-        requiredPermission: "SmartFund.Investors.Accounts",
       },
       {
         href: "/admin/iam/specialists",
@@ -203,7 +193,7 @@ const ADMIN_NAV: NavGroup[] = [
     items: [
       {
         href: "/admin/ai/rag",
-        label: "Financial RAG",
+        label: "Financial Chatbot",
         icon: Search,
         requiredPermission: "SmartFund.AI.Rag",
       },
@@ -215,7 +205,7 @@ const ADMIN_NAV: NavGroup[] = [
       },
       {
         href: "/admin/ai/forecast",
-        label: "Flow Forecast",
+        label: "Recommendation operations",
         icon: BrainCircuit,
         requiredPermission: "SmartFund.AI.Forecast",
       },
@@ -223,41 +213,6 @@ const ADMIN_NAV: NavGroup[] = [
         href: "/admin/news",
         label: "News Feed",
         icon: Newspaper,
-      },
-    ],
-  },
-  {
-    label: "Compliance & Risk",
-    items: [
-      {
-        href: "/admin/risk",
-        label: "Risk Limits",
-        icon: ShieldCheck,
-        requiredPermission: "SmartFund.Compliance.Risk",
-      },
-      {
-        href: "/admin/audit",
-        label: "Audit Trails",
-        icon: History,
-        requiredPermission: "SmartFund.Compliance.Audit",
-      },
-      {
-        href: "/admin/risk/alerts",
-        label: "Risk Alerts",
-        icon: ShieldAlert,
-        requiredPermission: "SmartFund.Compliance.Alerts",
-      },
-      {
-        href: "/admin/notifications",
-        label: "Notifications",
-        icon: Bell,
-        requiredPermission: "SmartFund.Notifications.Admin",
-      },
-      {
-        href: "/admin/notifications/broadcast",
-        label: "Broadcast",
-        icon: Megaphone,
-        requiredPermission: "SmartFund.Notifications.Admin",
       },
     ],
   },
@@ -336,8 +291,6 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
         return t("admin.groups.navAccounting");
       case "AI Intelligence":
         return t("admin.groups.aiIntelligence");
-      case "Compliance & Risk":
-        return t("admin.groups.complianceRisk");
       case "System Settings":
         return t("admin.groups.systemSettings");
       case "Overview":
@@ -358,7 +311,6 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
       "/admin/investors": "admin.items.investors",
       "/admin/wallets": "admin.items.walletSearch",
       "/admin/investors/ekyc": "admin.items.ekycProcessing",
-      "/admin/investors/accounts": "admin.items.accountManagement",
       "/admin/iam/specialists": "admin.items.specialistApplications",
       "/admin/funds": "admin.items.fundPortfolios",
       "/admin/funds/portfolio": "admin.items.portfolioHoldings",
@@ -375,13 +327,8 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
       "/admin/funds/certificates": "admin.items.fundCertificates",
       "/admin/ai/rag": "admin.items.financialRag",
       "/admin/ai/sentiment": "admin.items.marketSentiment",
-      "/admin/ai/forecast": "admin.items.flowForecast",
+      "/admin/ai/forecast": "admin.items.recommendationOperations",
       "/admin/news": "admin.items.newsFeed",
-      "/admin/risk": "admin.items.riskLimits",
-      "/admin/audit": "admin.items.auditTrails",
-      "/admin/risk/alerts": "admin.items.riskAlerts",
-      "/admin/notifications": "admin.items.notifications",
-      "/admin/notifications/broadcast": "admin.items.broadcast",
       "/admin/settings/market-data": "admin.items.marketDataSync",
       "/dashboard": "investor.items.dashboard",
       "/certificates": "investor.items.myPortfolio",

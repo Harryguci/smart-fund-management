@@ -1,5 +1,72 @@
 # CHƯƠNG 1: MỞ ĐẦU (INTRODUCTION)
 
+## 1.0 Cơ sở lý thuyết
+
+Phần này trình bày tóm lược khung pháp lý, các khái niệm nghiệp vụ quỹ và các khái niệm công nghệ–AI được dùng xuyên suốt báo cáo, làm nền tảng cho các mục tiếp theo trong chương và cho Chương 2 (cơ sở lý thuyết chi tiết).
+
+### 1.0.1 Khung pháp lý và quy định về quỹ đầu tư
+
+Tại Việt Nam, hoạt động quỹ đầu tư được điều chỉnh chủ yếu bởi **Luật Chứng khoán** (Luật số 54/2019/QH14 và các văn bản hướng dẫn), trong đó quy định về thành lập, hoạt động quỹ, tổ chức quản lý quỹ (công ty quản lý quỹ — **CMF**), công bố thông tin và trách nhiệm của các bên liên quan. **Ủy ban Chứng khoán Nhà nước (UBCKNN)** ban hành các **Thông tư** hướng dẫn nghiệp vụ cụ thể (ví dụ quy định về phát hành, mua bán lại chứng chỉ quỹ, công bố NAV, báo cáo định kỳ, quy trình KYC và phòng chống rửa tiền trong hoạt động chứng khoán–quỹ).
+
+Theo phân loại phổ biến trong thực tiễn và trong báo cáo này:
+
+- **Quỹ đầu tư công khai (quỹ mở)**: huy động vốn rộng rãi, nhà đầu tư đại chúng; CCQ có thể giao dịch theo cơ chế công bố thông tin và thanh khoản do quy định pháp luật quy định.
+- **Quỹ thành viên (Member Fund)**: quỹ khép kín với số lượng nhà đầu tư giới hạn (trong SFMS và yêu cầu FR-IM-01: tối đa **99 nhà đầu tư** có trạng thái eKYC Verified), thường là nhà đầu tư chuyên nghiệp; giao dịch CCQ chủ yếu nội bộ, ít phụ thuộc thanh khoản sàn công khai.
+- **Quỹ đầu tư tư nhân / quỹ đóng**: mô hình huy động vốn hạn chế, chiến lược linh hoạt hơn, tuân thủ điều lệ quỹ và hợp đồng với nhà đầu tư.
+
+Các quy định pháp lý và nghiệp vụ có liên hệ trực tiếp tới SFMS gồm:
+
+1. **Phát hành và theo dõi Chứng chỉ quỹ (CCQ)** — ghi nhận quyền sở hữu trên sổ cái;
+2. **Tính toán và công bố Giá trị tài sản ròng (NAV)** theo nguyên tắc kế toán quỹ, có đối chiếu trước khi công bố;
+3. **Định danh khách hàng (KYC/eKYC)** và **phòng chống rửa tiền (AML)**, sàng lọc **PEP** (người có ảnh hưởng chính trị);
+4. **Minh bạch, lưu vết (audit trail)** và báo cáo cho nhà đầu tư và cơ quan quản lý;
+5. **Tuân thủ điều lệ quỹ** khi đầu tư — trong SFMS được hiện thực qua **Pre-trade Compliance** (kiểm tra trước giao dịch).
+
+Đồ án tập trung vào phần mềm và kiến trúc; không thay thế tư vấn pháp lý hay quy trình cấp phép sản phẩm quỹ (đã nêu tại mục 1.3.3).
+
+### 1.0.2 Các khái niệm nghiệp vụ quỹ
+
+| Khái niệm | Diễn giải ngắn gọn |
+|-----------|-------------------|
+| **CCQ (Chứng chỉ quỹ / Fund Certificate)** | Chứng nhận phần vốn góp của nhà đầu tư; số dư CCQ trên **sổ cái nội bộ** là cơ sở phân bổ lợi nhuận và tính giá mua/bán theo NAV. |
+| **NAV (Net Asset Value / Giá trị tài sản ròng)** | Giá trị tài sản ròng của quỹ tại thời điểm định giá: NAV quỹ(t) = Σ giá trị thị trường tài sản i(t) − Nợ phải trả(t). **NAV/CCQ** = NAV quỹ / số CCQ lưu hành. |
+| **CMF / AMC** | Công ty quản lý quỹ / Ban quản lý quỹ — tổ chức quản lý danh mục, tính NAV, thực hiện giao dịch và công bố thông tin. |
+| **eKYC** | Định danh khách hàng điện tử (thu thập giấy tờ, OCR, trạng thái Pending/Verified/Rejected) trước khi cho phép giao dịch. |
+| **AML / PEP** | Chống rửa tiền; sàng lọc người có ảnh hưởng chính trị — rủi ro tuân thủ. |
+| **Pre-trade Compliance** | Kiểm tra tuân thủ **trước** khi khớp lệnh (hạn mức, tỷ trọng, điều lệ quỹ), khác với hậu kiểm chỉ ghi nhận sau giao dịch. |
+| **Asset Allocation / Rebalancing** | Thiết lập tỷ trọng danh mục và tái cơ cấu theo chiến lược quỹ. |
+| **Portfolio Stress Testing** | Mô phỏng rủi ro danh mục (ví dụ NAV giảm khi nhóm mã trọng số lớn biến động). |
+| **Fintech** | Ứng dụng công nghệ trong dịch vụ tài chính; SFMS thuộc nhóm phần mềm quản lý quỹ tích hợp AI. |
+| **SFMS** | Smart Fund Management System — hệ thống quản lý quỹ thông minh tích hợp trí tuệ nhân tạo, đối tượng xây dựng của đồ án. |
+
+### 1.0.3 Các khái niệm công nghệ, kiến trúc và trí tuệ nhân tạo
+
+**Kiến trúc và tích hợp**
+
+- **Microservices**: kiến trúc dịch vụ vi mô — tách bounded context (Investor, Trading, Accounting, AI…), triển khai độc lập, giao tiếp qua HTTP REST/OpenAPI và message broker.
+- **API Gateway (YARP)**: điểm vào thống nhất; định tuyến, JWT, CORS, rate limiting.
+- **OpenID Connect (OIDC) / OAuth2**: giao thức xác thực tập trung; luồng Authorization Code + PKCE; Identity Service dùng OpenIddict trên ABP; frontend NextAuth.js.
+- **JWT (JSON Web Token)**: access token mang claims; gateway và microservice kiểm tra chữ ký (JWKS) trước khi forward request.
+- **DDD / ABP Framework**: thiết kế theo miền (aggregate, repository, application service) cho dịch vụ nghiệp vụ phức tạp.
+- **RabbitMQ**: message broker hướng sự kiện (đăng ký, thanh toán, cảnh báo, sentiment…).
+- **PostgreSQL / pgvector**: CSDL quan hệ ACID; extension pgvector lưu embedding phục vụ RAG.
+- **Redis**: cache giá/NAV, idempotency, backend Celery.
+- **Docker / Docker Compose**: container hóa triển khai.
+
+**Trí tuệ nhân tạo và xử lý ngôn ngữ**
+
+- **AI / NLP**: trí tuệ nhân tạo; xử lý ngôn ngữ tự nhiên cho tin tức và tài liệu quỹ.
+- **FinBERT**: mô hình BERT tinh chỉnh cho văn bản tài chính; trong SFMS dùng cho **phân tích sentiment** (tâm lý thị trường theo ticker), không thay thế phán đoán đầu tư.
+- **RAG (Retrieval-Augmented Generation)**: sinh văn bản tăng cường truy xuất — pipeline upload PDF → chunking → embedding → retrieval top-k → LLM sinh câu trả lời kèm **trích dẫn nguồn**, giảm “ảo giác” (hallucination).
+- **LLM (Large Language Model)**: mô hình ngôn ngữ lớn ở bước generation trong RAG.
+- **Embedding**: vector biểu diễn đoạn văn bản; lưu trong PostgreSQL (pgvector) để tìm kiếm tương đồng ngữ nghĩa.
+- **ETL (Extract, Transform, Load)**: trích xuất–biến đổi–nạp dữ liệu cho pipeline ML.
+- **LangChain / FastAPI / Celery**: orchestration RAG, API AI bất đồng bộ, hàng đợi job nền (ingest PDF, sentiment batch).
+
+**Các khái niệm bổ sung trong báo cáo**: API, REST/OpenAPI, RBAC, audit trail, multi-tenancy, bounded context, mark-to-market, VnStock, PayOS, UI/UX, observability (logging, OpenTelemetry). Chi tiết kỹ thuật được mở rộng tại Chương 2; ánh xạ sang microservice và use case tại Chương 3.
+
+---
+
 ## 1.1 Lý do chọn đề tài
 
 ### 1.1.1 Bối cảnh và vấn đề thực tiễn
@@ -156,7 +223,8 @@ Phương pháp thực hiện được tổ chức theo bốn nhóm hoạt độn
 
 Để phù hợp với dàn bài chuẩn, các nội dung chi tiết được phân bổ như sau:
 
-* **Chương 2** trình bày cơ sở lý thuyết và công nghệ (microservices, DDD/ABP, FastAPI/AI, PostgreSQL/pgvector, Redis/RabbitMQ, Next.js/OIDC…).
+* **Chương 1** (mục 1.0) trình bày tóm lược cơ sở lý thuyết về quy định quỹ, khái niệm nghiệp vụ (NAV, CCQ, eKYC…) và khái niệm công nghệ–AI (OIDC, RAG, FinBERT…); các mục 1.1–1.5 nêu lý do chọn đề tài, mục tiêu, phạm vi, phương pháp và cấu trúc báo cáo.
+* **Chương 2** trình bày cơ sở lý thuyết và công nghệ chi tiết (microservices, DDD/ABP, FastAPI/AI, PostgreSQL/pgvector, Redis/RabbitMQ, Next.js/OIDC…).
 * **Chương 3** trình bày phân tích – thiết kế (yêu cầu, use case, luồng xử lý, ERD/schema tiêu biểu, kiến trúc tổng thể).
 * **Chương 4** trình bày cài đặt – thử nghiệm (môi trường, minh họa triển khai, kịch bản test).
 * **Chương 5** trình bày đánh giá – kết luận và hướng phát triển (các hạng mục đã hoàn thành, đang hoàn thiện và kế hoạch mở rộng).

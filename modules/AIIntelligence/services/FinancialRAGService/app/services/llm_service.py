@@ -93,6 +93,8 @@ def get_llm():
             api_key=settings.effective_llm_api_key,
             temperature=settings.RAG_LLM_TEMPERATURE,
             max_tokens=settings.RAG_LLM_MAX_TOKENS,
+            timeout=settings.RAG_LLM_REQUEST_TIMEOUT_SECONDS,
+            max_retries=2,
         )
     return _llm
 

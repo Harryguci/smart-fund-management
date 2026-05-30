@@ -3,7 +3,9 @@ FROM python:3.11-slim
 WORKDIR /app
 
 ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1
+    PYTHONDONTWRITEBYTECODE=1 \
+    POETRY_HTTP_TIMEOUT=600 \
+    PIP_DEFAULT_TIMEOUT=600
 
 # Install system dependencies for PyMuPDF (fitz) + psycopg2
 RUN apt-get update && apt-get install -y --no-install-recommends \

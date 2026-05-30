@@ -9,6 +9,7 @@ import type {
   TradingOrderHistoryEntry,
   TradingPortfolio,
   TradingPosition,
+  AssetClass,
 } from "@/lib/api/admin/types";
 
 export type TradingOrdersFilters = {
@@ -51,6 +52,7 @@ export type CreateTradingOrderRequest = {
   portfolioId: string;
   side: "Buy" | "Sell";
   symbol: string;
+  assetClass: AssetClass;
   orderType: "Market" | "Limit" | "Stop" | "StopLimit" | "TrailingStop";
   quantity: number;
   limitPrice?: number | null;

@@ -73,6 +73,8 @@ class Settings(BaseSettings):
     RAG_LLM_MODEL: str = "mistralai/Mistral-7B-Instruct-v0.3"
     RAG_LLM_TEMPERATURE: float = 0.1
     RAG_LLM_MAX_TOKENS: int = 2048
+    # LLM/embedding HTTP client timeout for a single RAG answer (seconds)
+    RAG_LLM_REQUEST_TIMEOUT_SECONDS: float = 3600.0
 
     # Chunking (token counts when tiktoken splitter is used)
     RAG_CHUNK_SIZE: int = 400

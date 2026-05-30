@@ -1,6 +1,7 @@
 import { getApiBaseUrl } from "@/lib/api/base-url";
 import { buildApiFetchHeaders } from "@/lib/api/fetch-headers";
 import { apiRequest } from "@/lib/api/http";
+import { RAG_QUERY_TIMEOUT_MS } from "@/lib/api/rag-timeout";
 import { getClientEnv } from "@/lib/env/client";
 import type { FundRagAnswer } from "@/lib/api/rag-types";
 
@@ -83,6 +84,7 @@ export async function postPublicRagQuery(
 ): Promise<FundRagAnswer> {
   return apiRequest<FundRagAnswer>("/api/rag/v1/public/query", {
     method: "POST",
+    timeoutMs: RAG_QUERY_TIMEOUT_MS,
     body: JSON.stringify({
       fundId,
       question,

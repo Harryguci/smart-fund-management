@@ -36,6 +36,9 @@ export function useRecordTradingExecutionMutation(orderId: string | null) {
         queryKey: ["admin", "trading", "orders"],
       });
       queryClient.invalidateQueries({
+        queryKey: ["admin", "trading", "orders", orderId],
+      });
+      queryClient.invalidateQueries({
         queryKey: ["admin", "trading", "orders", orderId, "executions"],
       });
       queryClient.invalidateQueries({
@@ -46,9 +49,11 @@ export function useRecordTradingExecutionMutation(orderId: string | null) {
       });
     },
     onError: () => {
-      // Refresh order data on error — the displayed remaining qty may be stale
       queryClient.invalidateQueries({
         queryKey: ["admin", "trading", "orders"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "trading", "orders", orderId],
       });
       queryClient.invalidateQueries({
         queryKey: ["admin", "trading", "orders", orderId, "executions"],
