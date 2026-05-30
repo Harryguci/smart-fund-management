@@ -83,3 +83,4 @@ class RagPublicQueryRequest(BaseModel):
     question: str
     conversationId: Optional[str] = None
     language: str = "vi"
+    context: Optional[dict] = None

@@ -24,6 +24,7 @@ import {
   getPublicRagFunds,
   getPublicRagStats,
 } from "@/lib/api/public-rag";
+import { formatChatbotDisplayText } from "@/lib/format-chatbot-display-text";
 
 export const dynamic = "force-dynamic";
 
@@ -55,11 +56,12 @@ export default async function EntryPage() {
   const vnIndexQuote =
     initialQuotes.find((q) => q.symbol.toUpperCase() === "VNINDEX") ?? null;
 
-  const agentTitle =
-    agentCard?.title ?? "Trợ lý AI Tài chính (RAG) — SmartFund";
+  const agentTitle = formatChatbotDisplayText(
+    agentCard?.title ?? "Trợ lý AI Tài chính (Chatbot) — SmartFund",
+  );
 
   return (
-    <div className="min-h-screen bg-[var(--mg-bg)]" data-theme="light">
+    <div className="min-h-screen bg-[var(--mg-bg)]">
       {/* Hero */}
       <div className="relative overflow-hidden border-b border-[var(--mg-border-ghost)]">
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-blue-600/5 to-transparent" />
@@ -77,7 +79,7 @@ export default async function EntryPage() {
             </h1>
             <p className="mx-auto mb-8 max-w-3xl text-base leading-relaxed text-[var(--mg-text-secondary)] md:text-lg">
               Nền tảng toàn diện cho nhà đầu tư và quản lý quỹ. Theo dõi thị
-              trường, đọc tin tài chính và hỏi đáp tài liệu quỹ qua trợ lý RAG
+              trường, đọc tin tài chính và hỏi đáp tài liệu quỹ qua chatbot tài chính
               — không cần đăng nhập.
             </p>
             <div className="mb-10 flex flex-col justify-center gap-3 sm:flex-row sm:gap-4">
@@ -142,13 +144,13 @@ export default async function EntryPage() {
           <FinanceNewsFeed initialNews={initialNews} />
         </section>
 
-        {/* Financial RAG agent */}
+        {/* Financial chatbot */}
         <section id="tro-ly-ai">
           <SectionHeading
             accentClass="bg-gradient-to-b from-violet-500 to-blue-500"
-            title="Trợ lý AI Tài chính (RAG)"
-            subtitle="Hỏi đáp tài liệu quỹ công khai — chọn quỹ và đặt câu hỏi bằng tiếng Việt"
-            icon={<Bot className="h-4 w-4 text-violet-600" />}
+            title="Trợ lý AI Tài chính (Chatbot)"
+            subtitle="Hỏi về tài liệu quỹ, dữ liệu ETL và tin tài chính — không cần đăng nhập"
+            icon={<Bot className="h-4 w-4 text-[var(--mg-accent-start)]" />}
           />
           <div className="overflow-hidden rounded-2xl border border-[var(--mg-border-ghost)] shadow-[var(--mg-shadow-soft)]">
             <PublicGuestRagShell

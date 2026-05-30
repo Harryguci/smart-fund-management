@@ -19,6 +19,7 @@ from app.services.fund_facts_client import (
 )
 from app.services.investor_holdings_context_client import fetch_investor_holdings_context_text
 from app.services.market_context_client import fetch_market_context_texts
+from app.services.etl_news_context_client import fetch_etl_news_context_texts
 from app.services.news_context_client import fetch_news_context_texts
 from app.services.portfolio_context_client import fetch_portfolio_context_text
 from app.services.language_utils import resolve_response_language
@@ -97,11 +98,7 @@ async def execute_fund_query(
         question=question_text,
     )
     question_date = extract_date_from_question(question_text)
-    document_focus = (
-        True
-        if audience == "guest"
-        else effective_document_focus(body.context, question_text)
-    )
+    document_focus = effective_document_focus(body.context, question_text)
     extra_context_sections: list[str] = []
     fund_facts_text = None
 
@@ -179,11 +176,20 @@ async def execute_fund_query(
             )
 
         try:
-            news_contexts = await fetch_news_context_texts(
-                question_text,
-                authorization,
-                query_context=body.context,
+            has_bearer = bool(
+                authorization and authorization.lower().startswith("bearer ")
             )
+            if audience == "guest" or not has_bearer:
+                news_contexts = await fetch_etl_news_context_texts(
+                    question_text,
+                    query_context=body.context,
+                )
+            else:
+                news_contexts = await fetch_news_context_texts(
+                    question_text,
+                    authorization,
+                    query_context=body.context,
+                )
         except Exception as exc:
             logger.warning("Failed to fetch news context for %s: %s", fund_id, exc, exc_info=True)
             news_contexts = []

@@ -48,7 +48,7 @@ export function RagChatMessage({ message }: RagChatMessageProps) {
         className={`max-w-[80%] ${isUser ? "items-end" : "items-start"} flex flex-col`}
       >
         <div
-          className={`rounded-2xl px-4 py-3 text-sm leading-relaxed tracking-tight break-words prose prose-invert prose-sm max-w-none ${
+          className={`rounded-2xl px-4 py-3 text-sm leading-relaxed tracking-tight break-words prose prose-sm max-w-none ${
             isUser
               ? "bg-[var(--mg-accent-start)]/15 border border-[var(--mg-accent-start)]/25 text-[var(--mg-text-primary)] rounded-tr-md"
               : "bg-[var(--mg-bg-subtle)] border border-[var(--mg-border)] text-[var(--mg-text-secondary)] rounded-tl-md"

@@ -7,7 +7,6 @@ import { PortfolioKpiCards } from "@/features/investor/components/portfolio-kpi-
 import { FundAllocationChart } from "@/features/investor/components/fund-allocation-chart";
 import { FundPositionsTable } from "@/features/investor/components/fund-positions-table";
 import { InvestorAiOutlookCard } from "@/features/investor/components/investor-ai-outlook-card";
-import { InvestorRagFab } from "@/features/investor/components/investor-rag-fab";
 import { RecentTransactions } from "@/features/investor/components/recent-transactions";
 
 export default async function DashboardPage() {
@@ -70,8 +69,6 @@ export default async function DashboardPage() {
 
       {/* Live market board */}
       <InvestorMarketBoard />
-
-      <InvestorRagFab />
     </section>
   );
 }

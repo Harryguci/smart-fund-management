@@ -35,6 +35,7 @@ import {
   Bell,
   Building,
   Newspaper,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import { useMyUnreadNotificationCount } from "@/features/investor/queries/use-notifications";
@@ -265,6 +266,7 @@ const INVESTOR_NAV_GROUPS: NavGroup[] = [
   {
     label: "Insights",
     items: [
+      { href: "/assistant", label: "Fund assistant", icon: Sparkles },
       { href: "/sentiment", label: "Market Sentiment", icon: BrainCircuit },
       { href: "/news", label: "News", icon: Newspaper },
     ],
@@ -338,6 +340,7 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
       "/balances": "investor.items.balancesHistory",
       "/profile": "investor.items.myProfile",
       "/notifications": "investor.items.notifications",
+      "/assistant": "investor.items.fundAssistant",
       "/sentiment": "investor.items.marketSentiment",
       "/news": "investor.items.news",
     };

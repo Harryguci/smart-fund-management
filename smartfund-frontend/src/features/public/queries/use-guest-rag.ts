@@ -5,7 +5,7 @@ import {
   fetchPublicRagFundsClient,
   postPublicRagQuery,
 } from "@/lib/api/public-rag";
-import type { FundRagAnswer } from "@/lib/api/rag-types";
+import type { FundRagAnswer, FundRagQueryContext } from "@/lib/api/rag-types";
 
 export function useGuestRagFunds(enabled = true, pollWhenEmpty = false) {
   return useQuery({
@@ -26,10 +26,12 @@ export function useGuestRagQuery(fundId: string | undefined) {
     mutationKey: ["public", "rag", "query", fundId],
     mutationFn: async ({
       question,
+      context,
       conversationId,
       language,
     }: {
       question: string;
+      context?: FundRagQueryContext;
       conversationId?: string;
       language?: string;
     }): Promise<FundRagAnswer> => {
@@ -38,6 +40,7 @@ export function useGuestRagQuery(fundId: string | undefined) {
         question,
         conversationId,
         language ?? "vi",
+        context,
       );
     },
   });

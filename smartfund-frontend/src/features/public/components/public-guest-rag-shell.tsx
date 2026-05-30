@@ -16,8 +16,11 @@ import {
 } from "lucide-react";
 import { RagChatMessage } from "@/features/admin-ops/components/rag-chat-message";
 import { useGuestRagFunds, useGuestRagQuery } from "@/features/public/queries/use-guest-rag";
+import { ApiError } from "@/lib/api/errors";
 import type { PublicRagStats } from "@/lib/api/public-rag";
-import type { ChatConversation, ChatMessage } from "@/lib/api/rag-types";
+import type { ChatConversation, ChatMessage, FundRagQueryContext } from "@/lib/api/rag-types";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { formatChatbotDisplayText } from "@/lib/format-chatbot-display-text";
 import { randomId } from "@/lib/random-id";
 
 const STORAGE_KEY = "smartfund-guest-rag-conversations";
@@ -33,6 +36,25 @@ type PublicGuestRagShellProps = {
 
 function fundLabel(fundId: string): string {
   return fundId;
+}
+
+function getGuestRagErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiError && (error.status === 502 || error.status === 503)) {
+    return "Dịch vụ AI tạm thời không khả dụng. Vui lòng thử lại sau.";
+  }
+  if (error instanceof Error) {
+    const message = error.message?.trim();
+    if (message) {
+      try {
+        const parsed = JSON.parse(message) as { detail?: string };
+        if (parsed.detail) return formatChatbotDisplayText(parsed.detail);
+      } catch {
+        return formatChatbotDisplayText(message);
+      }
+      return formatChatbotDisplayText(message);
+    }
+  }
+  return fallback;
 }
 
 function loadConversations(): ChatConversation[] {
@@ -87,6 +109,14 @@ export function PublicGuestRagShell({
   const hasMessages = messages.length > 0;
 
   const ragMutation = useGuestRagQuery(fundId || undefined);
+
+  const queryContext = React.useMemo((): FundRagQueryContext | undefined => {
+    if (!fundId) return undefined;
+    return {
+      view: "public",
+      fundName: fundLabel(fundId),
+    };
+  }, [fundId]);
 
   React.useEffect(() => {
     setConversations(loadConversations());
@@ -178,6 +208,7 @@ export function PublicGuestRagShell({
     ragMutation.mutate(
       {
         question: trimmed,
+        context: queryContext,
         conversationId: convId ?? undefined,
         language,
       },
@@ -212,10 +243,10 @@ export function PublicGuestRagShell({
           const assistantMessage: ChatMessage = {
             id: randomId(),
             role: "assistant",
-            content:
-              error instanceof Error
-                ? error.message
-                : "Không thể kết nối trợ lý. Vui lòng thử lại.",
+            content: getGuestRagErrorMessage(
+              error,
+              "Không thể kết nối trợ lý. Vui lòng thử lại.",
+            ),
             timestamp: new Date().toISOString(),
           };
           setConversations((prev) => {
@@ -247,8 +278,7 @@ export function PublicGuestRagShell({
 
   return (
     <div
-      data-theme="light"
-      className={`flex overflow-hidden bg-[linear-gradient(180deg,#f8fafc_0%,#eef2f7_45%,#f0f4f9_100%)] text-slate-800 ${
+      className={`flex overflow-hidden bg-[var(--mg-bg-subtle)] text-[var(--mg-text-primary)] ${
         embedded ? "h-[min(75vh,720px)] min-h-[520px]" : "h-screen"
       }`}
     >
@@ -256,7 +286,7 @@ export function PublicGuestRagShell({
       <aside
         className={`${
           sidebarOpen ? "w-[280px]" : "w-0"
-        } shrink-0 overflow-hidden border-r border-slate-200/80 bg-white/90 transition-[width] duration-200`}
+        } shrink-0 overflow-hidden border-r border-[var(--mg-border)] bg-[var(--mg-surface)] transition-[width] duration-200`}
       >
         <div className="flex h-full w-[280px] flex-col">
           <div className="flex items-center justify-between px-4 py-4">
@@ -264,12 +294,12 @@ export function PublicGuestRagShell({
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 via-violet-500 to-emerald-400 text-white shadow-md">
                 <Sparkles className="h-4 w-4" />
               </div>
-              <span className="text-sm font-semibold text-slate-800">SmartFund</span>
+              <span className="text-sm font-semibold text-[var(--mg-text-primary)]">SmartFund</span>
             </Link>
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}
-              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+              className="rounded-lg p-1.5 text-[var(--mg-text-muted)] hover:bg-[var(--mg-surface-hover)]"
               aria-label="Thu gọn thanh bên"
             >
               <PanelLeftClose className="h-4 w-4" />
@@ -280,7 +310,7 @@ export function PublicGuestRagShell({
             <button
               type="button"
               onClick={handleNewChat}
-              className="flex w-full items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
+              className="flex w-full items-center gap-2 rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-4 py-2.5 text-sm font-medium text-[var(--mg-text-secondary)] transition-colors hover:bg-[var(--mg-surface-hover)]"
             >
               <MessageSquarePlus className="h-4 w-4" />
               Trò chuyện mới
@@ -288,24 +318,27 @@ export function PublicGuestRagShell({
           </div>
 
           <div className="mt-4 px-4">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--mg-text-muted)]">
               Cơ sở tri thức
             </p>
             {fundsQuery.isLoading ? (
-              <p className="mt-2 text-xs text-slate-500">Đang tải quỹ…</p>
+              <p className="mt-2 text-xs text-[var(--mg-text-muted)]">Đang tải quỹ…</p>
             ) : noFunds ? (
-              <p className="mt-2 text-xs leading-5 text-slate-500">
+              <p className="mt-2 text-xs leading-5 text-[var(--mg-text-muted)]">
                 Đang chờ tài liệu quỹ được lập chỉ mục…
               </p>
             ) : (
               <select
                 value={fundId}
                 onChange={(e) => setFundId(e.target.value)}
-                className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100"
+                className="mg-input mt-2 h-auto py-2 text-xs"
               >
                 {funds.map((f) => (
                   <option key={f.fundId} value={f.fundId}>
-                    {fundLabel(f.fundId)} · {f.documentCount} tài liệu
+                    {fundLabel(f.fundId)}
+                    {f.documentCount > 0
+                      ? ` · ${f.documentCount} tài liệu`
+                      : " · dữ liệu ETL"}
                   </option>
                 ))}
               </select>
@@ -313,12 +346,12 @@ export function PublicGuestRagShell({
           </div>
 
           <div className="mt-5 flex-1 overflow-y-auto px-3">
-            <p className="px-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400">
+            <p className="px-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--mg-text-muted)]">
               Gần đây
             </p>
             <div className="mt-2 space-y-1">
               {conversations.length === 0 ? (
-                <p className="px-2 py-2 text-xs text-slate-400">Chưa có hội thoại</p>
+                <p className="px-2 py-2 text-xs text-[var(--mg-text-muted)]">Chưa có hội thoại</p>
               ) : (
                 conversations.slice(0, 12).map((conv) => (
                   <button
@@ -330,8 +363,8 @@ export function PublicGuestRagShell({
                     }}
                     className={`w-full truncate rounded-xl px-3 py-2 text-left text-xs transition-colors ${
                       conv.id === activeId
-                        ? "bg-slate-100 font-medium text-slate-800"
-                        : "text-slate-600 hover:bg-slate-50"
+                        ? "bg-[var(--mg-surface-hover)] font-medium text-[var(--mg-text-primary)]"
+                        : "text-[var(--mg-text-secondary)] hover:bg-[var(--mg-surface-hover)]"
                     }`}
                   >
                     {conv.title}
@@ -341,26 +374,26 @@ export function PublicGuestRagShell({
             </div>
           </div>
 
-          <div className="border-t border-slate-200 p-4">
-            <div className="flex items-center gap-3 rounded-2xl bg-slate-50 px-3 py-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200 text-slate-600">
+          <div className="border-t border-[var(--mg-border)] p-4">
+            <div className="flex items-center gap-3 rounded-2xl bg-[var(--mg-bg-subtle)] px-3 py-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--mg-border)] text-[var(--mg-text-muted)]">
                 <UserRound className="h-4 w-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-slate-800">Khách</p>
-                <p className="text-[10px] text-slate-500">Hỏi đáp tài liệu công khai</p>
+                <p className="truncate text-sm font-semibold text-[var(--mg-text-primary)]">Khách</p>
+                <p className="text-[10px] text-[var(--mg-text-muted)]">Tài liệu, ETL và tin tức</p>
               </div>
             </div>
             <div className="mt-3 flex gap-2">
               <Link
                 href="/auth/signin"
-                className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-center text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="mg-btn-secondary flex-1 px-3 py-2 text-center text-xs"
               >
                 Đăng nhập
               </Link>
               <Link
                 href="/auth/register"
-                className="flex-1 rounded-xl bg-slate-900 px-3 py-2 text-center text-xs font-semibold text-white hover:bg-slate-800"
+                className="mg-btn-primary flex-1 px-3 py-2 text-center text-xs"
               >
                 Đăng ký
               </Link>
@@ -377,7 +410,7 @@ export function PublicGuestRagShell({
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
-                className="rounded-lg p-2 text-slate-500 hover:bg-white/80"
+                className="rounded-lg p-2 text-[var(--mg-text-muted)] hover:bg-[var(--mg-surface-hover)]"
                 aria-label="Mở thanh bên"
               >
                 <PanelLeftOpen className="h-4 w-4" />
@@ -385,7 +418,7 @@ export function PublicGuestRagShell({
             )}
             <button
               type="button"
-              className="rounded-lg p-2 text-slate-500 hover:bg-white/80 lg:hidden"
+              className="rounded-lg p-2 text-[var(--mg-text-muted)] hover:bg-[var(--mg-surface-hover)] lg:hidden"
               onClick={() => setSidebarOpen((v) => !v)}
               aria-label="Bật/tắt menu"
             >
@@ -393,21 +426,26 @@ export function PublicGuestRagShell({
             </button>
             <div className="hidden items-center gap-2 sm:flex">
               <span
-                className={`h-2 w-2 rounded-full ${aiReady ? "bg-emerald-500" : "bg-amber-400"}`}
+                className={`h-2 w-2 rounded-full ${aiReady ? "bg-[var(--mg-success)]" : "bg-[var(--mg-warning)]"}`}
               />
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-xs font-medium text-[var(--mg-text-muted)]">
                 {aiReady ? "AI sẵn sàng" : "Đang khởi động"}
               </span>
               {stats && (
-                <span className="text-xs text-slate-400">
+                <span className="text-xs text-[var(--mg-text-muted)]">
                   · {stats.indexedDocuments} tài liệu · {stats.indexedFunds} quỹ
                 </span>
               )}
             </div>
           </div>
-          <p className="truncate text-sm font-medium text-slate-600">
-            {agentTitle ?? "Trợ lý AI Tài chính (RAG)"}
-          </p>
+          <div className="flex items-center gap-2">
+            <p className="truncate text-sm font-medium text-[var(--mg-text-secondary)]">
+              {formatChatbotDisplayText(agentTitle ?? "Trợ lý AI Tài chính (Chatbot)")}
+            </p>
+            <div className="shrink-0 scale-90">
+              <ThemeToggle />
+            </div>
+          </div>
         </header>
 
         <div className="flex flex-1 flex-col overflow-hidden">
@@ -416,12 +454,12 @@ export function PublicGuestRagShell({
               <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 via-violet-500 to-emerald-400 text-white shadow-lg">
                 <Bot className="h-7 w-7" />
               </div>
-              <h1 className="max-w-2xl text-center text-3xl font-normal tracking-tight text-slate-800 sm:text-4xl">
+              <h1 className="max-w-2xl text-center text-3xl font-normal tracking-tight text-[var(--mg-text-primary)] sm:text-4xl">
                 Xin chào, bạn muốn tìm hiểu gì về SmartFund?
               </h1>
-              <p className="mt-3 max-w-lg text-center text-sm text-slate-500">
-                Đặt câu hỏi về tài liệu quỹ đã lập chỉ mục với tư cách khách. Đăng nhập để nhận câu
-                trả lời theo danh mục và tải tài liệu lên.
+              <p className="mt-3 max-w-lg text-center text-sm text-[var(--mg-text-muted)]">
+                Hỏi về tài liệu quỹ, chỉ số ETL (NAV, AUM, báo cáo) và tin tài chính mới nhất. Đăng
+                nhập để xem danh mục cá nhân và tải tài liệu riêng lên.
               </p>
 
               <div className="mt-10 w-full max-w-3xl">
@@ -453,15 +491,15 @@ export function PublicGuestRagShell({
                     <RagChatMessage key={msg.id} message={msg} />
                   ))}
                   {ragMutation.isPending && (
-                    <div className="flex items-center gap-2 text-sm text-slate-500">
+                    <div className="flex items-center gap-2 text-sm text-[var(--mg-text-muted)]">
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Đang tra cứu tài liệu…
+                      Đang tra cứu cơ sở tri thức…
                     </div>
                   )}
                   <div ref={messagesEndRef} />
                 </div>
               </div>
-              <div className="border-t border-slate-200/80 bg-white/50 px-4 py-4 backdrop-blur-sm sm:px-8">
+              <div className="border-t border-[var(--mg-border)] bg-[var(--mg-surface)]/80 px-4 py-4 backdrop-blur-sm sm:px-8">
                 <div className="mx-auto max-w-3xl">
                   <GeminiInputBar
                     question={question}
@@ -491,20 +529,23 @@ type GuestKnowledgeEmptyStateProps = {
 
 function GuestKnowledgeEmptyState({ aiReady, indexedDocuments }: GuestKnowledgeEmptyStateProps) {
   return (
-    <div className="mt-6 w-full max-w-lg rounded-2xl border border-slate-200 bg-white/90 px-5 py-4 text-left shadow-sm">
-      <p className="text-sm font-medium text-slate-800">
-        Cơ sở tri thức chưa sẵn sàng cho khách
+    <div className="mt-6 w-full max-w-lg rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-surface)] px-5 py-4 text-left shadow-[var(--mg-shadow-soft)]">
+      <p className="text-sm font-medium text-[var(--mg-text-primary)]">
+        Chưa có quỹ trong cơ sở tri thức khách
       </p>
-      <p className="mt-2 text-xs leading-6 text-slate-600">
-        Trợ lý đang chạy nhưng chưa có PDF quỹ công khai nào được lập chỉ mục
-        {indexedDocuments === 0 ? " (0 tài liệu trong danh mục)" : ""}. Câu hỏi của khách chỉ được
-        trả lời từ tài liệu quỹ đã tải lên.
+      <p className="mt-2 text-xs leading-6 text-[var(--mg-text-secondary)]">
+        Trợ lý cần ít nhất một quỹ có tài liệu PDF công khai hoặc dữ liệu ETL (NAV, cohort,
+        narrative)
+        {indexedDocuments === 0 ? " — hiện chưa có tài liệu PDF nào được lập chỉ mục" : ""}.
       </p>
-      <ol className="mt-3 list-decimal space-y-1.5 pl-4 text-xs leading-6 text-slate-600">
+      <ol className="mt-3 list-decimal space-y-1.5 pl-4 text-xs leading-6 text-[var(--mg-text-secondary)]">
         <li>
           Đăng nhập quản trị tài chính và mở{" "}
-          <Link href="/auth/signin" className="font-semibold text-blue-700 hover:underline">
-            RAG Tài chính
+          <Link
+            href="/auth/signin"
+            className="font-semibold text-[var(--mg-info)] hover:underline"
+          >
+            Chatbot tài chính
           </Link>{" "}
           tại <span className="font-mono text-[10px]">/admin/ai/rag</span> để tải PDF cho quỹ.
         </li>
@@ -514,7 +555,7 @@ function GuestKnowledgeEmptyState({ aiReady, indexedDocuments }: GuestKnowledgeE
         <li>Làm mới trang — quỹ sẽ xuất hiện trong danh sách chọn.</li>
       </ol>
       {aiReady && (
-        <p className="mt-3 text-[11px] text-slate-500">
+        <p className="mt-3 text-[11px] text-[var(--mg-text-muted)]">
           Đang kiểm tra tài liệu mới mỗi vài giây…
         </p>
       )}
@@ -548,7 +589,7 @@ function GeminiInputBar({
   const canSend = question.trim().length > 0 && !isPending && !disabled;
 
   return (
-    <div className="rounded-[28px] border border-slate-200 bg-white px-3 py-2 shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
+    <div className="rounded-[28px] border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-3 py-2 shadow-[var(--mg-shadow-soft)]">
       <div className="flex items-end gap-2">
         <textarea
           ref={textareaRef}
@@ -558,24 +599,24 @@ function GeminiInputBar({
           onKeyDown={onKeyDown}
           placeholder="Hỏi SmartFund…"
           disabled={disabled}
-          className="max-h-[120px] min-h-[44px] flex-1 resize-none bg-transparent px-2 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none disabled:opacity-50"
+          className="max-h-[120px] min-h-[44px] flex-1 resize-none bg-transparent px-2 py-2.5 text-sm text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] focus:outline-none disabled:opacity-50"
         />
         <div className="relative mb-1 shrink-0">
           <select
             value={language}
             onChange={(e) => onLanguageChange(e.target.value)}
-            className="appearance-none rounded-full border border-slate-200 bg-slate-50 py-1.5 pl-3 pr-7 text-xs font-semibold text-slate-600 focus:border-blue-400 focus:outline-none"
+            className="appearance-none rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] py-1.5 pl-3 pr-7 text-xs font-semibold text-[var(--mg-text-secondary)] focus:border-[var(--mg-accent-start)] focus:outline-none focus:shadow-[var(--mg-focus-ring)]"
           >
             <option value="vi">VI</option>
             <option value="en">EN</option>
           </select>
-          <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400" />
+          <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[var(--mg-text-muted)]" />
         </div>
         <button
           type="button"
           onClick={onSubmit}
           disabled={!canSend}
-          className="mb-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
+          className="mb-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--mg-text-primary)] text-[var(--mg-text-inverse)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
           aria-label="Gửi tin nhắn"
         >
           {isPending ? (

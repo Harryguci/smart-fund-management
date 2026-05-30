@@ -14,6 +14,7 @@ import type {
   ChatConversation,
 } from "@/lib/api/admin/types";
 import { AiLabel } from "@/features/admin-ops/components/ai-label";
+import { formatChatbotDisplayText } from "@/lib/format-chatbot-display-text";
 import { RagChatSidebar } from "@/features/admin-ops/components/rag-chat-sidebar";
 import { RagChatMessage } from "@/features/admin-ops/components/rag-chat-message";
 import { RagChatInput } from "@/features/admin-ops/components/rag-chat-input";
@@ -63,7 +64,7 @@ function getRagErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error) {
     const message = error.message?.trim();
     if (message) {
-      return message;
+      return formatChatbotDisplayText(message);
     }
   }
   return fallback;

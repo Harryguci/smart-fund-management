@@ -24,7 +24,7 @@ export type FundRagQueryContext = {
   portfolioId?: string;
   symbols?: string[];
   asOf?: string;
-  view?: "holdings" | "risk" | "flows";
+  view?: "holdings" | "risk" | "flows" | "public";
   useWebSearch?: boolean;
   webSearchQuery?: string;
   webSearchFreshness?: string;

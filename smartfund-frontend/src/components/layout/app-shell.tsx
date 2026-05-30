@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { SidebarNav } from "@/components/layout/sidebar-nav";
 import { TopBar } from "@/components/layout/top-bar";
+import { InvestorRagFab } from "@/features/investor/components/investor-rag-fab";
 
 type AppShellProps = {
   children: React.ReactNode;
@@ -25,6 +26,7 @@ export function AppShell({ children }: AppShellProps) {
           showLanguageSwitcher
         />
         <main className="mg-content">{children}</main>
+        <InvestorRagFab />
       </div>
     </div>
   );

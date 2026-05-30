@@ -17,6 +17,40 @@ import {
   History,
 } from "lucide-react";
 
+export type RagChatSidebarLabels = {
+  newChat: string;
+  conversationHistory: string;
+  noConversations: string;
+  deleteConversation: string;
+  knowledgeBase: string;
+  upload: string;
+  uploadingPdf: string;
+  noDocuments: string;
+  loadingDocuments: string;
+  stopProcessingTitle: string;
+  deleteDocumentTitle: string;
+  confirmStopProcessing: (title: string) => string;
+  confirmDelete: (title: string) => string;
+};
+
+const DEFAULT_LABELS: RagChatSidebarLabels = {
+  newChat: "New Chat",
+  conversationHistory: "Conversation History",
+  noConversations: "No conversations yet",
+  deleteConversation: "Delete conversation",
+  knowledgeBase: "Knowledge Base",
+  upload: "UPLOAD",
+  uploadingPdf: "Uploading PDF...",
+  noDocuments: "No documents indexed",
+  loadingDocuments: "Loading...",
+  stopProcessingTitle: "Stop processing",
+  deleteDocumentTitle: "Delete document",
+  confirmStopProcessing: (title) =>
+    `Stop processing "${title}"?\n\nThe document will be deleted.`,
+  confirmDelete: (title) =>
+    `Delete "${title}"?\n\nThis action cannot be undone.`,
+};
+
 type RagChatSidebarProps = {
   conversations: ChatConversation[];
   activeConversationId: string | null;
@@ -30,6 +64,8 @@ type RagChatSidebarProps = {
   isDeletePending: boolean;
   deleteVariables: string | undefined;
   documentsLoading: boolean;
+  canDeleteDocument?: (doc: FundRagDocument) => boolean;
+  labels?: Partial<RagChatSidebarLabels>;
 };
 
 export function RagChatSidebar({
@@ -45,7 +81,10 @@ export function RagChatSidebar({
   isDeletePending,
   deleteVariables,
   documentsLoading,
+  canDeleteDocument = () => true,
+  labels: labelsProp,
 }: RagChatSidebarProps) {
+  const labels = { ...DEFAULT_LABELS, ...labelsProp };
   const [historyOpen, setHistoryOpen] = React.useState(true);
   const [docsOpen, setDocsOpen] = React.useState(true);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -73,7 +112,7 @@ export function RagChatSidebar({
           className="w-full flex items-center justify-center gap-2 py-2 rounded-lg border border-dashed border-[var(--mg-border-strong)] text-[10px] font-black uppercase tracking-widest text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] hover:border-[var(--mg-accent-start)]/50 hover:bg-[var(--mg-accent-start)]/5 transition-all"
         >
           <Plus className="w-3 h-3" />
-          New Chat
+          {labels.newChat}
         </button>
       </div>
 
@@ -88,7 +127,7 @@ export function RagChatSidebar({
           >
             <div className="flex items-center gap-1.5">
               <History className="w-3 h-3" />
-              Conversation History
+              {labels.conversationHistory}
             </div>
             {historyOpen ? (
               <ChevronDown className="w-3 h-3" />
@@ -101,7 +140,7 @@ export function RagChatSidebar({
             <div className="pb-2">
               {sortedConversations.length === 0 ? (
                 <p className="text-[9px] text-[var(--mg-text-muted)] px-3 py-4 text-center opacity-50 uppercase tracking-wider">
-                  No conversations yet
+                  {labels.noConversations}
                 </p>
               ) : (
                 <ul className="space-y-0.5 px-2">
@@ -125,7 +164,7 @@ export function RagChatSidebar({
                             onDeleteConversation(conv.id);
                           }}
                           className="opacity-0 group-hover:opacity-100 shrink-0 text-[var(--mg-text-muted)] hover:text-rose-400 transition-all"
-                          title="Delete conversation"
+                          title={labels.deleteConversation}
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
@@ -152,7 +191,7 @@ export function RagChatSidebar({
                 <ChevronRight className="w-3 h-3" />
               )}
               <FileText className="w-3 h-3" />
-              Knowledge Base
+              {labels.knowledgeBase}
             </button>
             <button
               type="button"
@@ -160,7 +199,7 @@ export function RagChatSidebar({
               disabled={isUploadPending}
               className="text-[9px] font-black text-[var(--mg-accent-start)] hover:text-[var(--mg-text-primary)] transition-colors flex items-center gap-1"
             >
-              <Upload className="w-3 h-3" /> UPLOAD
+              <Upload className="w-3 h-3" /> {labels.upload}
             </button>
             <input
               ref={fileInputRef}
@@ -178,7 +217,7 @@ export function RagChatSidebar({
                 <div className="flex items-center gap-2 py-2 mb-2 px-2 animate-pulse bg-[var(--mg-bg-subtle)] rounded-lg border border-[var(--mg-border-ghost)]">
                   <div className="w-1.5 h-1.5 rounded-full bg-[var(--mg-accent-start)]" />
                   <span className="text-[9px] font-bold text-[var(--mg-text-primary)] uppercase tracking-widest">
-                    Uploading PDF...
+                    {labels.uploadingPdf}
                   </span>
                 </div>
               )}
@@ -187,7 +226,7 @@ export function RagChatSidebar({
                 <div className="flex flex-col items-center justify-center text-center py-6 opacity-40">
                   <FileText className="w-6 h-6 mb-1.5 text-[var(--mg-text-muted)]" />
                   <p className="text-[9px] font-bold uppercase tracking-wider text-[var(--mg-text-muted)]">
-                    {documentsLoading ? "Loading..." : "No documents indexed"}
+                    {documentsLoading ? labels.loadingDocuments : labels.noDocuments}
                   </p>
                 </div>
               ) : (
@@ -221,33 +260,35 @@ export function RagChatSidebar({
                           </span>
                         </span>
                       </div>
-                      <button
-                        type="button"
-                        title={
-                          doc.status === "processing"
-                            ? "Stop processing"
-                            : "Delete document"
-                        }
-                        disabled={isDeletePending}
-                        onClick={() => {
-                          const confirmed = window.confirm(
+                      {canDeleteDocument(doc) ? (
+                        <button
+                          type="button"
+                          title={
                             doc.status === "processing"
-                              ? `Stop processing "${doc.title}"?\n\nThe document will be deleted.`
-                              : `Delete "${doc.title}"?\n\nThis action cannot be undone.`,
-                          );
-                          if (confirmed) onDelete(doc.documentId);
-                        }}
-                        className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0 mt-0.5 text-[var(--mg-text-muted)] hover:text-rose-400 disabled:opacity-30 disabled:cursor-not-allowed"
-                      >
-                        {isDeletePending &&
-                        deleteVariables === doc.documentId ? (
-                          <RefreshCw className="w-3 h-3 animate-spin" />
-                        ) : doc.status === "processing" ? (
-                          <StopCircle className="w-3 h-3" />
-                        ) : (
-                          <XCircle className="w-3 h-3" />
-                        )}
-                      </button>
+                              ? labels.stopProcessingTitle
+                              : labels.deleteDocumentTitle
+                          }
+                          disabled={isDeletePending}
+                          onClick={() => {
+                            const confirmed = window.confirm(
+                              doc.status === "processing"
+                                ? labels.confirmStopProcessing(doc.title)
+                                : labels.confirmDelete(doc.title),
+                            );
+                            if (confirmed) onDelete(doc.documentId);
+                          }}
+                          className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0 mt-0.5 text-[var(--mg-text-muted)] hover:text-rose-400 disabled:opacity-30 disabled:cursor-not-allowed"
+                        >
+                          {isDeletePending &&
+                          deleteVariables === doc.documentId ? (
+                            <RefreshCw className="w-3 h-3 animate-spin" />
+                          ) : doc.status === "processing" ? (
+                            <StopCircle className="w-3 h-3" />
+                          ) : (
+                            <XCircle className="w-3 h-3" />
+                          )}
+                        </button>
+                      ) : null}
                     </li>
                   ))}
                 </ul>

@@ -69,3 +69,8 @@ def test_public_query_uses_guest_audience(client: TestClient, monkeypatch: pytes
     assert response.json()["answer"] == "Guest answer"
     assert captured.get("audience") == "guest"
     assert captured.get("user_id") == "guest"
+    body = captured.get("body")
+    assert body is not None
+    assert body.context is not None
+    assert body.context.get("view") == "public"
+    assert body.context.get("documentOnly") is not True
