@@ -381,6 +381,12 @@ body {
   border: 1px solid color-mix(in srgb, var(--mg-success) 26%, transparent);
 }
 
+.mg-badge-danger {
+  background: color-mix(in srgb, var(--mg-danger) 14%, transparent);
+  color: var(--mg-danger);
+  border: 1px solid color-mix(in srgb, var(--mg-danger) 26%, transparent);
+}
+
 /* Reusable primitives for admin pages */
 .mg-panel {
   background: var(--mg-surface);

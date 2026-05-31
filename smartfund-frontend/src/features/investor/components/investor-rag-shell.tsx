@@ -83,16 +83,19 @@ export function InvestorRagShell({ variant = "page", onClose }: InvestorRagShell
 
   const fundOptions = React.useMemo(() => {
     const positions = positionsQuery.data ?? [];
-    if (positions.length > 0) {
-      return positions.map((p) => p.fundId);
-    }
-    return ["default-fund"];
+    return Array.from(new Set(positions.map((p) => p.fundId.trim()).filter(Boolean)));
   }, [positionsQuery.data]);
+  const hasFundAccess = fundOptions.length > 0;
+  const showNoFundAccess = !positionsQuery.isLoading && !positionsQuery.isError && !hasFundAccess;
 
   const [fundId, setFundId] = React.useState<string>("");
   React.useEffect(() => {
     if (!fundId && fundOptions.length > 0) {
       setFundId(fundOptions[0]);
+      return;
+    }
+    if (fundId && !fundOptions.includes(fundId)) {
+      setFundId(fundOptions[0] ?? "");
     }
   }, [fundId, fundOptions]);
 
@@ -111,7 +114,10 @@ export function InvestorRagShell({ variant = "page", onClose }: InvestorRagShell
     if (fundId) {
       setConversations(loadConversations(fundId));
       setActiveConversationId(null);
+      return;
     }
+    setConversations([]);
+    setActiveConversationId(null);
   }, [fundId]);
 
   React.useEffect(() => {
@@ -201,7 +207,7 @@ export function InvestorRagShell({ variant = "page", onClose }: InvestorRagShell
 
   const handleSubmit = () => {
     const trimmed = question.trim();
-    if (!trimmed || ragMutation.isPending || !fundId) return;
+    if (!trimmed || ragMutation.isPending || !fundId || !hasFundAccess) return;
 
     appendMessage({
       id: generateId(),
@@ -349,7 +355,7 @@ export function InvestorRagShell({ variant = "page", onClose }: InvestorRagShell
             id="investor-rag-fund"
             value={fundId}
             onChange={(e) => setFundId(e.target.value)}
-            disabled={positionsQuery.isLoading || fundOptions.length === 0}
+            disabled={positionsQuery.isLoading || !hasFundAccess}
             className="mg-input max-w-[12rem] text-xs py-1.5"
           >
             {fundOptions.map((id) => (
@@ -373,6 +379,9 @@ export function InvestorRagShell({ variant = "page", onClose }: InvestorRagShell
 
       {positionsQuery.isError ? (
         <p className="px-4 py-2 text-xs text-rose-400 shrink-0">{t("fundAccessError")}</p>
+      ) : null}
+      {showNoFundAccess ? (
+        <p className="px-4 py-2 text-xs text-amber-300 shrink-0">{t("noFundAccess")}</p>
       ) : null}
 
       <div className="flex flex-1 min-h-0 overflow-hidden">
@@ -432,6 +441,8 @@ export function InvestorRagShell({ variant = "page", onClose }: InvestorRagShell
             isPending={ragMutation.isPending}
             onFileUpload={handleFileUpload}
             isUploadPending={uploadMutation.isPending}
+            disabled={!hasFundAccess}
+            placeholder={showNoFundAccess ? t("noFundAccessPlaceholder") : undefined}
           />
         </div>
       </div>

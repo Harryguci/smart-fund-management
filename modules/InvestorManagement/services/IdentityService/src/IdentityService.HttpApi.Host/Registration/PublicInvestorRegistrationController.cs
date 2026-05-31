@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Threading.Tasks;
 using IdentityService.Registration;
 using Microsoft.AspNetCore.Authorization;
@@ -22,53 +21,13 @@ public class PublicInvestorRegistrationController : AbpControllerBase
         _investorPortalRegistrationAppService = investorPortalRegistrationAppService;
     }
 
-    /// <summary>Multipart: form field "metadata" (JSON of RegisterInvestorPublicDto) and optional "document" file.</summary>
     [HttpPost("investor")]
-    [RequestSizeLimit(12 * 1024 * 1024)]
-    [Consumes("multipart/form-data")]
     [DisableValidation]
-    public virtual async Task<IActionResult> RegisterInvestorAsync()
+    public virtual async Task<IActionResult> RegisterInvestorAsync([FromBody] FinalizeInvestorPublicRegistrationDto dto)
     {
-        var form = await Request.ReadFormAsync();
-        var metadata = form["metadata"].ToString();
-        var document = form.Files.GetFile("document");
-
-        if (string.IsNullOrWhiteSpace(metadata))
-        {
-            return BadRequest(new { error = new { message = "metadata is required" } });
-        }
-
-        RegisterInvestorPublicDto? dto;
         try
         {
-            dto = JsonSerializer.Deserialize<RegisterInvestorPublicDto>(metadata, new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true
-            });
-        }
-        catch (JsonException)
-        {
-            return BadRequest(new { error = new { message = "Invalid metadata JSON" } });
-        }
-
-        if (dto == null)
-        {
-            return BadRequest(new { error = new { message = "Invalid metadata" } });
-        }
-
-        if (document == null || document.Length == 0)
-        {
-            return BadRequest(new { error = new { message = "Identity document file is required" } });
-        }
-
-        try
-        {
-            await using var docStream = document.OpenReadStream();
-            await _investorPortalRegistrationAppService.RegisterInvestorAsync(
-                dto,
-                docStream,
-                document.FileName,
-                document.ContentType);
+            await _investorPortalRegistrationAppService.RegisterInvestorAsync(dto);
         }
         catch (BusinessException ex) when (ex.Code == "InvestorProfileService:EmailAlreadyExists" || ex.Code == "InvestorProfileService:IdentityNumberAlreadyExists")
         {
@@ -86,6 +45,10 @@ public class PublicInvestorRegistrationController : AbpControllerBase
         catch (BusinessException ex) when (ex.Code == "IdentityService:InvestorRegistrationFailed")
         {
             return BadRequest(new { error = new { code = ex.Code, message = "Could not create account. Check username/email/password policy." } });
+        }
+        catch (BusinessException ex) when (ex.Code == "IdentityService:EkycValidationFailed")
+        {
+            return BadRequest(new { error = new { code = ex.Code, message = "The eKYC session is invalid, expired, or incomplete." } });
         }
 
         return Ok(new { success = true });

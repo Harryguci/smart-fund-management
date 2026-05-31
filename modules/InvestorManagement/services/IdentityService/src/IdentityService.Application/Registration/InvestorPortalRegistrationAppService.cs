@@ -45,7 +45,51 @@ public class InvestorPortalRegistrationAppService : ApplicationService, ITransie
     }
 
     [DisableValidation]
-    public virtual async Task RegisterInvestorAsync(RegisterInvestorPublicDto dto, Stream? documentStream, string? documentFileName, string? documentContentType)
+    public virtual Task RegisterInvestorAsync(RegisterInvestorPublicDto dto, Stream? documentStream, string? documentFileName, string? documentContentType)
+    {
+        return RegisterInvestorInternalAsync(
+            dto.UserName,
+            dto.EmailAddress,
+            dto.Password,
+            dto.Phone,
+            new CompletedEkycSessionResponse
+            {
+                FullName = dto.FullName,
+                IdentityNumber = dto.IdentityNumber,
+                DateOfBirth = dto.DateOfBirth,
+                Street = dto.Street,
+                City = dto.City,
+                Province = dto.Province,
+                PostalCode = dto.PostalCode,
+                Country = dto.Country
+            },
+            documentStream,
+            documentFileName,
+            documentContentType);
+    }
+
+    [DisableValidation]
+    public virtual async Task RegisterInvestorAsync(FinalizeInvestorPublicRegistrationDto dto)
+    {
+        var ekycBaseUrl = _configuration["RemoteServices:Ekyc:BaseUrl"]?.TrimEnd('/');
+        if (string.IsNullOrWhiteSpace(ekycBaseUrl))
+        {
+            throw new BusinessException("IdentityService:RegistrationNotConfigured");
+        }
+
+        var ekycData = await ValidateEkycSessionAsync(ekycBaseUrl, dto.EkycSessionId, dto.EkycCompletionToken);
+        await RegisterInvestorInternalAsync(dto.UserName, dto.EmailAddress, dto.Password, dto.Phone, ekycData, null, null, null);
+    }
+
+    private async Task RegisterInvestorInternalAsync(
+        string userName,
+        string emailAddress,
+        string password,
+        string phone,
+        CompletedEkycSessionResponse ekycData,
+        Stream? documentStream,
+        string? documentFileName,
+        string? documentContentType)
     {
         var baseUrl = _configuration["RemoteServices:InvestorProfile:BaseUrl"]?.TrimEnd('/');
         var apiKey = _configuration["Registration:InternalApiKey"];
@@ -57,10 +101,10 @@ public class InvestorPortalRegistrationAppService : ApplicationService, ITransie
         IdentityUser? user = null;
         try
         {
-            user = new IdentityUser(GuidGenerator.Create(), dto.UserName, dto.EmailAddress, CurrentTenant.Id);
+            user = new IdentityUser(GuidGenerator.Create(), userName, emailAddress, CurrentTenant.Id);
             user.SetEmailConfirmed(true);
 
-            var createResult = await _userManager.CreateAsync(user, dto.Password);
+            var createResult = await _userManager.CreateAsync(user, password);
             if (!createResult.Succeeded)
             {
                 var msg = string.Join("; ", createResult.Errors.Select(e => e.Description));
@@ -83,18 +127,18 @@ public class InvestorPortalRegistrationAppService : ApplicationService, ITransie
             var profilePayload = new
             {
                 userId = user.Id,
-                fullName = dto.FullName,
-                dateOfBirth = dto.DateOfBirth,
-                identityNumber = dto.IdentityNumber,
-                email = dto.EmailAddress,
-                phone = dto.Phone,
+                fullName = ekycData.FullName,
+                dateOfBirth = ekycData.DateOfBirth,
+                identityNumber = ekycData.IdentityNumber,
+                email = emailAddress,
+                phone,
                 address = new
                 {
-                    street = dto.Street ?? string.Empty,
-                    city = dto.City ?? string.Empty,
-                    province = dto.Province ?? string.Empty,
-                    postalCode = dto.PostalCode ?? string.Empty,
-                    country = dto.Country ?? string.Empty
+                    street = ekycData.Street ?? string.Empty,
+                    city = ekycData.City ?? string.Empty,
+                    province = ekycData.Province ?? string.Empty,
+                    postalCode = ekycData.PostalCode ?? string.Empty,
+                    country = ekycData.Country ?? string.Empty
                 }
             };
 
@@ -127,9 +171,7 @@ public class InvestorPortalRegistrationAppService : ApplicationService, ITransie
                     var streamContent = new StreamContent(documentStream);
                     streamContent.Headers.ContentType = MediaTypeHeaderValue.Parse(documentContentType ?? "application/octet-stream");
                     content.Add(streamContent, "file", documentFileName);
-                    var docResponse = await client.PostAsync(
-                        $"{baseUrl}/api/internal/investors/profiles/{investor.Id}/identity-document",
-                        content);
+                    var docResponse = await client.PostAsync($"{baseUrl}/api/internal/investors/profiles/{investor.Id}/identity-document", content);
                     if (!docResponse.IsSuccessStatusCode)
                     {
                         var docBody = await docResponse.Content.ReadAsStringAsync();
@@ -199,6 +241,19 @@ public class InvestorPortalRegistrationAppService : ApplicationService, ITransie
         public Guid Id { get; set; }
     }
 
+    private sealed class CompletedEkycSessionResponse
+    {
+        public Guid SessionId { get; set; }
+        public string FullName { get; set; } = string.Empty;
+        public string IdentityNumber { get; set; } = string.Empty;
+        public DateTime? DateOfBirth { get; set; }
+        public string? Street { get; set; }
+        public string? City { get; set; }
+        public string? Province { get; set; }
+        public string? PostalCode { get; set; }
+        public string? Country { get; set; }
+    }
+
     private static string? TryExtractRemoteErrorCode(string? body)
     {
         if (string.IsNullOrWhiteSpace(body))
@@ -223,5 +278,28 @@ public class InvestorPortalRegistrationAppService : ApplicationService, ITransie
         }
 
         return null;
+    }
+
+    private async Task<CompletedEkycSessionResponse> ValidateEkycSessionAsync(string baseUrl, Guid sessionId, string completionToken)
+    {
+        var client = _httpClientFactory.CreateClient(IdentityServiceApplicationModule.EkycHttpClientName);
+        var response = await client.PostAsJsonAsync(
+            $"{baseUrl}/api/ekyc/registration/session/{sessionId}/validate-completion",
+            new { completionToken });
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var body = await response.Content.ReadAsStringAsync();
+            _logger.LogWarning("eKYC validation failed: {Status} {Body}", response.StatusCode, body);
+            throw new BusinessException("IdentityService:EkycValidationFailed");
+        }
+
+        var payload = await response.Content.ReadFromJsonAsync<CompletedEkycSessionResponse>();
+        if (payload == null)
+        {
+            throw new BusinessException("IdentityService:EkycValidationFailed");
+        }
+
+        return payload;
     }
 }

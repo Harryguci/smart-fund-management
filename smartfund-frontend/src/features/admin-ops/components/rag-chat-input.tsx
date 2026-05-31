@@ -12,6 +12,8 @@ type RagChatInputProps = {
   isPending: boolean;
   onFileUpload: (file: File) => void;
   isUploadPending: boolean;
+  disabled?: boolean;
+  placeholder?: string;
 };
 
 export function RagChatInput({
@@ -23,6 +25,8 @@ export function RagChatInput({
   isPending,
   onFileUpload,
   isUploadPending,
+  disabled = false,
+  placeholder = "Ask a question about fund documents...",
 }: RagChatInputProps) {
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -51,7 +55,7 @@ export function RagChatInput({
     e.target.value = "";
   };
 
-  const disabled = !question.trim() || isPending;
+  const isSubmitDisabled = disabled || !question.trim() || isPending;
 
   return (
     <div className="border-t border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] backdrop-blur-sm px-4 py-3">
@@ -60,7 +64,7 @@ export function RagChatInput({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          disabled={isUploadPending}
+          disabled={disabled || isUploadPending}
           className="shrink-0 w-9 h-9 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] flex items-center justify-center text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] hover:border-[var(--mg-border-strong)] transition-all disabled:opacity-40"
           title="Upload PDF document"
         >
@@ -112,7 +116,8 @@ export function RagChatInput({
             value={question}
             onChange={(e) => onQuestionChange(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Ask a question about fund documents..."
+            placeholder={placeholder}
+            disabled={disabled}
             rows={1}
           />
         </div>
@@ -121,7 +126,7 @@ export function RagChatInput({
         <button
           type="button"
           onClick={onSubmit}
-          disabled={disabled}
+          disabled={isSubmitDisabled}
           className="shrink-0 w-9 h-9 rounded-lg bg-[var(--mg-accent-start)] flex items-center justify-center text-[var(--mg-text-primary)] hover:opacity-90 transition-all disabled:opacity-30 disabled:cursor-not-allowed shadow-[0_2px_8px_var(--mg-accent-glow)]"
         >
           {isPending ? (

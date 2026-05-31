@@ -555,7 +555,7 @@ export default function AdminFundPortfolioPage() {
           </p>
           <p className="mt-2 text-3xl font-bold text-[var(--mg-text-primary)] mg-data">
             {selectedFund
-              ? formatCurrency(selectedFund.aum, selectedFund.currency)
+              ? formatCurrency(totalValue + cashBalance, selectedFund.currency)
               : "—"}
           </p>
           {selectedFund?.aumChange1d != null && (

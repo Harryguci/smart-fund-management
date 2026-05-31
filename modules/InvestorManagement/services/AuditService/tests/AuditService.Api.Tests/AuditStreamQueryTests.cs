@@ -41,4 +41,28 @@ public class AuditStreamQueryTests
         var f = AuditStreamQuery.Parse(ctx.Request.Query);
         Assert.Equal(AuditEntityTypeDto.Compliance, f.EntityType);
     }
+
+    [Fact]
+    public void Parse_normalizes_date_only_range_for_inclusive_end_date()
+    {
+        var ctx = new DefaultHttpContext();
+        ctx.Request.QueryString = new QueryString("?fromDate=2026-05-01&toDate=2026-05-03");
+
+        var f = AuditStreamQuery.Parse(ctx.Request.Query);
+
+        Assert.Equal(DateTimeOffset.Parse("2026-05-01T00:00:00+00:00"), f.FromDate);
+        Assert.Equal(DateTimeOffset.Parse("2026-05-03T23:59:59.9999999+00:00"), f.ToDate);
+    }
+
+    [Fact]
+    public void Parse_reads_actor_and_result_filters()
+    {
+        var ctx = new DefaultHttpContext();
+        ctx.Request.QueryString = new QueryString("?actor=  jane  &result= Success ");
+
+        var f = AuditStreamQuery.Parse(ctx.Request.Query);
+
+        Assert.Equal("jane", f.Actor);
+        Assert.Equal("Success", f.Result);
+    }
 }

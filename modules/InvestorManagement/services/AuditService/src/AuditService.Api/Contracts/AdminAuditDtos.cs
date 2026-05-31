@@ -48,10 +48,12 @@ public sealed record AuditStreamFiltersDto
 {
     public DateTimeOffset? FromDate { get; init; }
     public DateTimeOffset? ToDate { get; init; }
+    public string? Actor { get; init; }
     public string? UserId { get; init; }
     public string? Action { get; init; }
     public AuditEntityTypeDto? EntityType { get; init; }
     public string? EntityId { get; init; }
+    public string? Result { get; init; }
 
     /// <summary>Optional page size (1–500). Default applied in repository when null.</summary>
     public int? Limit { get; init; }

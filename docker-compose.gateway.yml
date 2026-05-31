@@ -55,7 +55,7 @@ services:
       ServiceAddresses__NewsCrawlerService: ${NEWS_CRAWLER_API_BASE_URL:-http://smartfund.ddns.net:8007}
       ServiceAddresses__SentimentAnalysisService: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}
       ServiceAddresses__PredictiveAnalyticsService: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}
-      ServiceAddresses__EkycService: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}
+      ServiceAddresses__EkycService: ${EKYC_SERVICE_BASE_URL:-http://${IM_VPS_HOST:-157.245.48.34}:5011}
       ServiceAddresses__FinancialRagService: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}
       ServiceAddresses__PriceForecastingService: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}
       # YARP: allow long RAG queries (retrieval + LLM) through ngrok without 502 Bad Gateway
@@ -72,7 +72,7 @@ services:
       ReverseProxy__Clusters__market-data-service-cluster__Destinations__market-data-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:5200/
       ReverseProxy__Clusters__trading-service-cluster__Destinations__trading-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:5010/
       ReverseProxy__Clusters__etl-pipeline-service-cluster__Destinations__etl-pipeline-service__Address: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}/
-      ReverseProxy__Clusters__ekyc-service-cluster__Destinations__ekyc-service__Address: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}/
+      ReverseProxy__Clusters__ekyc-service-cluster__Destinations__ekyc-service__Address: ${EKYC_SERVICE_BASE_URL:-http://${IM_VPS_HOST:-157.245.48.34}:5011}/
       ReverseProxy__Clusters__sentiment-analysis-service-cluster__Destinations__sentiment-analysis-service__Address: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}/
       ReverseProxy__Clusters__predictive-analytics-service-cluster__Destinations__predictive-analytics-service__Address: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}/
       ReverseProxy__Clusters__price-forecasting-service-cluster__Destinations__price-forecasting-service__Address: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}/

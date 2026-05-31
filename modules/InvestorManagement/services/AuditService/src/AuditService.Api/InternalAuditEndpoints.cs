@@ -27,7 +27,8 @@ public static class InternalAuditEndpoints
             if (!string.Equals(header, apiKey, StringComparison.Ordinal))
                 return Results.Unauthorized();
 
-            var validation = InternalAuditValidation.Validate(request);
+            var normalized = InternalAuditValidation.Normalize(request);
+            var validation = InternalAuditValidation.Validate(normalized);
             if (validation is not null)
                 return validation;
 
@@ -37,7 +38,7 @@ public static class InternalAuditEndpoints
 
             httpContext.Response.Headers[AuditIngestConstants.CorrelationIdHeaderName] = correlationId;
 
-            var dto = AuditRecordMapper.ToDto(request);
+            var dto = AuditRecordMapper.ToDto(normalized);
             await repository.CreateAsync(dto, ct);
             return Results.Ok(new { message = "Audit entry recorded." });
         })

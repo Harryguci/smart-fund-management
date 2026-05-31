@@ -141,10 +141,12 @@ export type AuditEntry = {
 export type AuditStreamFilters = {
   fromDate?: string;
   toDate?: string;
+  actor?: string;
   userId?: string;
   action?: string;
   entityType?: AuditEntityType;
   entityId?: string;
+  result?: string;
   /** Page size (1–500). Default applied by the API when omitted. */
   limit?: number;
   /** Row offset for paging. */

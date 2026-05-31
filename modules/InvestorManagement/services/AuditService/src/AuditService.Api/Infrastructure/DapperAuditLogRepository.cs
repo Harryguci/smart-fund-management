@@ -50,6 +50,12 @@ internal sealed class DapperAuditLogRepository : IAuditLogRepository
             parameters.Add("toDate", filters.ToDate);
         }
 
+        if (!string.IsNullOrWhiteSpace(filters.Actor))
+        {
+            sql.Append(" and (user_id ilike @actorPattern or user_name ilike @actorPattern)");
+            parameters.Add("actorPattern", $"%{filters.Actor}%");
+        }
+
         if (!string.IsNullOrWhiteSpace(filters.UserId))
         {
             sql.Append(" and user_id = @userId");
@@ -74,7 +80,13 @@ internal sealed class DapperAuditLogRepository : IAuditLogRepository
             parameters.Add("actionPattern", $"%{filters.Action}%");
         }
 
-        sql.Append(" order by timestamp desc");
+        if (!string.IsNullOrWhiteSpace(filters.Result))
+        {
+            sql.Append(" and result ilike @resultPattern");
+            parameters.Add("resultPattern", $"%{filters.Result}%");
+        }
+
+        sql.Append(" order by timestamp desc, id desc");
         sql.Append(" limit @limit offset @offset");
 
         var limit = Math.Clamp(filters.Limit ?? AuditStreamQuery.DefaultLimit, 1, AuditStreamQuery.MaxLimit);

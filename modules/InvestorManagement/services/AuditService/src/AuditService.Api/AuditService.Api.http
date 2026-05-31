@@ -1,6 +1,43 @@
 @AuditService.Api_HostAddress = http://localhost:5007
+@Jwt = replace-me
+@InternalAuditKey = replace-me
 
-GET {{AuditService.Api_HostAddress}}/weatherforecast/
+### Liveness
+GET {{AuditService.Api_HostAddress}}/health
 Accept: application/json
 
-###
+### Admin audit stream
+GET {{AuditService.Api_HostAddress}}/api/audit/stream?fromDate=2026-05-01&toDate=2026-05-30&actor=jane&entityType=compliance&result=Success&limit=50&offset=0
+Accept: application/json
+Authorization: Bearer {{Jwt}}
+
+### Admin audit create
+POST {{AuditService.Api_HostAddress}}/api/audit/log
+Content-Type: application/json
+Authorization: Bearer {{Jwt}}
+
+{
+  "userId": "admin-1",
+  "userName": "Jane Admin",
+  "action": "WalletAdjustment",
+  "entityType": "transaction",
+  "entityId": "tx-1001",
+  "entityDisplay": "Investor Wallet Credit",
+  "details": "{\"amount\":1000000,\"currency\":\"VND\"}",
+  "result": "Success"
+}
+
+### Internal ingest
+POST {{AuditService.Api_HostAddress}}/api/internal/audit/log
+Content-Type: application/json
+X-Internal-Audit-Key: {{InternalAuditKey}}
+X-Correlation-Id: cid-local-audit-1
+
+{
+  "userId": "service-user",
+  "action": "Payment.DepositConfirmed",
+  "entityType": "transaction",
+  "entityId": "tx-2002",
+  "details": "{\"amount\":500000,\"currency\":\"VND\"}",
+  "result": "Success"
+}

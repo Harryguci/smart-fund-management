@@ -42,7 +42,7 @@ Bảng dưới đây ánh xạ trực tiếp mục tiêu sản phẩm đã đặ
 
 ### 5.1.3 Kết quả định lượng (từ Chương 4.4.13)
 
-Phiên đo lab (16–17/05/2026, RAM 32 GB, hybrid Docker + `run-all-services`) cho phép đánh giá **NFR-01** (Chương 3.1.3) như sau:
+Phiên đo lab (16–17/05/2026, RAM 32 GB, hybrid Docker + `run-all-services`) cho phép đánh giá **NFR-01** (Chương 3.1.4) như sau:
 
 **Bảng 5.3 — Đáp ứng yêu cầu phi chức năng (môi trường lab)**
 

@@ -28,6 +28,7 @@ import {
   Calculator,
   Search,
   Zap,
+  Network,
   ChevronDown,
   ChevronRight,
   ScrollText,
@@ -211,6 +212,12 @@ const ADMIN_NAV: NavGroup[] = [
         requiredPermission: "SmartFund.AI.Forecast",
       },
       {
+        href: "/admin/ai/simulator",
+        label: "ETL 3D Simulator",
+        icon: Network,
+        requiredPermission: "SmartFund.AI.Rag",
+      },
+      {
         href: "/admin/news",
         label: "News Feed",
         icon: Newspaper,
@@ -330,6 +337,7 @@ export function SidebarNav({ role, isOpen, onClose }: SidebarNavProps) {
       "/admin/ai/rag": "admin.items.financialRag",
       "/admin/ai/sentiment": "admin.items.marketSentiment",
       "/admin/ai/forecast": "admin.items.recommendationOperations",
+      "/admin/ai/simulator": "admin.items.etlSimulator",
       "/admin/news": "admin.items.newsFeed",
       "/admin/settings/market-data": "admin.items.marketDataSync",
       "/dashboard": "investor.items.dashboard",

@@ -333,6 +333,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         WITH latest_nav AS (
             SELECT DISTINCT ON (fund_id)
                 fund_id,
+                total_assets,
                 (total_assets - total_liabilities) AS net_assets,
                 nav_per_share,
                 calculation_date,
@@ -344,6 +345,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
         prior_nav AS (
             SELECT DISTINCT ON (n.fund_id)
                 n.fund_id,
+                n.total_assets AS prior_total_assets,
                 (n.total_assets - n.total_liabilities) AS prior_net
             FROM fund_balance.nav_calculation_runs n
             INNER JOIN latest_nav ln ON ln.fund_id = n.fund_id
@@ -383,10 +385,10 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                     (f.nav_date::timestamp at time zone 'UTC'),
                     (current_date::timestamp at time zone 'UTC')
                 ) as NavDate,
-                coalesce(ln.net_assets, f.aum) as Aum,
+                coalesce(ln.total_assets, f.aum) as Aum,
                 case
-                    when ln.fund_id is not null and p.prior_net is not null and p.prior_net > 0
-                        then ((ln.net_assets - p.prior_net) / p.prior_net) * 100.0
+                    when ln.fund_id is not null and p.prior_total_assets is not null and p.prior_total_assets > 0
+                        then ((ln.total_assets - p.prior_total_assets) / p.prior_total_assets) * 100.0
                     when ln.fund_id is not null then null
                     else f.aum_change_1d
                 end as AumChange1d,
@@ -1257,10 +1259,10 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                     (f.nav_date::timestamp at time zone 'UTC'),
                     (current_date::timestamp at time zone 'UTC')
                 ) as NavDate,
-                coalesce(ln.net_assets, f.aum) as Aum,
+                coalesce(ln.total_assets, f.aum) as Aum,
                 case
-                    when ln.fund_id is not null and p.prior_net is not null and p.prior_net > 0
-                        then ((ln.net_assets - p.prior_net) / p.prior_net) * 100.0
+                    when ln.fund_id is not null and p.prior_total_assets is not null and p.prior_total_assets > 0
+                        then ((ln.total_assets - p.prior_total_assets) / p.prior_total_assets) * 100.0
                     when ln.fund_id is not null then null
                     else f.aum_change_1d
                 end as AumChange1d,
@@ -4707,7 +4709,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                     SELECT DISTINCT ON (fund_id, calculation_date::date)
                         calculation_date::date AS date,
                         fund_id,
-                        (total_assets - total_liabilities) AS net_assets,
+                        total_assets,
                         calculated_at_utc
                     FROM fund_balance.nav_calculation_runs
                     WHERE calculation_date >= @StartDate
@@ -4716,7 +4718,7 @@ internal sealed class DapperFundReadRepository : IFundReadRepository
                 )
                 SELECT
                     date AS Date,
-                    SUM(net_assets) AS TotalAum
+                    SUM(total_assets) AS TotalAum
                 FROM latest_daily_runs
                 GROUP BY date
                 ORDER BY date ASC

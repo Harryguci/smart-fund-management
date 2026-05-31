@@ -14,6 +14,7 @@ using Volo.Abp.SettingManagement.EntityFrameworkCore;
 using Volo.Abp.OpenIddict.EntityFrameworkCore;
 using Volo.Abp.TenantManagement;
 using Volo.Abp.TenantManagement.EntityFrameworkCore;
+using EkycService.Registration;
 
 namespace EkycService.EntityFrameworkCore;
 
@@ -26,6 +27,8 @@ public class EkycServiceDbContext :
     IIdentityDbContext
 {
     /* Add DbSet properties for your Aggregate Roots / Entities here. */
+    public DbSet<RegistrationSession> RegistrationSessions { get; set; }
+    public DbSet<RegistrationVerificationAttempt> RegistrationVerificationAttempts { get; set; }
 
 
     #region Entities from the modules
@@ -87,5 +90,34 @@ public class EkycServiceDbContext :
         //    b.ConfigureByConvention(); //auto configure for the base class props
         //    //...
         //});
+        builder.Entity<RegistrationSession>(b =>
+        {
+            b.ToTable("RegistrationSessions");
+            b.ConfigureByConvention();
+            b.Property(x => x.FullName).HasMaxLength(256);
+            b.Property(x => x.IdentityNumber).HasMaxLength(64);
+            b.Property(x => x.Street).HasMaxLength(256);
+            b.Property(x => x.City).HasMaxLength(128);
+            b.Property(x => x.Province).HasMaxLength(128);
+            b.Property(x => x.PostalCode).HasMaxLength(32);
+            b.Property(x => x.Country).HasMaxLength(128);
+            b.Property(x => x.DocumentFileName).HasMaxLength(256);
+            b.Property(x => x.DocumentContentType).HasMaxLength(128);
+            b.Property(x => x.RequiredDirections).HasMaxLength(128);
+            b.Property(x => x.CompletedDirections).HasMaxLength(128);
+            b.Property(x => x.CompletionToken).HasMaxLength(64);
+        });
+
+        builder.Entity<RegistrationVerificationAttempt>(b =>
+        {
+            b.ToTable("RegistrationVerificationAttempts");
+            b.ConfigureByConvention();
+            b.Property(x => x.Direction).HasMaxLength(32);
+            b.HasOne(x => x.Session)
+                .WithMany()
+                .HasForeignKey(x => x.SessionId)
+                .OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(x => x.SessionId);
+        });
     }
 }

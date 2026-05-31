@@ -28,7 +28,11 @@ public static class AdminAuditEndpoints
             CreateAuditEntryRequestDto request,
             CancellationToken ct) =>
         {
-            var body = AuditStreamQuery.MergeActorFromClaims(request, httpContext.User);
+            var body = AuditStreamQuery.Normalize(AuditStreamQuery.MergeActorFromClaims(request, httpContext.User));
+            var validation = AdminAuditValidation.Validate(body);
+            if (validation is not null)
+                return validation;
+
             await repository.CreateAsync(body, ct);
             return Results.Ok(new { message = "Audit entry recorded." });
         })

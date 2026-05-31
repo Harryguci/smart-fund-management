@@ -25,9 +25,26 @@ namespace IdentityService;
     )]
 public class IdentityServiceApplicationModule : AbpModule
 {
+    public const string EkycHttpClientName = "EkycService";
+
     public override void ConfigureServices(ServiceConfigurationContext context)
     {
         context.Services.AddHttpClient(InvestorPortalRegistrationAppService.InvestorProfileHttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(serviceProvider =>
+            {
+                var env = serviceProvider.GetRequiredService<IHostEnvironment>();
+                if (!env.IsDevelopment())
+                {
+                    return new HttpClientHandler();
+                }
+
+                return new HttpClientHandler
+                {
+                    ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
+                };
+            });
+
+        context.Services.AddHttpClient(EkycHttpClientName)
             .ConfigurePrimaryHttpMessageHandler(serviceProvider =>
             {
                 var env = serviceProvider.GetRequiredService<IHostEnvironment>();

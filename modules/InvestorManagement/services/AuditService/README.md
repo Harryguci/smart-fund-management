@@ -23,8 +23,10 @@ This is **not** an ABP-hosted service; older docs that mention ABP-only stacks d
 
 ### Stream query parameters (all optional)
 
-- `fromDate`, `toDate` — timestamps  
-- `userId`, `action` (substring, case-insensitive), `entityType` (`fund`, `investor`, …), `entityId`  
+- `fromDate`, `toDate` — timestamps; date-only values (`YYYY-MM-DD`) are normalized to UTC day boundaries, and `toDate` is inclusive for that day
+- `actor` (substring match across `userId` and `userName`)
+- `userId`, `action` (substring, case-insensitive), `entityType` (`fund`, `investor`, …), `entityId`
+- `result` (substring, case-insensitive)
 - `limit` — page size, **1–500** (default **200** in the API when omitted)  
 - `offset` — paging offset (default **0**)
 

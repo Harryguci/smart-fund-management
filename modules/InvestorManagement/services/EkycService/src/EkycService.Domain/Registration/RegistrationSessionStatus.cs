@@ -1,0 +1,11 @@
+namespace EkycService.Registration;
+
+public enum RegistrationSessionStatus
+{
+    Draft = 0,
+    DocumentReviewed = 1,
+    FaceVerificationInProgress = 2,
+    Verified = 3,
+    Completed = 4,
+    Failed = 5
+}

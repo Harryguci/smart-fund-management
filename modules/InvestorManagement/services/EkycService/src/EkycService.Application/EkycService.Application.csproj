@@ -20,6 +20,20 @@
     <PackageReference Include="Volo.Abp.Account.Application" Version="10.0.1" />
     <PackageReference Include="Volo.Abp.Identity.Application" Version="10.0.1" />
     <PackageReference Include="Volo.Abp.TenantManagement.Application" Version="10.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="FaceSDK.NET">
+      <HintPath>..\..\lib\Luxand\FaceSDK.NET.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\lib\Luxand\facesdk.dll">
+      <Link>facesdk.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
 </Project>

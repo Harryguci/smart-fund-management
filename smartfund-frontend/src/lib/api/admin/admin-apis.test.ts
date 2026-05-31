@@ -108,16 +108,20 @@ describe("admin audit APIs", () => {
     const filters: AuditStreamFilters = {
       fromDate: "2026-03-01",
       toDate: "2026-03-05",
+      actor: "jane",
       userId: "user-1",
       action: "approve",
       entityType: "compliance",
       entityId: "breach-1",
+      result: "Success",
+      limit: 100,
+      offset: 200,
     };
 
     await getAuditStream(ACCESS_TOKEN, filters);
 
     expect(apiRequest).toHaveBeenCalledWith(
-      "/api/audit/stream?fromDate=2026-03-01&toDate=2026-03-05&userId=user-1&action=approve&entityType=compliance&entityId=breach-1",
+      "/api/audit/stream?fromDate=2026-03-01&toDate=2026-03-05&actor=jane&userId=user-1&action=approve&entityType=compliance&entityId=breach-1&result=Success&limit=100&offset=200",
       { accessToken: ACCESS_TOKEN },
     );
   });

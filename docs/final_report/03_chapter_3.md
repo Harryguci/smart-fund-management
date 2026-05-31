@@ -15,7 +15,52 @@
 | **Nhà cung cấp AI** | Embedding / LLM (managed API) |
 | **Scheduler / Worker** | NAV định kỳ, Celery ingest, crawler, ETL |
 
-### 3.1.2 Bản đồ module chức năng và microservice
+### 3.1.2 Lý do và lợi ích phân tách microservice thay vì monolith
+
+SFMS có thể được cài đặt về mặt lý thuyết dưới dạng **một ứng dụng nguyên khối (monolith)** — toàn bộ nghiệp vụ nhà đầu tư, giao dịch, kế toán NAV và AI nằm trong một codebase, một process và thường một cơ sở dữ liệu chung. Tuy nhiên, sau khi phân tích yêu cầu (mục 3.1.1) và đối chiếu với đặc thù triển khai thực tế của đồ án, nhóm thiết kế **chọn kiến trúc microservice** với 18 dịch vụ backend độc lập phía sau một API Gateway. Quyết định này được minh họa ở Bảng 3.1 và phân tích chi tiết tại các mục 3.1.2.1–3.1.2.3.
+
+**Bảng 3.1 — So sánh động cơ thiết kế: monolith tập trung vs microservice trong SFMS**
+
+| Tiêu chí | Monolith tập trung | Microservice (SFMS) | Hệ quả thiết kế |
+| :--- | :--- | :--- | :--- |
+| **Ranh giới nghiệp vụ** | Mọi module chia sẻ layer và schema | Mỗi bounded context (Identity, Trading, Accounting, AI…) là dịch vụ riêng | Giảm coupling; thay đổi eKYC không buộc build lại Trading |
+| **Công nghệ** | Một ngôn ngữ/runtime cho toàn hệ | .NET 10 (ABP + Minimal API), Python FastAPI (AI), gateway YARP | AI dùng PyTorch/LangChain; nghiệp vụ tài chính dùng ACID .NET — khó gộp hợp lý vào một repo |
+| **Mở rộng & tải** | Scale toàn bộ ứng dụng cùng lúc | Scale từng dịch vụ (MarketData đọc nhiều, worker NAV batch, RAG tính toán nặng) | Đáp ứng NFR-01, NFR-05: không over-provision toàn cluster vì một job NAV |
+| **Khả dụng** | Lỗi runtime hoặc deploy lỗi có thể làm sập toàn portal | Lỗi một service (ví dụ Sentiment) không chặn gateway và các miền khác | Đáp ứng NFR-02: health check + circuit breaker theo cluster |
+| **Dữ liệu** | Một DB, JOIN xuyên module dễ dẫn đến coupling | Database-per-service; tích hợp qua HTTP hoặc RabbitMQ | ACID trong phạm vi một giao dịch (NFR-04); eventual consistency có kiểm soát giữa miền |
+| **Triển khai** | Một artifact, một chu kỳ release | Docker container độc lập; có thể bật profile `apps` từng nhóm | Phù hợp phát triển lặp: làm “đường ray” Identity → một nghiệp vụ → một màn hình trước khi mở rộng |
+
+#### 3.1.2.1 Lý do cụ thể áp dụng cho SFMS
+
+1. **Đa miền nghiệp vụ với chu kỳ thay đổi khác nhau.** Luồng nhà đầu tư (onboarding, eKYC, ví) ổn định hơn so với lớp AI (thử mô hình sentiment, thêm pipeline RAG, crawler tin). Gộp vào monolith khiến mỗi thử nghiệm AI đòi hỏi build và regression toàn hệ thống tài chính — chi phí không cân xứng trong phạm vi đồ án.
+
+2. **Yêu cầu công nghệ không đồng nhất.** Mười hai dịch vụ .NET phục vụ OIDC (OpenIddict), entity phức tạp (ABP) hoặc API đọc tốc độ cao (Minimal API + Dapper). Năm dịch vụ FastAPI và một ETL .NET phụ thuộc hệ sinh thái Python/ML (embedding, vector search pgvector, Celery). Monolith đa ngôn ngữ trong một process là anti-pattern; microservice cho phép **chọn stack phù hợp từng miền** mà vẫn thống nhất contract qua gateway.
+
+3. **Đặc tính tải và thời gian phản hồi khác biệt.** `MarketDataService` và `FundBalanceService` ưu tiên độ trễ đọc thấp; `AccountingService` chạy batch NAV cuối phiên; `FinancialRAGService` có độ trễ cao do gọi LLM. Tách service cho phép cấu hình Redis cache, worker nền và rate limit (NFR-06, NFR-08) **theo từng loại workload**, thay vì một thread pool chung dễ bị job nặng “đói” request nhẹ.
+
+4. **Cô lập rủi ro tuân thủ và kiểm toán.** `ComplianceService` và `AuditService` cần ranh giới rõ: audit log bất biến, consumer sự kiện tuân thủ không nên chia sẻ transaction với `TradingService`. Microservice giúp **giới hạn blast radius** khi sửa logic giao dịch và duy trì dấu vết kiểm toán độc lập.
+
+5. **Tích hợp bên ngoài theo adapter.** Cổng thanh toán (PayOS), nguồn VnStock, nhà cung cấp LLM là điểm thay đổi thường xuyên. `PaymentService`, `VnStockService` và các dịch vụ AI đóng vai trò **anti-corruption layer** — thay adapter không lan sang Identity hay Accounting.
+
+#### 3.1.2.2 Lợi ích đạt được trong thiết kế SFMS
+
+| Lợi ích | Mô tả | Minh họa trong hệ thống |
+| :--- | :--- | :--- |
+| **Triển khai độc lập** | Cập nhật một dịch vụ không redeploy 17 dịch vụ còn lại | Sửa rule Compliance hoặc export NAV ở FundBalance mà không chạm FastAPI RAG |
+| **Mở rộng có chọn lọc** | Scale ngang container theo nút nghẽn | Thêm replica MarketData khi dashboard admin poll giá; worker sentiment scale riêng |
+| **Phát triển song song** | Nhóm có thể làm việc trên repo/module tách biệt | InvestorManagement (11 .NET) và AIIntelligence (6 dịch vụ) song song, hợp đồng OpenAPI + JWT |
+| **Quan sát phân tán** | Trace, log, metric theo service | OpenTelemetry tại gateway; Serilog từng dịch vụ — hỗ trợ debug luồng xuyên domain (Chương 3.4) |
+| **Thay thế / thêm dịch vụ** | Gateway che topology nội bộ | Thêm `PriceForecastingService` hoặc đổi cluster backend mà frontend giữ `NEXT_PUBLIC_API_URL` |
+| **Toàn vẹn cục bộ mạnh** | Transaction ACID trong một DB dịch vụ | Payment idempotency, ghi số dư FundBalance — không pha trộn với schema RAG |
+| **Trải nghiệm client thống nhất** | Một frontend, một cổng OIDC/API | Next.js gọi gateway :5000; user không nhận biết 18 host backend |
+
+#### 3.1.2.3 Đánh đổi đã ghi nhận
+
+Microservice **không loại bỏ** độ phức tạp phân tán: cần quản lý eventual consistency (ví dụ số dư sau webhook vài giây), idempotency, retry và correlation id xuyên request. SFMS chấp nhận trade-off này vì phạm vi đồ án cần **minh họa kiến trúc Fintech hiện đại** (gateway, message broker, database-per-service) và vì quy mô 18 dịch vụ vẫn quản lý được bằng Docker Compose trong môi trường lab — chi phí vận hành cao hơn monolith nhỏ nhưng **lợi ích tách miền, tách công nghệ và cô lập lỗi** vượt trội đối với bài toán quản lý quỹ tích hợp AI.
+
+---
+
+### 3.1.3 Bản đồ module chức năng và microservice
 
 | Module chức năng | Microservice | Công nghệ | Gateway (ví dụ) |
 | :--- | :--- | :--- | :--- |
@@ -40,7 +85,7 @@
 | **Lớp trình bày** | smartfund-frontend | Next.js 16 | Gọi gateway + OIDC |
 | **Lớp biên** | API Gateway | YARP :5000 | JWT, routing, rate limit |
 
-### 3.1.3 Yêu cầu phi chức năng
+### 3.1.4 Yêu cầu phi chức năng
 
 | Mã | Nhóm NFR | Yêu cầu | Cách đáp ứng trong SFMS |
 | :--- | :--- | :--- | :--- |
@@ -53,7 +98,7 @@
 | NFR-07 | Phân quyền | RBAC investor / finance-admin | ABP permission + gateway policies |
 | NFR-08 | Tích hợp | Ghép nối lỏng giữa bounded context | RabbitMQ events; HTTP API cross-read có kiểm soát |
 
-### 3.1.4 BFD mức 0 — Bối cảnh nghiệp vụ
+### 3.1.5 BFD mức 0 — Bối cảnh nghiệp vụ
 
 ```mermaid
 flowchart LR
@@ -74,7 +119,7 @@ flowchart LR
   AIEXT <-->|"Embedding / LLM"| SFMS
 ```
 
-### 3.1.5 BFD mức 1 — Năm khối nghiệp vụ
+### 3.1.6 BFD mức 1 — Năm khối nghiệp vụ
 
 ```mermaid
 flowchart TB
@@ -124,7 +169,7 @@ flowchart TB
   B5b -.->|Giám sát| B3
 ```
 
-### 3.1.6 DFD mức 0 — Sơ đồ ngữ cảnh
+### 3.1.7 DFD mức 0 — Sơ đồ ngữ cảnh
 
 ```mermaid
 flowchart LR
@@ -143,7 +188,7 @@ flowchart LR
   P0 <-->|"Embedding / LLM"| AIP
 ```
 
-### 3.1.7 DFD mức 1 — Tiến trình và kho logic
+### 3.1.8 DFD mức 1 — Tiến trình và kho logic
 
 ```mermaid
 flowchart TB
