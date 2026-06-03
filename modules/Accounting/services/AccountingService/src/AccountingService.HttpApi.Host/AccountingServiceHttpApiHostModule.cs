@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Volo.Abp;
 using Volo.Abp.AspNetCore.Mvc;
+using Volo.Abp.AspNetCore.Mvc.AntiForgery;
 using Volo.Abp.Autofac;
 using Volo.Abp.Modularity;
 using AccountingService.Application;
@@ -35,6 +36,12 @@ public class AccountingServiceHttpApiHostModule : AbpModule
         context.Services.AddHostedService<HoldingSyncWorker>();
         context.Services.AddHostedService<NavAutoCalculationWorker>();
         ConfigureCors(context, configuration);
+
+        // JWT-backed HTTP APIs (Next.js, FundBalance trigger) do not send ABP CSRF headers.
+        Configure<AbpAntiForgeryOptions>(options =>
+        {
+            options.AutoValidate = false;
+        });
     }
 
     public override void OnApplicationInitialization(ApplicationInitializationContext context)

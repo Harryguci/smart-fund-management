@@ -109,15 +109,16 @@ services:
       ConnectionStrings__MarketData: Host=postgres;Port=5432;Database=${MARKET_DATA_DB:-sfms_market_data};User ID=${POSTGRES_USER:-sfms};Password=${POSTGRES_PASSWORD:-changeme_postgres};
       Redis__Configuration: redis:6379,password=${REDIS_PASSWORD:-changeme_redis}
       Authentication__JwtBearer__RequireHttpsMetadata: "false"
-      DistributedData__GatewayBaseUrl: ${DISTRIBUTED_DATA_GATEWAY_BASE_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}
-      DistributedData__Authority: ${DISTRIBUTED_DATA_AUTHORITY:-https://delectably-primaeval-maxwell.ngrok-free.dev}
+      DistributedData__GatewayBaseUrl: ${DISTRIBUTED_DATA_GATEWAY_BASE_URL:-http://smartfund.ddns.net:5000}
+      DistributedData__Authority: ${DISTRIBUTED_DATA_AUTHORITY:-http://157.245.48.34:44301}
       DistributedData__ClientId: ${DISTRIBUTED_DATA_CLIENT_ID:-AccountingService_App}
       DistributedData__ClientSecret: ${DISTRIBUTED_DATA_CLIENT_SECRET:-1q2w3e*}
       DistributedData__Scope: ${DISTRIBUTED_DATA_SCOPE:-SmartFundManagementSystemApplication}
       DistributedData__BearerToken: ${DISTRIBUTED_DATA_BEARER_TOKEN:-}
       DistributedData__Required: ${DISTRIBUTED_DATA_REQUIRED:-true}
       NavAuto__Schedule: ${NAV_AUTO_SCHEDULE:-17:00}
-      NavAuto__Enabled: ${NAV_AUTO_ENABLED:-false}
+      NavAuto__TimeZoneId: ${NAV_AUTO_TIMEZONE:-Asia/Ho_Chi_Minh}
+      NavAuto__Enabled: ${NAV_AUTO_ENABLED:-true}
       HoldingSync__PeriodSeconds: ${HOLDING_SYNC_PERIOD_SECONDS:-60}
       HoldingSync__Enabled: ${HOLDING_SYNC_ENABLED:-false}
     ports:

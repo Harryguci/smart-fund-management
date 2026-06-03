@@ -23,6 +23,7 @@ public class NavAutoCalculationWorker : BackgroundService
     private readonly IFeeAccrualService _feeAccrualService;
     private readonly ILogger<NavAutoCalculationWorker> _logger;
     private readonly TimeSpan _runTime;
+    private readonly TimeZoneInfo _timeZone;
     private readonly bool _enabled;
 
     public NavAutoCalculationWorker(
@@ -40,34 +41,68 @@ public class NavAutoCalculationWorker : BackgroundService
         var raw = configuration["NavAuto:Schedule"] ?? "17:00";
         _runTime = TimeSpan.TryParse(raw, out var parsed) ? parsed : new TimeSpan(17, 0, 0);
         _enabled = configuration.GetValue<bool?>("NavAuto:Enabled") ?? true;
+        _timeZone = ResolveTimeZone(configuration["NavAuto:TimeZoneId"], logger);
+    }
+
+    /// <summary>Computes delay until the next daily run in the configured time zone.</summary>
+    internal static TimeSpan GetDelayUntilNextRun(TimeSpan runTime, TimeZoneInfo timeZone, DateTime utcNow)
+    {
+        var localNow = TimeZoneInfo.ConvertTimeFromUtc(utcNow, timeZone);
+        var nextRun = localNow.Date.Add(runTime);
+        if (localNow >= nextRun)
+            nextRun = nextRun.AddDays(1);
+        return nextRun - localNow;
+    }
+
+    internal static DateTime GetTradingDateLocal(TimeZoneInfo timeZone, DateTime utcNow) =>
+        TimeZoneInfo.ConvertTimeFromUtc(utcNow, timeZone).Date;
+
+    internal static TimeZoneInfo ResolveTimeZone(string? timeZoneId, ILogger logger)
+    {
+        var id = string.IsNullOrWhiteSpace(timeZoneId) ? "Asia/Ho_Chi_Minh" : timeZoneId.Trim();
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById(id);
+        }
+        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            logger.LogWarning(ex, "NavAuto time zone {TimeZoneId} unavailable; falling back to UTC.", id);
+            return TimeZoneInfo.Utc;
+        }
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!_enabled)
         {
-            _logger.LogInformation("NavAutoCalculationWorker disabled by configuration.");
+            _logger.LogInformation("NavAutoCalculationWorker disabled (NavAuto:Enabled=false).");
             return;
         }
 
         if (_gatewayDataClient.IsConfigured && !_gatewayDataClient.CanAuthenticateWithoutHttpContext)
         {
             _logger.LogWarning(
-                "NavAutoCalculationWorker disabled because distributed HTTP data mode is configured without DistributedData:BearerToken.");
+                "NavAutoCalculationWorker disabled: DistributedData:GatewayBaseUrl is set but neither DistributedData:BearerToken nor client_credentials (Authority, ClientId, ClientSecret) are configured.");
             return;
         }
 
-        _logger.LogInformation("NavAutoCalculationWorker started (schedule: {RunTime})", _runTime);
+        _logger.LogInformation(
+            "NavAutoCalculationWorker started (schedule: {RunTime} {TimeZoneId}, distributed gateway: {GatewayConfigured})",
+            _runTime,
+            _timeZone.Id,
+            _gatewayDataClient.IsConfigured);
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            var now = DateTime.Now;
-            var nextRun = DateTime.Today.Add(_runTime);
-            if (now >= nextRun)
-                nextRun = nextRun.AddDays(1);
-
-            var delay = nextRun - now;
-            _logger.LogInformation("Next NAV auto-run scheduled for {NextRun:yyyy-MM-dd HH:mm:ss} (in {Delay})", nextRun, delay);
+            var utcNow = DateTime.UtcNow;
+            var delay = GetDelayUntilNextRun(_runTime, _timeZone, utcNow);
+            var localNow = TimeZoneInfo.ConvertTimeFromUtc(utcNow, _timeZone);
+            var nextRunLocal = localNow + delay;
+            _logger.LogInformation(
+                "Next NAV auto-run scheduled for {NextRunLocal:yyyy-MM-dd HH:mm:ss} {TimeZoneId} (in {Delay})",
+                nextRunLocal,
+                _timeZone.Id,
+                delay);
 
             try
             {
@@ -89,7 +124,7 @@ public class NavAutoCalculationWorker : BackgroundService
     {
         var connectionString = _configuration.GetConnectionString("AccountingService")
             ?? throw new InvalidOperationException("Missing connection string: AccountingService");
-        var tradingDate = DateTime.Today;
+        var tradingDate = GetTradingDateLocal(_timeZone, DateTime.UtcNow);
 
         _logger.LogInformation("Running fee accrual before NAV on {Date:yyyy-MM-dd}", tradingDate);
         await _feeAccrualService.AccrueAllFundsAsync(tradingDate, ct);

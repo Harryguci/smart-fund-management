@@ -28,6 +28,8 @@ services:
       Authentication__JwtBearer__MetadataAddress: ${IDENTITY_METADATA_URL:-http://sfms-identity-service:8080/.well-known/openid-configuration}
       Authentication__JwtBearer__RequireHttpsMetadata: "false"
       NavAuto__Schedule: ${NAV_AUTO_SCHEDULE:-17:00}
+      NavAuto__TimeZoneId: ${NAV_AUTO_TIMEZONE:-Asia/Ho_Chi_Minh}
+      NavAuto__Enabled: ${NAV_AUTO_ENABLED:-true}
       HoldingSync__PeriodSeconds: ${HOLDING_SYNC_PERIOD_SECONDS:-60}
     ports:
       - "${ACCOUNTING_HOST_PORT:-5008}:8080"
