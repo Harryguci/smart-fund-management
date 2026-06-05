@@ -57,8 +57,8 @@ logs/
 .DS_Store
 Thumbs.db
 
-# ML Models (downloaded at runtime)
-models/
+# ML Models (downloaded at runtime) — root-level only; do not ignore app/models/
+/models/
 .cache/
 .transformers_cache/
 

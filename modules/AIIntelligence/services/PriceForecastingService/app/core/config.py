@@ -1,5 +1,5 @@
 import os
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional
 
 # Try to import torch, but make it optional for services that don't need it
@@ -13,6 +13,8 @@ except ImportError:
 
 class Settings(BaseSettings):
     """Application settings."""
+
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=True, extra="ignore")
     
     # App
     APP_NAME: str = "Price Forecasting Service"
@@ -93,10 +95,6 @@ class Settings(BaseSettings):
     ENSEMBLE_TRANSFORMER_WEIGHT: float = float(os.getenv("ENSEMBLE_TRANSFORMER_WEIGHT", "0.30"))
     ENSEMBLE_DEEPSEEK_WEIGHT: float = float(os.getenv("ENSEMBLE_DEEPSEEK_WEIGHT", "0.25"))
     ENSEMBLE_PROPHET_WEIGHT: float = float(os.getenv("ENSEMBLE_PROPHET_WEIGHT", "0.15"))
-    
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
 
 
 settings = Settings()

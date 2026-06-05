@@ -1,9 +1,11 @@
 import { apiRequest } from "@/lib/api/http";
+import type { ForecastHorizonTier } from "@/lib/api/predictive-analytics";
 
 // Types
 export type PriceForecastRequest = {
   symbol: string;
   horizon?: number;
+  horizonTier?: ForecastHorizonTier;
   includeTechnicals?: boolean;
   includeSentiment?: boolean;
   useEnsemble?: boolean;
@@ -28,6 +30,8 @@ export type ForecastChartPoint = {
 export type PriceForecastResponse = {
   symbol: string;
   currentPrice: number;
+  horizon?: number;
+  horizonTier?: ForecastHorizonTier | null;
   predictions: PriceForecastPoint[];
   modelVersion: string;
   generatedAt: string;
@@ -232,16 +236,90 @@ export type StressTestResponse = {
 // API Functions
 const FORECAST_BASE_PATH = "/api/ai-intelligence/price-forecasting/v1";
 
+type RawForecastPoint = {
+  date?: string;
+  timestamp?: string;
+  predicted_price?: number;
+  predictedPrice?: number;
+  confidence_lower?: number | null;
+  confidenceLower?: number | null;
+  confidence_upper?: number | null;
+  confidenceUpper?: number | null;
+  actual_price?: number | null;
+  actualPrice?: number | null;
+};
+
+type RawPriceForecastResponse = {
+  symbol?: string;
+  current_price?: number;
+  currentPrice?: number;
+  horizon?: number;
+  horizon_tier?: ForecastHorizonTier | null;
+  horizonTier?: ForecastHorizonTier | null;
+  predictions?: RawForecastPoint[];
+  model_version?: string;
+  modelVersion?: string;
+  generated_at?: string;
+  generatedAt?: string;
+  confidence_score?: number;
+  confidenceScore?: number;
+  models_used?: string[];
+  modelsUsed?: string[];
+  model_weights?: Record<string, number>;
+  modelWeights?: Record<string, number>;
+  chart_data?: ForecastChartPoint[];
+  chart_path?: string | null;
+  chart_paths?: string[];
+};
+
+/** Normalize snake_case or camelCase forecast API payloads into frontend types. */
+export function normalizePriceForecastResponse(
+  raw: RawPriceForecastResponse,
+): PriceForecastResponse {
+  const rawPoints = raw.predictions ?? [];
+  return {
+    symbol: raw.symbol ?? "",
+    currentPrice: raw.currentPrice ?? raw.current_price ?? 0,
+    horizon: raw.horizon,
+    horizonTier: raw.horizonTier ?? raw.horizon_tier ?? null,
+    predictions: rawPoints.map((point) => {
+      const predictedPrice = point.predictedPrice ?? point.predicted_price ?? 0;
+      return {
+        date: point.date ?? point.timestamp ?? "",
+        predictedPrice,
+        confidenceLower:
+          point.confidenceLower ??
+          point.confidence_lower ??
+          predictedPrice * 0.95,
+        confidenceUpper:
+          point.confidenceUpper ??
+          point.confidence_upper ??
+          predictedPrice * 1.05,
+        actualPrice: point.actualPrice ?? point.actual_price ?? undefined,
+      };
+    }),
+    modelVersion: raw.modelVersion ?? raw.model_version ?? "unknown",
+    generatedAt: raw.generatedAt ?? raw.generated_at ?? new Date().toISOString(),
+    confidenceScore: raw.confidenceScore ?? raw.confidence_score ?? 0,
+    modelsUsed: raw.modelsUsed ?? raw.models_used ?? [],
+    modelWeights: raw.modelWeights ?? raw.model_weights ?? {},
+    chart_data: raw.chart_data,
+    chart_path: raw.chart_path,
+    chart_paths: raw.chart_paths,
+  };
+}
+
 export async function getPriceForecast(
   request: PriceForecastRequest,
   accessToken: string,
 ): Promise<PriceForecastResponse> {
   const path = `${FORECAST_BASE_PATH}/forecast/price`;
-  return apiRequest<PriceForecastResponse>(path, {
+  const raw = await apiRequest<RawPriceForecastResponse>(path, {
     accessToken,
     method: "POST",
     body: JSON.stringify(request),
   });
+  return normalizePriceForecastResponse(raw);
 }
 
 export async function getFairValueAnalysis(
@@ -297,6 +375,28 @@ export async function getForecastHistory(
   if (params.limit) search.set("limit", String(params.limit));
   const path = `${FORECAST_BASE_PATH}/forecast/price/${encodeURIComponent(symbol)}/history?${search.toString()}`;
   return apiRequest<ForecastHistoryResponse>(path, { accessToken });
+}
+
+// ─────────────────────────────────────────────
+//  Multi-Horizon Forecast (PriceForecastingService)
+// ─────────────────────────────────────────────
+
+export type MultiHorizonForecastResponse = {
+  symbol: string;
+  generatedAt: string;
+  tiers: Partial<Record<ForecastHorizonTier, PriceForecastResponse>>;
+};
+
+export async function getPfsMultiHorizonForecast(
+  request: { symbol: string; useEnsemble?: boolean; includeSentiment?: boolean },
+  accessToken: string,
+): Promise<MultiHorizonForecastResponse> {
+  const path = `${FORECAST_BASE_PATH}/forecast/price/multi`;
+  return apiRequest<MultiHorizonForecastResponse>(path, {
+    accessToken,
+    method: "POST",
+    body: JSON.stringify(request),
+  });
 }
 
 export async function getRecommendationHistory(

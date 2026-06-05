@@ -22,6 +22,7 @@ class PriceForecastResult(Base):
     symbol = Column(String, nullable=False, index=True)
     generated_at = Column(DateTime, nullable=False, index=True)
     horizon_days = Column(Integer, nullable=False)
+    forecast_tier = Column(String(16), nullable=True, index=True)
     model_version = Column(String, nullable=False)
     current_price = Column(Float, nullable=False)
     

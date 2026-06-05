@@ -3,6 +3,8 @@
 import * as React from "react";
 import { useTranslations } from "next-intl";
 import { usePriceForecast } from "../../queries/use-price-forecast";
+import { ForecastHorizonSelector } from "./ForecastHorizonSelector";
+import { type ForecastHorizonTier } from "../../constants/forecast-horizons";
 import { type PriceForecastResponse } from "@/lib/api/predictive-analytics";
 import {
   RobotOutlined,
@@ -143,6 +145,7 @@ export function ForecastInsightPanel({ symbol }: ForecastInsightPanelProps) {
   const [selectedModel, setSelectedModel] = React.useState<string | undefined>(
     undefined,
   );
+  const [selectedTier, setSelectedTier] = React.useState<ForecastHorizonTier>("medium");
   const [exporting, setExporting] = React.useState(false);
 
   const {
@@ -150,7 +153,10 @@ export function ForecastInsightPanel({ symbol }: ForecastInsightPanelProps) {
     isLoading,
     error,
     refetch,
-  } = usePriceForecast(symbol, 30, selectedModel);
+  } = usePriceForecast(symbol, {
+    horizonTier: selectedTier,
+    modelType: selectedModel,
+  });
 
   const badge = forecast ? getModelBadge(forecast.model_version) : null;
   const summary = generateSummaryMessage(forecast ?? null);
@@ -194,8 +200,9 @@ export function ForecastInsightPanel({ symbol }: ForecastInsightPanelProps) {
       <div className="absolute -top-12 -right-12 w-32 h-32 bg-[var(--mg-accent-glow)] rounded-full blur-[60px] opacity-15 pointer-events-none" />
 
       {/* Header: Model badge + actions */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <ForecastHorizonSelector value={selectedTier} onChange={setSelectedTier} />
+        <div className="flex items-center gap-3 ml-auto">
           <div
             className="w-9 h-9 rounded-lg flex items-center justify-center border"
             style={{
@@ -254,7 +261,12 @@ export function ForecastInsightPanel({ symbol }: ForecastInsightPanelProps) {
               onClick={async () => {
                 if (!forecast) return;
                 setExporting(true);
-                await handleExportCsv(symbol, forecast, 30, selectedModel);
+                await handleExportCsv(
+                  symbol,
+                  forecast,
+                  forecast.horizon_days ?? 30,
+                  selectedModel,
+                );
                 setExporting(false);
               }}
             />

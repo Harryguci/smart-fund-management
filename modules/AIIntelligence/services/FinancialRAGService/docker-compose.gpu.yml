@@ -9,15 +9,22 @@
 
 services:
   embedding-api:
-    image: ghcr.io/huggingface/text-embeddings-inference:1.5
+    # TEI <=1.5 fails model downloads ("relative URL without a base"); use cuda-1.9+.
+    # Override TEI_IMAGE for your GPU arch: turing-1.9 (T4), 86-1.9 (A10), 1.9 (A100), etc.
+    image: ${TEI_IMAGE:-ghcr.io/huggingface/text-embeddings-inference:cuda-1.9}
     container_name: sfms-embedding-api
     ports:
       - "${EMBEDDING_API_PORT:-8003}:80"
+    environment:
+      - HF_TOKEN=${HF_TOKEN:-}
+      - HUGGINGFACE_HUB_CACHE=/data
     command:
       - "--model-id"
       - "${SELF_HOSTED_EMBEDDING_MODEL:-BAAI/bge-m3}"
       - "--port"
       - "80"
+      - "--huggingface-hub-cache"
+      - "/data"
       - "--max-client-batch-size"
       - "512"
       - "--max-batch-tokens"

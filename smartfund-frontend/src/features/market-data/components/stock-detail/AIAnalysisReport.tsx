@@ -10,8 +10,13 @@ import { useAnalysisReport } from "../../queries/use-analysis-report";
 import {
   downloadAnalysisReportDocx,
   triggerAnalysisReport,
+  type AnalysisReportMetadata,
+  type ForecastHorizonTier,
+  type HorizonSummaryRow,
 } from "@/lib/api/predictive-analytics";
 import { downloadBlob } from "@/lib/export-utils";
+import { PriceForecastChart } from "@/features/ai-intelligence/components/price-forecast-chart";
+import { FORECAST_HORIZON_TIERS } from "../../constants/forecast-horizons";
 import {
   RobotOutlined,
   ThunderboltOutlined,
@@ -19,11 +24,22 @@ import {
   DownloadOutlined,
   ReloadOutlined,
 } from "@ant-design/icons";
-import { Skeleton, Empty, Badge, Button, Tooltip, message } from "antd";
+import { Skeleton, Empty, Badge, Button, Tooltip, message, Tabs, Table } from "antd";
 
 interface AIAnalysisReportProps {
   symbol: string;
   isAdmin?: boolean;
+}
+
+function formatPct(value?: number | null): string {
+  if (value == null || Number.isNaN(value)) return "—";
+  const sign = value >= 0 ? "+" : "";
+  return `${sign}${value.toFixed(2)}%`;
+}
+
+function formatMoney(value?: number | null): string {
+  if (value == null || Number.isNaN(value)) return "—";
+  return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 }
 
 export function AIAnalysisReport({
@@ -53,7 +69,7 @@ export function AIAnalysisReport({
       } else {
         message.info(`Report generation skipped for ${symbol}`);
       }
-    } catch (err) {
+    } catch {
       message.error("Failed to trigger report generation");
     } finally {
       setRegenerating(false);
@@ -88,7 +104,7 @@ export function AIAnalysisReport({
         <div className="flex items-center gap-2 mb-4">
           <RobotOutlined className="text-[var(--mg-accent-start)] text-xl animate-pulse" />
           <h3 className="text-base font-bold text-[var(--mg-text-primary)]">
-            AI Market Analysis
+            {t("aiAnalysisTitle")}
           </h3>
         </div>
         <Skeleton active paragraph={{ rows: 6 }} />
@@ -103,8 +119,7 @@ export function AIAnalysisReport({
           image={Empty.PRESENTED_IMAGE_SIMPLE}
           description={
             <span className="text-[var(--mg-text-muted)] text-sm">
-              AI analysis is not yet available for {symbol}. Reports are
-              generated on a schedule.
+              {t("aiAnalysisUnavailable", { symbol })}
             </span>
           }
         />
@@ -117,22 +132,135 @@ export function AIAnalysisReport({
             className="mt-4"
             size="small"
           >
-            Generate Now
+            {t("generateNow")}
           </Button>
         )}
       </div>
     );
   }
 
-  const sentimentScore = data.metadata?.sentiment_score as number | undefined;
-  const rsiValue = data.metadata?.rsi as number | undefined;
+  const metadata = (data.metadata ?? {}) as AnalysisReportMetadata;
+  const sentimentScore = metadata.sentiment_score;
+  const rsiValue = metadata.rsi;
+  const summaryRows = metadata.horizon_summary_table ?? [];
+  const chartDataByTier = metadata.chart_data_by_tier ?? {};
+  const chartPathsByTier = metadata.chart_paths_by_tier ?? {};
+  const compareChartPath = metadata.compare_chart_path;
+
+  const summaryColumns = [
+    {
+      title: t("horizonSummary.tier"),
+      dataIndex: "tier",
+      key: "tier",
+      render: (tier: ForecastHorizonTier) => t(`horizonTier.${tier}`),
+    },
+    {
+      title: t("horizonSummary.days"),
+      dataIndex: "horizon_days",
+      key: "horizon_days",
+    },
+    {
+      title: t("horizonSummary.target"),
+      dataIndex: "target_price",
+      key: "target_price",
+      render: (value: number | null) => formatMoney(value),
+    },
+    {
+      title: t("horizonSummary.change"),
+      dataIndex: "change_pct",
+      key: "change_pct",
+      render: (value: number | null) => formatPct(value),
+    },
+    {
+      title: t("horizonSummary.confidence"),
+      dataIndex: "confidence_level",
+      key: "confidence_level",
+      render: (value: number | null) =>
+        value != null ? `${Math.round(value * 100)}%` : "—",
+    },
+    {
+      title: t("horizonSummary.model"),
+      dataIndex: "model_version",
+      key: "model_version",
+    },
+  ];
+
+  const tierTabItems: { key: string; label: React.ReactNode; children: React.ReactNode }[] =
+    FORECAST_HORIZON_TIERS.map((tier) => {
+    const chartData = chartDataByTier[tier];
+    const chartPath = chartPathsByTier[tier];
+    const tierMeta = metadata.forecasts_by_tier?.[tier];
+
+    return {
+      key: tier,
+      label: t(`horizonTier.${tier}`),
+      children: (
+        <div className="space-y-4">
+          {tierMeta && (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+              <div className="rounded-lg border border-[var(--mg-border)] p-3">
+                <div className="text-[10px] uppercase text-[var(--mg-text-muted)]">{t("horizonSummary.target")}</div>
+                <div className="font-semibold text-[var(--mg-text-primary)]">{formatMoney(tierMeta.target_price)}</div>
+              </div>
+              <div className="rounded-lg border border-[var(--mg-border)] p-3">
+                <div className="text-[10px] uppercase text-[var(--mg-text-muted)]">{t("horizonSummary.change")}</div>
+                <div className="font-semibold text-[var(--mg-text-primary)]">{formatPct(tierMeta.change_pct)}</div>
+              </div>
+              <div className="rounded-lg border border-[var(--mg-border)] p-3">
+                <div className="text-[10px] uppercase text-[var(--mg-text-muted)]">{t("horizonSummary.confidence")}</div>
+                <div className="font-semibold text-[var(--mg-text-primary)]">
+                  {tierMeta.confidence_level != null
+                    ? `${Math.round(tierMeta.confidence_level * 100)}%`
+                    : "—"}
+                </div>
+              </div>
+              <div className="rounded-lg border border-[var(--mg-border)] p-3">
+                <div className="text-[10px] uppercase text-[var(--mg-text-muted)]">{t("horizonSummary.model")}</div>
+                <div className="font-semibold text-[var(--mg-text-primary)]">{tierMeta.model_version ?? "—"}</div>
+              </div>
+            </div>
+          )}
+          {chartData ? (
+            <PriceForecastChart data={chartData as never} height={240} />
+          ) : chartPath ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={chartPath}
+              alt={t("horizonChartAlt", { tier: t(`horizonTier.${tier}`) })}
+              className="w-full rounded-lg border border-[var(--mg-border)]"
+            />
+          ) : (
+            <p className="text-sm text-[var(--mg-text-muted)]">{t("noTierChart")}</p>
+          )}
+        </div>
+      ),
+    };
+  });
+
+  if (compareChartPath || metadata.compare_chart_data) {
+    tierTabItems.push({
+      key: "compare",
+      label: t("compareHorizons"),
+      children: compareChartPath ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={compareChartPath}
+          alt={t("compareChartAlt")}
+          className="w-full rounded-lg border border-[var(--mg-border)]"
+        />
+      ) : metadata.compare_chart_data ? (
+        <PriceForecastChart data={metadata.compare_chart_data as never} height={260} />
+      ) : (
+        <p className="text-sm text-[var(--mg-text-muted)]">{t("noTierChart")}</p>
+      ),
+    });
+  }
 
   return (
     <div className="mg-card p-6 space-y-6 relative overflow-hidden group">
-      {/* Decorative background glow */}
       <div className="absolute -top-24 -right-24 w-48 h-48 bg-[var(--mg-accent-glow)] rounded-full blur-[80px] opacity-20 pointer-events-none group-hover:opacity-30 transition-opacity" />
 
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-[var(--mg-accent-glow)] flex items-center justify-center border border-[var(--mg-accent-start)]/20 shadow-lg">
             <RobotOutlined className="text-[var(--mg-accent-start)] text-xl" />
@@ -142,21 +270,17 @@ export function AIAnalysisReport({
               SmartFund AI Agent
             </h3>
             <div className="flex items-center gap-2">
-              <Badge
-                status={data.status === "completed" ? "success" : "default"}
-              />
+              <Badge status={data.status === "completed" ? "success" : "default"} />
               <span className="text-[10px] text-[var(--mg-text-muted)] uppercase tracking-widest font-bold">
-                {data.status === "completed"
-                  ? "Scheduled Report"
-                  : data.status || "Report"}
+                {data.status === "completed" ? t("reportGenerated") : data.status || "Report"}
               </span>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           {isAdmin && (
-            <Tooltip title="Regenerate report">
+            <Tooltip title={t("regenerate")}>
               <Button
                 type="text"
                 icon={<ReloadOutlined />}
@@ -168,7 +292,7 @@ export function AIAnalysisReport({
           )}
           <div className="text-right">
             <span className="text-[10px] text-[var(--mg-text-muted)] block uppercase mb-1">
-              Last Analysis
+              {t("lastAnalysis")}
             </span>
             <span className="text-xs font-medium text-[var(--mg-text-secondary)]">
               {new Date(data.generated_at).toLocaleDateString()}{" "}
@@ -181,22 +305,49 @@ export function AIAnalysisReport({
         </div>
       </div>
 
+      {summaryRows.length > 0 && (
+        <div className="space-y-2">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--mg-text-muted)]">
+            {t("horizonSummary.title")}
+          </h4>
+          <Table<HorizonSummaryRow>
+            size="small"
+            pagination={false}
+            rowKey="tier"
+            columns={summaryColumns}
+            dataSource={summaryRows}
+            scroll={{ x: true }}
+          />
+        </div>
+      )}
+
       <div className="mg-divider !my-0 opacity-10" />
 
-      {/* Main Narrative Content — rendered as Markdown */}
       <div className="prose prose-sm max-w-none prose-headings:text-[var(--mg-text-primary)] prose-p:text-[var(--mg-text-secondary)] prose-strong:text-[var(--mg-text-primary)] prose-li:text-[var(--mg-text-secondary)] prose-a:text-[var(--mg-accent-start)] prose-code:bg-[var(--mg-bg-subtle)] prose-code:px-1 prose-code:rounded prose-code:text-xs selection:bg-[var(--mg-accent-glow)]">
-        <ReactMarkdown remarkPlugins={[remarkGfm]}>
-          {data.content}
-        </ReactMarkdown>
+        <ReactMarkdown remarkPlugins={[remarkGfm]}>{data.content}</ReactMarkdown>
       </div>
 
-      {/* Footer / Meta Info */}
-      <div className="flex items-center gap-4 pt-4 mt-6 border-t border-[var(--mg-border-ghost)]">
+      {(Object.keys(chartDataByTier).length > 0 ||
+        Object.keys(chartPathsByTier).length > 0 ||
+        compareChartPath ||
+        metadata.compare_chart_data) && (
+        <div className="space-y-3">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--mg-text-muted)]">
+            {t("horizonChartsTitle")}
+          </h4>
+          <Tabs
+            defaultActiveKey="medium"
+            items={tierTabItems}
+          />
+        </div>
+      )}
+
+      <div className="flex items-center gap-4 pt-4 mt-6 border-t border-[var(--mg-border-ghost)] flex-wrap">
         {sentimentScore != null && (
           <div className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--mg-bg-subtle)] rounded-lg border border-[var(--mg-border)]">
             <ThunderboltOutlined className="text-[var(--mg-warning)] text-xs" />
             <span className="text-[10px] font-bold text-[var(--mg-text-secondary)] uppercase">
-              Sentiment: {sentimentScore.toFixed(2)}
+              {t("sentiment")}: {sentimentScore.toFixed(2)}
             </span>
           </div>
         )}
@@ -204,7 +355,7 @@ export function AIAnalysisReport({
           <div className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--mg-bg-subtle)] rounded-lg border border-[var(--mg-border)]">
             <InfoCircleOutlined className="text-[var(--mg-info)] text-xs" />
             <span className="text-[10px] font-bold text-[var(--mg-text-secondary)] uppercase">
-              Signals: {rsiValue.toFixed(1)} RSI
+              {t("signals")}: {rsiValue.toFixed(1)} RSI
             </span>
           </div>
         )}
@@ -217,7 +368,7 @@ export function AIAnalysisReport({
           >
             <DownloadOutlined className="text-[var(--mg-accent-start)] text-xs" />
             <span className="text-[10px] font-bold text-[var(--mg-text-secondary)] uppercase">
-              {downloading ? "Downloading..." : "Download DOCX"}
+              {downloading ? "Downloading..." : t("downloadDocx")}
             </span>
           </button>
         )}

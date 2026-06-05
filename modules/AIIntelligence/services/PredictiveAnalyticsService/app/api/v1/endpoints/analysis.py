@@ -23,6 +23,50 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+def _collect_chart_paths(metadata: Optional[dict]) -> list[str]:
+    """Gather chart image paths from report metadata, skipping missing files."""
+    if not metadata:
+        return []
+    paths: list[str] = []
+    for item in metadata.get("chart_paths") or []:
+        if isinstance(item, str) and os.path.isfile(item):
+            paths.append(item)
+    for item in (metadata.get("chart_paths_by_tier") or {}).values():
+        if isinstance(item, str) and os.path.isfile(item):
+            paths.append(item)
+    compare = metadata.get("compare_chart_path")
+    if isinstance(compare, str) and os.path.isfile(compare):
+        paths.append(compare)
+    return paths
+
+
+async def _resolve_docx_path(report, symbol: str, db: AsyncSession) -> Optional[str]:
+    """Return an on-disk DOCX path, regenerating from DB content when the file is missing."""
+    if report.file_path and os.path.isfile(report.file_path):
+        return report.file_path
+
+    if not report.content:
+        return None
+
+    from app.services.docx_generator import DocxReportGenerator
+
+    metadata = report.metadata_json or {}
+    docx_path = DocxReportGenerator(symbol).generate(
+        content=report.content,
+        report_id=report.id,
+        metadata=metadata,
+        chart_paths=_collect_chart_paths(metadata),
+    )
+    if not docx_path:
+        return None
+
+    report.file_path = docx_path
+    report.status = "completed"
+    await db.commit()
+    await db.refresh(report)
+    return docx_path
+
+
 @router.get("/{symbol}", response_model=AnalysisReportResponse)
 async def get_ai_analysis(
     symbol: str,
@@ -50,14 +94,15 @@ async def get_ai_analysis(
         )
     
     if format == "docx":
-        if not report.file_path or not os.path.isfile(report.file_path):
+        docx_path = await _resolve_docx_path(report, symbol, db)
+        if not docx_path:
             raise HTTPException(
                 status_code=404,
                 detail=f"File DOCX không khả dụng cho {symbol}. "
                        f"Báo cáo đã tồn tại trong cơ sở dữ liệu nhưng chưa có file vật lý."
             )
         return FileResponse(
-            path=report.file_path,
+            path=docx_path,
             filename=f"{symbol}_PhanTichAI_{report.generated_at.strftime('%Y%m%d')}.docx",
             media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         )

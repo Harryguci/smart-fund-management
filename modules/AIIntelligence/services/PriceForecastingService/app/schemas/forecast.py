@@ -1,6 +1,8 @@
 from datetime import datetime
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Literal
 from pydantic import BaseModel, Field, ConfigDict
+
+ForecastHorizonTierLiteral = Literal["short", "medium", "long"]
 
 
 def to_camel_case(snake_str: str) -> str:
@@ -11,8 +13,14 @@ def to_camel_case(snake_str: str) -> str:
 
 class PriceForecastRequest(BaseModel):
     """Request for price forecasting."""
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel_case)
+
     symbol: str = Field(..., description="Stock ticker symbol (e.g., AAPL)")
     horizon: int = Field(default=30, ge=1, le=365, description="Forecast horizon in days")
+    horizon_tier: Optional[ForecastHorizonTierLiteral] = Field(
+        None,
+        description="short (7d), medium (30d), or long (90d); overrides horizon when set",
+    )
     include_confidence: bool = Field(default=True, description="Include confidence intervals")
     include_technicals: bool = Field(default=True, description="Include technical indicators in analysis")
     include_sentiment: bool = Field(default=True, description="Include sentiment analysis")
@@ -21,6 +29,8 @@ class PriceForecastRequest(BaseModel):
 
 class PriceForecastPoint(BaseModel):
     """Single forecast point."""
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel_case)
+
     date: str = Field(..., description="Forecast date (ISO format)")
     predicted_price: float = Field(..., description="Predicted price")
     confidence_lower: Optional[float] = Field(None, description="Lower bound of confidence interval")
@@ -29,14 +39,40 @@ class PriceForecastPoint(BaseModel):
 
 class PriceForecastResponse(BaseModel):
     """Response for price forecasting."""
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel_case)
+
     symbol: str = Field(..., description="Stock ticker symbol")
     current_price: float = Field(..., description="Current market price")
+    horizon: int = Field(default=30, description="Forecast horizon in days")
+    horizon_tier: Optional[ForecastHorizonTierLiteral] = Field(None, description="Horizon tier used")
     predictions: List[PriceForecastPoint] = Field(..., description="Forecast predictions")
     model_version: str = Field(..., description="Model version used for forecasting")
     generated_at: str = Field(..., description="Forecast generation timestamp")
     confidence_score: float = Field(..., ge=0.0, le=1.0, description="Overall confidence score")
     models_used: List[str] = Field(default_factory=list, description="List of models used in the ensemble")
     model_weights: dict = Field(default_factory=dict, description="Weights assigned to each model in the ensemble")
+
+
+class MultiHorizonForecastRequest(BaseModel):
+    """Request to generate short (7d), medium (30d), and long (90d) forecasts in one call."""
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel_case)
+
+    symbol: str = Field(..., description="Stock ticker symbol")
+    include_confidence: bool = Field(default=True, description="Include confidence intervals")
+    include_sentiment: bool = Field(default=True, description="Include sentiment analysis")
+    use_ensemble: bool = Field(default=True, description="Use ensemble model")
+
+
+class MultiHorizonForecastResponse(BaseModel):
+    """Response containing short/medium/long horizon forecasts for a symbol."""
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel_case)
+
+    symbol: str = Field(..., description="Stock ticker symbol")
+    generated_at: str = Field(..., description="Forecast generation timestamp")
+    tiers: Dict[str, PriceForecastResponse] = Field(
+        ...,
+        description="Forecasts keyed by tier: 'short' (7d), 'medium' (30d), 'long' (90d)",
+    )
 
 
 class FairValueRequest(BaseModel):

@@ -22,40 +22,61 @@ class FeatureStoreRepository:
         return list(result.scalars().all())
 
     async def save_forecast(
-        self, 
-        symbol: str, 
-        generated_at: datetime, 
-        horizon_days: int, 
-        model_version: str, 
-        current_price: float, 
+        self,
+        symbol: str,
+        generated_at: datetime,
+        horizon_days: int,
+        model_version: str,
+        current_price: float,
         forecast_data: List[Dict[str, Any]],
-        confidence_level: float = 0.95
+        confidence_level: float = 0.95,
+        forecast_tier: Optional[str] = None,
     ) -> PriceForecastResult:
         """Persist a new forecast result."""
         result = PriceForecastResult(
             symbol=symbol.upper(),
             generated_at=generated_at,
             horizon_days=horizon_days,
+            forecast_tier=forecast_tier,
             model_version=model_version,
             current_price=current_price,
             forecast_data=forecast_data,
-            confidence_level=confidence_level
+            confidence_level=confidence_level,
         )
         self.session.add(result)
         await self.session.commit()
         await self.session.refresh(result)
         return result
 
-    async def get_latest_forecast(self, symbol: str) -> Optional[PriceForecastResult]:
-        """Fetch the most recent forecast for a symbol."""
-        stmt = (
-            select(PriceForecastResult)
-            .where(PriceForecastResult.symbol == symbol.upper())
-            .order_by(desc(PriceForecastResult.generated_at))
-            .limit(1)
+    async def get_latest_forecast(
+        self,
+        symbol: str,
+        *,
+        forecast_tier: Optional[str] = None,
+        horizon_days: Optional[int] = None,
+    ) -> Optional[PriceForecastResult]:
+        """Fetch the most recent forecast for a symbol, optionally filtered by tier."""
+        stmt = select(PriceForecastResult).where(
+            PriceForecastResult.symbol == symbol.upper()
         )
+        if forecast_tier:
+            stmt = stmt.where(PriceForecastResult.forecast_tier == forecast_tier)
+        elif horizon_days is not None:
+            stmt = stmt.where(PriceForecastResult.horizon_days == horizon_days)
+        stmt = stmt.order_by(desc(PriceForecastResult.generated_at)).limit(1)
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
+
+    async def get_latest_forecasts_by_tier(
+        self, symbol: str
+    ) -> Dict[str, PriceForecastResult]:
+        """Latest forecast per tier (short/medium/long) for a symbol."""
+        out: Dict[str, PriceForecastResult] = {}
+        for tier in ("short", "medium", "long"):
+            row = await self.get_latest_forecast(symbol, forecast_tier=tier)
+            if row:
+                out[tier] = row
+        return out
 
     # ──────────────────────────────────────
     #  Analysis Reports

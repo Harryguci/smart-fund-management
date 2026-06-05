@@ -17,14 +17,12 @@ services:
     env_file:
       - .env.prod
     environment:
-      # Public URLs — must be gateway :5000, never ngrok (ngrok is gateway upstream for AI only).
-      NEXT_PUBLIC_AUTH_AUTHORITY: http://smartfund.ddns.net:5000
-      NEXTAUTH_URL: http://smartfund.ddns.net:3000
+      # Public HTTPS via nginx on host (same VPS as gateway). OIDC: /connect/*, API: /api/*
+      NEXTAUTH_URL: https://smartfund.ddns.net
+      NEXT_PUBLIC_AUTH_AUTHORITY: https://smartfund.ddns.net
       # Server-side fetches (SSR, NextAuth token/userinfo) use Docker network — no hairpin NAT.
       INTERNAL_AUTH_AUTHORITY: http://sfms-api-gateway:8080
       INTERNAL_API_URL: http://sfms-api-gateway:8080
-      # SSR API base; browser bundle uses NEXT_PUBLIC_API_URL baked at image build.
-      NEXT_PUBLIC_API_URL: http://sfms-api-gateway:8080
       AUTH_ACCEPT_SELF_SIGNED_CERTS: "false"
       NEXTAUTH_DEBUG: "false"
     extra_hosts:

@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import {
   getPriceForecast,
+  getPfsMultiHorizonForecast,
   getFairValueAnalysis,
   getRecommendations,
   getBatchRecommendations,
@@ -14,6 +15,7 @@ import {
   queueRecommendationRun,
   getForecastHistory,
   updateRecommendationSettings,
+  type MultiHorizonForecastResponse,
   type PriceForecastRequest,
   type FairValueRequest,
   type RecommendationHistoryResponse,
@@ -30,8 +32,9 @@ import {
   type StressTestResponse,
 } from "@/lib/api/price-forecasting";
 import {
-  getPriceForecast as getPredictivePriceForecast,
-} from "@/lib/api/predictive-analytics";
+  HORIZON_DAYS_BY_TIER,
+  type ForecastHorizonTier,
+} from "@/features/market-data/constants/forecast-horizons";
 
 export function usePriceForecast(request: PriceForecastRequest, enabled = true) {
   const { data: session } = useSession();
@@ -207,94 +210,61 @@ export function useForecastHistory(symbol: string, limit = 10, enabled = true) {
   });
 }
 
-// Hook for real-time forecast updates
-export function useRealTimeForecast(symbol: string, horizon = 30) {
+// Hook for live forecast overlay on price history chart (PriceForecastingService)
+export function useRealTimeForecast(
+  symbol: string,
+  tier: ForecastHorizonTier = "medium",
+) {
   const { data: session } = useSession();
   const accessToken = session?.accessToken as string | undefined;
+  const horizon = HORIZON_DAYS_BY_TIER[tier];
 
   return useQuery({
-    queryKey: ["ai-intelligence", "real-time-forecast", symbol, horizon],
+    queryKey: ["price-forecast", symbol, tier],
     queryFn: async () => {
-      const forecast = await getPredictivePriceForecast(symbol, accessToken!, {
-        horizon_days: horizon,
-        include_confidence: true,
-        force_refresh: true,
-      });
+      const forecast = await getPriceForecast(
+        {
+          symbol,
+          horizon,
+          horizonTier: tier,
+          includeSentiment: true,
+          useEnsemble: true,
+        },
+        accessToken!,
+      );
 
-      const modelVersion =
-        forecast.model_version ??
-        (forecast as unknown as { modelVersion?: string }).modelVersion ??
-        "";
-      if (modelVersion.startsWith("fallback") || (forecast.current_price ?? 0) <= 0) {
+      if (
+        forecast.modelVersion.startsWith("fallback") ||
+        forecast.currentPrice <= 0 ||
+        forecast.predictions.length === 0
+      ) {
         throw new Error("Forecast unavailable (no market data or fallback model)");
       }
 
-      const rawPoints =
-        forecast.points ??
-        (forecast as unknown as { predictions?: Array<Record<string, unknown>> }).predictions ??
-        [];
-
-      const mapped: PriceForecastResponse = {
-        symbol: forecast.symbol,
-        currentPrice:
-          forecast.current_price ??
-          (forecast as unknown as { currentPrice?: number }).currentPrice ??
-          0,
-        predictions: rawPoints.map((point) => {
-          const timestamp =
-            (point as { timestamp?: string }).timestamp ??
-            (point as { date?: string }).date ??
-            "";
-          const predictedPrice =
-            (point as { predicted_price?: number }).predicted_price ??
-            (point as { predictedPrice?: number }).predictedPrice ??
-            0;
-          const confidenceLower =
-            (point as { confidence_lower?: number | null }).confidence_lower ??
-            (point as { confidenceLower?: number | null }).confidenceLower ??
-            predictedPrice * 0.95;
-          const confidenceUpper =
-            (point as { confidence_upper?: number | null }).confidence_upper ??
-            (point as { confidenceUpper?: number | null }).confidenceUpper ??
-            predictedPrice * 1.05;
-          const actualPrice =
-            (point as { actual_price?: number | null }).actual_price ??
-            (point as { actualPrice?: number | null }).actualPrice ??
-            undefined;
-
-          return {
-            date: timestamp,
-            predictedPrice,
-            confidenceLower,
-            confidenceUpper,
-            actualPrice: actualPrice ?? undefined,
-          };
-        }),
-        modelVersion:
-          forecast.model_version ??
-          (forecast as unknown as { modelVersion?: string }).modelVersion ??
-          "unknown",
-        generatedAt:
-          forecast.generated_at ??
-          (forecast as unknown as { generatedAt?: string }).generatedAt ??
-          new Date().toISOString(),
-        confidenceScore:
-          forecast.confidence_level ??
-          (forecast as unknown as { confidenceScore?: number }).confidenceScore ??
-          0,
-        modelsUsed: [],
-        modelWeights: {},
-        chart_data: forecast.chart_data,
-        chart_path: forecast.chart_path,
-        chart_paths: forecast.chart_paths,
-      };
-
-      return mapped;
+      return forecast;
     },
     enabled: Boolean(accessToken) && Boolean(symbol),
-    refetchInterval: 60 * 1000, // 1 minute
+    refetchInterval: 5 * 60 * 1000,
     refetchIntervalInBackground: true,
-    staleTime: 0,
+    staleTime: 2 * 60 * 1000,
     refetchOnMount: "always",
   });
 }
+
+export function usePfsMultiHorizonForecast(symbol: string, enabled = true) {
+  const { data: session } = useSession();
+  const token = session?.accessToken as string | undefined;
+
+  return useQuery<MultiHorizonForecastResponse>({
+    queryKey: ["pfs-multi-horizon", symbol],
+    queryFn: () =>
+      getPfsMultiHorizonForecast(
+        { symbol, useEnsemble: true, includeSentiment: true },
+        token!,
+      ),
+    enabled: Boolean(token) && Boolean(symbol) && enabled,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export type { MultiHorizonForecastResponse };

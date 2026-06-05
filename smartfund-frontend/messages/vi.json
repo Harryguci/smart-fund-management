@@ -1587,13 +1587,36 @@
   "MarketData": {
     "aiAnalysisTitle": "Phân tích AI Thị trường",
     "aiAnalysisDesc": "Báo cáo được tạo theo lịch từ dữ liệu thị trường và AI.",
+    "aiAnalysisUnavailable": "Phân tích AI chưa có sẵn cho {symbol}. Báo cáo được tạo theo lịch.",
     "reportGenerated": "Báo cáo được tạo theo lịch",
     "generateNow": "Tạo ngay",
     "regenerate": "Tạo lại",
     "downloadDocx": "Tải DOCX",
     "lastAnalysis": "Phân tích gần đây nhất",
     "sentiment": "Tâm lý",
-    "signals": "Tín hiệu"
+    "signals": "Tín hiệu",
+    "horizonTier": {
+      "short": "Ngắn hạn",
+      "medium": "Trung hạn",
+      "long": "Dài hạn"
+    },
+    "horizonOverlayLabel": "Dự báo {tier} ({days} ngày):",
+    "compareHorizons": "So sánh 3 khung",
+    "loadingMultiHorizon": "Đang tải dự báo đa khung…",
+    "noMultiHorizonData": "Không có dữ liệu dự báo đa khung.",
+    "horizonSummary": {
+      "title": "So sánh khung thời gian",
+      "tier": "Khung",
+      "days": "Ngày",
+      "target": "Mục tiêu",
+      "change": "Biến động",
+      "confidence": "Tin cậy",
+      "model": "Mô hình"
+    },
+    "horizonChartsTitle": "Biểu đồ dự báo theo khung",
+    "horizonChartAlt": "Biểu đồ dự báo {tier}",
+    "compareChartAlt": "Biểu đồ so sánh đa khung",
+    "noTierChart": "Chưa có biểu đồ cho khung này."
   },
   "News": {
     "investorPageTitle": "Tin tức Thị trường",

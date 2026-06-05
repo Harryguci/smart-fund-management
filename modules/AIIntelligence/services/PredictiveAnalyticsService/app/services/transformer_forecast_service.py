@@ -11,6 +11,11 @@ from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional
 
 from app.core.forecast_config import TFT as tft_cfg
+from app.core.horizon_tiers import (
+    ForecastHorizonTier,
+    TIER_EOD_LOOKBACK_DAYS,
+    tier_from_horizon_days,
+)
 from app.db.repositories.feature_store import FeatureStoreRepository
 from app.db.repositories.forecast_model_registry import ForecastModelRegistry
 from app.models.model_registry import get_best_model_for_symbol
@@ -20,6 +25,10 @@ from app.schemas.price import PriceForecastPoint, PriceForecastResponse
 from app.services.boosting_forecast_service import BoostingForecastService
 from app.services.feature_pipeline import build_symbol_dataframe
 from app.services.forecast_visualization import build_forecast_chart_data, render_forecast_chart
+from app.services.horizon_forecast_strategy import (
+    gather_multi_horizon_forecasts,
+    select_model_for_tier,
+)
 from app.services.market_data_client import fetch_eod_bars
 from app.services.price_forecast_service import PriceForecastService
 from app.services.sarima_forecast_service import SarimaForecastService
@@ -56,23 +65,40 @@ class TransformerForecastService:
         self,
         symbol: str,
         horizon_days: int = 30,
+        horizon_tier: Optional[str] = None,
         include_confidence: bool = True,
         force_refresh: bool = False,
         bearer_token: Optional[str] = None,
     ) -> PriceForecastResponse:
-        """Generate price forecast using the best available model."""
+        """Generate price forecast using the best available model for the horizon tier."""
         sym_upper = symbol.upper()
+        tier_enum: Optional[ForecastHorizonTier] = None
+        if horizon_tier:
+            try:
+                tier_enum = ForecastHorizonTier(horizon_tier.strip().lower())
+            except ValueError:
+                tier_enum = tier_from_horizon_days(horizon_days)
+        elif tier_from_horizon_days(horizon_days):
+            tier_enum = tier_from_horizon_days(horizon_days)
 
+        lookback = TIER_EOD_LOOKBACK_DAYS.get(
+            tier_enum or ForecastHorizonTier.MEDIUM, 730
+        )
         eod_bars = await fetch_eod_bars(
             sym_upper,
             bearer_token=bearer_token or "",
-            from_date=(date.today() - timedelta(days=730)),
+            from_date=(date.today() - timedelta(days=lookback)),
             limit=600,
         )
         n_bars = len(eod_bars) if eod_bars else 0
 
-        selection = get_best_model_for_symbol(sym_upper, n_bars)
-        logger.info("Model selection for %s: %s", sym_upper, selection)
+        if tier_enum:
+            selection = select_model_for_tier(sym_upper, n_bars, tier_enum)
+        else:
+            selection = get_best_model_for_symbol(sym_upper, n_bars)
+        logger.info("Model selection for %s (tier=%s): %s", sym_upper, horizon_tier, selection)
+
+        tier_value = tier_enum.value if tier_enum else None
 
         if selection.model_type == "transformer-tft":
             try:
@@ -81,6 +107,7 @@ class TransformerForecastService:
                     eod_bars=eod_bars,
                     horizon_days=horizon_days,
                     include_confidence=include_confidence,
+                    horizon_tier=tier_value,
                 )
                 if result is not None:
                     return result
@@ -93,6 +120,7 @@ class TransformerForecastService:
                 result = await self.boosting_service.get_price_forecast(
                     symbol=sym_upper,
                     horizon_days=horizon_days,
+                    horizon_tier=tier_value,
                     include_confidence=include_confidence,
                     force_refresh=force_refresh,
                     bearer_token=bearer_token,
@@ -108,6 +136,7 @@ class TransformerForecastService:
                 result = await self.sarima_service.get_price_forecast(
                     symbol=sym_upper,
                     horizon_days=horizon_days,
+                    horizon_tier=tier_value,
                     include_confidence=include_confidence,
                     force_refresh=force_refresh,
                     bearer_token=bearer_token,
@@ -122,6 +151,23 @@ class TransformerForecastService:
         return await self.statistical_service.get_price_forecast(
             symbol=symbol,
             horizon_days=horizon_days,
+            horizon_tier=tier_value,
+            include_confidence=include_confidence,
+            force_refresh=force_refresh,
+            bearer_token=bearer_token,
+        )
+
+    async def get_multi_horizon_forecast(
+        self,
+        symbol: str,
+        include_confidence: bool = True,
+        force_refresh: bool = False,
+        bearer_token: Optional[str] = None,
+    ):
+        """Generate forecasts for short, medium, and long tiers."""
+        return await gather_multi_horizon_forecasts(
+            self,
+            symbol,
             include_confidence=include_confidence,
             force_refresh=force_refresh,
             bearer_token=bearer_token,
@@ -133,6 +179,7 @@ class TransformerForecastService:
         eod_bars: List[Dict[str, Any]],
         horizon_days: int = 30,
         include_confidence: bool = True,
+        horizon_tier: Optional[str] = None,
     ) -> Optional[PriceForecastResponse]:
         """Attempt to generate a TFT-based forecast. Returns None if not possible."""
         latest_version = TFtModelRegistry.get_latest_version()
@@ -189,6 +236,7 @@ class TransformerForecastService:
             symbol=symbol,
             generated_at=generated_at,
             horizon_days=horizon_days,
+            horizon_tier=horizon_tier,
             current_price=current_price,
             points=points,
             model_version=model_version,

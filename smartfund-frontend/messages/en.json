@@ -1583,13 +1583,36 @@
   "MarketData": {
     "aiAnalysisTitle": "AI Market Analysis",
     "aiAnalysisDesc": "Reports generated on a schedule from market data and AI.",
+    "aiAnalysisUnavailable": "AI analysis is not yet available for {symbol}. Reports are generated on a schedule.",
     "reportGenerated": "Scheduled Report",
     "generateNow": "Generate Now",
     "regenerate": "Regenerate",
     "downloadDocx": "Download DOCX",
     "lastAnalysis": "Last Analysis",
     "sentiment": "Sentiment",
-    "signals": "Signals"
+    "signals": "Signals",
+    "horizonTier": {
+      "short": "Short-term",
+      "medium": "Medium-term",
+      "long": "Long-term"
+    },
+    "horizonOverlayLabel": "{tier} ({days}d) forecast:",
+    "compareHorizons": "Compare 3 horizons",
+    "loadingMultiHorizon": "Loading multi-horizon forecasts…",
+    "noMultiHorizonData": "Multi-horizon forecast data unavailable.",
+    "horizonSummary": {
+      "title": "Horizon comparison",
+      "tier": "Horizon",
+      "days": "Days",
+      "target": "Target",
+      "change": "Change",
+      "confidence": "Confidence",
+      "model": "Model"
+    },
+    "horizonChartsTitle": "Forecast charts by horizon",
+    "horizonChartAlt": "{tier} forecast chart",
+    "compareChartAlt": "Multi-horizon comparison chart",
+    "noTierChart": "Chart not available for this horizon."
   },
   "News": {
     "investorPageTitle": "Market News",

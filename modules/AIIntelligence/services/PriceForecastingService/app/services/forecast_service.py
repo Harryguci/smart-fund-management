@@ -43,9 +43,9 @@ class ForecastService:
             Dictionary with forecast results
         """
         try:
-            # 1. Fetch historical OHLCV data
-            logger.info(f"Fetching historical data for {symbol}")
-            raw_history = await self.market_client.get_historical_data(symbol, days=365)
+            # 1. Fetch historical OHLCV from EOD bars (same source as frontend chart)
+            logger.info(f"Fetching EOD bars for {symbol}")
+            raw_history = await self.market_client.get_eod_bars(symbol, days=365, limit=500)
             historical_np = self._to_numpy(raw_history)  # shape (N, 5): O,H,L,C,V
             
             if len(historical_np) < 10:
@@ -147,13 +147,19 @@ class ForecastService:
         """
         rows = []
         
-        for bar in sorted(raw_history, key=lambda b: b.get("barDate", b.get("tsUtc", ""))):
+        for bar in sorted(
+            raw_history,
+            key=lambda b: b.get("barDate") or b.get("BarDate") or b.get("tsUtc") or b.get("TsUtc") or "",
+        ):
             # Some upstream payloads include explicit nulls rather than omitting fields.
-            last_price = self._coerce_float(bar.get("lastPrice"))
-            open_price = self._coerce_float(bar.get("open"), last_price)
-            high_price = self._coerce_float(bar.get("high"), last_price)
-            low_price = self._coerce_float(bar.get("low"), last_price)
-            close_price = self._coerce_float(bar.get("close"), last_price)
+            last_price = self._coerce_float(
+                bar.get("lastPrice"),
+                bar.get("LastPrice"),
+            )
+            open_price = self._coerce_float(bar.get("open"), bar.get("Open"), last_price)
+            high_price = self._coerce_float(bar.get("high"), bar.get("High"), last_price)
+            low_price = self._coerce_float(bar.get("low"), bar.get("Low"), last_price)
+            close_price = self._coerce_float(bar.get("close"), bar.get("Close"), last_price)
             volume = self._coerce_float(bar.get("volume"), default=0.0)
 
             if not any(value is not None for value in (open_price, high_price, low_price, close_price)):

@@ -1,4 +1,8 @@
 import { apiRequest } from "@/lib/api/http";
+import { getApiBaseUrl } from "@/lib/api/base-url";
+import { buildApiFetchHeaders } from "@/lib/api/fetch-headers";
+
+export type ForecastHorizonTier = "short" | "medium" | "long";
 
 // ─────────────────────────────────────────────
 //  Price Forecast
@@ -24,6 +28,7 @@ export type PriceForecastResponse = {
   symbol: string;
   generated_at: string;
   horizon_days: number;
+  horizon_tier?: ForecastHorizonTier | null;
   current_price: number;
   points: PriceForecastPoint[];
   model_version: string;
@@ -31,6 +36,47 @@ export type PriceForecastResponse = {
   chart_data?: ForecastChartPoint[];
   chart_path?: string | null;
   chart_paths?: string[];
+};
+
+export type HorizonSummaryRow = {
+  tier: ForecastHorizonTier;
+  horizon_days: number;
+  target_price?: number | null;
+  change_pct?: number | null;
+  confidence_level?: number | null;
+  model_version?: string | null;
+};
+
+export type MultiHorizonForecastResponse = {
+  symbol: string;
+  generated_at: string;
+  tiers: Record<ForecastHorizonTier, PriceForecastResponse>;
+  summary: HorizonSummaryRow[];
+  compare_chart_path?: string | null;
+  compare_chart_data?: Record<string, unknown> | null;
+};
+
+export type ForecastByTierMetadata = {
+  horizon_days: number;
+  current_price: number;
+  model_version: string;
+  confidence_level: number;
+  target_price?: number | null;
+  change_pct?: number | null;
+};
+
+export type AnalysisReportMetadata = {
+  sentiment_score?: number | null;
+  rsi?: number | null;
+  model_version?: string;
+  llm_provider?: string;
+  chart_paths?: string[];
+  chart_paths_by_tier?: Partial<Record<ForecastHorizonTier, string>>;
+  chart_data_by_tier?: Partial<Record<ForecastHorizonTier, unknown>>;
+  forecasts_by_tier?: Partial<Record<ForecastHorizonTier, ForecastByTierMetadata>>;
+  horizon_summary_table?: HorizonSummaryRow[];
+  compare_chart_path?: string | null;
+  compare_chart_data?: Record<string, unknown> | null;
 };
 
 /**
@@ -43,12 +89,14 @@ export async function getPriceForecast(
   accessToken: string,
   params: {
     horizon_days?: number;
+    horizon_tier?: ForecastHorizonTier;
     include_confidence?: boolean;
     model_type?: string;
     force_refresh?: boolean;
   } = {},
 ): Promise<PriceForecastResponse> {
   const search = new URLSearchParams();
+  if (params.horizon_tier) search.set("horizon_tier", params.horizon_tier);
   if (params.horizon_days)
     search.set("horizon_days", String(params.horizon_days));
   if (params.include_confidence !== undefined)
@@ -58,6 +106,21 @@ export async function getPriceForecast(
 
   const path = `/api/predictive/api/v1/price/forecast/${encodeURIComponent(symbol)}?${search.toString()}`;
   return apiRequest<PriceForecastResponse>(path, { accessToken });
+}
+
+/**
+ * Fetch short/medium/long horizon forecasts in one request.
+ */
+export async function getMultiHorizonForecast(
+  symbol: string,
+  accessToken: string,
+  params: { force_refresh?: boolean } = {},
+): Promise<MultiHorizonForecastResponse> {
+  const search = new URLSearchParams();
+  if (params.force_refresh) search.set("force_refresh", "true");
+
+  const path = `/api/predictive/api/v1/price/forecast/${encodeURIComponent(symbol)}/multi?${search.toString()}`;
+  return apiRequest<MultiHorizonForecastResponse>(path, { accessToken });
 }
 
 /**
@@ -96,7 +159,7 @@ export type AnalysisReportResponse = {
   symbol: string;
   generated_at: string;
   content: string;
-  metadata?: Record<string, unknown>;
+  metadata?: AnalysisReportMetadata;
   forecast_id?: number;
   file_path?: string | null;
   status?: string;
@@ -162,14 +225,15 @@ export async function downloadAnalysisReportDocx(
   symbol: string,
   accessToken: string,
 ): Promise<Blob> {
+  const baseUrl = getApiBaseUrl();
   const correlationId = globalThis.crypto?.randomUUID?.() ?? `cid-${Date.now()}`;
-  const path = `/api/predictive/analysis/${encodeURIComponent(symbol)}/docx`;
-  const response = await fetch(path, {
+  const path = `/api/predictive/api/v1/analysis/${encodeURIComponent(symbol)}?format=docx`;
+  const response = await fetch(`${baseUrl}${path}`, {
     method: "GET",
-    headers: {
+    headers: buildApiFetchHeaders(baseUrl, {
       "X-Correlation-Id": correlationId,
       Authorization: `Bearer ${accessToken}`,
-    },
+    }),
     cache: "no-store",
   });
 

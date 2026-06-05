@@ -20,9 +20,19 @@ class MarketDataClient:
         self.base_url = base_url or settings.MARKET_DATA_SERVICE_URL
         self.client = httpx.AsyncClient(timeout=30.0)
 
-    def _internal_url(self, path: str) -> str:
+    def _service_host_base(self) -> str:
         base = (self.base_url or "").rstrip("/")
-        return f"{base}/api/internal/v1/{path.lstrip('/')}"
+        if base.endswith("/api/v1"):
+            return base[: -len("/api/v1")]
+        return base
+
+    def _internal_url(self, path: str) -> str:
+        host = self._service_host_base()
+        return f"{host}/api/internal/v1/{path.lstrip('/')}"
+
+    def _public_api_url(self, path: str) -> str:
+        host = self._service_host_base()
+        return f"{host}/api/v1/{path.lstrip('/')}"
     
     async def get_latest_quote(self, symbol: str) -> Dict:
         """
@@ -63,6 +73,45 @@ class MarketDataClient:
             logger.error(f"Failed to get batch quotes: {e}")
             raise
     
+    async def get_eod_bars(
+        self,
+        symbol: str,
+        *,
+        days: int = 365,
+        limit: Optional[int] = None,
+    ) -> List[Dict]:
+        """
+        Fetch EOD OHLCV bars from MarketDataService internal endpoint.
+
+        Uses the same eod_bars table as the frontend chart (GET /api/v1/eod/bars).
+        """
+        try:
+            url = self._internal_url(f"eod/bars/{symbol}")
+            params: dict[str, str] = {
+                "from": (datetime.utcnow() - timedelta(days=days)).date().isoformat(),
+                "to": datetime.utcnow().date().isoformat(),
+            }
+            if limit:
+                params["limit"] = str(limit)
+
+            response = await self.client.get(url, params=params)
+            response.raise_for_status()
+            payload = response.json()
+            bars = payload.get("bars", [])
+            if isinstance(bars, list) and bars:
+                logger.info("Fetched %d EOD bars for %s", len(bars), symbol)
+                return bars
+
+            logger.warning("No EOD bars for %s, falling back to quote history", symbol)
+            return await self.get_historical_data(symbol, days=days, limit=limit)
+        except httpx.HTTPError as e:
+            logger.warning(
+                "EOD bars fetch failed for %s (%s), falling back to quote history",
+                symbol,
+                e,
+            )
+            return await self.get_historical_data(symbol, days=days, limit=limit)
+
     async def get_historical_data(
         self, 
         symbol: str, 
@@ -105,7 +154,7 @@ class MarketDataClient:
             List of available symbols
         """
         try:
-            url = f"{self.base_url}/api/v1/symbols"
+            url = self._internal_url("symbols")
             response = await self.client.get(url)
             response.raise_for_status()
             return response.json()

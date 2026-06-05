@@ -102,6 +102,30 @@ class DocxReportGenerator:
                     row = meta_table.add_row()
                     row.cells[0].text = "LLM provider"
                     row.cells[1].text = str(metadata["llm_provider"])
+
+                summary_rows = metadata.get("horizon_summary_table") or []
+                if summary_rows:
+                    doc.add_paragraph("")
+                    sum_heading = doc.add_paragraph()
+                    run = sum_heading.add_run("Tóm tắt dự báo đa khung thời gian")
+                    run.bold = True
+                    sum_table = doc.add_table(rows=1, cols=5)
+                    sum_table.style = 'Light Shading Accent 1'
+                    hdr = sum_table.rows[0].cells
+                    hdr[0].text = "Khung"
+                    hdr[1].text = "Ngày"
+                    hdr[2].text = "Mục tiêu"
+                    hdr[3].text = "% Δ"
+                    hdr[4].text = "Mô hình"
+                    for row_data in summary_rows:
+                        row = sum_table.add_row()
+                        row.cells[0].text = str(row_data.get("tier", ""))
+                        row.cells[1].text = str(row_data.get("horizon_days", ""))
+                        tp = row_data.get("target_price")
+                        row.cells[2].text = f"{tp:,.2f}" if tp is not None else "N/A"
+                        cp = row_data.get("change_pct")
+                        row.cells[3].text = f"{cp:+.2f}%" if cp is not None else "N/A"
+                        row.cells[4].text = str(row_data.get("model_version", ""))
                 
                 doc.add_paragraph("")
 
@@ -109,22 +133,42 @@ class DocxReportGenerator:
             if chart_paths:
                 chart_heading = doc.add_paragraph()
                 chart_heading.alignment = WD_ALIGN_PARAGRAPH.LEFT
-                run = chart_heading.add_run("Charts")
+                run = chart_heading.add_run("Biểu đồ dự báo")
                 run.bold = True
                 run.font.size = Pt(10)
 
-                for chart_path in chart_paths:
-                    if not chart_path or not os.path.exists(chart_path):
-                        continue
-                    try:
-                        doc.add_picture(chart_path, width=Inches(6.5))
-                        caption = doc.add_paragraph()
-                        caption.alignment = WD_ALIGN_PARAGRAPH.CENTER
-                        caption_run = caption.add_run(os.path.basename(chart_path))
-                        caption_run.italic = True
-                        caption_run.font.size = Pt(8)
-                    except Exception as e:
-                        logger.warning("Failed to embed chart %s: %s", chart_path, e)
+                tier_labels = metadata.get("chart_paths_by_tier") if metadata else None
+                if tier_labels:
+                    for tier, path in tier_labels.items():
+                        if not path or not os.path.exists(path):
+                            continue
+                        try:
+                            tier_title = doc.add_paragraph()
+                            tier_title.add_run(f"Khung {tier}").bold = True
+                            doc.add_picture(path, width=Inches(6.5))
+                        except Exception as e:
+                            logger.warning("Failed to embed tier chart %s: %s", path, e)
+                    compare = metadata.get("compare_chart_path") if metadata else None
+                    if compare and os.path.exists(compare):
+                        try:
+                            cmp_title = doc.add_paragraph()
+                            cmp_title.add_run("So sánh 3 khung thời gian").bold = True
+                            doc.add_picture(compare, width=Inches(6.5))
+                        except Exception as e:
+                            logger.warning("Failed to embed compare chart: %s", e)
+                else:
+                    for chart_path in chart_paths:
+                        if not chart_path or not os.path.exists(chart_path):
+                            continue
+                        try:
+                            doc.add_picture(chart_path, width=Inches(6.5))
+                            caption = doc.add_paragraph()
+                            caption.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                            caption_run = caption.add_run(os.path.basename(chart_path))
+                            caption_run.italic = True
+                            caption_run.font.size = Pt(8)
+                        except Exception as e:
+                            logger.warning("Failed to embed chart %s: %s", chart_path, e)
                 doc.add_paragraph("")
 
             self._add_markdown_content(doc, content)

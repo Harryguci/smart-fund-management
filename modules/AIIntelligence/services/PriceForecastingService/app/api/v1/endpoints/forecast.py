@@ -1,3 +1,5 @@
+import asyncio
+import logging
 from datetime import datetime, timedelta
 from typing import Optional, TYPE_CHECKING
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -6,20 +8,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import get_db
 from app.db.repositories.forecast_repository import ForecastRepository
 from app.schemas.forecast import (
+    MultiHorizonForecastRequest,
+    MultiHorizonForecastResponse,
     PriceForecastRequest,
     PriceForecastResponse,
     PriceForecastPoint,
 )
 from app.api.dependencies import get_forecast_service, get_transformer_service
+from app.core.horizon_tiers import resolve_horizon, TIER_HORIZON_DAYS
 from app.services.forecast_service import ForecastService
 
 if TYPE_CHECKING:
     from app.services.transformer_service import TransformerForecastService
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-@router.post("/transformer", response_model=PriceForecastResponse)
+@router.post("/transformer", response_model=PriceForecastResponse, response_model_by_alias=True)
 async def forecast_price_transformer(
     request: PriceForecastRequest,
     transformer_service: "TransformerForecastService" = Depends(get_transformer_service),
@@ -51,7 +57,7 @@ async def forecast_price_transformer(
         raise HTTPException(status_code=500, detail=f"Transformer forecast failed: {str(e)}")
 
 
-@router.post("/price", response_model=PriceForecastResponse)
+@router.post("/price", response_model=PriceForecastResponse, response_model_by_alias=True)
 async def forecast_price(
     request: PriceForecastRequest,
     forecast_service: ForecastService = Depends(get_forecast_service),
@@ -64,11 +70,15 @@ async def forecast_price(
     This endpoint uses an ensemble of ML models (LSTM, Transformer, DeepSeek, Prophet)
     combined with sentiment analysis to predict future price movements.
     """
+    resolved_horizon, resolved_tier = resolve_horizon(
+        horizon_tier=request.horizon_tier,
+        horizon=request.horizon,
+    )
     try:
         # Generate forecast using the real forecast service
         forecast_result = await forecast_service.generate_forecast(
             symbol=request.symbol,
-            horizon=request.horizon,
+            horizon=resolved_horizon,
             include_confidence=request.include_confidence,
             include_sentiment=request.include_sentiment,
             use_ensemble=request.use_ensemble,
@@ -100,6 +110,8 @@ async def forecast_price(
         return PriceForecastResponse(
             symbol=request.symbol,
             current_price=forecast_result["current_price"],
+            horizon=resolved_horizon,
+            horizon_tier=resolved_tier,
             predictions=predictions,
             model_version=forecast_result.get("model_version", "v1.0.0"),
             generated_at=forecast_result.get("generated_at", datetime.utcnow().isoformat()),
@@ -121,7 +133,7 @@ async def forecast_price(
         try:
             forecast_result = forecast_service._create_fallback_forecast(
                 symbol=request.symbol,
-                horizon=request.horizon,
+                horizon=resolved_horizon,
                 current_price=100.0
             )
             
@@ -137,6 +149,8 @@ async def forecast_price(
             return PriceForecastResponse(
                 symbol=request.symbol,
                 current_price=forecast_result["current_price"],
+                horizon=resolved_horizon,
+                horizon_tier=resolved_tier,
                 predictions=predictions,
                 model_version=forecast_result.get("model_version", "fallback-v1.0.0"),
                 generated_at=forecast_result.get("generated_at", datetime.utcnow().isoformat()),
@@ -150,7 +164,7 @@ async def forecast_price(
             current_price = 150.00
             predictions = []
             
-            for i in range(request.horizon):
+            for i in range(resolved_horizon):
                 forecast_date = datetime.utcnow() + timedelta(days=i+1)
                 # Mock prediction with slight upward trend
                 predicted_price = current_price * (1 + 0.001 * (i + 1))
@@ -168,11 +182,94 @@ async def forecast_price(
         return PriceForecastResponse(
             symbol=request.symbol,
             current_price=current_price,
+            horizon=resolved_horizon,
+            horizon_tier=resolved_tier,
             predictions=predictions,
             model_version="v1.0.0",
             generated_at=datetime.utcnow().isoformat(),
             confidence_score=0.75  # Mock confidence
         )
+
+
+@router.post("/price/multi", response_model=MultiHorizonForecastResponse, response_model_by_alias=True)
+async def forecast_price_multi_horizon(
+    request: MultiHorizonForecastRequest,
+    forecast_service: ForecastService = Depends(get_forecast_service),
+    db: AsyncSession = Depends(get_db),
+    tenant_id: Optional[str] = Query(None, description="Tenant ID for multi-tenancy"),
+):
+    """
+    Generate short (7d), medium (30d), and long (90d) horizon forecasts in a single request.
+    All three tiers run in parallel via asyncio.gather.
+    """
+    sym = request.symbol.strip().upper()
+
+    async def _build_tier(tier: str, days: int) -> tuple[str, PriceForecastResponse]:
+        try:
+            result = await forecast_service.generate_forecast(
+                symbol=sym,
+                horizon=days,
+                include_confidence=request.include_confidence,
+                include_sentiment=request.include_sentiment,
+                use_ensemble=request.use_ensemble,
+            )
+            predictions = [
+                PriceForecastPoint(
+                    date=p["date"],
+                    predicted_price=p["predicted_price"],
+                    confidence_lower=p.get("confidence_lower"),
+                    confidence_upper=p.get("confidence_upper"),
+                )
+                for p in result.get("predictions", [])
+            ]
+            response = PriceForecastResponse(
+                symbol=sym,
+                current_price=result["current_price"],
+                horizon=days,
+                horizon_tier=tier,
+                predictions=predictions,
+                model_version=result.get("model_version", "v1.0.0"),
+                generated_at=result.get("generated_at", datetime.utcnow().isoformat()),
+                confidence_score=result.get("confidence_score", 0.7),
+                models_used=result.get("models_used", []),
+                model_weights=result.get("model_weights", {}),
+            )
+            return tier, response
+        except Exception as exc:
+            logger.warning("Multi-horizon forecast failed for tier=%s symbol=%s: %s", tier, sym, exc)
+            # Return minimal fallback so the other tiers still render
+            fallback_result = forecast_service._create_fallback_forecast(sym, days, current_price=100.0)
+            predictions = [
+                PriceForecastPoint(
+                    date=p["date"],
+                    predicted_price=p["predicted_price"],
+                    confidence_lower=p.get("confidence_lower"),
+                    confidence_upper=p.get("confidence_upper"),
+                )
+                for p in fallback_result.get("predictions", [])
+            ]
+            return tier, PriceForecastResponse(
+                symbol=sym,
+                current_price=fallback_result["current_price"],
+                horizon=days,
+                horizon_tier=tier,
+                predictions=predictions,
+                model_version="fallback-v1.0.0",
+                generated_at=datetime.utcnow().isoformat(),
+                confidence_score=0.5,
+                models_used=["fallback"],
+                model_weights={"fallback": 1.0},
+            )
+
+    tier_tasks = [_build_tier(tier, days) for tier, days in TIER_HORIZON_DAYS.items()]
+    results = await asyncio.gather(*tier_tasks)
+    tiers = {tier: fc for tier, fc in results}
+
+    return MultiHorizonForecastResponse(
+        symbol=sym,
+        generated_at=datetime.utcnow().isoformat(),
+        tiers=tiers,
+    )
 
 
 @router.get("/price/{symbol}/history")

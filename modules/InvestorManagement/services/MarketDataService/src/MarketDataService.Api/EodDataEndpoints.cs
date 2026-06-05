@@ -15,72 +15,14 @@ public static class EodDataEndpoints
             .WithTags("EodData")
             .RequireAuthorization();
 
-        var getBars = group.MapGet("/bars/{symbol}", async (
-            string symbol,
-            HttpContext httpContext,
-            IEodBarRepository repo,
-            IOptionsMonitor<EodDataOptions> eodOpt,
-            ILoggerFactory loggerFactory,
-            CancellationToken ct) =>
-        {
-            var logger = loggerFactory.CreateLogger("EodDataEndpoints");
-            var normalized = (symbol ?? "").Trim().ToUpperInvariant();
-            if (string.IsNullOrEmpty(normalized))
-            {
-                return Results.BadRequest(new { error = "symbol is required" });
-            }
-
-            var exchange = httpContext.Request.Query["exchange"].ToString();
-            exchange = string.IsNullOrWhiteSpace(exchange) ? null : exchange.Trim().ToUpperInvariant();
-
-            var from = ParseDateOnly(httpContext.Request.Query["from"]);
-            var to = ParseDateOnly(httpContext.Request.Query["to"]);
-            var opts = eodOpt.CurrentValue;
-            var limit = ParseInt(httpContext.Request.Query["limit"], opts.MaxReadRows);
-            limit = Math.Clamp(limit, 1, 100_000);
-
-            var rows = await repo.GetBarsAsync(normalized, exchange, from, to, limit, ct);
-            if (rows.Count == 0)
-            {
-                try
-                {
-                    var sync = httpContext.RequestServices.GetRequiredService<IEodHistoricalSyncService>();
-                    logger.LogInformation("No data for {Symbol} in DB, triggering auto-sync.", normalized);
-                    await sync.SyncSymbolAsync(normalized, 1, ct);
-                    
-                    // Re-fetch from DB after sync
-                    rows = await repo.GetBarsAsync(normalized, exchange, from, to, limit, ct);
-                }
-                catch (Exception ex)
-                {
-                    logger.LogError(ex, "Error in EodData auto-sync for {Symbol}", normalized);
-                    // Continue with empty rows if sync fails
-                }
-            }
-
-            var ascending = rows.OrderBy(r => r.BarDate).ToList();
-
-            var bars = ascending.Select(r => new EodBarPointDto
-            {
-                BarDate = r.BarDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                Open = r.Open,
-                High = r.High,
-                Low = r.Low,
-                Close = r.Close,
-                Volume = r.Volume,
-                Currency = r.Currency,
-                Provider = r.Provider,
-                SourceTsUtc = r.SourceTsUtc
-            }).ToList();
-
-            return Results.Ok(new EodBarsResponseDto
-            {
-                Symbol = normalized,
-                Exchange = exchange,
-                Bars = bars
-            });
-        })
+        var getBars = group.MapGet("/bars/{symbol}", GetEodBarsHandler)
         .WithName("GetEodBars");
+
+        var internalGroup = routes.MapGroup("/api/internal/v1/eod")
+            .WithTags("MarketDataInternal");
+
+        internalGroup.MapGet("/bars/{symbol}", GetEodBarsHandler)
+            .WithName("InternalGetEodBars");
 
         var syncAll = group.MapPost("/sync", async (
             IEodHistoricalSyncService sync,
@@ -148,6 +90,70 @@ public static class EodDataEndpoints
         }
 
         return routes;
+    }
+
+    private static async Task<IResult> GetEodBarsHandler(
+        string symbol,
+        HttpContext httpContext,
+        IEodBarRepository repo,
+        IOptionsMonitor<EodDataOptions> eodOpt,
+        ILoggerFactory loggerFactory,
+        CancellationToken ct)
+    {
+        var logger = loggerFactory.CreateLogger("EodDataEndpoints");
+        var normalized = (symbol ?? "").Trim().ToUpperInvariant();
+        if (string.IsNullOrEmpty(normalized))
+        {
+            return Results.BadRequest(new { error = "symbol is required" });
+        }
+
+        var exchange = httpContext.Request.Query["exchange"].ToString();
+        exchange = string.IsNullOrWhiteSpace(exchange) ? null : exchange.Trim().ToUpperInvariant();
+
+        var from = ParseDateOnly(httpContext.Request.Query["from"]);
+        var to = ParseDateOnly(httpContext.Request.Query["to"]);
+        var opts = eodOpt.CurrentValue;
+        var limit = ParseInt(httpContext.Request.Query["limit"], opts.MaxReadRows);
+        limit = Math.Clamp(limit, 1, 100_000);
+
+        var rows = await repo.GetBarsAsync(normalized, exchange, from, to, limit, ct);
+        if (rows.Count == 0)
+        {
+            try
+            {
+                var sync = httpContext.RequestServices.GetRequiredService<IEodHistoricalSyncService>();
+                logger.LogInformation("No data for {Symbol} in DB, triggering auto-sync.", normalized);
+                await sync.SyncSymbolAsync(normalized, 1, ct);
+
+                rows = await repo.GetBarsAsync(normalized, exchange, from, to, limit, ct);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Error in EodData auto-sync for {Symbol}", normalized);
+            }
+        }
+
+        var ascending = rows.OrderBy(r => r.BarDate).ToList();
+
+        var bars = ascending.Select(r => new EodBarPointDto
+        {
+            BarDate = r.BarDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            Open = r.Open,
+            High = r.High,
+            Low = r.Low,
+            Close = r.Close,
+            Volume = r.Volume,
+            Currency = r.Currency,
+            Provider = r.Provider,
+            SourceTsUtc = r.SourceTsUtc
+        }).ToList();
+
+        return Results.Ok(new EodBarsResponseDto
+        {
+            Symbol = normalized,
+            Exchange = exchange,
+            Bars = bars
+        });
     }
 
     private static DateTime? ParseDateOnly(string? raw)

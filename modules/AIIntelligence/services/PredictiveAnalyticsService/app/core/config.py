@@ -65,7 +65,7 @@ class Settings(BaseSettings):
     DEEPSEEK_BASE_URL: str = "https://api.deepseek.com/v1"
     LLM_MODEL: str = "deepseek-chat"
     LLM_TEMPERATURE: float = 0.2
-    LLM_MAX_TOKENS: int = 1000
+    LLM_MAX_TOKENS: int = 2500
 
     # Analysis Report Settings
     REPORTS_DIR: str = "./reports"  # Directory to store .docx report files

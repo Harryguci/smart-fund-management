@@ -35,6 +35,7 @@ class PriceForecastService:
         self, 
         symbol: str, 
         horizon_days: int = 30,
+        horizon_tier: Optional[str] = None,
         include_confidence: bool = True,
         force_refresh: bool = False,
         bearer_token: Optional[str] = None,
@@ -47,7 +48,11 @@ class PriceForecastService:
 
         # 1. Try to fetch from DB first
         if not force_refresh:
-            latest = await self.repository.get_latest_forecast(symbol)
+            latest = await self.repository.get_latest_forecast(
+                symbol,
+                forecast_tier=horizon_tier,
+                horizon_days=horizon_days if not horizon_tier else None,
+            )
             if latest and str(latest.model_version).startswith("fallback"):
                 logger.info(
                     "Ignoring cached fallback forecast for %s; regenerating",
@@ -66,6 +71,7 @@ class PriceForecastService:
                         symbol=latest.symbol,
                         generated_at=latest.generated_at,
                         horizon_days=latest.horizon_days,
+                        horizon_tier=latest.forecast_tier or horizon_tier,
                         current_price=latest.current_price,
                         points=[PriceForecastPoint(**p) for p in latest.forecast_data],
                         model_version=latest.model_version,
@@ -103,6 +109,7 @@ class PriceForecastService:
                 horizon_days,
                 include_confidence,
                 historical_prices=historical_prices,
+                horizon_tier=horizon_tier,
             )
             if ml_result:
                 return ml_result
@@ -130,6 +137,7 @@ class PriceForecastService:
             symbol=symbol,
             generated_at=generated_at,
             horizon_days=horizon_days,
+            horizon_tier=horizon_tier,
             current_price=current_price,
             points=[PriceForecastPoint(**p) for p in forecast_points],
             model_version="statistical-v1.1",
@@ -147,6 +155,7 @@ class PriceForecastService:
             symbol=symbol,
             generated_at=generated_at,
             horizon_days=horizon_days,
+            forecast_tier=horizon_tier,
             model_version="statistical-v1.1",
             current_price=current_price,
             forecast_data=forecast_points,
@@ -204,6 +213,7 @@ class PriceForecastService:
         include_confidence: bool,
         *,
         historical_prices: Optional[list[float]] = None,
+        horizon_tier: Optional[str] = None,
     ) -> Optional[PriceForecastResponse]:
         """
         Attempt to get an ML ensemble forecast from PriceForecastingService.
@@ -262,6 +272,7 @@ class PriceForecastService:
                     symbol=symbol,
                     generated_at=generated_at,
                     horizon_days=horizon_days,
+                    forecast_tier=horizon_tier,
                     model_version=model_version,
                     current_price=float(current_price),
                     forecast_data=points,
@@ -279,6 +290,7 @@ class PriceForecastService:
                 symbol=symbol,
                 generated_at=generated_at,
                 horizon_days=horizon_days,
+                horizon_tier=horizon_tier,
                 current_price=float(current_price),
                 points=[PriceForecastPoint(**p) for p in points],
                 model_version=model_version,

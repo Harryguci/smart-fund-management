@@ -281,7 +281,11 @@ async def get_recommendation(
         )
         
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Recommendation generation failed: {str(e)}")
+        logger.exception("get_recommendation failed for symbol=%s", symbol)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Recommendation generation failed ({type(e).__name__}): {str(e)}",
+        )
 
 
 @router.get("/{symbol}/frontend", response_model=RecommendationFrontend)
@@ -341,7 +345,11 @@ async def get_recommendation_frontend(
         )
         
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Recommendation generation failed: {str(e)}")
+        logger.exception("get_recommendation_frontend failed for symbol=%s", symbol)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Recommendation generation failed ({type(e).__name__}): {str(e)}",
+        )
 
 
 @router.post("/portfolio")
@@ -375,7 +383,11 @@ async def get_portfolio_recommendations(
         }
         
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Portfolio analysis failed: {str(e)}")
+        logger.exception("get_portfolio_recommendations failed")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Portfolio analysis failed ({type(e).__name__}): {str(e)}",
+        )
 
 
 @router.post("/portfolio/frontend")
@@ -429,7 +441,11 @@ async def get_portfolio_recommendations_frontend(
         }
         
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Portfolio analysis failed: {str(e)}")
+        logger.exception("get_portfolio_recommendations_frontend failed")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Portfolio analysis failed ({type(e).__name__}): {str(e)}",
+        )
 
 
 @router.get("/{symbol}/history", response_model=RecommendationHistoryResponseFrontend)
@@ -475,7 +491,11 @@ async def get_recommendation_history(
         )
         
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to retrieve history: {str(e)}")
+        logger.exception("get_recommendation_history failed for symbol=%s", symbol)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to retrieve history ({type(e).__name__}): {str(e)}",
+        )
 
 
 def _determine_risk_level(portfolio_metrics: Dict) -> str:

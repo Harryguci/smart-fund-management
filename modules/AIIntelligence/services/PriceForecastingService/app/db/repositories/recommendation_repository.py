@@ -79,8 +79,9 @@ class RecommendationRepository:
             recommendation_scope=recommendation_scope,
             run_id=normalize_uuid(run_id, default=None) if run_id else None,
             sentiment_score=sentiment_score,
-            forecast_id=forecast_id,
-            valuation_id=valuation_id,
+            # forecast_id/valuation_id are UUID in DB; cast/normalize to prevent asyncpg datatype mismatch
+            forecast_id=normalize_uuid(forecast_id, default=None) if forecast_id else None,
+            valuation_id=normalize_uuid(valuation_id, default=None) if valuation_id else None,
             expires_at=expires_at
         )
         

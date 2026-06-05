@@ -1,6 +1,8 @@
 from datetime import date, datetime
-from typing import List, Optional, Any, Dict
+from typing import List, Optional, Any, Dict, Literal
 from pydantic import BaseModel, Field
+
+ForecastHorizonTierLiteral = Literal["short", "medium", "long"]
 
 
 class PriceForecastPoint(BaseModel):
@@ -13,6 +15,10 @@ class PriceForecastPoint(BaseModel):
 class PriceForecastRequest(BaseModel):
     symbol: str = Field(..., example="AAPL")
     horizon_days: int = Field(30, ge=1, le=90)
+    horizon_tier: Optional[ForecastHorizonTierLiteral] = Field(
+        None,
+        description="short (7d), medium (30d), or long (90d); overrides horizon_days when set",
+    )
     include_confidence: bool = True
 
 
@@ -20,6 +26,7 @@ class PriceForecastResponse(BaseModel):
     symbol: str
     generated_at: datetime
     horizon_days: int
+    horizon_tier: Optional[ForecastHorizonTierLiteral] = None
     current_price: float
     points: List[PriceForecastPoint]
     model_version: str
@@ -27,6 +34,24 @@ class PriceForecastResponse(BaseModel):
     chart_path: Optional[str] = None
     chart_data: Optional[Dict[str, Any]] = None
     chart_paths: List[str] = Field(default_factory=list)
+
+
+class HorizonSummaryRow(BaseModel):
+    tier: ForecastHorizonTierLiteral
+    horizon_days: int
+    target_price: Optional[float] = None
+    change_pct: Optional[float] = None
+    confidence_level: Optional[float] = None
+    model_version: Optional[str] = None
+
+
+class MultiHorizonForecastResponse(BaseModel):
+    symbol: str
+    generated_at: datetime
+    tiers: Dict[ForecastHorizonTierLiteral, PriceForecastResponse]
+    summary: List[HorizonSummaryRow] = Field(default_factory=list)
+    compare_chart_path: Optional[str] = None
+    compare_chart_data: Optional[Dict[str, Any]] = None
 
 
 class AnalysisReportResponse(BaseModel):
