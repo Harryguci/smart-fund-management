@@ -109,27 +109,33 @@ public class GeminiDocumentOcrProvider : IDocumentOcrProvider, ITransientDepende
             }
 
             var extractionJson = ExtractTextFromGeminiResponse(payload);
-            var extraction = JsonSerializer.Deserialize<GeminiExtractionResponse>(extractionJson, new JsonSerializerOptions
+            using var extractionDoc = JsonDocument.Parse(extractionJson);
+            var data = extractionDoc.RootElement;
+            if (data.ValueKind != JsonValueKind.Object)
             {
-                PropertyNameCaseInsensitive = true
-            });
-
-            if (extraction?.Data.ValueKind != JsonValueKind.Object)
-            {
+                _logger.LogWarning("Gemini OCR returned non-object JSON: {Payload}", extractionJson);
                 return new RegistrationOcrDataDto();
             }
 
-            return new RegistrationOcrDataDto
+            var result = new RegistrationOcrDataDto
             {
-                FullName = GetString(extraction.Data, "FullName"),
-                IdentityNumber = GetString(extraction.Data, "IdentityNumber"),
-                DateOfBirth = ParseDate(GetString(extraction.Data, "DateOfBirth")),
-                Street = GetString(extraction.Data, "Street"),
-                City = GetString(extraction.Data, "City"),
-                Province = GetString(extraction.Data, "Province"),
-                PostalCode = GetString(extraction.Data, "PostalCode"),
-                Country = GetString(extraction.Data, "Country")
+                FullName = GetString(data, "FullName"),
+                IdentityNumber = GetString(data, "IdentityNumber"),
+                DateOfBirth = ParseDate(GetString(data, "DateOfBirth")),
+                Street = GetString(data, "Street"),
+                City = GetString(data, "City"),
+                Province = GetString(data, "Province"),
+                PostalCode = GetString(data, "PostalCode"),
+                Country = GetString(data, "Country")
             };
+
+            if (string.IsNullOrWhiteSpace(result.FullName) &&
+                string.IsNullOrWhiteSpace(result.IdentityNumber))
+            {
+                _logger.LogWarning("Gemini OCR returned empty identity fields: {Payload}", extractionJson);
+            }
+
+            return result;
         }
         catch (HttpRequestException ex) when (ex.InnerException is SocketException socketEx && socketEx.SocketErrorCode == SocketError.ConnectionRefused)
         {
@@ -198,7 +204,7 @@ public class GeminiDocumentOcrProvider : IDocumentOcrProvider, ITransientDepende
 
     private static string GetString(JsonElement element, string key)
     {
-        if (element.TryGetProperty(key, out var value))
+        if (TryGetPropertyIgnoreCase(element, key, out var value))
         {
             if (value.ValueKind == JsonValueKind.String)
             {
@@ -211,13 +217,29 @@ public class GeminiDocumentOcrProvider : IDocumentOcrProvider, ITransientDepende
         return string.Empty;
     }
 
+    private static bool TryGetPropertyIgnoreCase(JsonElement element, string key, out JsonElement value)
+    {
+        if (element.TryGetProperty(key, out value))
+        {
+            return true;
+        }
+
+        foreach (var property in element.EnumerateObject())
+        {
+            if (string.Equals(property.Name, key, StringComparison.OrdinalIgnoreCase))
+            {
+                value = property.Value;
+                return true;
+            }
+        }
+
+        value = default;
+        return false;
+    }
+
     private static DateTime? ParseDate(string value)
     {
         return DateTime.TryParse(value, out var parsed) ? parsed : null;
     }
 
-    private sealed class GeminiExtractionResponse
-    {
-        public JsonElement Data { get; set; }
-    }
 }

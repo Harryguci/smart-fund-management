@@ -1,5 +1,7 @@
 ﻿using System.Net.Http;
 using IdentityService.Registration;
+using IdentityService.FaceLogin;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Volo.Abp.Account;
@@ -29,6 +31,10 @@ public class IdentityServiceApplicationModule : AbpModule
 
     public override void ConfigureServices(ServiceConfigurationContext context)
     {
+        var configuration = context.Services.GetConfiguration();
+        context.Services.Configure<FaceLoginSettings>(configuration.GetSection(FaceLoginSettings.SectionName));
+        context.Services.AddTransient<IFaceLoginAssertionValidator, FaceLoginAssertionValidator>();
+
         context.Services.AddHttpClient(InvestorPortalRegistrationAppService.InvestorProfileHttpClientName)
             .ConfigurePrimaryHttpMessageHandler(serviceProvider =>
             {

@@ -25,6 +25,8 @@ services:
   identity-service:
     image: chuhuy/sfms:identity-service
     pull_policy: always
+    environment:
+      RemoteServices__Ekyc__BaseUrl: ${EKYC_SERVICE_BASE_URL:-http://152.42.254.211:5000}
 
   investor-profile-service:
     image: chuhuy/sfms:investor-profile-service

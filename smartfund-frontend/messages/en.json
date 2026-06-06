@@ -312,8 +312,26 @@
     "redirecting": "Redirecting to sign in…",
     "redirectingHint": "You will be sent to the identity provider shortly.",
     "redirectingDashboard": "Signed in — opening your dashboard…",
+    "chooseMethod": "Choose how you want to sign in.",
+    "passwordLogin": "Sign in with password",
+    "faceLogin": "Sign in with face",
     "retry": "Try again",
     "errorHint": "Clear cookies for this site or use a private window, then try again."
+  },
+  "AuthFaceLogin": {
+    "title": "Face sign-in",
+    "subtitle": "Enter your username and capture your face to authenticate.",
+    "usernameLabel": "Username",
+    "usernameRequired": "Please enter your username.",
+    "captureRequired": "Please capture your face before continuing.",
+    "capture": "Capture photo",
+    "retryCapture": "Retake photo",
+    "cameraUnavailable": "Camera is not available in this browser.",
+    "cameraError": "Could not access the camera. Grant permission and try again.",
+    "submit": "Verify and sign in",
+    "submitting": "Verifying…",
+    "failed": "Unable to verify your face. Check your username or use password sign-in.",
+    "usePassword": "Use password sign-in instead"
   },
   "AuthRegister": {
     "errIdentityDoc": "Please upload an identity document image.",
@@ -375,6 +393,13 @@
     "scanning": "Scanning document...",
     "scanSuccess": "Identity document scanned successfully.",
     "scanError": "Failed to scan document. Please check the file quality.",
+    "uploadErrors": {
+      "document_required": "No document file was received. Please choose a JPEG or PNG image and try again.",
+      "face_not_detected": "No face was detected on the ID document. Upload a clear photo of the front side with your face visible.",
+      "file_too_large": "The image is too large. Please use a JPEG or PNG file up to 12 MB.",
+      "invalid_request": "The upload request was rejected. Please try again with a JPEG or PNG image.",
+      "session_not_found": "Your registration session expired. Please upload the document again."
+    },
     "documentUploaded": "Identity document uploaded. Review the extracted data before face verification.",
     "savingReview": "Saving review...",
     "continueFace": "Continue to face verification",

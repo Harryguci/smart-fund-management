@@ -4,12 +4,16 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography.X509Certificates;
 using System.Xml.Linq;
+using EkycService.Registration;
+using EkycService.FaceLogin;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.AspNetCore.Cors;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -123,6 +127,8 @@ public class EkycServiceHttpApiHostModule : AbpModule
             });
         }
 
+        ConfigureUploadLimits(context);
+        context.Services.AddScoped<InternalEkycApiKeyFilter>();
         ConfigureAuthentication(context);
         ConfigureUrls(configuration);
         ConfigureBundles();
@@ -131,6 +137,21 @@ public class EkycServiceHttpApiHostModule : AbpModule
         ConfigureSwagger(context, configuration);
         ConfigureVirtualFileSystem(context);
         ConfigureCors(context, configuration);
+    }
+
+    private static void ConfigureUploadLimits(ServiceConfigurationContext context)
+    {
+        context.Services.Configure<FormOptions>(options =>
+        {
+            options.MultipartBodyLengthLimit = 32 * 1024 * 1024;
+            options.ValueLengthLimit = int.MaxValue;
+            options.MultipartHeadersLengthLimit = 64 * 1024;
+        });
+
+        context.Services.Configure<KestrelServerOptions>(options =>
+        {
+            options.Limits.MaxRequestBodySize = 32 * 1024 * 1024;
+        });
     }
 
     private void ConfigureAuthentication(ServiceConfigurationContext context)
@@ -277,6 +298,7 @@ public class EkycServiceHttpApiHostModule : AbpModule
         var env = context.GetEnvironment();
 
         app.UseForwardedHeaders();
+        app.UseMiddleware<RegistrationUploadExceptionMiddleware>();
 
         if (env.IsDevelopment())
         {

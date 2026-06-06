@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, Suspense } from "react";
 import { signIn, useSession } from "next-auth/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
+import { KeyRound, Loader2, ScanFace } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 function SignInNotices({
@@ -34,31 +34,6 @@ function SignInNotices({
   );
 }
 
-function SignInStatusCard({
-  title,
-  hint,
-  children,
-}: {
-  title: string;
-  hint?: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div className="mx-auto flex min-h-[calc(100vh-6rem)] max-w-md items-center justify-center px-4">
-      <div className="w-full rounded-xl border bg-white p-8 shadow-sm">
-        <div className="flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100">
-            <Loader2 className="h-6 w-6 animate-spin text-slate-700" aria-hidden />
-          </div>
-          <h1 className="mt-5 text-lg font-semibold text-slate-900">{title}</h1>
-          {hint ? <p className="mt-2 text-sm text-slate-600">{hint}</p> : null}
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
-
 function SignInForm() {
   const t = useTranslations("AuthSignIn");
   const tCommon = useTranslations("Common");
@@ -72,9 +47,7 @@ function SignInForm() {
   const registered = searchParams.get("registered");
   const isRegistered = registered === "true";
   const isSpecialistPending = registered === "specialist-pending";
-  const hasNotice = isRegistered || isSpecialistPending;
   const rawError = searchParams.get("error");
-  // NextAuth GET /api/auth/signin/abp sets error=abp (provider id fallback) — not a real failure.
   const error = rawError && rawError !== "abp" ? rawError : null;
 
   const startSso = useCallback(() => {
@@ -105,16 +78,10 @@ function SignInForm() {
     }
   }, [pathname, router, status]);
 
-  useEffect(() => {
-    if (status !== "unauthenticated" || error) return;
-
-    const delayMs = hasNotice ? 2500 : 300;
-    const timer = window.setTimeout(startSso, delayMs);
-    return () => window.clearTimeout(timer);
-  }, [status, error, hasNotice, startSso]);
-
   if (status === "loading") {
-    return <SignInStatusCard title={t("checkingSession")} />;
+    return (
+      <SignInStatusCard title={t("checkingSession")} />
+    );
   }
 
   if (status === "authenticated") {
@@ -152,19 +119,65 @@ function SignInForm() {
   }
 
   return (
-    <SignInStatusCard title={t("redirecting")} hint={t("redirectingHint")}>
-      {(isRegistered || isSpecialistPending) && (
-        <div className="mt-6">
-          <SignInNotices isRegistered={isRegistered} isSpecialistPending={isSpecialistPending} t={t} />
+    <div className="mx-auto flex min-h-[calc(100vh-6rem)] max-w-md items-center justify-center px-4">
+      <div className="w-full rounded-xl border bg-white p-8 shadow-sm">
+        <SignInNotices isRegistered={isRegistered} isSpecialistPending={isSpecialistPending} t={t} />
+        <h1 className="text-2xl font-semibold text-slate-900">{t("title")}</h1>
+        <p className="mt-2 text-sm text-slate-600">{t("chooseMethod")}</p>
+
+        <div className="mt-6 space-y-3">
+          <button
+            type="button"
+            onClick={startSso}
+            disabled={isRedirecting}
+            className="flex w-full items-center justify-center gap-2 rounded-md bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isRedirecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
+            {isRedirecting ? t("redirecting") : t("passwordLogin")}
+          </button>
+
+          <Link
+            href="/auth/signin/face"
+            className="flex w-full items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-900 hover:bg-slate-50"
+          >
+            <ScanFace className="h-4 w-4" />
+            {t("faceLogin")}
+          </Link>
         </div>
-      )}
-      <div className="mt-6 text-center text-sm text-slate-600">
-        {t("noAccount")}{" "}
-        <Link href="/auth/register" className="font-medium text-slate-900 hover:underline">
-          {t("signUp")}
-        </Link>
+
+        <div className="mt-6 text-center text-sm text-slate-600">
+          {t("noAccount")}{" "}
+          <Link href="/auth/register" className="font-medium text-slate-900 hover:underline">
+            {t("signUp")}
+          </Link>
+        </div>
       </div>
-    </SignInStatusCard>
+    </div>
+  );
+}
+
+function SignInStatusCard({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="mx-auto flex min-h-[calc(100vh-6rem)] max-w-md items-center justify-center px-4">
+      <div className="w-full rounded-xl border bg-white p-8 shadow-sm">
+        <div className="flex flex-col items-center text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100">
+            <Loader2 className="h-6 w-6 animate-spin text-slate-700" aria-hidden />
+          </div>
+          <h1 className="mt-5 text-lg font-semibold text-slate-900">{title}</h1>
+          {hint ? <p className="mt-2 text-sm text-slate-600">{hint}</p> : null}
+        </div>
+        {children}
+      </div>
+    </div>
   );
 }
 

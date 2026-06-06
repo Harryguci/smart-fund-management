@@ -59,6 +59,7 @@
     }
 
     var registerUrl = $"{frontendBaseUrl.TrimEnd('/')}/auth/register";
+    var faceSignInUrl = $"{frontendBaseUrl.TrimEnd('/')}/auth/signin/face";
 
 }
 
@@ -225,6 +226,12 @@
                     <a class="sf-login-secondary-cta" href="@registerUrl">
 
                         @Li["Login:CreateAccount"]
+
+                    </a>
+
+                    <a class="sf-login-secondary-cta" href="@faceSignInUrl" style="margin-top: 0.75rem;">
+
+                        @Li["Login:FaceSignIn"]
 
                     </a>
 

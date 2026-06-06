@@ -189,6 +189,9 @@ services:
       ForwardedHeaders__AllowedHosts: "localhost:5000,152.42.254.211:5000,smartfund.ddns.net:5000"
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
       RemoteServices__InvestorProfile__BaseUrl: http://sfms-investor-profile-service:8080
+      # Ekyc runs on dev machine via gateway VPS → ngrok (not on IM VPS)
+      RemoteServices__Ekyc__BaseUrl: ${EKYC_SERVICE_BASE_URL:-http://152.42.254.211:5000}
+      FaceLogin__AssertionSigningKey: ${FACE_LOGIN_ASSERTION_SIGNING_KEY:-sfms-face-login-assertion-key-change-in-production-2026}
       Registration__InternalApiKey: *sfms_internal_api_key
       DocumentAgent__BaseUrl: http://sfms-etl-pipeline-service:5202
     ports:

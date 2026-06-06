@@ -13,6 +13,7 @@ import {
   startRegistrationTracker,
   stopRegistrationTracker,
   updateRegistrationSession,
+  isRegistrationUploadErrorCode,
   uploadRegistrationDocument,
   type RegistrationOcrData,
   type RegistrationSession,
@@ -129,8 +130,18 @@ export default function RegisterPage() {
     setError(null);
     setInfo(null);
     try {
-      const session = ekycSession ?? (await createRegistrationSession());
-      const uploaded = await uploadRegistrationDocument(session.id, identityFile);
+      let session = ekycSession ?? (await createRegistrationSession());
+      let uploaded: RegistrationSession;
+      try {
+        uploaded = await uploadRegistrationDocument(session.id, identityFile);
+      } catch (err) {
+        if (err instanceof ApiError && err.code === "session_not_found") {
+          session = await createRegistrationSession();
+          uploaded = await uploadRegistrationDocument(session.id, identityFile);
+        } else {
+          throw err;
+        }
+      }
       setEkycSession(uploaded);
       setInvestorPersonal({
         fullName: uploaded.ocrData.fullName ?? "",
@@ -145,7 +156,13 @@ export default function RegisterPage() {
       setInvestorStep(2);
       setInfo(t("documentUploaded"));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t("scanError"));
+      if (err instanceof ApiError && isRegistrationUploadErrorCode(err.code)) {
+        setError(t(`uploadErrors.${err.code}`));
+      } else if (err instanceof ApiError && err.message) {
+        setError(err.message);
+      } else {
+        setError(t("scanError"));
+      }
     } finally {
       setIsLoading(false);
     }

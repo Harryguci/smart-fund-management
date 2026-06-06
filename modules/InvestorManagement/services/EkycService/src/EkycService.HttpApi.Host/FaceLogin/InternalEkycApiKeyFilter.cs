@@ -1,0 +1,35 @@
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.Configuration;
+
+namespace EkycService.FaceLogin;
+
+public class InternalEkycApiKeyFilter : IAsyncAuthorizationFilter
+{
+    private readonly IConfiguration _configuration;
+
+    public InternalEkycApiKeyFilter(IConfiguration configuration)
+    {
+        _configuration = configuration;
+    }
+
+    public Task OnAuthorizationAsync(AuthorizationFilterContext context)
+    {
+        var expected = _configuration["Registration:InternalApiKey"];
+        if (string.IsNullOrWhiteSpace(expected))
+        {
+            context.Result = new StatusCodeResult(503);
+            return Task.CompletedTask;
+        }
+
+        var provided = context.HttpContext.Request.Headers["X-Internal-Api-Key"].FirstOrDefault();
+        if (!string.Equals(provided, expected, System.StringComparison.Ordinal))
+        {
+            context.Result = new UnauthorizedResult();
+        }
+
+        return Task.CompletedTask;
+    }
+}

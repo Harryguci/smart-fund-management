@@ -78,7 +78,16 @@ public class InvestorPortalRegistrationAppService : ApplicationService, ITransie
         }
 
         var ekycData = await ValidateEkycSessionAsync(ekycBaseUrl, dto.EkycSessionId, dto.EkycCompletionToken);
-        await RegisterInvestorInternalAsync(dto.UserName, dto.EmailAddress, dto.Password, dto.Phone, ekycData, null, null, null);
+        await RegisterInvestorInternalAsync(
+            dto.UserName,
+            dto.EmailAddress,
+            dto.Password,
+            dto.Phone,
+            ekycData,
+            null,
+            null,
+            null,
+            dto.EkycSessionId);
     }
 
     private async Task RegisterInvestorInternalAsync(
@@ -89,7 +98,8 @@ public class InvestorPortalRegistrationAppService : ApplicationService, ITransie
         CompletedEkycSessionResponse ekycData,
         Stream? documentStream,
         string? documentFileName,
-        string? documentContentType)
+        string? documentContentType,
+        Guid? ekycSessionId = null)
     {
         var baseUrl = _configuration["RemoteServices:InvestorProfile:BaseUrl"]?.TrimEnd('/');
         var apiKey = _configuration["Registration:InternalApiKey"];
@@ -191,6 +201,11 @@ public class InvestorPortalRegistrationAppService : ApplicationService, ITransie
                     throw new BusinessException("IdentityService:IdentityDocumentUploadFailed");
                 }
             }
+
+            if (ekycSessionId.HasValue && ekycSessionId.Value != Guid.Empty)
+            {
+                await TryEnrollFaceCredentialAsync(user.Id, ekycSessionId.Value);
+            }
         }
         catch (BusinessException)
         {
@@ -209,6 +224,42 @@ public class InvestorPortalRegistrationAppService : ApplicationService, ITransie
             }
 
             throw;
+        }
+    }
+
+    private async Task TryEnrollFaceCredentialAsync(Guid userId, Guid registrationSessionId)
+    {
+        var ekycBaseUrl = _configuration["RemoteServices:Ekyc:BaseUrl"]?.TrimEnd('/');
+        var apiKey = _configuration["Registration:InternalApiKey"];
+        if (string.IsNullOrWhiteSpace(ekycBaseUrl) || string.IsNullOrWhiteSpace(apiKey))
+        {
+            _logger.LogWarning("Face credential enroll skipped: Ekyc or internal API key not configured.");
+            return;
+        }
+
+        try
+        {
+            var client = _httpClientFactory.CreateClient(IdentityServiceApplicationModule.EkycHttpClientName);
+            client.DefaultRequestHeaders.Remove("X-Internal-Api-Key");
+            client.DefaultRequestHeaders.Add("X-Internal-Api-Key", apiKey);
+
+            var response = await client.PostAsJsonAsync(
+                $"{ekycBaseUrl}/api/internal/ekyc/face-credentials/enroll",
+                new { userId, registrationSessionId });
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var body = await response.Content.ReadAsStringAsync();
+                _logger.LogWarning(
+                    "Face credential enroll failed for user {UserId}: {Status} {Body}",
+                    userId,
+                    response.StatusCode,
+                    body);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Face credential enroll error for user {UserId}", userId);
         }
     }
 

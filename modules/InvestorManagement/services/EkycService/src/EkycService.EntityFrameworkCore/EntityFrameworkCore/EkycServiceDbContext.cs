@@ -15,6 +15,7 @@ using Volo.Abp.OpenIddict.EntityFrameworkCore;
 using Volo.Abp.TenantManagement;
 using Volo.Abp.TenantManagement.EntityFrameworkCore;
 using EkycService.Registration;
+using EkycService.FaceLogin;
 
 namespace EkycService.EntityFrameworkCore;
 
@@ -29,6 +30,8 @@ public class EkycServiceDbContext :
     /* Add DbSet properties for your Aggregate Roots / Entities here. */
     public DbSet<RegistrationSession> RegistrationSessions { get; set; }
     public DbSet<RegistrationVerificationAttempt> RegistrationVerificationAttempts { get; set; }
+    public DbSet<InvestorFaceCredential> InvestorFaceCredentials { get; set; }
+    public DbSet<FaceLoginAttempt> FaceLoginAttempts { get; set; }
 
 
     #region Entities from the modules
@@ -118,6 +121,22 @@ public class EkycServiceDbContext :
                 .HasForeignKey(x => x.SessionId)
                 .OnDelete(DeleteBehavior.Cascade);
             b.HasIndex(x => x.SessionId);
+        });
+
+        builder.Entity<InvestorFaceCredential>(b =>
+        {
+            b.ToTable("InvestorFaceCredentials");
+            b.ConfigureByConvention();
+            b.HasIndex(x => x.UserId).IsUnique().HasFilter("\"IsActive\" = true");
+        });
+
+        builder.Entity<FaceLoginAttempt>(b =>
+        {
+            b.ToTable("FaceLoginAttempts");
+            b.ConfigureByConvention();
+            b.Property(x => x.UserNameNormalized).HasMaxLength(256);
+            b.Property(x => x.ClientIp).HasMaxLength(64);
+            b.HasIndex(x => new { x.UserNameNormalized, x.CreationTime });
         });
     }
 }

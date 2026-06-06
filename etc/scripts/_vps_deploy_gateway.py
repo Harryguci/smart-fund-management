@@ -25,6 +25,7 @@ sleep 4
 echo "RAG cluster:"
 docker exec sfms-api-gateway printenv ReverseProxy__Clusters__financial-rag-service-cluster__Destinations__financial-rag-service__Address
 echo "Tests:"
+curl -sS -o /dev/null -w 'face-login route %{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{"assertion":"invalid"}' http://127.0.0.1:5000/api/public/account/face-login
 curl -sS -o /dev/null -w 'gateway rag public %{http_code}\n' -H 'ngrok-skip-browser-warning: true' http://127.0.0.1:5000/api/rag/v1/public/stats
 curl -sS -o /dev/null -w 'gateway rag admin noauth %{http_code}\n' http://127.0.0.1:5000/api/rag/v1/funds/TEST/documents
 """

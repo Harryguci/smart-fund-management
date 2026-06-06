@@ -17,6 +17,7 @@
     "Login:NewUser": "Don't have an account?",
     "Login:SignUp": "Sign up",
     "Login:CreateAccount": "Create a new account",
+    "Login:FaceSignIn": "Sign in with face",
     "Login:AsideKicker": "Secure access",
     "Login:AsideHeadline": "Manage investors, identity, and funds in one place.",
     "Login:AsideCopy": "Sign in to continue. If you do not have an account yet, create one from the registration flow.",

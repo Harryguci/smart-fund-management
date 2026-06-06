@@ -18,6 +18,7 @@ using OpenIddict.Server.AspNetCore;
 using IdentityService.EntityFrameworkCore;
 using IdentityService.MultiTenancy;
 using IdentityService.HealthChecks;
+using IdentityService.FaceLogin;
 using Microsoft.OpenApi.Models;
 using Volo.Abp;
 using Volo.Abp.Data;
@@ -44,6 +45,7 @@ using Volo.Abp.Swashbuckle;
 using Volo.Abp.Studio.Client.AspNetCore;
 using Volo.Abp.Security.Claims;
 using Volo.Abp.AspNetCore.Mvc.Libs;
+using Volo.Abp.AspNetCore.Mvc.AntiForgery;
 using Volo.Abp.Threading;
 
 namespace IdentityService;
@@ -127,6 +129,13 @@ public class IdentityServiceHttpApiHostModule : AbpModule
             options.CheckLibs = false;
         });
 
+        // Next.js and other JWT clients call HTTP APIs without ABP CSRF headers.
+        Configure<AbpAntiForgeryOptions>(options =>
+        {
+            options.AutoValidate = false;
+        });
+
+        context.Services.AddScoped<InternalRegistrationApiKeyFilter>();
         ConfigureAuthentication(context);
         ConfigureUrls(configuration);
         ConfigureBundles();

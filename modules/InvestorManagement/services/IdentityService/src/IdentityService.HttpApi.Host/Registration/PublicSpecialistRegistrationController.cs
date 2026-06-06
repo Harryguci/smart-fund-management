@@ -9,6 +9,7 @@ namespace IdentityService.Registration;
 [ApiController]
 [Route("api/public/registration")]
 [AllowAnonymous]
+[IgnoreAntiforgeryToken]
 public class PublicSpecialistRegistrationController : AbpControllerBase
 {
     private readonly SpecialistPublicRegistrationAppService _specialistPublicRegistrationAppService;

@@ -312,8 +312,26 @@
     "redirecting": "Đang chuyển đến trang đăng nhập…",
     "redirectingHint": "Bạn sẽ được chuyển đến nhà cung cấp danh tính trong giây lát.",
     "redirectingDashboard": "Đã đăng nhập — đang mở bảng điều khiển…",
+    "chooseMethod": "Chọn cách đăng nhập phù hợp với bạn.",
+    "passwordLogin": "Đăng nhập bằng mật khẩu",
+    "faceLogin": "Đăng nhập bằng gương mặt",
     "retry": "Thử lại",
     "errorHint": "Xóa cookie của trang web này hoặc dùng cửa sổ ẩn danh, rồi thử lại."
+  },
+  "AuthFaceLogin": {
+    "title": "Đăng nhập bằng gương mặt",
+    "subtitle": "Nhập tên đăng nhập và chụp ảnh khuôn mặt để xác thực.",
+    "usernameLabel": "Tên đăng nhập",
+    "usernameRequired": "Vui lòng nhập tên đăng nhập.",
+    "captureRequired": "Vui lòng chụp ảnh khuôn mặt trước khi tiếp tục.",
+    "capture": "Chụp ảnh",
+    "retryCapture": "Chụp lại",
+    "cameraUnavailable": "Trình duyệt không hỗ trợ camera.",
+    "cameraError": "Không thể truy cập camera. Hãy cấp quyền rồi thử lại.",
+    "submit": "Xác thực và đăng nhập",
+    "submitting": "Đang xác thực…",
+    "failed": "Không thể xác thực gương mặt. Kiểm tra tên đăng nhập hoặc dùng đăng nhập bằng mật khẩu.",
+    "usePassword": "Dùng đăng nhập bằng mật khẩu"
   },
   "AuthRegister": {
     "errIdentityDoc": "Vui lòng tải lên ảnh giấy tờ tùy thân.",
@@ -375,6 +393,13 @@
     "scanning": "Đang quét tài liệu...",
     "scanSuccess": "Quét giấy tờ tùy thân thành công.",
     "scanError": "Quét tài liệu thất bại. Vui lòng kiểm tra chất lượng tệp.",
+    "uploadErrors": {
+      "document_required": "Hệ thống chưa nhận được tệp ảnh. Vui lòng chọn ảnh JPEG hoặc PNG rồi thử lại.",
+      "face_not_detected": "Không phát hiện khuôn mặt trên giấy tờ. Hãy tải ảnh mặt trước CCCD/CMND rõ nét, khuôn mặt không bị che.",
+      "file_too_large": "Ảnh quá lớn. Vui lòng dùng tệp JPEG hoặc PNG dưới 12 MB.",
+      "invalid_request": "Yêu cầu tải lên bị từ chối. Hãy thử lại với ảnh JPEG hoặc PNG.",
+      "session_not_found": "Phiên đăng ký đã hết hạn. Vui lòng tải lại giấy tờ."
+    },
     "documentUploaded": "Đã tải lên giấy tờ. Hãy kiểm tra thông tin OCR trước khi xác minh khuôn mặt.",
     "savingReview": "Đang lưu thông tin...",
     "continueFace": "Tiếp tục xác minh khuôn mặt",
