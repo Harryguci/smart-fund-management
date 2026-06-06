@@ -13,62 +13,24 @@ type OidcProfile = {
 };
 
 async function refreshAccessToken(token: JWT): Promise<JWT> {
+  console.warn("DEBUG: Refresh flow disabled because refresh tokens are no longer stored in the session JWT");
+  return { ...token, error: "RefreshAccessTokenError" };
+}
+
+async function tracedJsonFetch(
+  label: string,
+  url: string,
+  init: RequestInit,
+): Promise<Response> {
+  console.info(`DEBUG: ${label} -> ${url}`);
+
   try {
-    const env = getServerEnv();
-    if (!token.refreshToken) {
-      return { ...token, error: "RefreshAccessTokenError" };
-    }
-
-    const allowSelfSignedCerts = env.AUTH_ACCEPT_SELF_SIGNED_CERTS === "true";
-    
-    // Prepare fetch options
-    const fetchOptions: any = {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        grant_type: "refresh_token",
-        refresh_token: token.refreshToken,
-        client_id: env.NEXT_PUBLIC_CLIENT_ID,
-        client_secret: env.AUTH_CLIENT_SECRET,
-      }),
-      cache: "no-store",
-    };
-
-    // Add agent only in Node.js environment and if using HTTPS
-    if (typeof window === 'undefined' && allowSelfSignedCerts && (env.INTERNAL_AUTH_AUTHORITY || env.NEXT_PUBLIC_AUTH_AUTHORITY).startsWith("https")) {
-      const { Agent: HttpsAgent } = await import('https');
-      fetchOptions.agent = new HttpsAgent({ rejectUnauthorized: false });
-    }
-
-    const authAuthority = (env.INTERNAL_AUTH_AUTHORITY || env.NEXT_PUBLIC_AUTH_AUTHORITY).replace(/\/$/, "");
-    const response = await fetch(`${authAuthority}/connect/token`, fetchOptions);
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error("DEBUG: Refresh token failed:", response.status, errorText);
-      return { ...token, error: "RefreshAccessTokenError" };
-    }
-
-    const refreshed = (await response.json()) as {
-      access_token: string;
-      expires_in: number;
-      refresh_token?: string;
-      id_token?: string;
-    };
-
-    console.log("DEBUG: Token refreshed successfully");
-
-    return {
-      ...token,
-      accessToken: refreshed.access_token,
-      accessTokenExpires: Date.now() + refreshed.expires_in * 1000,
-      refreshToken: refreshed.refresh_token ?? token.refreshToken,
-      idToken: refreshed.id_token ?? token.idToken,
-      error: undefined,
-    };
+    const response = await fetch(url, init);
+    console.info(`DEBUG: ${label} <- ${response.status} ${response.statusText}`);
+    return response;
   } catch (error) {
-    console.error("DEBUG: Refresh token exception:", error);
-    return { ...token, error: "RefreshAccessTokenError" };
+    console.error(`DEBUG: ${label} fetch failed for ${url}:`, error);
+    throw error;
   }
 }
 
@@ -107,6 +69,13 @@ export function getAuthOptions(): NextAuthOptions {
     token: {
       url: `${internalAuthority}/connect/token`,
       async request(context) {
+        console.info("DEBUG: token.request start", {
+          internalAuthority,
+          hasCode: Boolean(context.params.code),
+          hasVerifier: Boolean(context.checks.code_verifier),
+          redirectUri: context.provider.callbackUrl,
+        });
+
         const params = new URLSearchParams({
           grant_type: "authorization_code",
           code: context.params.code!,
@@ -119,14 +88,15 @@ export function getAuthOptions(): NextAuthOptions {
           params.append("code_verifier", context.checks.code_verifier);
         }
 
-        const response = await fetch(`${internalAuthority}/connect/token`, {
+        const response = await tracedJsonFetch("token.request", `${internalAuthority}/connect/token`, {
           method: "POST",
           headers: { "Content-Type": "application/x-www-form-urlencoded" },
           body: params,
         });
 
         if (!response.ok) {
-          throw new Error(`Token request failed: ${response.status} ${await response.text()}`);
+          const body = await response.text();
+          throw new Error(`Token request failed: ${response.status} ${body}`);
         }
 
         return { tokens: await response.json() };
@@ -135,14 +105,20 @@ export function getAuthOptions(): NextAuthOptions {
     userinfo: {
       url: `${internalAuthority}/connect/userinfo`,
       async request(context) {
-        const response = await fetch(`${internalAuthority}/connect/userinfo`, {
+        console.info("DEBUG: userinfo.request start", {
+          internalAuthority,
+          hasAccessToken: Boolean(context.tokens.access_token),
+        });
+
+        const response = await tracedJsonFetch("userinfo.request", `${internalAuthority}/connect/userinfo`, {
           headers: {
             Authorization: `Bearer ${context.tokens.access_token}`,
           },
         });
 
         if (!response.ok) {
-          throw new Error(`Userinfo request failed: ${response.status} ${await response.text()}`);
+          const body = await response.text();
+          throw new Error(`Userinfo request failed: ${response.status} ${body}`);
         }
 
         return await response.json();
@@ -173,8 +149,20 @@ export function getAuthOptions(): NextAuthOptions {
 
   return {
     secret: env.NEXTAUTH_SECRET,
+    debug: process.env.NEXTAUTH_DEBUG === "true",
     session: { strategy: "jwt" },
     providers: [abpProvider],
+    logger: {
+      error(code, metadata) {
+        console.error("DEBUG: next-auth error", code, metadata);
+      },
+      warn(code) {
+        console.warn("DEBUG: next-auth warn", code);
+      },
+      debug(code, metadata) {
+        console.debug("DEBUG: next-auth debug", code, metadata);
+      },
+    },
     callbacks: {
       async jwt({ token, account, profile }) {
         if (account && profile) {
@@ -192,8 +180,6 @@ export function getAuthOptions(): NextAuthOptions {
           return {
             ...token,
             accessToken: account.access_token,
-            refreshToken: account.refresh_token,
-            idToken: account.id_token,
             accessTokenExpires: (account.expires_at ?? 0) * 1000,
             user: {
               id: profileWithId.sub,
@@ -216,7 +202,6 @@ export function getAuthOptions(): NextAuthOptions {
           return {
             ...safeSession,
             accessToken: token.accessToken,
-            idToken: token.idToken,
             error: token.error,
             user: {
               ...safeSession.user,

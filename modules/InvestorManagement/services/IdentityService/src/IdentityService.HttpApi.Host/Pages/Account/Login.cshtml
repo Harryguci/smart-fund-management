@@ -30,13 +30,33 @@
 
     Layout = Theme.GetEmptyLayout();
 
-    var frontendBaseUrl = (Configuration["App:RedirectAllowedUrls"] ?? string.Empty)
+    var frontendBaseUrl = Configuration["App:FrontendUrl"]?.Trim();
 
-        .Split(',', StringSplitOptions.RemoveEmptyEntries)
+    if (string.IsNullOrWhiteSpace(frontendBaseUrl))
 
-        .Select(x => x.Trim())
+    {
 
-        .FirstOrDefault() ?? "http://localhost:3000";
+        var allowedUrls = (Configuration["App:RedirectAllowedUrls"] ?? string.Empty)
+
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+
+            .Select(x => x.Trim())
+
+            .Where(x => x.Length > 0)
+
+            .ToList();
+
+        frontendBaseUrl = allowedUrls.FirstOrDefault(u =>
+
+                u.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+
+                && !u.Contains(":3000", StringComparison.OrdinalIgnoreCase))
+
+            ?? allowedUrls.FirstOrDefault()
+
+            ?? "http://localhost:3000";
+
+    }
 
     var registerUrl = $"{frontendBaseUrl.TrimEnd('/')}/auth/register";
 

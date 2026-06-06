@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
@@ -39,9 +40,26 @@ public class PublicRegistrationEkycController : AbpControllerBase
             return BadRequest(new { error = new { message = "Identity document image is required." } });
         }
 
-        await using var stream = file.OpenReadStream();
-        var session = await _registrationSessionAppService.UploadDocumentAsync(id, stream, file.FileName, file.ContentType);
-        return Ok(session);
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            await using var copyStream = new MemoryStream();
+            await stream.CopyToAsync(copyStream);
+            var session = await _registrationSessionAppService.UploadDocumentAsync(id, copyStream.ToArray(), file.FileName, file.ContentType);
+            return Ok(session);
+        }
+        catch (InvalidOperationException ex) when (
+            ex.Message.Contains("Failed to load face image", StringComparison.OrdinalIgnoreCase) ||
+            ex.Message.Contains("No face detected", StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest(new
+            {
+                error = new
+                {
+                    message = "The uploaded document image must be a clear image with a visible face."
+                }
+            });
+        }
     }
 
     [HttpGet("session/{id:guid}")]

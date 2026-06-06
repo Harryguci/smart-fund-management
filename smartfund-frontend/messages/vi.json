@@ -321,6 +321,7 @@
     "errGeneric": "Đăng ký thất bại. Vui lòng thử lại.",
     "ekycRequired": "Bạn phải hoàn tất eKYC trước khi tạo tài khoản nhà đầu tư.",
     "cameraError": "Không thể truy cập camera. Hãy cấp quyền camera rồi thử lại.",
+    "cameraUnavailable": "Trình duyệt hoặc ngữ cảnh hiện tại không hỗ trợ camera. Hãy mở trang bằng trình duyệt hỗ trợ camera và chạy trong kết nối an toàn.",
     "step": "Bước 1 / 3",
     "stepDynamic": "Bước {step}/{total}",
     "stepSpecialist": "Đăng ký chuyên viên",

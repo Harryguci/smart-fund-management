@@ -3,8 +3,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography.X509Certificates;
+using System.Xml.Linq;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration;
@@ -90,12 +93,20 @@ public class EkycServiceHttpApiHostModule : AbpModule
     {
         var configuration = context.Services.GetConfiguration();
         var hostingEnvironment = context.Services.GetHostingEnvironment();
+        var dataProtectionKeysPath = Path.Combine(hostingEnvironment.ContentRootPath, "..", "..", ".run", "dataprotection-keys");
 
         if (!configuration.GetValue<bool>("App:DisablePII"))
         {
             Microsoft.IdentityModel.Logging.IdentityModelEventSource.ShowPII = true;
             Microsoft.IdentityModel.Logging.IdentityModelEventSource.LogCompleteSecurityArtifact = true;
         }
+
+        Directory.CreateDirectory(dataProtectionKeysPath);
+        context.Services.AddDataProtection();
+        context.Services.Configure<KeyManagementOptions>(options =>
+        {
+            options.XmlRepository = new FileSystemXmlRepository(new DirectoryInfo(dataProtectionKeysPath));
+        });
 
         if (!configuration.GetValue<bool>("AuthServer:RequireHttpsMetadata"))
         {
@@ -227,6 +238,36 @@ public class EkycServiceHttpApiHostModule : AbpModule
     private void ConfigureHealthChecks(ServiceConfigurationContext context)
     {
         context.Services.AddEkycServiceHealthChecks();
+    }
+
+    private sealed class FileSystemXmlRepository : IXmlRepository
+    {
+        private readonly DirectoryInfo _directory;
+
+        public FileSystemXmlRepository(DirectoryInfo directory)
+        {
+            _directory = directory;
+        }
+
+        public IReadOnlyCollection<XElement> GetAllElements()
+        {
+            if (!_directory.Exists)
+            {
+                return Array.Empty<XElement>();
+            }
+
+            return _directory
+                .EnumerateFiles("*.xml", SearchOption.TopDirectoryOnly)
+                .Select(file => XElement.Load(file.FullName))
+                .ToArray();
+        }
+
+        public void StoreElement(XElement element, string friendlyName)
+        {
+            _directory.Create();
+            var filePath = Path.Combine(_directory.FullName, $"{friendlyName}.xml");
+            element.Save(filePath);
+        }
     }
 
 

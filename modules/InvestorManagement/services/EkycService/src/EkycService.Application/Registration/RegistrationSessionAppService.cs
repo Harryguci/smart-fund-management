@@ -41,14 +41,11 @@ public class RegistrationSessionAppService : EkycServiceAppService
         return MapSession(session);
     }
 
-    public virtual async Task<RegistrationSessionDto> UploadDocumentAsync(Guid sessionId, Stream documentStream, string fileName, string contentType)
+    public virtual async Task<RegistrationSessionDto> UploadDocumentAsync(Guid sessionId, byte[] documentBytes, string fileName, string contentType)
     {
         var session = await GetSessionAsync(sessionId);
 
-        await using var copyStream = new MemoryStream();
-        await documentStream.CopyToAsync(copyStream);
-        var imageBytes = copyStream.ToArray();
-
+        var imageBytes = documentBytes;
         var template = await _faceTemplateProvider.ExtractTemplateAsync(imageBytes);
         await using var ocrStream = new MemoryStream(imageBytes, writable: false);
         var ocr = await _documentOcrProvider.ExtractIdentityDocumentAsync(ocrStream, fileName);

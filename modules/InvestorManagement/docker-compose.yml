@@ -90,10 +90,10 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Default: Host=postgres;Port=5432;Database=sfms_identity;User ID=sfms;Password=changeme_postgres;
       OpenIddict__Applications__InvestorPortal_App__ClientId: InvestorPortal_App
-      OpenIddict__Applications__InvestorPortal_App__RootUrl: ${FRONTEND_URL:-http://smartfund.ddns.net:3000}
+      OpenIddict__Applications__InvestorPortal_App__RootUrl: ${FRONTEND_URL:-https://smartfund.ddns.net}
       OpenIddict__Applications__InvestorPortal_App__ClientSecret: "1q2w3e*"
-      OpenIddict__Applications__InvestorPortal_App__ExtraRedirectUris: "http://localhost:3000/api/auth/callback/abp,https://localhost:3000/api/auth/callback/abp,http://152.42.254.211:3000/api/auth/callback/abp,https://152.42.254.211:3000/api/auth/callback/abp,http://smartfund.ddns.net:3000/api/auth/callback/abp,https://smartfund.ddns.net:3000/api/auth/callback/abp"
-      OpenIddict__Applications__InvestorPortal_App__ExtraPostLogoutRedirectUris: "http://localhost:3000,http://localhost:3000/auth/signout,https://localhost:3000,https://localhost:3000/auth/signout,http://152.42.254.211:3000,http://152.42.254.211:3000/auth/signout,https://152.42.254.211:3000,https://152.42.254.211:3000/auth/signout,http://smartfund.ddns.net:3000,http://smartfund.ddns.net:3000/auth/signout,https://smartfund.ddns.net:3000,https://smartfund.ddns.net:3000/auth/signout"
+      OpenIddict__Applications__InvestorPortal_App__ExtraRedirectUris: "http://localhost:3000/api/auth/callback/abp,https://localhost:3000/api/auth/callback/abp,http://152.42.254.211:3000/api/auth/callback/abp,https://152.42.254.211:3000/api/auth/callback/abp,http://smartfund.ddns.net:3000/api/auth/callback/abp,https://smartfund.ddns.net:3000/api/auth/callback/abp,https://smartfund.ddns.net/api/auth/callback/abp"
+      OpenIddict__Applications__InvestorPortal_App__ExtraPostLogoutRedirectUris: "http://localhost:3000,http://localhost:3000/auth/signout,https://localhost:3000,https://localhost:3000/auth/signout,http://152.42.254.211:3000,http://152.42.254.211:3000/auth/signout,https://152.42.254.211:3000,https://152.42.254.211:3000/auth/signout,http://smartfund.ddns.net:3000,http://smartfund.ddns.net:3000/auth/signout,https://smartfund.ddns.net:3000,https://smartfund.ddns.net:3000/auth/signout,https://smartfund.ddns.net,https://smartfund.ddns.net/auth/signout"
       OpenIddict__Applications__AccountingService_App__ClientId: AccountingService_App
       OpenIddict__Applications__AccountingService_App__ClientSecret: "1q2w3e*"
       Redis__Configuration: sfms-redis:6379,password=changeme_redis
@@ -179,8 +179,9 @@ services:
       RabbitMQ__EventBus__ClientName: IdentityService
       RabbitMQ__EventBus__ExchangeName: SFMS.InvestorManagement
       App__SelfUrl: ${GATEWAY_PUBLIC_URL:-http://smartfund.ddns.net:5000}
-      App__RedirectAllowedUrls: ${FRONTEND_URL:-http://smartfund.ddns.net:3000},https://smartfund.ddns.net:3000,http://152.42.254.211:3000,https://152.42.254.211:3000,http://localhost:3000,https://localhost:3000,http://localhost:3001,https://localhost:3001
-      App__CorsOrigins: ${FRONTEND_URL:-http://smartfund.ddns.net:3000},https://smartfund.ddns.net:3000,http://152.42.254.211:3000,https://152.42.254.211:3000,http://localhost:3000,https://localhost:3000,http://localhost:3001,https://localhost:3001
+      App__FrontendUrl: ${FRONTEND_URL:-https://smartfund.ddns.net}
+      App__RedirectAllowedUrls: ${FRONTEND_URL:-https://smartfund.ddns.net},https://smartfund.ddns.net,http://152.42.254.211:3000,https://152.42.254.211:3000,http://localhost:3000,https://localhost:3000,http://localhost:3001,https://localhost:3001
+      App__CorsOrigins: ${FRONTEND_URL:-https://smartfund.ddns.net},https://smartfund.ddns.net,http://152.42.254.211:3000,https://152.42.254.211:3000,http://localhost:3000,https://localhost:3000,http://localhost:3001,https://localhost:3001
       AuthServer__Authority: ${GATEWAY_PUBLIC_URL:-http://smartfund.ddns.net:5000}
       AuthServer__MetadataAddress: http://sfms-identity-service:8080/.well-known/openid-configuration
       AuthServer__RequireHttpsMetadata: "false"

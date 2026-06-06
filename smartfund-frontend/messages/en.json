@@ -321,6 +321,7 @@
     "errGeneric": "Registration failed. Please try again.",
     "ekycRequired": "Complete eKYC before creating the investor account.",
     "cameraError": "Camera access failed. Allow camera permission and try again.",
+    "cameraUnavailable": "Camera is not available in this browser or context. Open the page in a secure, camera-enabled browser.",
     "step": "Step 1 of 3",
     "stepDynamic": "Step {step} of {total}",
     "stepSpecialist": "Specialist registration",

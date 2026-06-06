@@ -1,8 +1,10 @@
 # Local AI sub-gateway + nginx + optional ngrok tunnel.
-# Requires: docker network sfms-network + AI/Ekyc containers on that network.
+# Requires: docker network sfms-network + local AI containers on that network.
+# eKYC runs as a native Windows process and is proxied via host.docker.internal:5130 by default.
 #
 #   docker network create sfms-network   # once
 #   .\etc\scripts\start-local-ai-stack.ps1
+#   .\etc\scripts\start-local-ekyc-native.ps1
 #   copy env.local-ai-tunnel.example .env.local-ai-tunnel
 #   docker compose --env-file .env.local-ai-tunnel -f docker-compose.local-ai-tunnel.yml --profile tunnel up -d
 #
@@ -23,12 +25,14 @@ services:
       Jwt__Authority: ${JWT_AUTHORITY:-http://smartfund.ddns.net:5000}
       Jwt__Audience: SmartFundManagementSystemApplication
       Cors__AllowedOrigins: "${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://smartfund.ddns.net:3000,http://smartfund.ddns.net:5000}"
-      ReverseProxy__Clusters__ekyc-service-cluster__Destinations__ekyc-service__Address: ${EKYC_UPSTREAM:-http://sfms-ekyc-service:8080}/
+      ReverseProxy__Clusters__ekyc-service-cluster__Destinations__ekyc-service__Address: ${EKYC_UPSTREAM:-http://host.docker.internal:5130}/
       ReverseProxy__Clusters__sentiment-analysis-service-cluster__Destinations__sentiment-analysis-service__Address: ${SENTIMENT_UPSTREAM:-http://sfms-sentiment-api:8000}/
       ReverseProxy__Clusters__predictive-analytics-service-cluster__Destinations__predictive-analytics-service__Address: ${PREDICTIVE_UPSTREAM:-http://sfms-predictive-analytics-service:8002}/
       ReverseProxy__Clusters__price-forecasting-service-cluster__Destinations__price-forecasting-service__Address: ${PRICE_FORECAST_UPSTREAM:-http://sfms-price-forecasting-service:8000}/
       ReverseProxy__Clusters__financial-rag-service-cluster__Destinations__financial-rag-service__Address: ${RAG_UPSTREAM:-http://sfms-financial-rag-service:8001}/
       ReverseProxy__Clusters__etl-pipeline-service-cluster__Destinations__etl-pipeline-service__Address: ${ETL_UPSTREAM:-http://sfms-etl-pipeline-service:5202}/
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - sfms-network
 

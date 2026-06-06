@@ -21,17 +21,15 @@ vi.mock("@/lib/env/server", () => ({
 }));
 
 describe("getApiBaseUrl", () => {
-  const originalNodeEnv = process.env.NODE_ENV;
-
   beforeEach(() => {
     vi.resetModules();
-    process.env.NODE_ENV = "development";
+    vi.stubEnv("NODE_ENV", "development");
     delete process.env.FORCE_API_HTTPS;
   });
 
   afterEach(() => {
-    process.env.NODE_ENV = originalNodeEnv;
     delete process.env.FORCE_API_HTTPS;
+    vi.unstubAllEnvs();
   });
 
   it("rewrites local dev https gateway to http", async () => {

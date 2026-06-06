@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/api/http";
+import { getApiBaseUrl } from "@/lib/api/base-url";
 import type {
   InvestorWalletAdjustmentRequest,
   InvestorWalletAdjustmentResponse,
@@ -47,7 +48,7 @@ export async function exportAdminInvestorWalletTransactions(
   if (filters.toDate) search.set("toDate", filters.toDate);
   if (filters.currency) search.set("currency", filters.currency);
 
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
+  const baseUrl = getApiBaseUrl();
   const url = `${baseUrl}/api/admin/funds/wallets/transactions/export?${search.toString()}`;
   const response = await fetch(url, {
     headers: {
@@ -67,7 +68,7 @@ export async function adjustAdminInvestorWallet(
   investorId: string,
   request: InvestorWalletAdjustmentRequest,
 ): Promise<InvestorWalletAdjustmentResponse> {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
+  const baseUrl = getApiBaseUrl();
   const response = await fetch(
     `${baseUrl}/api/admin/funds/wallets/adjustments?investorId=${encodeURIComponent(investorId)}`,
     {

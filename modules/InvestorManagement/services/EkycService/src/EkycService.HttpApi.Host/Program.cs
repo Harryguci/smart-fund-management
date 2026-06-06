@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Serilog;
-using Serilog.Events;
 
 namespace EkycService;
 
@@ -12,30 +11,27 @@ public class Program
 {
     public async static Task<int> Main(string[] args)
     {
-        Log.Logger = new LoggerConfiguration()
-            .WriteTo.Async(c => c.File("Logs/logs.txt"))
+        var bootstrapConfig = new LoggerConfiguration();
+        var bootstrapLogFile = EkycFileLogging.Configure(bootstrapConfig, configuration: null, environment: null);
+        Log.Logger = bootstrapConfig
             .WriteTo.Async(c => c.Console())
             .CreateBootstrapLogger();
 
         try
         {
-            Log.Information("Starting EkycService.HttpApi.Host.");
+            Log.Information("Starting EkycService.HttpApi.Host. File log: {LogFile}", bootstrapLogFile);
             var builder = WebApplication.CreateBuilder(args);
             builder.Host
                 .AddAppSettingsSecretsJson()
                 .UseAutofac()
                 .UseSerilog((context, services, loggerConfiguration) =>
                 {
+                    var logFile = EkycFileLogging.Configure(
+                        loggerConfiguration,
+                        context.Configuration,
+                        context.HostingEnvironment);
+                    Log.Information("Serilog file logging enabled: {LogFile}", logFile);
                     loggerConfiguration
-                    #if DEBUG
-                        .MinimumLevel.Debug()
-                    #else
-                        .MinimumLevel.Information()
-                    #endif
-                        .MinimumLevel.Override("Microsoft", LogEventLevel.Information)
-                        .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
-                        .Enrich.FromLogContext()
-                        .WriteTo.Async(c => c.File("Logs/logs.txt"))
                         .WriteTo.Async(c => c.Console())
                         .WriteTo.Async(c => c.AbpStudio(services));
                 });

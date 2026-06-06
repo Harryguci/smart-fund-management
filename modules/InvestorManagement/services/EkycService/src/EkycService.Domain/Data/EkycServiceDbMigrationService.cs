@@ -51,7 +51,14 @@ public class EkycServiceDbMigrationService : ITransientDependency
         Logger.LogInformation("Started database migrations...");
 
         await MigrateDatabaseSchemaAsync();
-        await SeedDataAsync();
+        try
+        {
+            await SeedDataAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Host seed failed after schema migration; continuing startup.");
+        }
 
         Logger.LogInformation($"Successfully completed host database migrations.");
 
@@ -79,7 +86,14 @@ public class EkycServiceDbMigrationService : ITransientDependency
                         }
                     }
 
-                    await SeedDataAsync(tenant);
+                    try
+                    {
+                        await SeedDataAsync(tenant);
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.LogWarning(ex, "Tenant seed failed after schema migration; continuing startup.");
+                    }
                 }
 
                 Logger.LogInformation($"Successfully completed {tenant.Name} tenant database migrations.");

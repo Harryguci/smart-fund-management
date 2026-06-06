@@ -1,7 +1,8 @@
 using System;
-using System.IO;
 using System.Net.Http;
-using System.Net.Http.Headers;
+using System.Net.Sockets;
+using System.Collections.Generic;
+using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -11,16 +12,16 @@ using Volo.Abp.DependencyInjection;
 
 namespace EkycService.Registration;
 
-public class DocumentAgentOcrProvider : IDocumentOcrProvider, ITransientDependency
+public class GeminiDocumentOcrProvider : IDocumentOcrProvider, ITransientDependency
 {
     private readonly IHttpClientFactory _httpClientFactory;
-    private readonly DocumentAgentSettings _settings;
-    private readonly ILogger<DocumentAgentOcrProvider> _logger;
+    private readonly GeminiOcrSettings _settings;
+    private readonly ILogger<GeminiDocumentOcrProvider> _logger;
 
-    public DocumentAgentOcrProvider(
+    public GeminiDocumentOcrProvider(
         IHttpClientFactory httpClientFactory,
-        IOptions<DocumentAgentSettings> settings,
-        ILogger<DocumentAgentOcrProvider> logger)
+        IOptions<GeminiOcrSettings> settings,
+        ILogger<GeminiDocumentOcrProvider> logger)
     {
         _httpClientFactory = httpClientFactory;
         _settings = settings.Value;
@@ -29,62 +30,170 @@ public class DocumentAgentOcrProvider : IDocumentOcrProvider, ITransientDependen
 
     public async Task<RegistrationOcrDataDto> ExtractIdentityDocumentAsync(Stream fileStream, string fileName)
     {
-        if (string.IsNullOrWhiteSpace(_settings.BaseUrl))
+        if (string.IsNullOrWhiteSpace(_settings.ApiKey))
         {
-            throw new InvalidOperationException("DocumentAgent:BaseUrl is not configured.");
+            throw new InvalidOperationException("GeminiOcr:ApiKey is not configured.");
         }
 
-        using var client = _httpClientFactory.CreateClient("DocumentAgent");
+        using var client = _httpClientFactory.CreateClient("Gemini");
         client.BaseAddress = new Uri(_settings.BaseUrl);
+        client.DefaultRequestHeaders.Add("x-goog-api-key", _settings.ApiKey);
 
-        var schema = new[]
+        var imageBytes = await ReadAllBytesAsync(fileStream);
+        var mimeType = GetMimeType(fileName);
+        var schema = new
         {
-            new { id = "FullName", label = "Full Name", type = "string" },
-            new { id = "IdentityNumber", label = "ID Number", type = "string" },
-            new { id = "DateOfBirth", label = "Date of Birth", type = "string" },
-            new { id = "Street", label = "Street", type = "string" },
-            new { id = "City", label = "City", type = "string" },
-            new { id = "Province", label = "Province", type = "string" },
-            new { id = "PostalCode", label = "Postal Code", type = "string" },
-            new { id = "Country", label = "Country", type = "string" }
+            type = "object",
+            properties = new Dictionary<string, object>
+            {
+                ["FullName"] = new { type = "string" },
+                ["IdentityNumber"] = new { type = "string" },
+                ["DateOfBirth"] = new { type = "string" },
+                ["Street"] = new { type = "string" },
+                ["City"] = new { type = "string" },
+                ["Province"] = new { type = "string" },
+                ["PostalCode"] = new { type = "string" },
+                ["Country"] = new { type = "string" }
+            },
+            required = new[]
+            {
+                "FullName",
+                "IdentityNumber",
+                "DateOfBirth",
+                "Street",
+                "City",
+                "Province",
+                "PostalCode",
+                "Country"
+            }
         };
 
-        using var requestContent = new MultipartFormDataContent();
-        var fileContent = new StreamContent(fileStream);
-        fileContent.Headers.ContentType = MediaTypeHeaderValue.Parse("application/octet-stream");
-        requestContent.Add(fileContent, "file", fileName);
-        requestContent.Add(new StringContent(JsonSerializer.Serialize(schema), Encoding.UTF8, "application/json"), "target_form_schema");
-        requestContent.Add(new StringContent("vi"), "language");
-
-        var response = await client.PostAsync("/api/v1/pipeline/extract", requestContent);
-        var payload = await response.Content.ReadAsStringAsync();
-        if (!response.IsSuccessStatusCode)
+        var requestBody = new
         {
-            _logger.LogWarning("DocumentAgent OCR request failed with status {Status}: {Payload}", response.StatusCode, payload);
-            throw new InvalidOperationException("Document OCR failed.");
-        }
-
-        var extraction = JsonSerializer.Deserialize<DocumentAgentExtractionResponse>(payload, new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true
-        });
-
-        if (extraction?.Data.ValueKind != JsonValueKind.Object)
-        {
-            return new RegistrationOcrDataDto();
-        }
-
-        return new RegistrationOcrDataDto
-        {
-            FullName = GetString(extraction.Data, "FullName"),
-            IdentityNumber = GetString(extraction.Data, "IdentityNumber"),
-            DateOfBirth = ParseDate(GetString(extraction.Data, "DateOfBirth")),
-            Street = GetString(extraction.Data, "Street"),
-            City = GetString(extraction.Data, "City"),
-            Province = GetString(extraction.Data, "Province"),
-            PostalCode = GetString(extraction.Data, "PostalCode"),
-            Country = GetString(extraction.Data, "Country")
+            contents = new[]
+            {
+                new
+                {
+                    role = "user",
+                    parts = new object[]
+                    {
+                        new { text = "Extract identity document fields from this image. Return only valid JSON matching the schema." },
+                        new
+                        {
+                            inline_data = new
+                            {
+                                mime_type = mimeType,
+                                data = Convert.ToBase64String(imageBytes)
+                            }
+                        }
+                    }
+                }
+            },
+            generationConfig = new
+            {
+                responseMimeType = "application/json",
+                responseJsonSchema = schema
+            }
         };
+
+        try
+        {
+            var response = await client.PostAsync(
+                $"/v1beta/models/{_settings.Model}:generateContent",
+                new StringContent(JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json"));
+            var payload = await response.Content.ReadAsStringAsync();
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Gemini OCR request failed with status {Status}: {Payload}", response.StatusCode, payload);
+                throw new InvalidOperationException("Document OCR failed.");
+            }
+
+            var extractionJson = ExtractTextFromGeminiResponse(payload);
+            var extraction = JsonSerializer.Deserialize<GeminiExtractionResponse>(extractionJson, new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            });
+
+            if (extraction?.Data.ValueKind != JsonValueKind.Object)
+            {
+                return new RegistrationOcrDataDto();
+            }
+
+            return new RegistrationOcrDataDto
+            {
+                FullName = GetString(extraction.Data, "FullName"),
+                IdentityNumber = GetString(extraction.Data, "IdentityNumber"),
+                DateOfBirth = ParseDate(GetString(extraction.Data, "DateOfBirth")),
+                Street = GetString(extraction.Data, "Street"),
+                City = GetString(extraction.Data, "City"),
+                Province = GetString(extraction.Data, "Province"),
+                PostalCode = GetString(extraction.Data, "PostalCode"),
+                Country = GetString(extraction.Data, "Country")
+            };
+        }
+        catch (HttpRequestException ex) when (ex.InnerException is SocketException socketEx && socketEx.SocketErrorCode == SocketError.ConnectionRefused)
+        {
+            var message = $"Gemini OCR is not reachable at {_settings.BaseUrl}. Check GeminiOcr:ApiKey and network access before uploading an ID document.";
+            _logger.LogWarning(ex, message);
+            throw new InvalidOperationException(message, ex);
+        }
+    }
+
+    private static async Task<byte[]> ReadAllBytesAsync(Stream stream)
+    {
+        if (stream is MemoryStream memoryStream)
+        {
+            return memoryStream.ToArray();
+        }
+
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer);
+        return buffer.ToArray();
+    }
+
+    private static string GetMimeType(string fileName)
+    {
+        var ext = Path.GetExtension(fileName).ToLowerInvariant();
+        return ext switch
+        {
+            ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".webp" => "image/webp",
+            ".heic" => "image/heic",
+            ".heif" => "image/heif",
+            _ => "application/octet-stream"
+        };
+    }
+
+    private static string ExtractTextFromGeminiResponse(string payload)
+    {
+        using var doc = JsonDocument.Parse(payload);
+        var candidates = doc.RootElement.GetProperty("candidates");
+        if (candidates.GetArrayLength() == 0)
+        {
+            throw new InvalidOperationException("Gemini OCR returned no candidates.");
+        }
+
+        var parts = candidates[0]
+            .GetProperty("content")
+            .GetProperty("parts");
+
+        var builder = new StringBuilder();
+        foreach (var part in parts.EnumerateArray())
+        {
+            if (part.TryGetProperty("text", out var text) && text.ValueKind == JsonValueKind.String)
+            {
+                builder.Append(text.GetString());
+            }
+        }
+
+        var textOutput = builder.ToString().Trim();
+        if (string.IsNullOrWhiteSpace(textOutput))
+        {
+            throw new InvalidOperationException("Gemini OCR returned an empty response.");
+        }
+
+        return textOutput;
     }
 
     private static string GetString(JsonElement element, string key)
@@ -107,7 +216,7 @@ public class DocumentAgentOcrProvider : IDocumentOcrProvider, ITransientDependen
         return DateTime.TryParse(value, out var parsed) ? parsed : null;
     }
 
-    private sealed class DocumentAgentExtractionResponse
+    private sealed class GeminiExtractionResponse
     {
         public JsonElement Data { get; set; }
     }

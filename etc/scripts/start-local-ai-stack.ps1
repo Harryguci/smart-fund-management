@@ -1,9 +1,11 @@
 <#
 .SYNOPSIS
-  Start local AI + ETL + Ekyc Docker stacks on sfms-network (infra on IM VPS).
+  Start local AI + ETL Docker stacks on sfms-network (infra on IM VPS).
+  EkycService is started separately as a native Windows process because Luxand is Windows-only.
 
 .EXAMPLE
   .\etc\scripts\start-local-ai-stack.ps1
+  .\etc\scripts\start-local-ekyc-native.ps1
   copy env.local-ai-tunnel.example .env.local-ai-tunnel
   docker compose --env-file .env.local-ai-tunnel -f docker-compose.local-ai-tunnel.yml --profile tunnel up -d --build
 #>
@@ -57,8 +59,7 @@ $stacks = @(
     @{ Dir = Join-Path $aiRoot "services/PredictiveAnalyticsService" },
     @{ Dir = Join-Path $aiRoot "services/PriceForecastingService" },
     @{ Dir = Join-Path $aiRoot "services/FinancialRAGService" },
-    @{ Dir = Join-Path $aiRoot "services/ETLPipelineService"; File = "docker-compose.local.yml" },
-    @{ Dir = Join-Path $repoRoot "modules/InvestorManagement/services/EkycService"; File = "docker-compose.local.yml" }
+    @{ Dir = Join-Path $aiRoot "services/ETLPipelineService"; File = "docker-compose.local.yml" }
 )
 
 foreach ($s in $stacks) {
@@ -67,7 +68,8 @@ foreach ($s in $stacks) {
 
 Write-Host ""
 Write-Host "Local AI stacks started. Next:" -ForegroundColor Green
-Write-Host "  1. copy env.local-ai-tunnel.example .env.local-ai-tunnel  (set NGROK_AUTHTOKEN)"
-Write-Host "  2. docker compose --env-file .env.local-ai-tunnel -f docker-compose.local-ai-tunnel.yml --profile tunnel up -d --build"
-Write-Host "  3. http://127.0.0.1:4040/api/tunnels  -> set LOCAL_AI_TUNNEL_URL on VPS gateway .env"
-Write-Host "  4. docker compose -f docker-compose.gateway.yml up -d --force-recreate api-gateway  (on VPS)"
+Write-Host "  1. .\etc\scripts\start-local-ekyc-native.ps1"
+Write-Host "  2. copy env.local-ai-tunnel.example .env.local-ai-tunnel  (set NGROK_AUTHTOKEN)"
+Write-Host "  3. docker compose --env-file .env.local-ai-tunnel -f docker-compose.local-ai-tunnel.yml --profile tunnel up -d --build"
+Write-Host "  4. http://127.0.0.1:4040/api/tunnels  -> set LOCAL_AI_TUNNEL_URL on VPS gateway .env"
+Write-Host "  5. docker compose -f docker-compose.gateway.yml up -d --force-recreate api-gateway  (on VPS)"

@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/api/http";
+import { getApiBaseUrl } from "@/lib/api/base-url";
 import { buildApiFetchHeaders } from "@/lib/api/fetch-headers";
 import type {
   CreateFundRequest,
@@ -98,7 +99,7 @@ export async function exportNavReport(
   if (fromDate) params.set("fromDate", fromDate);
   if (toDate) params.set("toDate", toDate);
 
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
+  const baseUrl = getApiBaseUrl();
   const url = `${baseUrl}/api/admin/funds/${encodeURIComponent(fundId)}/nav/export?${params.toString()}`;
   const response = await fetch(url, {
     headers: buildApiFetchHeaders(baseUrl, {
@@ -123,7 +124,7 @@ export async function exportInvestorStatement(
   const params = new URLSearchParams();
   params.set("format", format);
 
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
+  const baseUrl = getApiBaseUrl();
   const url = `${baseUrl}/api/investor/statement/export?${params.toString()}`;
   const response = await fetch(url, {
     headers: buildApiFetchHeaders(baseUrl, {
@@ -201,7 +202,7 @@ export async function viewNavReport(
   format: NavReportArtifactFormat,
   accessToken: string,
 ): Promise<NavReportPreviewResponse> {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
+  const baseUrl = getApiBaseUrl();
   const res = await fetch(
     `${baseUrl}/api/admin/funds/reports/${reportId}/view?format=${encodeURIComponent(format)}`,
     {
@@ -227,7 +228,7 @@ export async function downloadNavReport(
   format: NavReportArtifactFormat,
   accessToken: string,
 ): Promise<Blob> {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
+  const baseUrl = getApiBaseUrl();
   const res = await fetch(
     `${baseUrl}/api/admin/funds/reports/${reportId}/download?format=${encodeURIComponent(format)}`,
     {
@@ -253,7 +254,7 @@ export async function exportPortfolioReport(
   if (fromDate) params.set("fromDate", fromDate);
   if (toDate) params.set("toDate", toDate);
 
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
+  const baseUrl = getApiBaseUrl();
   const url = `${baseUrl}/api/admin/trading/portfolios/${encodeURIComponent(portfolioId)}/report/export?${params.toString()}`;
   const response = await fetch(url, {
     headers: buildApiFetchHeaders(baseUrl, {

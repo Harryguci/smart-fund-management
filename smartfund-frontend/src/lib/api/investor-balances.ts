@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/api/http";
+import { getApiBaseUrl } from "@/lib/api/base-url";
 import { buildApiFetchHeaders } from "@/lib/api/fetch-headers";
 import { ApiError } from "@/lib/api/errors";
 import type {
@@ -216,7 +217,7 @@ export async function viewInvestorNavReport(
   reportId: string,
   format: NavReportArtifactFormat,
 ): Promise<NavReportPreviewResponse> {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
+  const baseUrl = getApiBaseUrl();
   const res = await fetch(
     `${baseUrl}/api/fund-balance/v1/nav/reports/${reportId}/view?format=${encodeURIComponent(format)}`,
     {
@@ -242,7 +243,7 @@ export async function downloadInvestorNavReport(
   reportId: string,
   format: NavReportArtifactFormat,
 ): Promise<Blob> {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
+  const baseUrl = getApiBaseUrl();
   const res = await fetch(
     `${baseUrl}/api/fund-balance/v1/nav/reports/${reportId}/download?format=${encodeURIComponent(format)}`,
     {

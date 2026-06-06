@@ -285,6 +285,8 @@ smartfund-frontend/apps/portfolio-management/.next/*
 smartfund-frontend/pnpm-lock.yaml
 modules/InvestorManagement/services/IdentityService/src/IdentityService.HttpApi.Host/Logs/logs.txt
 modules/InvestorManagement/services/IdentityService/src/IdentityService.DbMigrator/Logs/logs.txt
+modules/InvestorManagement/services/EkycService/src/EkycService.HttpApi.Host/Logs/
+modules/InvestorManagement/services/EkycService/.run/
 logs.txt
 modules/InvestorManagement/services/IdentityService/src/IdentityService.HttpApi.Host/appsettings.Development.json
 smartfund-frontend/bun.lock

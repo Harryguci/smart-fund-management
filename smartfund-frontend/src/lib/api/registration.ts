@@ -34,6 +34,10 @@ export type PublicRegisterInvestorPayload = {
 export async function registerInvestorPublic(body: PublicRegisterInvestorPayload): Promise<void> {
   await apiRequest<unknown>("/api/public/registration/investor", {
     method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    },
     body: JSON.stringify(body),
   });
 }
@@ -50,6 +54,10 @@ export type PublicRegisterSpecialistPayload = {
 export async function registerSpecialistPublic(body: PublicRegisterSpecialistPayload): Promise<void> {
   await apiRequest<unknown>("/api/public/registration/specialist", {
     method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    },
     body: JSON.stringify(body),
   });
 }

@@ -9,7 +9,8 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 20_000;
 type RequestOptions = {
   accessToken?: string;
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-  body?: string;
+  body?: BodyInit | null;
+  headers?: Record<string, string>;
   /** Override fetch abort timeout (default 20s). Use {@link RAG_QUERY_TIMEOUT_MS} for RAG queries. */
   timeoutMs?: number;
 };
@@ -55,6 +56,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     headers: buildApiFetchHeaders(baseUrl, {
       "X-Correlation-Id": correlationId,
       ...(options.accessToken ? { Authorization: `Bearer ${options.accessToken}` } : {}),
+      ...(options.headers ?? {}),
     }),
     body: options.body,
     cache: "no-store",

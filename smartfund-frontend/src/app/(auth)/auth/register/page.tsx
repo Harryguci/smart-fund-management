@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, Camera, CheckCircle2, CircleUserRound, FileBadge, Landmark, LocateFixed, ScanFace } from "lucide-react";
+import { Building2, Camera, CheckCircle2, CircleUserRound, FileBadge, LocateFixed, ScanFace } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ApiError, mapApiError } from "@/lib/api/errors";
 import { registerInvestorPublic, registerSpecialistPublic } from "@/lib/api/registration";
@@ -65,11 +65,6 @@ export default function RegisterPage() {
     country: "",
   });
   const [phone, setPhone] = useState("");
-  const [financialProfile, setFinancialProfile] = useState({
-    annualIncomeRange: "$100K - $250K",
-    netWorthRange: "$1M - $5M",
-    sourceOfWealth: "",
-  });
   const [specialistApp, setSpecialistApp] = useState({ department: "", reason: "" });
 
   useEffect(() => {
@@ -78,8 +73,15 @@ export default function RegisterPage() {
       return;
     }
 
+    const mediaDevices = typeof navigator !== "undefined" ? navigator.mediaDevices : undefined;
+    if (!mediaDevices?.getUserMedia) {
+      setError(t("cameraUnavailable"));
+      stopCamera();
+      return;
+    }
+
     let cancelled = false;
-    navigator.mediaDevices
+    mediaDevices
       .getUserMedia({ video: { facingMode: "user" }, audio: false })
       .then((stream) => {
         if (cancelled) {
@@ -114,8 +116,6 @@ export default function RegisterPage() {
     setAccount((p) => ({ ...p, [e.target.name]: e.target.value }));
   const handleInvestorPersonalChange = (e: React.ChangeEvent<HTMLInputElement>) =>
     setInvestorPersonal((p) => ({ ...p, [e.target.name]: e.target.value }));
-  const handleFinancialProfileChange = (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) =>
-    setFinancialProfile((p) => ({ ...p, [e.target.name]: e.target.value }));
   const handleSpecialistChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setSpecialistApp((p) => ({ ...p, [e.target.name]: e.target.value }));
 
@@ -418,50 +418,23 @@ export default function RegisterPage() {
           )}
 
           {role === "investor" && investorStep === 4 && (
-            <>
-              <section className="space-y-4 rounded-xl border border-slate-100 bg-[#fcfcfd] p-4">
-                <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
-                  <Landmark size={18} /> {t("sectionFinancial")}
-                </h2>
-                <Field label={t("labelAnnualIncome")} id="annualIncomeRange">
-                  <select id="annualIncomeRange" name="annualIncomeRange" className={inputCls} value={financialProfile.annualIncomeRange} onChange={handleFinancialProfileChange}>
-                    <option value="$50K - $100K">{t("income50_100")}</option>
-                    <option value="$100K - $250K">{t("income100_250")}</option>
-                    <option value="$250K - $500K">{t("income250_500")}</option>
-                    <option value="$500K+">{t("income500p")}</option>
-                  </select>
-                </Field>
-                <Field label={t("labelNetWorth")} id="netWorthRange">
-                  <select id="netWorthRange" name="netWorthRange" className={inputCls} value={financialProfile.netWorthRange} onChange={handleFinancialProfileChange}>
-                    <option value="$100K - $1M">{t("worth100_1m")}</option>
-                    <option value="$1M - $5M">{t("worth1_5m")}</option>
-                    <option value="$5M - $25M">{t("worth5_25m")}</option>
-                    <option value="$25M+">{t("worth25p")}</option>
-                  </select>
-                </Field>
-                <Field label={t("labelSourceWealth")} id="sourceOfWealth">
-                  <input id="sourceOfWealth" name="sourceOfWealth" className={inputCls} value={financialProfile.sourceOfWealth} onChange={handleFinancialProfileChange} />
-                </Field>
-              </section>
-
-              <section className="space-y-3 rounded-xl border border-slate-100 bg-[#fcfcfd] p-4">
-                <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
-                  <LocateFixed size={18} /> {t("sectionCredentials")}
-                </h2>
-                <Field label={t("labelEmail")} id="emailAddress">
-                  <input id="emailAddress" name="emailAddress" type="email" required className={inputCls} value={account.emailAddress} onChange={handleAccountChange} />
-                </Field>
-                <Field label={t("labelPhone")} id="phone">
-                  <input id="phone" name="phone" required className={inputCls} value={phone} onChange={(e) => setPhone(e.target.value)} />
-                </Field>
-                <Field label={t("labelUsername")} id="userName">
-                  <input id="userName" name="userName" required className={inputCls} value={account.userName} onChange={handleAccountChange} />
-                </Field>
-                <Field label={t("labelPassword")} id="password">
-                  <input id="password" name="password" type="password" required className={inputCls} value={account.password} onChange={handleAccountChange} />
-                </Field>
-              </section>
-            </>
+            <section className="space-y-3 rounded-xl border border-slate-100 bg-[#fcfcfd] p-4">
+              <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+                <LocateFixed size={18} /> {t("sectionCredentials")}
+              </h2>
+              <Field label={t("labelEmail")} id="emailAddress">
+                <input id="emailAddress" name="emailAddress" type="email" required className={inputCls} value={account.emailAddress} onChange={handleAccountChange} />
+              </Field>
+              <Field label={t("labelPhone")} id="phone">
+                <input id="phone" name="phone" required className={inputCls} value={phone} onChange={(e) => setPhone(e.target.value)} />
+              </Field>
+              <Field label={t("labelUsername")} id="userName">
+                <input id="userName" name="userName" required className={inputCls} value={account.userName} onChange={handleAccountChange} />
+              </Field>
+              <Field label={t("labelPassword")} id="password">
+                <input id="password" name="password" type="password" required className={inputCls} value={account.password} onChange={handleAccountChange} />
+              </Field>
+            </section>
           )}
 
           {role === "specialist" && (

@@ -153,6 +153,7 @@ builder.Services.AddReverseProxy()
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
+var eKycServiceBaseUrl = builder.Configuration["ServiceAddresses:EkycService"] ?? "http://sfms-ekyc-service:8080";
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -278,7 +279,7 @@ app.Map("/diagnostics/upstream", async (HttpContext context) =>
         { "Core Platform", ("http://sfms-core-platform:8080/health", 8080) },
         { "Identity Service", ("http://sfms-identity-service:8080/health", 8080) },
         { "Investor Profile", ("http://sfms-investor-profile-service:8080/health", 8080) },
-        { "eKYC Service", ("http://sfms-ekyc-service:8080/health", 8080) },
+        { "eKYC Service", ($"{eKycServiceBaseUrl.TrimEnd('/')}/health", 8080) },
         { "Audit Service", ("http://sfms-audit-service:8080/health", 8080) },
         { "Fund Balance", ("http://sfms-fund-balance-service:8080/health", 8080) },
         { "Payment Service", ("http://sfms-payment-service:8080/health", 8080) },
