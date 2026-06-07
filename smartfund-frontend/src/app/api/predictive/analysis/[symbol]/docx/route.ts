@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getApiBaseUrl } from "@/lib/api/base-url";
 
+const DOCX_REQUEST_TIMEOUT_MS = 30 * 60 * 1000;
+
 export async function GET(
   request: NextRequest,
   context: { params: Promise<{ symbol: string }> },
@@ -31,6 +33,7 @@ export async function GET(
           ? { "ngrok-skip-browser-warning": "true" }
           : {}),
       },
+    signal: AbortSignal.timeout(DOCX_REQUEST_TIMEOUT_MS),
     cache: "no-store",
   });
 

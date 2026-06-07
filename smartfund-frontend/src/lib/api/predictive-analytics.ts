@@ -1,8 +1,10 @@
 import { apiRequest } from "@/lib/api/http";
 import { getApiBaseUrl } from "@/lib/api/base-url";
+import { ApiError } from "@/lib/api/errors";
 import { buildApiFetchHeaders } from "@/lib/api/fetch-headers";
 
 export type ForecastHorizonTier = "short" | "medium" | "long";
+const AI_REQUEST_TIMEOUT_MS = 30 * 60 * 1000;
 
 // ─────────────────────────────────────────────
 //  Price Forecast
@@ -105,7 +107,10 @@ export async function getPriceForecast(
   if (params.force_refresh) search.set("force_refresh", "true");
 
   const path = `/api/predictive/api/v1/price/forecast/${encodeURIComponent(symbol)}?${search.toString()}`;
-  return apiRequest<PriceForecastResponse>(path, { accessToken });
+  return apiRequest<PriceForecastResponse>(path, {
+    accessToken,
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
+  });
 }
 
 /**
@@ -120,7 +125,10 @@ export async function getMultiHorizonForecast(
   if (params.force_refresh) search.set("force_refresh", "true");
 
   const path = `/api/predictive/api/v1/price/forecast/${encodeURIComponent(symbol)}/multi?${search.toString()}`;
-  return apiRequest<MultiHorizonForecastResponse>(path, { accessToken });
+  return apiRequest<MultiHorizonForecastResponse>(path, {
+    accessToken,
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
+  });
 }
 
 /**
@@ -130,7 +138,10 @@ export async function getAvailableForecastModels(
   accessToken: string,
 ): Promise<string[]> {
   const path = "/api/predictive/api/v1/price/forecast/models/available";
-  return apiRequest<string[]>(path, { accessToken });
+  return apiRequest<string[]>(path, {
+    accessToken,
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
+  });
 }
 
 /**
@@ -148,7 +159,10 @@ export async function exportForecastCsv(
   search.set("format", "csv");
 
   const path = `/api/predictive/api/v1/price/forecast/${encodeURIComponent(symbol)}/export?${search.toString()}`;
-  return apiRequest<string>(path, { accessToken });
+  return apiRequest<string>(path, {
+    accessToken,
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
+  });
 }
 
 // ─────────────────────────────────────────────
@@ -206,9 +220,19 @@ export type AnalysisSchedulerSettingsRequest = {
 export async function getAIAnalysisReport(
   symbol: string,
   accessToken: string,
-): Promise<AnalysisReportResponse> {
+): Promise<AnalysisReportResponse | null> {
   const path = `/api/predictive/api/v1/analysis/${encodeURIComponent(symbol)}`;
-  return apiRequest<AnalysisReportResponse>(path, { accessToken });
+  try {
+    return await apiRequest<AnalysisReportResponse>(path, {
+      accessToken,
+      timeoutMs: AI_REQUEST_TIMEOUT_MS,
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 /**
@@ -234,6 +258,7 @@ export async function downloadAnalysisReportDocx(
       "X-Correlation-Id": correlationId,
       Authorization: `Bearer ${accessToken}`,
     }),
+    signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
     cache: "no-store",
   });
 
@@ -256,7 +281,10 @@ export async function listAnalysisReports(
   if (params.symbol) search.set("symbol", params.symbol);
   if (params.status) search.set("status", params.status);
   const path = `/api/predictive/api/v1/analysis/?${search.toString()}`;
-  return apiRequest<AnalysisReportSummaryItem[]>(path, { accessToken });
+  return apiRequest<AnalysisReportSummaryItem[]>(path, {
+    accessToken,
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
+  });
 }
 
 /**
@@ -271,6 +299,7 @@ export async function triggerAnalysisReport(
     accessToken,
     method: "POST",
     body: JSON.stringify(request),
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
   });
 }
 
@@ -281,7 +310,10 @@ export async function getAnalysisSchedulerSettings(
   accessToken: string,
 ): Promise<AnalysisSchedulerSettings> {
   const path = `/api/predictive/api/v1/analysis/settings`;
-  return apiRequest<AnalysisSchedulerSettings>(path, { accessToken });
+  return apiRequest<AnalysisSchedulerSettings>(path, {
+    accessToken,
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
+  });
 }
 
 /**
@@ -296,5 +328,6 @@ export async function updateAnalysisSchedulerSettings(
     accessToken,
     method: "POST",
     body: JSON.stringify(request),
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
   });
 }

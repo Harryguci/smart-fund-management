@@ -22,6 +22,7 @@ from app.services.price_forecast_service import PriceForecastService
 from app.services.transformer_forecast_service import TransformerForecastService
 
 logger = logging.getLogger(__name__)
+LLM_REQUEST_TIMEOUT_SECONDS = 30 * 60
 
 
 class AnalysisAgentService:
@@ -346,7 +347,7 @@ Báo cáo:
         }
 
         try:
-            async with httpx.AsyncClient(timeout=60.0) as client:
+            async with httpx.AsyncClient(timeout=LLM_REQUEST_TIMEOUT_SECONDS) as client:
                 response = await client.post(url, headers=headers, json=payload)
                 response.raise_for_status()
                 body = response.json()

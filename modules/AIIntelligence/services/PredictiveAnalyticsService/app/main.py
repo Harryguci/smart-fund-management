@@ -38,27 +38,32 @@ async def lifespan(app: FastAPI):
     
     # Initialize Redis
     await redis_client.connect()
-    
-    # Start background forecast task
-    forecast_task = asyncio.create_task(run_scheduled_forecasts())
-    
-    # Start background analysis report generation task
-    analysis_task = asyncio.create_task(run_scheduled_analysis_reports())
+
+    forecast_task = None
+    analysis_task = None
+    if settings.ANALYSIS_SCHEDULE_ENABLED:
+        # Background jobs are expensive and should be disabled in local debug sessions.
+        forecast_task = asyncio.create_task(run_scheduled_forecasts())
+        analysis_task = asyncio.create_task(run_scheduled_analysis_reports())
+    else:
+        logger.info("Scheduled forecast/analysis tasks are disabled by ANALYSIS_SCHEDULE_ENABLED=false")
     
     yield
     
     # Cleanup
-    forecast_task.cancel()
-    try:
-        await forecast_task
-    except asyncio.CancelledError:
-        pass
-        
-    analysis_task.cancel()
-    try:
-        await analysis_task
-    except asyncio.CancelledError:
-        pass
+    if forecast_task is not None:
+        forecast_task.cancel()
+        try:
+            await forecast_task
+        except asyncio.CancelledError:
+            pass
+
+    if analysis_task is not None:
+        analysis_task.cancel()
+        try:
+            await analysis_task
+        except asyncio.CancelledError:
+            pass
         
     await redis_client.disconnect()
     logger.info("Shutting down PredictiveAnalyticsService...")

@@ -51,24 +51,36 @@ export function AIAnalysisReport({
   const queryClient = useQueryClient();
   const { data, isLoading, error, refetch } = useAnalysisReport(symbol);
   const [regenerating, setRegenerating] = React.useState(false);
+  const [pollingForReport, setPollingForReport] = React.useState(false);
   const [downloading, setDownloading] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!pollingForReport) return;
+
+    if (data?.status === "completed") {
+      setPollingForReport(false);
+      message.success(`Report generated for ${symbol}`);
+      return;
+    }
+
+    const intervalId = window.setInterval(() => {
+      void refetch();
+    }, 15_000);
+
+    return () => window.clearInterval(intervalId);
+  }, [data?.status, pollingForReport, refetch, symbol]);
 
   const handleRegenerate = async () => {
     if (!session?.accessToken) return;
     setRegenerating(true);
     try {
-      const result = await triggerAnalysisReport(
+      await triggerAnalysisReport(
         { symbols: [symbol], force_regenerate: true },
         session.accessToken,
       );
-      if (result.completed > 0) {
-        message.success(`Report regenerated for ${symbol}`);
-        refetch();
-      } else if (result.failed > 0) {
-        message.error(`Failed to regenerate report for ${symbol}`);
-      } else {
-        message.info(`Report generation skipped for ${symbol}`);
-      }
+      setPollingForReport(true);
+      message.info(`Report generation queued for ${symbol}. Polling for completion...`);
+      void refetch();
     } catch {
       message.error("Failed to trigger report generation");
     } finally {
@@ -98,7 +110,7 @@ export function AIAnalysisReport({
     }
   };
 
-  if (isLoading) {
+  if (isLoading || (pollingForReport && !data)) {
     return (
       <div className="mg-card p-6">
         <div className="flex items-center gap-2 mb-4">
@@ -107,12 +119,44 @@ export function AIAnalysisReport({
             {t("aiAnalysisTitle")}
           </h3>
         </div>
+        <p className="mb-3 text-xs uppercase tracking-widest text-[var(--mg-text-muted)]">
+          {pollingForReport
+            ? `Generating report for ${symbol}. This can take up to 30 minutes.`
+            : t("aiAnalysisTitle")}
+        </p>
         <Skeleton active paragraph={{ rows: 6 }} />
       </div>
     );
   }
 
-  if (error || !data) {
+  if (error) {
+    return (
+      <div className="mg-card p-6 flex flex-col items-center justify-center min-h-[200px]">
+        <Empty
+          image={Empty.PRESENTED_IMAGE_SIMPLE}
+          description={
+            <span className="text-[var(--mg-text-muted)] text-sm">
+              {t("aiAnalysisUnavailable", { symbol })}
+            </span>
+          }
+        />
+        {isAdmin && session?.accessToken && (
+          <Button
+            type="primary"
+            icon={<ReloadOutlined />}
+            loading={regenerating}
+            onClick={handleRegenerate}
+            className="mt-4"
+            size="small"
+          >
+            {t("generateNow")}
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  if (!data) {
     return (
       <div className="mg-card p-6 flex flex-col items-center justify-center min-h-[200px]">
         <Empty

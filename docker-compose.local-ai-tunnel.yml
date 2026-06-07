@@ -27,6 +27,7 @@ services:
       Cors__AllowedOrigins: "${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://smartfund.ddns.net:3000,http://smartfund.ddns.net:5000}"
       ReverseProxy__Clusters__ekyc-service-cluster__Destinations__ekyc-service__Address: ${EKYC_UPSTREAM:-http://host.docker.internal:5130}/
       ReverseProxy__Clusters__sentiment-analysis-service-cluster__Destinations__sentiment-analysis-service__Address: ${SENTIMENT_UPSTREAM:-http://sfms-sentiment-api:8000}/
+      # PredictiveAnalyticsService runs in Docker on sfms-network, so route directly to the container.
       ReverseProxy__Clusters__predictive-analytics-service-cluster__Destinations__predictive-analytics-service__Address: ${PREDICTIVE_UPSTREAM:-http://sfms-predictive-analytics-service:8002}/
       ReverseProxy__Clusters__price-forecasting-service-cluster__Destinations__price-forecasting-service__Address: ${PRICE_FORECAST_UPSTREAM:-http://sfms-price-forecasting-service:8000}/
       ReverseProxy__Clusters__financial-rag-service-cluster__Destinations__financial-rag-service__Address: ${RAG_UPSTREAM:-http://sfms-financial-rag-service:8001}/
@@ -56,7 +57,7 @@ services:
     restart: unless-stopped
     depends_on:
       - nginx
-    command: http nginx:80 --log=stdout
+    command: http nginx:80 --host-header=rewrite --log=stdout
     environment:
       NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:?Set NGROK_AUTHTOKEN in .env.local-ai-tunnel}
     ports:

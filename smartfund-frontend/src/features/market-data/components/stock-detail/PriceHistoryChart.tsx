@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useTranslations } from "next-intl";
 import { Switch, Collapse } from "antd";
-import { RobotOutlined, WarningOutlined } from "@ant-design/icons";
+import { RobotOutlined, WarningOutlined, LoadingOutlined } from "@ant-design/icons";
 import {
   Area,
   AreaChart,
@@ -334,6 +334,13 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
       actualByDate.has(point.dateLabel),
     );
   }, [actualByDate, forecastHistoryQuery.data]);
+  const forecastLoading =
+    liveForecastQuery.isLoading ||
+    liveForecastQuery.isFetching ||
+    multiHorizonQuery.isLoading ||
+    multiHorizonQuery.isFetching ||
+    forecastHistoryQuery.isLoading ||
+    forecastHistoryQuery.isFetching;
 
   const historicalChartData = React.useMemo(() => {
     return mergePoints([
@@ -628,6 +635,13 @@ export function PriceHistoryChart({ symbol }: PriceHistoryChartProps) {
           </div>
         </div>
       </div>
+
+      {forecastLoading && (
+        <div className="flex items-center gap-2 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 py-2 text-[11px] text-[var(--mg-text-muted)]">
+          <LoadingOutlined className="text-[var(--mg-accent-start)]" />
+          <span>Loading forecast data...</span>
+        </div>
+      )}
 
       {!isIntraday && showForecast && liveForecastQuery.data && !forecastCompatible && (
         <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">

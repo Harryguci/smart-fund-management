@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { useSession } from "next-auth/react";
+import { LoadingOutlined } from "@ant-design/icons";
 import { PriceHistoryChart } from "@/features/market-data/components/stock-detail/PriceHistoryChart";
 import { CompanyNews } from "@/features/market-data/components/stock-detail/CompanyNews";
 import { KeyMetricsPanel } from "@/features/market-data/components/stock-detail/KeyMetricsPanel";
@@ -62,6 +63,10 @@ export function StockDetailView({
   );
   const recommendationQuery = useRecommendations(symbol);
   const recommendationHistoryQuery = useRecommendationHistory(symbol, 20);
+  const recommendationsLoading =
+    recommendationQuery.isLoading || recommendationQuery.isFetching;
+  const recommendationHistoryLoading =
+    recommendationHistoryQuery.isLoading || recommendationHistoryQuery.isFetching;
 
   return (
     <section className="space-y-6">
@@ -240,6 +245,16 @@ export function StockDetailView({
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div className="xl:col-span-2 space-y-6">
+          {(recommendationsLoading || recommendationHistoryLoading) && (
+            <div className="flex items-center gap-2 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-subtle)] px-3 py-2 text-[11px] text-[var(--mg-text-muted)]">
+              <LoadingOutlined className="text-[var(--mg-accent-start)]" />
+              <span>
+                {recommendationsLoading
+                  ? "Loading AI recommendation data..."
+                  : "Loading recommendation history..."}
+              </span>
+            </div>
+          )}
           {recommendationQuery.data && <RecommendationsPanel data={recommendationQuery.data} />}
           {recommendationHistoryQuery.data && (
             <RecommendationHistoryTable

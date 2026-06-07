@@ -63,13 +63,11 @@ export default function AIReportsAdminPage() {
     if (!session?.accessToken) return;
     setRegeneratingAll(true);
     try {
-      const result = await triggerAnalysisReport(
+      await triggerAnalysisReport(
         { symbols: ["*"], force_regenerate: true },
         session.accessToken,
       );
-      message.success(
-        `Report generation completed: ${result.completed} success, ${result.failed} failed, ${result.skipped} skipped`,
-      );
+      message.success("Report generation queued for all symbols");
       fetchReports();
     } catch (error) {
       message.error("Failed to trigger report generation");
@@ -82,17 +80,11 @@ export default function AIReportsAdminPage() {
     if (!session?.accessToken) return;
     setRegeneratingSymbol(symbol);
     try {
-      const result = await triggerAnalysisReport(
+      await triggerAnalysisReport(
         { symbols: [symbol], force_regenerate: true },
         session.accessToken,
       );
-      if (result.completed > 0) {
-        message.success(`Report for ${symbol} regenerated successfully`);
-      } else if (result.failed > 0) {
-        message.error(`Failed to regenerate report for ${symbol}`);
-      } else {
-        message.info(`Report for ${symbol} already up to date`);
-      }
+      message.success(`Report generation queued for ${symbol}`);
       fetchReports();
     } catch (error) {
       message.error(`Failed to regenerate report for ${symbol}`);

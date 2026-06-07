@@ -13,9 +13,9 @@ export function useAnalysisReport(symbol: string) {
       return getAIAnalysisReport(symbol, accessToken);
     },
     enabled: Boolean(symbol && accessToken),
-    // Reports can be regenerated server-side; do not serve hour-old JSON while DOCX download is fresh.
-    staleTime: 0,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: true,
+    // Analysis reports are expensive to render; refresh manually after regeneration.
+    staleTime: 30 * 60 * 1000,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
   });
 }

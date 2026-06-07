@@ -264,13 +264,11 @@ export default function MarketDataSettingsPage() {
     if (!session?.accessToken) return;
     setSyncingAnalysis(true);
     try {
-      const result = await triggerAnalysisReport(
+      await triggerAnalysisReport(
         { symbols: ["*"], force_regenerate: false },
         session.accessToken,
       );
-      message.success(
-        `Report generation triggered: ${result.completed} completed, ${result.failed} failed, ${result.skipped} skipped`,
-      );
+      message.success("AI report generation queued");
       fetchAnalysisSettings();
     } catch (error) {
       message.error("Failed to trigger report generation");

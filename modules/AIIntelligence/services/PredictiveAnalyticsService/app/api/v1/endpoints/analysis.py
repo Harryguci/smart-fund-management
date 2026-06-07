@@ -1,12 +1,13 @@
 import logging
 import os
+import asyncio
 from fastapi import APIRouter, Depends, HTTPException, Query, Body
 from fastapi.responses import FileResponse
-from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List, Optional
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.session import get_feature_store_db
 from app.db.repositories.feature_store import FeatureStoreRepository
+from app.db.session import get_feature_store_db
 from app.services.analysis_agent import AnalysisAgentService
 from app.services.analysis_background import generate_reports_for_symbols
 from app.schemas.price import (
@@ -65,6 +66,14 @@ async def _resolve_docx_path(report, symbol: str, db: AsyncSession) -> Optional[
     await db.commit()
     await db.refresh(report)
     return docx_path
+
+
+async def _run_trigger_analysis_job(symbols: list[str], force_regenerate: bool) -> None:
+    """Run analysis generation in the background so the HTTP request can return immediately."""
+    try:
+        await generate_reports_for_symbols(symbols=symbols, force_regenerate=force_regenerate)
+    except Exception as exc:
+        logger.error("Background analysis trigger failed: %s", exc, exc_info=True)
 
 
 @router.get("/{symbol}", response_model=AnalysisReportResponse)
@@ -154,7 +163,6 @@ async def list_analysis_reports(
 @router.post("/trigger", response_model=AnalysisTriggerResponse)
 async def trigger_analysis(
     request: AnalysisTriggerRequest,
-    db: AsyncSession = Depends(get_feature_store_db)
 ):
     """
     Kích hoạt thủ công việc tạo báo cáo phân tích cho các mã được chỉ định.
@@ -166,18 +174,20 @@ async def trigger_analysis(
     logger.info(
         f"Manual trigger: symbols={request.symbols}, force_regenerate={request.force_regenerate}"
     )
-    
-    results = await generate_reports_for_symbols(
-        symbols=request.symbols,
-        force_regenerate=request.force_regenerate
+
+    asyncio.create_task(
+        _run_trigger_analysis_job(
+            request.symbols,
+            request.force_regenerate,
+        )
     )
-    
+
     return AnalysisTriggerResponse(
         symbols_requested=request.symbols if request.symbols != ["*"] else ["* (tất cả mã đang hoạt động)"],
-        completed=results["completed"],
-        failed=results["failed"],
-        skipped=results["skipped"],
-        total=results["total"]
+        completed=0,
+        failed=0,
+        skipped=0,
+        total=len(request.symbols)
     )
 
 

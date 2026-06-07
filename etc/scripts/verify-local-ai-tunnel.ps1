@@ -61,6 +61,7 @@ try {
         Test-Url "Tunnel /health" "$($https.public_url)/health"
         Test-Url "Tunnel eKYC session" "$($https.public_url)/api/ekyc/registration/session" "POST"
         Test-Url "Tunnel sentiment public" "$($https.public_url)/api/sentiment/v1/public/ticker/FPT?lookback_hours=24&limit=5"
+        Test-Url "Tunnel predictive analysis" "$($https.public_url)/api/predictive/api/v1/analysis/FPT"
     }
     else {
         Write-Host "No HTTPS tunnel. Run:" -ForegroundColor Yellow

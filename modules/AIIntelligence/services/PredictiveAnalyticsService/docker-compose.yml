@@ -10,6 +10,7 @@ services:
     container_name: sfms-predictive-analytics-service
     ports:
       - "8002:8002"
+      - "8012:8002"
     env_file:
       - path: .env
         required: false

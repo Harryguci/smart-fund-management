@@ -235,6 +235,7 @@ export type StressTestResponse = {
 
 // API Functions
 const FORECAST_BASE_PATH = "/api/ai-intelligence/price-forecasting/v1";
+const AI_REQUEST_TIMEOUT_MS = 30 * 60 * 1000;
 
 type RawForecastPoint = {
   date?: string;
@@ -318,6 +319,7 @@ export async function getPriceForecast(
     accessToken,
     method: "POST",
     body: JSON.stringify(request),
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
   });
   return normalizePriceForecastResponse(raw);
 }
@@ -331,6 +333,7 @@ export async function getFairValueAnalysis(
     accessToken,
     method: "POST",
     body: JSON.stringify(request),
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
   });
 }
 
@@ -339,7 +342,10 @@ export async function getRecommendations(
   accessToken: string,
 ): Promise<Recommendation> {
   const path = `${FORECAST_BASE_PATH}/recommendations/${encodeURIComponent(symbol)}/frontend`;
-  return apiRequest<Recommendation>(path, { accessToken });
+  return apiRequest<Recommendation>(path, {
+    accessToken,
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
+  });
 }
 
 export async function getBatchRecommendations(
@@ -363,6 +369,7 @@ export async function runStressTest(
     accessToken,
     method: "POST",
     body: JSON.stringify(request),
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
   });
 }
 
@@ -374,7 +381,10 @@ export async function getForecastHistory(
   const search = new URLSearchParams();
   if (params.limit) search.set("limit", String(params.limit));
   const path = `${FORECAST_BASE_PATH}/forecast/price/${encodeURIComponent(symbol)}/history?${search.toString()}`;
-  return apiRequest<ForecastHistoryResponse>(path, { accessToken });
+  return apiRequest<ForecastHistoryResponse>(path, {
+    accessToken,
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
+  });
 }
 
 // ─────────────────────────────────────────────
@@ -396,6 +406,7 @@ export async function getPfsMultiHorizonForecast(
     accessToken,
     method: "POST",
     body: JSON.stringify(request),
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
   });
 }
 
@@ -407,14 +418,20 @@ export async function getRecommendationHistory(
   const search = new URLSearchParams();
   if (params.days) search.set("days", String(params.days));
   const path = `${FORECAST_BASE_PATH}/recommendations/${encodeURIComponent(symbol)}/history?${search.toString()}`;
-  return apiRequest<RecommendationHistoryResponse>(path, { accessToken });
+  return apiRequest<RecommendationHistoryResponse>(path, {
+    accessToken,
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
+  });
 }
 
 export async function getRecommendationSettings(
   accessToken: string,
 ): Promise<RecommendationSettings> {
   const path = `${FORECAST_BASE_PATH}/recommendations/admin/settings`;
-  return apiRequest<RecommendationSettings>(path, { accessToken });
+  return apiRequest<RecommendationSettings>(path, {
+    accessToken,
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
+  });
 }
 
 export async function updateRecommendationSettings(
@@ -426,6 +443,7 @@ export async function updateRecommendationSettings(
     accessToken,
     method: "PUT",
     body: JSON.stringify(payload),
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
   });
 }
 
@@ -438,6 +456,7 @@ export async function executeRecommendationRun(
     accessToken,
     method: "POST",
     body: JSON.stringify(payload),
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
   });
 }
 
@@ -450,6 +469,7 @@ export async function queueRecommendationRun(
     accessToken,
     method: "POST",
     body: JSON.stringify(payload),
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
   });
 }
 
@@ -460,7 +480,10 @@ export async function getRecommendationRuns(
   const search = new URLSearchParams();
   if (params.limit) search.set("limit", String(params.limit));
   const path = `${FORECAST_BASE_PATH}/recommendations/admin/runs?${search.toString()}`;
-  return apiRequest<RecommendationRunsResponse>(path, { accessToken });
+  return apiRequest<RecommendationRunsResponse>(path, {
+    accessToken,
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
+  });
 }
 
 export async function getRecommendationTaskStatus(
@@ -468,5 +491,8 @@ export async function getRecommendationTaskStatus(
   accessToken: string,
 ): Promise<RecommendationTaskStatus> {
   const path = `${FORECAST_BASE_PATH}/recommendations/admin/runs/tasks/${encodeURIComponent(taskId)}`;
-  return apiRequest<RecommendationTaskStatus>(path, { accessToken });
+  return apiRequest<RecommendationTaskStatus>(path, {
+    accessToken,
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
+  });
 }
