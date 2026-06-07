@@ -83,16 +83,16 @@ class Settings(BaseSettings):
     RAG_PDF_EXTRACTION_MODE: Literal["text", "blocks"] = "text"
 
     # Retrieval
-    RAG_RETRIEVE_K: int = 20
-    RAG_TOP_K: int = 8
+    RAG_RETRIEVE_K: int = 24
+    RAG_TOP_K: int = 10
     RAG_MAX_DISTANCE: float = 0.40
     RAG_MAX_CHUNKS_PER_DOCUMENT: int = 2
-    RAG_MAX_CONTEXT_CHARS: int = 28000
+    RAG_MAX_CONTEXT_CHARS: int = 40000
 
     # Structured ETL narratives: optional semantic ranking via question embedding
     ETL_NARRATIVE_SEMANTIC_ENABLED: bool = True
-    ETL_NARRATIVE_FETCH_LIMIT: int = 24
-    ETL_NARRATIVE_SEMANTIC_TOP_K: int = 5
+    ETL_NARRATIVE_FETCH_LIMIT: int = 36
+    ETL_NARRATIVE_SEMANTIC_TOP_K: int = 8
 
     # When True, infer document-only Q&A from question text if client did not set focus
     RAG_SERVER_ROUTING_ENABLED: bool = True
@@ -154,6 +154,9 @@ class Settings(BaseSettings):
     MARKET_DATA_API_TIMEOUT_SECONDS: float = 10.0
     NEWS_CRAWLER_API_BASE_URL: Optional[str] = None
     NEWS_CRAWLER_API_TIMEOUT_SECONDS: float = 10.0
+
+    # Optional static instrument master used to resolve company names -> tickers.
+    INSTRUMENT_MASTER_JSON_PATH: Optional[str] = None
 
     # Multi-tenancy settings
     TENANT_HEADER_NAME: str = "X-Tenant-Id"

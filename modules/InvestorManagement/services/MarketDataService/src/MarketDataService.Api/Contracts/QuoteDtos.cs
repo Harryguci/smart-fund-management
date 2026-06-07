@@ -8,7 +8,7 @@ public sealed record QuoteDto
     public string Symbol { get; init; } = default!;
 
     [JsonPropertyName("currency")]
-    public string Currency { get; init; } = "USD";
+    public string Currency { get; init; } = "VND";
 
     [JsonPropertyName("lastPrice")]
     public decimal LastPrice { get; init; }
@@ -75,7 +75,7 @@ public sealed record QuoteHistoryPointDto
     public long? Volume { get; init; }
 
     [JsonPropertyName("currency")]
-    public string Currency { get; init; } = "USD";
+    public string Currency { get; init; } = "VND";
 
     [JsonPropertyName("provider")]
     public string Provider { get; init; } = "unknown";

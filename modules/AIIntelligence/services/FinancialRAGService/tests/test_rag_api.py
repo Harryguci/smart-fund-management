@@ -187,9 +187,12 @@ def test_query_includes_live_portfolio_context_when_available(client: TestClient
     async def _noop_list(*args, **kwargs):
         return []
 
+    async def _noop_bundle(*args, **kwargs):
+        return ([], [])
+
     monkeypatch.setattr(orchestrator, "fetch_fund_facts_summary_text", _noop_async)
     monkeypatch.setattr(orchestrator, "fetch_market_context_texts", _noop_list)
-    monkeypatch.setattr(orchestrator, "fetch_news_context_texts", _noop_list)
+    monkeypatch.setattr(orchestrator, "fetch_news_context_texts", _noop_bundle)
     monkeypatch.setattr(orchestrator, "query_fund", _fake_query_fund)
     monkeypatch.setattr(orchestrator, "publish_rag_query_completed", _fake_publish_rag_query_completed)
     monkeypatch.setattr(orchestrator, "QueryLogRepository", lambda session: type("L", (), {"create": _noop_async})())
@@ -202,6 +205,70 @@ def test_query_includes_live_portfolio_context_when_available(client: TestClient
 
     assert response.status_code == 200
     assert response.json()["answer"] == "Portfolio is profitable."
+
+
+def test_query_returns_news_sources_with_urls(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(settings, "DATABASE_URL", "postgresql://test/test")
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "self_hosted")
+    monkeypatch.setattr(settings, "EMBEDDING_PROVIDER", "voyage")
+    monkeypatch.setattr(settings, "VOYAGE_API_KEY", "voyage-test-key")
+    monkeypatch.setattr(settings, "SELF_HOSTED_LLM_BASE_URL", "http://localhost:8003/v1")
+    monkeypatch.setattr(settings, "RAG_LLM_MODEL", "mistralai/Mistral-7B-Instruct-v0.3")
+    monkeypatch.setattr(rag, "get_async_session_local", lambda: _FakeSessionFactory())
+
+    import app.services.query_orchestrator as orchestrator
+
+    async def _noop_async(*args, **kwargs):
+        return None
+
+    async def _noop_list(*args, **kwargs):
+        return []
+
+    async def _fake_news_bundle(*args, **kwargs):
+        return (
+            ["### Latest system news for VIC\n[News article 1]\nTitle: Vingroup expands EV strategy"],
+            [
+                {
+                    "documentId": "news-1",
+                    "title": "Vingroup expands EV strategy",
+                    "page": 1,
+                    "snippet": "Vingroup expands EV strategy",
+                    "score": 1.0,
+                    "chunkId": None,
+                    "sourceType": "news",
+                    "url": "https://news.example.com/vingroup-ev",
+                    "displayUrl": "news.example.com",
+                    "publishedAt": "2026-06-06T00:00:00Z",
+                }
+            ],
+        )
+
+    async def _fake_query_fund(**kwargs):
+        return ("News answer", 0.82, [])
+
+    async def _fake_publish_rag_query_completed(**kwargs):
+        return None
+
+    monkeypatch.setattr(orchestrator, "fetch_fund_facts_summary_text", _noop_async)
+    monkeypatch.setattr(orchestrator, "fetch_portfolio_context_text", _noop_async)
+    monkeypatch.setattr(orchestrator, "fetch_market_context_texts", _noop_list)
+    monkeypatch.setattr(orchestrator, "fetch_news_context_texts", _fake_news_bundle)
+    monkeypatch.setattr(orchestrator, "query_fund", _fake_query_fund)
+    monkeypatch.setattr(orchestrator, "publish_rag_query_completed", _fake_publish_rag_query_completed)
+    monkeypatch.setattr(orchestrator, "QueryLogRepository", lambda session: type("L", (), {"create": _noop_async})())
+
+    response = client.post(
+        "/api/v1/funds/fund-a/query",
+        headers=_auth_headers(),
+        json={"question": "What happened to VIC in the latest news?"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body["sources"]) == 1
+    assert body["sources"][0]["sourceType"] == "news"
+    assert body["sources"][0]["url"] == "https://news.example.com/vingroup-ev"
+    assert body["sources"][0]["displayUrl"] == "news.example.com"
 
 
 def test_query_returns_config_message_when_deepseek_missing_api_key(
@@ -304,13 +371,16 @@ def test_full_user_flow_upload_process_query_with_logging(client: TestClient, mo
     async def _noop_list(*args, **kwargs):
         return []
 
+    async def _noop_bundle(*args, **kwargs):
+        return ([], [])
+
     monkeypatch.setattr(rag, "DocumentRepository", _FakeDocumentRepository)
     monkeypatch.setattr(rag, "ingestion_queue", _FakeIngestionQueue())
     monkeypatch.setattr(rag, "save_document", lambda *args, **kwargs: ("doc-123", "tenant-a/fund-a/doc-123.pdf"))
     monkeypatch.setattr(orchestrator, "fetch_fund_facts_summary_text", _noop_none)
     monkeypatch.setattr(orchestrator, "fetch_portfolio_context_text", _noop_none)
     monkeypatch.setattr(orchestrator, "fetch_market_context_texts", _noop_list)
-    monkeypatch.setattr(orchestrator, "fetch_news_context_texts", _noop_list)
+    monkeypatch.setattr(orchestrator, "fetch_news_context_texts", _noop_bundle)
     monkeypatch.setattr(orchestrator, "query_fund", _fake_query_fund)
     monkeypatch.setattr(orchestrator, "QueryLogRepository", _FakeQueryLogRepository)
     monkeypatch.setattr(orchestrator, "publish_rag_query_completed", _fake_publish_rag_query_completed)

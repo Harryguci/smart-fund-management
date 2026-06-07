@@ -8,14 +8,14 @@ namespace MarketDataService.Tests;
 
 public class QuoteEnrichmentServiceTests
 {
-    private static NormalizedQuote ValidQuote(string symbol, decimal price) => new()
+    private static NormalizedQuote ValidQuote(string symbol, decimal price, string provider = "test", string currency = "USD") => new()
     {
         Symbol = symbol,
-        Currency = "USD",
+        Currency = currency,
         LastPrice = price,
         TsUtc = DateTimeOffset.UtcNow,
         ProviderTsUtc = DateTimeOffset.UtcNow,
-        Provider = "test"
+        Provider = provider
     };
 
     [Fact]
@@ -137,6 +137,32 @@ public class QuoteEnrichmentServiceTests
         Assert.True(repo.Inserted.Count > 0);
     }
 
+    [Fact]
+    public async Task BuildEnrichedQuotesAsync_RestJsonProvider_NormalizesLegacyCurrencyToVnd()
+    {
+        var cache = new FakeQuoteCache();
+        var repo = new FakeQuoteRepository();
+        var provider = new TrackingQuoteProvider
+        {
+            ProviderName = "rest-json",
+            QuotesToReturn = [new ProviderQuote("FPT", 74800m, DateTimeOffset.UtcNow, Currency: "USD")]
+        };
+        var service = CreateService(allowFallback: true);
+
+        var result = await service.BuildEnrichedQuotesAsync(
+            ["FPT"],
+            cache,
+            repo,
+            new FakePriceOverrideRepository(),
+            provider,
+            CancellationToken.None);
+
+        Assert.Single(result);
+        Assert.Equal("VND", result[0].Currency);
+        Assert.Single(repo.Inserted);
+        Assert.Equal("VND", repo.Inserted[0].Currency);
+    }
+
     private static QuoteEnrichmentService CreateService(bool allowFallback) =>
         new(Options.Create(new MarketDataOptions { AllowProviderFallbackOnRead = allowFallback }));
 
@@ -209,7 +235,7 @@ public class QuoteEnrichmentServiceTests
 
     private sealed class TrackingQuoteProvider : IStockQuoteProvider
     {
-        public string ProviderName => "tracking";
+        public string ProviderName { get; init; } = "tracking";
         public int CallCount { get; private set; }
         public IReadOnlyList<ProviderQuote> QuotesToReturn { get; init; } = Array.Empty<ProviderQuote>();
 

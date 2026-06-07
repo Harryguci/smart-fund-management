@@ -4,6 +4,33 @@ namespace MarketDataService.Api.Infrastructure;
 
 internal static class QuoteDtoMapper
 {
+    internal static string ResolveCurrency(string symbol, string? currency, string? provider)
+    {
+        var providerName = (provider ?? string.Empty).Trim().ToLowerInvariant();
+        if (providerName is "alphavantage" or "massive")
+        {
+            return "USD";
+        }
+
+        if (providerName == "rest-json")
+        {
+            return "VND";
+        }
+
+        if (MarketSymbolRouting.IsGlobalSymbol(symbol))
+        {
+            return "USD";
+        }
+
+        var normalizedCurrency = (currency ?? string.Empty).Trim().ToUpperInvariant();
+        if (!string.IsNullOrWhiteSpace(normalizedCurrency))
+        {
+            return normalizedCurrency;
+        }
+
+        return "VND";
+    }
+
     public static QuoteDto Map(
         string symbol,
         NormalizedQuote? latest,
@@ -18,7 +45,7 @@ internal static class QuoteDtoMapper
         return new QuoteDto
         {
             Symbol = symbol,
-            Currency = latest?.Currency ?? "VND",
+            Currency = ResolveCurrency(symbol, latest?.Currency, latest?.Provider),
             LastPrice = lastPrice,
             Bid = latest?.Bid,
             Ask = latest?.Ask,

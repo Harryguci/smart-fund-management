@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 from typing import Any
@@ -18,6 +19,18 @@ logger = logging.getLogger(__name__)
 
 def _safe_preview(text_value: str, limit: int = 240) -> str:
     return text_value[: limit - 3] + "..." if len(text_value) > limit else text_value
+
+
+def _format_json_preview(value: Any, limit: int = 600) -> str | None:
+    if value is None:
+        return None
+    try:
+        text_value = json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+    except TypeError:
+        text_value = str(value)
+    if not text_value:
+        return None
+    return _safe_preview(text_value, limit)
 
 
 def _format_currency(value: float | None) -> str:
@@ -231,6 +244,7 @@ def _build_fund_snapshot_context(snapshot: dict[str, Any], index: int) -> tuple[
             f"Realized profit/loss: {_format_currency(realized_pnl)}",
             f"Estimated current profit/loss indicator: {_format_currency(derived_profit_loss)}",
             f"Risk flags: {', '.join(risk_flags) if risk_flags else 'none'}",
+            f"Source metadata: {_format_json_preview(source_metadata) or 'n/a'}",
             "If realized/unrealized P/L is n/a, use the estimated current profit/loss indicator as a daily performance proxy only.",
         ]
     )
@@ -342,6 +356,8 @@ def _build_cohort_snapshot_context(snapshot: dict[str, Any], index: int) -> tupl
             f"Net fund flow: {_format_currency(float(snapshot.get('net_fund_flow')) if snapshot.get('net_fund_flow') is not None else None)}",
             f"Subscription count: {snapshot.get('subscription_count')}",
             f"Redemption count: {snapshot.get('redemption_count')}",
+            f"Compliance summary: {_format_json_preview(snapshot.get('compliance_summary_json')) or 'n/a'}",
+            f"Source metadata: {_format_json_preview(snapshot.get('source_metadata')) or 'n/a'}",
         ]
     )
 

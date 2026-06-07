@@ -213,6 +213,40 @@ async def test_query_fund_skips_etl_when_document_focus(monkeypatch: pytest.Monk
     assert len(sources) == 1
 
 
+@pytest.mark.anyio
+async def test_query_fund_requests_more_etl_snapshots_for_prompt(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(settings, "ETL_DATABASE_URL", "postgresql://example")
+    monkeypatch.setattr(rag_service, "ChunkRepository", _EmptyChunkRepository)
+
+    captured: dict[str, object] = {}
+
+    async def _fake_structured_context(**kwargs):
+        captured.update(kwargs)
+        return (["[Structured ETL]"], [{"sourceType": "structured"}])
+
+    async def _fake_embed_text(question: str):
+        return [0.1, 0.2, 0.3]
+
+    async def _fake_generate_answer(question, context_chunks, language="en", **kwargs):
+        assert "[Structured ETL]" in context_chunks[0]
+        return "ETL answer"
+
+    monkeypatch.setattr(rag_service, "build_structured_context", _fake_structured_context)
+    monkeypatch.setattr(rag_service, "embed_text", _fake_embed_text)
+    monkeypatch.setattr(rag_service, "generate_answer", _fake_generate_answer)
+
+    answer, _confidence, sources = await rag_service.query_fund(
+        fund_id="fund-a",
+        tenant_id="tenant-a",
+        question="What changed recently?",
+        session=object(),
+    )
+
+    assert answer == "ETL answer"
+    assert captured.get("max_snapshots") == 5
+    assert len(sources) == 1
+
+
 def test_is_document_focus_reads_context_flags():
     assert rag_service.is_document_focus({"focus": "documents"}) is True
     assert rag_service.is_document_focus({"documentOnly": True}) is True

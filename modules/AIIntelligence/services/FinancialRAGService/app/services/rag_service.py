@@ -281,7 +281,7 @@ async def query_fund(
             structured_context_chunks, structured_sources = await build_structured_context(
                 fund_id=fund_id,
                 tenant_id=tenant_id,
-                max_snapshots=3,
+                max_snapshots=5,
                 question=question,
             )
             all_context_chunks = structured_context_chunks + all_context_chunks

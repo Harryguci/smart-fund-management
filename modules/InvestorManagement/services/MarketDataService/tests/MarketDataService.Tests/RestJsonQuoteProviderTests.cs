@@ -18,8 +18,8 @@ public sealed class RestJsonQuoteProviderTests
     {
         var json = """
             [
-              { "symbol": "AAPL", "price": 123.45, "timestamp": "2026-03-05T12:00:00Z" },
-              { "symbol": "MSFT", "price": 456.78, "timestamp": "2026-03-05T12:00:01Z" }
+              { "symbol": "FPT", "price": 74800, "timestamp": "2026-03-05T12:00:00Z" },
+              { "symbol": "VIC", "price": 207900, "timestamp": "2026-03-05T12:00:01Z" }
             ]
             """;
 
@@ -38,11 +38,12 @@ public sealed class RestJsonQuoteProviderTests
             .Build();
 
         var provider = new RestJsonQuoteProvider(http, config, NullLogger<RestJsonQuoteProvider>.Instance);
-        var quotes = await provider.GetQuotesAsync(new[] { "AAPL", "MSFT" }, CancellationToken.None);
+        var quotes = await provider.GetQuotesAsync(new[] { "FPT", "VIC" }, CancellationToken.None);
 
         Assert.Equal(2, quotes.Count);
-        Assert.Contains(quotes, q => q.Symbol == "AAPL" && q.LastPrice == 123.45m);
-        Assert.Contains(quotes, q => q.Symbol == "MSFT" && q.LastPrice == 456.78m);
+        Assert.All(quotes, q => Assert.Equal("VND", q.Currency));
+        Assert.Contains(quotes, q => q.Symbol == "FPT" && q.LastPrice == 74800m);
+        Assert.Contains(quotes, q => q.Symbol == "VIC" && q.LastPrice == 207900m);
     }
 
     private sealed class StaticResponseHandler : HttpMessageHandler

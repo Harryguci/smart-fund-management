@@ -27,6 +27,9 @@ services:
       - STORAGE_BASE_PATH=/app/data/documents
     volumes:
       - rag-documents:/app/data/documents
+    networks:
+      - default
+      - sfms-network
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
       interval: 30s
@@ -38,3 +41,8 @@ services:
 volumes:
   rag-documents:
     driver: local
+
+networks:
+  sfms-network:
+    external: true
+    name: sfms-network

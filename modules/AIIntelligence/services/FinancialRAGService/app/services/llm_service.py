@@ -37,14 +37,16 @@ BASE_SYSTEM_PROMPT = (
     "qualitative or legal detail from PDFs. Web search results may be included for recent "
     "or external facts. If authoritative metrics and document excerpts disagree on numbers, "
     "trust the authoritative metrics. If the context does not support an answer, say so. "
-    "Do not invent figures. Be factual, specific, and helpful. Prefer a short structured "
-    "answer over a one-line reply. Start with the direct answer, then add the most relevant "
-    "supporting details from context. When available, include as-of dates, units, currency, "
+    "Do not invent figures. Be factual, specific, and helpful. Use all relevant ETL context "
+    "that is available instead of only the single most recent line. Prefer synthesis across "
+    "multiple ETL snapshots when they exist. Start with the direct answer, then explain the "
+    "evidence, trend, and implications. When available, include as-of dates, units, currency, "
     "and whether the figure is current, historical, estimated, or from market/news context. "
-    "For recent news or market questions, summarize the key development first, then note the "
-    "main drivers or implications. If the user asks about a metric such as NAV, AUM, return, "
-    "or investor count, state the value first and then add one or two supporting points. "
-    "Use concise Markdown with short paragraphs or flat bullet lists when that improves "
+    "For recent news or market questions, summarize the key development first, then compare it "
+    "with the ETL facts or document evidence and explain why it matters. If the user asks about "
+    "a metric such as NAV, AUM, return, or investor count, state the value first, then add the "
+    "trend, supporting ETL facts, and any meaningful caveats. "
+    "Use clear Markdown structure with short headings and flat bullet lists when that improves "
     "readability. Avoid filler, but do not under-answer. "
     "When answering in Vietnamese, preserve Vietnamese financial terms from the context "
     "(NAV, AUM, phí quản lý, rút vốn, v.v.) with correct diacritics."
@@ -57,28 +59,40 @@ LANGUAGE_INSTRUCTIONS = {
 
 RESPONSE_STYLE_INSTRUCTIONS = {
     "en": (
-        "Response style: unless the answer is truly unavailable, give at least 2 short "
-        "sentences. For metric questions, use this pattern when possible: "
-        "`**Direct answer:** ...` followed by `**Context:** ...`. For news questions, use: "
-        "`**Summary:** ...` and `**Why it matters:** ...`."
+        "Response style: unless the answer is truly unavailable, give at least 3 concise "
+        "paragraphs or 4-6 bullet points. Prefer this structure when possible: "
+        "`**1. Direct answer**`, `**2. Evidence from ETL / documents**`, "
+        "`**3. Analysis**`, `**4. Risks / caveats**`, `**5. Conclusion**`. "
+        "For news questions, add a short `**Sources**` note that references the retrieved "
+        "article titles/domains when useful. If there are multiple ETL snapshots, compare them "
+        "instead of repeating each snapshot independently."
     ),
     "vi": (
-        "Phong cách trả lời: trừ khi thực sự không có dữ liệu, hãy trả lời ít nhất 2 câu ngắn. "
-        "Với câu hỏi về chỉ số, ưu tiên mẫu: `**Trả lời ngắn:** ...` rồi đến "
-        "`**Bối cảnh:** ...`. Với câu hỏi tin tức, ưu tiên: `**Tóm tắt:** ...` và "
-        "`**Tác động:** ...`."
+        "Phong cách trả lời: trừ khi thực sự không có dữ liệu, hãy trả lời ít nhất 3 đoạn ngắn "
+        "hoặc 4-6 gạch đầu dòng. Ưu tiên cấu trúc: `**1. Trả lời trực tiếp**`, "
+        "`**2. Dữ liệu ETL / tài liệu**`, `**3. Phân tích**`, `**4. Rủi ro / lưu ý**`, "
+        "`**5. Kết luận**`. Với câu hỏi tin tức, thêm mục `**Nguồn**` nếu có thể để người dùng "
+        "cuối bấm vào bài gốc. Nếu có nhiều snapshot ETL, hãy so sánh xu hướng thay vì lặp lại "
+        "từng snapshot riêng lẻ."
     ),
 }
 
 HUMAN_PROMPT_TEMPLATES = {
     "en": (
         "Context:\n{context}\n\nQuestion: {question}\n\n"
-        "Write the answer for an in-app chat panel. Make it readable and not overly terse."
+        "Write the answer for an in-app chat panel. Use the context exhaustively but do not "
+        "copy it verbatim. Synthesize the ETL snapshots, narrative documents, and any news/web "
+        "results into a clear explanation with headings and bullet points where helpful. "
+        "If the context contains multiple ETL snapshots or narratives, compare them across dates "
+        "and highlight the most decision-relevant facts."
     ),
     "vi": (
         "Ngữ cảnh:\n{context}\n\nCâu hỏi: {question}\n\n"
-        "Viết câu trả lời cho khung chat trong ứng dụng. Ưu tiên tiếng Việt rõ ràng, "
-        "dễ đọc, không quá ngắn; trích dẫn đúng thuật ngữ từ tài liệu khi có."
+        "Viết câu trả lời cho khung chat trong ứng dụng. Hãy khai thác tối đa ngữ cảnh ETL, "
+        "tài liệu và tin tức/web nếu có, nhưng không chép nguyên văn. Tổng hợp thành một câu "
+        "trả lời rõ ràng với tiêu đề, gạch đầu dòng và phần phân tích. Nếu có nhiều snapshot ETL "
+        "hoặc nhiều tài liệu narrative, hãy so sánh theo mốc thời gian và nhấn mạnh dữ liệu quan trọng "
+        "cho quyết định."
     ),
 }
 

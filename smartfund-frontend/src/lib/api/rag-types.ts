@@ -14,7 +14,7 @@ export type FundRagSource = {
   snippet: string;
   score?: number;
   chunkId?: string;
-  sourceType?: "document" | "web";
+  sourceType?: "document" | "web" | "news";
   url?: string | null;
   displayUrl?: string | null;
   publishedAt?: string | null;

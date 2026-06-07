@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using MarketDataService.Api.Infrastructure;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 
@@ -130,6 +131,11 @@ namespace MarketDataService.Api.Realtime
                     return;
                 }
 
+                if (string.IsNullOrWhiteSpace(message.Currency))
+                {
+                    message.Currency = MarketSymbolRouting.IsGlobalSymbol(message.Symbol) ? "USD" : "VND";
+                }
+
                 // Get connections subscribed to this symbol
                 var connections = MarketQuoteHub.GetConnectionsForSymbol(message.Symbol);
                 
@@ -166,7 +172,7 @@ namespace MarketDataService.Api.Realtime
     public class QuoteUpdateMessage
     {
         public string Symbol { get; set; } = string.Empty;
-        public string Currency { get; set; } = "USD";
+        public string Currency { get; set; } = string.Empty;
         public decimal LastPrice { get; set; }
         public decimal? Bid { get; set; }
         public decimal? Ask { get; set; }

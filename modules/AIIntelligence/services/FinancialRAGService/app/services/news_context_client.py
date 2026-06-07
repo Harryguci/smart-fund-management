@@ -7,11 +7,12 @@ import logging
 import re
 import unicodedata
 from typing import Any, Optional
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import httpx
 
 from app.core.config import settings
+from app.services.instrument_resolver import resolve_instrument_symbols
 from app.services.market_context_client import extract_candidate_symbols
 
 logger = logging.getLogger(__name__)
@@ -93,7 +94,7 @@ def should_fetch_news_context(question: str, query_context: Optional[dict[str, A
     entities, themes = extract_news_entity_filters(question)
     if entities or themes:
         return True
-    return bool(extract_candidate_symbols(question, query_context))
+    return bool(resolve_instrument_symbols(question, query_context) or extract_candidate_symbols(question, query_context))
 
 
 def _format_article(article: dict[str, Any], index: int) -> str:
@@ -118,30 +119,59 @@ def _format_article(article: dict[str, Any], index: int) -> str:
     )
 
 
+def _display_domain(link: str | None) -> str | None:
+    if not link:
+        return None
+    parsed = urlparse(link)
+    return parsed.netloc or link
+
+
+def _build_article_source(article: dict[str, Any], index: int) -> dict[str, Any]:
+    url = article.get("url") or None
+    published_at = article.get("published_at") or article.get("crawled_at")
+    summary = article.get("summary") or article.get("content") or article.get("title") or ""
+    if len(summary) > 500:
+        summary = summary[:497] + "..."
+    return {
+        "documentId": str(article.get("id") or url or f"news-{index}"),
+        "title": str(article.get("title") or "Untitled"),
+        "page": index,
+        "snippet": str(summary),
+        "score": round(max(0.0, 1.0 - (index - 1) * 0.05), 4),
+        "chunkId": None,
+        "sourceType": "news",
+        "url": url,
+        "displayUrl": _display_domain(url) or str(article.get("source") or url or "news"),
+        "publishedAt": str(published_at) if published_at is not None else None,
+    }
+
+
 async def fetch_news_context_texts(
     question: str,
     authorization: Optional[str],
     *,
     query_context: Optional[dict[str, Any]] = None,
     limit_per_symbol: int = 5,
-) -> list[str]:
-    """Fetch latest system news articles for symbols mentioned in the question or UI context."""
+) -> tuple[list[str], list[dict[str, Any]]]:
+    """Fetch latest system news articles and return both prompt text and source metadata."""
     base = (settings.NEWS_CRAWLER_API_BASE_URL or "").strip().rstrip("/")
     if not base:
-        return []
+        return [], []
     if not authorization or not authorization.lower().startswith("bearer "):
-        return []
+        return [], []
     if not should_fetch_news_context(question, query_context):
-        return []
+        return [], []
 
     symbols = extract_candidate_symbols(question, query_context)
     entities, themes = extract_news_entity_filters(question)
     if not symbols and not entities and not themes:
-        return []
+        return [], []
 
     timeout = httpx.Timeout(settings.NEWS_CRAWLER_API_TIMEOUT_SECONDS)
     contexts: list[str] = []
+    sources: list[dict[str, Any]] = []
     seen_articles: set[str] = set()
+    seen_source_keys: set[str] = set()
 
     async with httpx.AsyncClient(timeout=timeout) as client:
         for symbol in symbols:
@@ -154,18 +184,23 @@ async def fetch_news_context_texts(
             if not isinstance(items, list) or not items:
                 continue
 
-            article_blocks = [
-                _format_article(article, idx)
-                for idx, article in enumerate(
-                    (
-                        item for item in items
-                        if isinstance(item, dict) and _mark_article_seen(item, seen_articles)
-                    ),
-                    start=1,
-                )
+            selected_articles = [
+                item
+                for item in items
+                if isinstance(item, dict) and _mark_article_seen(item, seen_articles)
             ]
-            if not article_blocks:
+            if not selected_articles:
                 continue
+
+            article_blocks: list[str] = []
+            for idx, article in enumerate(selected_articles, start=1):
+                article_blocks.append(_format_article(article, idx))
+                source = _build_article_source(article, idx)
+                source_key = str(source.get("url") or source.get("documentId"))
+                if source_key in seen_source_keys:
+                    continue
+                seen_source_keys.add(source_key)
+                sources.append(source)
 
             contexts.append(
                 "\n\n".join(
@@ -181,17 +216,21 @@ async def fetch_news_context_texts(
             items = payload.get("items") if isinstance(payload, dict) else None
             if not isinstance(items, list) or not items:
                 continue
-            article_blocks = [
-                _format_article(article, idx)
-                for idx, article in enumerate(
-                    (
-                        item for item in items
-                        if isinstance(item, dict) and _mark_article_seen(item, seen_articles)
-                    ),
-                    start=1,
-                )
+            selected_articles = [
+                item
+                for item in items
+                if isinstance(item, dict) and _mark_article_seen(item, seen_articles)
             ]
-            if article_blocks:
+            if selected_articles:
+                article_blocks = []
+                for idx, article in enumerate(selected_articles, start=1):
+                    article_blocks.append(_format_article(article, idx))
+                    source = _build_article_source(article, idx)
+                    source_key = str(source.get("url") or source.get("documentId"))
+                    if source_key in seen_source_keys:
+                        continue
+                    seen_source_keys.add(source_key)
+                    sources.append(source)
                 contexts.append("\n\n".join([f"### Latest system news for entity {entity}"] + article_blocks))
 
         for theme in themes:
@@ -202,20 +241,24 @@ async def fetch_news_context_texts(
             items = payload.get("items") if isinstance(payload, dict) else None
             if not isinstance(items, list) or not items:
                 continue
-            article_blocks = [
-                _format_article(article, idx)
-                for idx, article in enumerate(
-                    (
-                        item for item in items
-                        if isinstance(item, dict) and _mark_article_seen(item, seen_articles)
-                    ),
-                    start=1,
-                )
+            selected_articles = [
+                item
+                for item in items
+                if isinstance(item, dict) and _mark_article_seen(item, seen_articles)
             ]
-            if article_blocks:
+            if selected_articles:
+                article_blocks = []
+                for idx, article in enumerate(selected_articles, start=1):
+                    article_blocks.append(_format_article(article, idx))
+                    source = _build_article_source(article, idx)
+                    source_key = str(source.get("url") or source.get("documentId"))
+                    if source_key in seen_source_keys:
+                        continue
+                    seen_source_keys.add(source_key)
+                    sources.append(source)
                 contexts.append("\n\n".join([f"### Latest system news for theme {theme}"] + article_blocks))
 
-    return contexts
+    return contexts, sources
 
 
 async def _fetch_article_list(

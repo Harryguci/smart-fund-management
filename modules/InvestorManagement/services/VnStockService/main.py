@@ -218,6 +218,7 @@ def fetch_vn_quotes(symbols: list[str]) -> list[dict]:
                 {
                     "symbol": sym,
                     "price": price_val,
+                    "currency": "VND",
                     "timestamp": parse_vnstock_time(row.get("time")),
                 }
             )
@@ -259,6 +260,7 @@ def fetch_vn_index_quotes(symbols: list[str]) -> list[dict]:
                 {
                     "symbol": sym,
                     "price": price_val,
+                    "currency": "VND",
                     "timestamp": parse_vnstock_time(time_val),
                 }
             )
@@ -368,6 +370,7 @@ async def fetch_yfinance_quotes(symbols: list[str]) -> list[dict]:
                 {
                     "symbol": original_symbol,
                     "price": close_price,
+                    "currency": "USD",
                     "timestamp": timestamp,
                 }
             )
@@ -381,12 +384,13 @@ async def fetch_yfinance_quotes(symbols: list[str]) -> list[dict]:
     logger.warning("yfinance returned no global quotes; using synthetic fallback values")
     now = datetime.now()
     return [
-        {
-            "symbol": original_symbol,
-            "price": fallback_price(original_symbol),
-            "timestamp": now.strftime("%Y-%m-%dT00:00:00Z"),
-        }
-        for original_symbol in symbol_mapping.values()
+                {
+                    "symbol": original_symbol,
+                    "price": fallback_price(original_symbol),
+                    "currency": "USD",
+                    "timestamp": now.strftime("%Y-%m-%dT00:00:00Z"),
+                }
+            for original_symbol in symbol_mapping.values()
     ]
 
 

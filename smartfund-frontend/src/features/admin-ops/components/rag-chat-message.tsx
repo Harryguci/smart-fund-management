@@ -14,6 +14,8 @@ export function RagChatMessage({ message }: RagChatMessageProps) {
   const isUser = message.role === "user";
   const [sourcesOpen, setSourcesOpen] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
+  const isExternalSource = (sourceType?: string) =>
+    sourceType === "web" || sourceType === "news";
 
   const handleCopy = async () => {
     try {
@@ -256,7 +258,7 @@ export function RagChatMessage({ message }: RagChatMessageProps) {
                         </span>
                       )}
                       <span className="text-[8px] font-bold text-[var(--mg-text-muted)] uppercase ml-2 flex-shrink-0">
-                        {source.sourceType === "web"
+                        {isExternalSource(source.sourceType)
                           ? source.displayUrl || source.url || "WEB"
                           : `PAGE ${source.page}`}
                         {source.score != null

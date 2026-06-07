@@ -62,7 +62,7 @@ internal sealed class MarketDataPollingService
             var normalized = new NormalizedQuote
             {
                 Symbol = q.Symbol.ToUpperInvariant(),
-                Currency = string.IsNullOrWhiteSpace(q.Currency) ? "USD" : q.Currency,
+                Currency = QuoteDtoMapper.ResolveCurrency(q.Symbol, q.Currency, _provider.ProviderName),
                 LastPrice = q.LastPrice,
                 Bid = q.Bid,
                 Ask = q.Ask,

@@ -18,6 +18,7 @@ from app.services.fund_facts_client import (
     format_client_context_dict,
 )
 from app.services.investor_holdings_context_client import fetch_investor_holdings_context_text
+from app.services.instrument_resolver import format_instrument_resolution_context
 from app.services.market_context_client import fetch_market_context_texts
 from app.services.etl_news_context_client import fetch_etl_news_context_texts
 from app.services.news_context_client import fetch_news_context_texts
@@ -63,6 +64,24 @@ def _normalize_source_item(source) -> dict:
     }
 
 
+def _merge_sources(*source_groups: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    merged: list[dict[str, Any]] = []
+    seen_keys: set[str] = set()
+    for group in source_groups:
+        for source in group:
+            key = str(
+                source.get("url")
+                or source.get("displayUrl")
+                or source.get("documentId")
+                or source.get("title")
+            )
+            if key in seen_keys:
+                continue
+            seen_keys.add(key)
+            merged.append(source)
+    return merged
+
+
 async def execute_fund_query(
     *,
     fund_id: str,
@@ -100,7 +119,12 @@ async def execute_fund_query(
     question_date = extract_date_from_question(question_text)
     document_focus = effective_document_focus(body.context, question_text)
     extra_context_sections: list[str] = []
+    extra_sources: list[dict[str, Any]] = []
     fund_facts_text = None
+
+    instrument_resolution_text = format_instrument_resolution_context(question_text, body.context)
+    if instrument_resolution_text:
+        extra_context_sections.append(instrument_resolution_text)
 
     if document_focus:
         if body.context:
@@ -180,12 +204,12 @@ async def execute_fund_query(
                 authorization and authorization.lower().startswith("bearer ")
             )
             if audience == "guest" or not has_bearer:
-                news_contexts = await fetch_etl_news_context_texts(
+                news_contexts, news_sources = await fetch_etl_news_context_texts(
                     question_text,
                     query_context=body.context,
                 )
             else:
-                news_contexts = await fetch_news_context_texts(
+                news_contexts, news_sources = await fetch_news_context_texts(
                     question_text,
                     authorization,
                     query_context=body.context,
@@ -193,10 +217,13 @@ async def execute_fund_query(
         except Exception as exc:
             logger.warning("Failed to fetch news context for %s: %s", fund_id, exc, exc_info=True)
             news_contexts = []
+            news_sources = []
         if news_contexts:
             extra_context_sections.append(
                 "### Latest system news from NewsCrawlerService\n" + "\n\n".join(news_contexts)
             )
+        if news_sources:
+            extra_sources.extend(news_sources)
 
         if body.context:
             extra_context_sections.insert(
@@ -241,9 +268,9 @@ async def execute_fund_query(
             investor_user_id=investor_user_id,
             document_focus=document_focus,
         )
+    merged_sources = _merge_sources(extra_sources, [_normalize_source_item(src) for src in sources])
     latency_ms = (time.perf_counter() - started) * 1000
 
-    normalized_sources = [_normalize_source_item(src) for src in sources]
     response = RagAnswerResponse(
         answer=answer,
         confidence=round(confidence, 2),
@@ -263,7 +290,7 @@ async def execute_fund_query(
                 displayUrl=source.get("displayUrl"),
                 publishedAt=source.get("publishedAt"),
             )
-            for source in normalized_sources
+            for source in merged_sources
         ],
     )
 
@@ -304,8 +331,8 @@ async def execute_fund_query(
                     }
                     for src in response.sources
                 ],
-            language=response_language,
-        )
+                language=response_language,
+            )
     except Exception as exc:
         logger.warning("Failed to persist RAG query log: %s", exc, exc_info=True)
 

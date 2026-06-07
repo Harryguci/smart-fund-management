@@ -19,4 +19,4 @@ async def test_fetch_etl_news_returns_empty_without_etl_db(monkeypatch: pytest.M
 
     monkeypatch.setattr(config_module.settings, "ETL_DATABASE_URL", None)
     result = await client.fetch_etl_news_context_texts("Latest news about VNINDEX")
-    assert result == []
+    assert result == ([], [])

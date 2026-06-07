@@ -113,6 +113,11 @@ internal static class DatabaseInitializer
             alter table market_data.market_quotes add column if not exists provider text not null default 'unknown';
             alter table market_data.market_quotes add column if not exists provider_ts_utc timestamptz null;
             alter table market_data.market_quotes add column if not exists sequence bigint null;
+
+            update market_data.market_quotes
+            set currency = 'VND'
+            where provider = 'rest-json'
+              and (currency is null or upper(currency) <> 'VND');
             """;
 
 

@@ -63,7 +63,7 @@ internal sealed class QuoteEnrichmentService
                     var normalized = new NormalizedQuote
                     {
                         Symbol = NormalizeSymbol(quote.Symbol),
-                        Currency = string.IsNullOrWhiteSpace(quote.Currency) ? "USD" : quote.Currency,
+                        Currency = QuoteDtoMapper.ResolveCurrency(quote.Symbol, quote.Currency, provider.ProviderName),
                         LastPrice = quote.LastPrice,
                         Bid = quote.Bid,
                         Ask = quote.Ask,

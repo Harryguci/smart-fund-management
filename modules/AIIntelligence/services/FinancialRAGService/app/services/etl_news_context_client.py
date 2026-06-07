@@ -66,6 +66,35 @@ def _format_etl_article(row: dict[str, Any], index: int) -> str:
     )
 
 
+def _display_domain(link: str | None) -> str | None:
+    if not link:
+        return None
+    from urllib.parse import urlparse
+
+    parsed = urlparse(link)
+    return parsed.netloc or link
+
+
+def _build_etl_article_source(row: dict[str, Any], index: int) -> dict[str, Any]:
+    url = row.get("url") or None
+    published_at = row.get("published_at") or row.get("crawled_at")
+    summary = row.get("summary") or row.get("content") or row.get("title") or ""
+    if len(summary) > 500:
+        summary = summary[:497] + "..."
+    return {
+        "documentId": str(url or row.get("title") or f"etl-news-{index}"),
+        "title": str(row.get("title") or "Untitled"),
+        "page": index,
+        "snippet": str(summary),
+        "score": round(max(0.0, 1.0 - (index - 1) * 0.05), 4),
+        "chunkId": None,
+        "sourceType": "news",
+        "url": url,
+        "displayUrl": _display_domain(url) or str(row.get("source") or url or "news"),
+        "publishedAt": str(published_at) if published_at is not None else None,
+    }
+
+
 def _collect_search_terms(
     question: str,
     query_context: Optional[dict[str, Any]],
@@ -155,23 +184,25 @@ async def fetch_etl_news_context_texts(
     *,
     query_context: Optional[dict[str, Any]] = None,
     limit_per_group: int = 5,
-) -> list[str]:
+) -> tuple[list[str], list[dict[str, Any]]]:
     """Load recent news articles from SmartFund_ETL for anonymous guest RAG."""
     if not settings.ETL_DATABASE_URL:
-        return []
+        return [], []
     if not should_fetch_news_context(question, query_context):
-        return []
+        return [], []
 
     session_factory = get_etl_session_local()
     if session_factory is None:
-        return []
+        return [], []
 
     groups = _collect_search_terms(question, query_context)
     if not groups:
-        return []
+        return [], []
 
     contexts: list[str] = []
+    sources: list[dict[str, Any]] = []
     seen_urls: set[str] = set()
+    seen_source_keys: set[str] = set()
 
     try:
         async with session_factory() as session:
@@ -189,6 +220,12 @@ async def fetch_etl_news_context_texts(
                     if url:
                         seen_urls.add(url)
                     article_blocks.append(_format_etl_article(row, index))
+                    source = _build_etl_article_source(row, index)
+                    source_key = str(source.get("url") or source.get("documentId"))
+                    if source_key in seen_source_keys:
+                        continue
+                    seen_source_keys.add(source_key)
+                    sources.append(source)
 
                 if article_blocks:
                     contexts.append(
@@ -198,6 +235,6 @@ async def fetch_etl_news_context_texts(
                     )
     except Exception as exc:
         logger.warning("Failed to load ETL news context: %s", exc, exc_info=True)
-        return []
+        return [], []
 
-    return contexts
+    return contexts, sources

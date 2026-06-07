@@ -5,13 +5,13 @@ namespace MarketDataService.Tests;
 
 public class QuoteDtoMapperTests
 {
-    private static NormalizedQuote Q(string symbol, decimal price, DateTimeOffset ts) => new()
+    private static NormalizedQuote Q(string symbol, decimal price, DateTimeOffset ts, string provider = "test", string currency = "USD") => new()
     {
         Symbol = symbol,
-        Currency = "USD",
+        Currency = currency,
         LastPrice = price,
         TsUtc = ts,
-        Provider = "test"
+        Provider = provider
     };
 
     [Fact]
@@ -32,12 +32,22 @@ public class QuoteDtoMapperTests
     }
 
     [Fact]
+    public void Map_RestJsonProvider_NormalizesCurrencyToVnd()
+    {
+        var latest = Q("FPT", 74800m, DateTimeOffset.UtcNow, provider: "rest-json", currency: "USD");
+
+        var dto = QuoteDtoMapper.Map("FPT", latest, prior: null, overridePrice: null);
+
+        Assert.Equal("VND", dto.Currency);
+    }
+
+    [Fact]
     public void Map_WithOverride_UsesOverrideForLastAndChange()
     {
         var t2 = DateTimeOffset.UtcNow;
         var t1 = t2.AddMinutes(-5);
-        var latest = Q("BTC", 100m, t2);
-        var prior = Q("BTC", 100m, t1);
+        var latest = Q("BTC", 100m, t2, provider: "alphavantage");
+        var prior = Q("BTC", 100m, t1, provider: "alphavantage");
 
         var dto = QuoteDtoMapper.Map("BTC", latest, prior, 102m);
 

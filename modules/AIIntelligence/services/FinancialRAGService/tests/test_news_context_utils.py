@@ -9,6 +9,10 @@ def test_should_fetch_news_context_for_symbol_only_question():
     assert should_fetch_news_context("Thông tin về cổ phiếu FPT") is True
 
 
+def test_should_fetch_news_context_for_company_name_question():
+    assert should_fetch_news_context("Tin tức mới nhất về Vingroup") is True
+
+
 def test_should_not_fetch_news_context_for_empty_question():
     assert should_fetch_news_context("") is False
 

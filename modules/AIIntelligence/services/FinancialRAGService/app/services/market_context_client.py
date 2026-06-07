@@ -11,6 +11,7 @@ from urllib.parse import quote
 import httpx
 
 from app.core.config import settings
+from app.services.instrument_resolver import resolve_instrument_symbols
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +33,11 @@ def extract_candidate_symbols(question: str, query_context: Optional[dict[str, A
     """Extract likely market symbols from question/UI context."""
     symbols: list[str] = []
     seen: set[str] = set()
+
+    for symbol in resolve_instrument_symbols(question, query_context):
+        if symbol and symbol not in seen:
+            seen.add(symbol)
+            symbols.append(symbol)
 
     for match in _SYMBOL_PATTERN.findall(question or ""):
         normalized = match.strip().upper()

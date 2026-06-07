@@ -169,6 +169,9 @@ internal sealed class RestJsonQuoteProvider : IStockQuoteProvider
 
             if (!TryGetString(item, symbolField, out var symbol)) continue;
             if (!TryGetDecimal(item, priceField, out var price)) continue;
+            var currency = TryGetString(item, "currency", out var rawCurrency)
+                ? rawCurrency.Trim().ToUpperInvariant()
+                : "VND";
 
             DateTimeOffset? providerTsUtc = null;
             if (TryGetString(item, timestampField, out var tsString))
@@ -179,7 +182,8 @@ internal sealed class RestJsonQuoteProvider : IStockQuoteProvider
             results.Add(new ProviderQuote(
                 Symbol: symbol.ToUpperInvariant(),
                 LastPrice: price,
-                ProviderTsUtc: providerTsUtc));
+                ProviderTsUtc: providerTsUtc,
+                Currency: string.IsNullOrWhiteSpace(currency) ? "VND" : currency));
         }
 
         return results;
