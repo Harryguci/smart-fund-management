@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from datetime import datetime
 from typing import Optional, Dict, Any, List
@@ -49,6 +50,8 @@ class AnalysisAgentService:
             symbol=symbol,
             include_confidence=True,
             force_refresh=False,
+            skip_sarima=settings.ANALYSIS_SKIP_SARIMA,
+            persist_forecast=False,
         )
         tiers = multi.tiers
 
@@ -77,10 +80,11 @@ class AnalysisAgentService:
                     p.model_dump() if hasattr(p, "model_dump") else dict(p)
                     for p in fc.points
                 ]
-                chart_path = render_forecast_chart(
-                    symbol=symbol,
-                    current_price=float(fc.current_price or 0),
-                    forecast_points=points,
+                chart_path = await asyncio.to_thread(
+                    render_forecast_chart,
+                    symbol,
+                    float(fc.current_price or 0),
+                    points,
                 )
                 if chart_path:
                     chart_paths_by_tier[tier_name] = chart_path
@@ -91,7 +95,9 @@ class AnalysisAgentService:
                     forecast_points=points,
                 )
 
-            compare_path, compare_data = render_compare_chart(symbol, tiers)
+            compare_path, compare_data = await asyncio.to_thread(
+                render_compare_chart, symbol, tiers
+            )
             if compare_path:
                 all_chart_paths.append(compare_path)
 
@@ -159,6 +165,7 @@ class AnalysisAgentService:
         except Exception as e:
             logger.error("Failed to create AI report for %s: %s", symbol, e, exc_info=True)
             try:
+                await self.repo.session.rollback()
                 await self.repo.save_analysis_report(
                     symbol=symbol,
                     content="",

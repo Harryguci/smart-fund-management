@@ -58,9 +58,14 @@ services:
       ServiceAddresses__EkycService: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}
       ServiceAddresses__FinancialRagService: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}
       ServiceAddresses__PriceForecastingService: ${LOCAL_AI_TUNNEL_URL:-https://delectably-primaeval-maxwell.ngrok-free.dev}
-      # YARP: allow long RAG queries (retrieval + LLM) through ngrok without 502 Bad Gateway
+      # YARP/Kestrel: long AI ops (RAG, sentiment explain, report/DOCX) through ngrok tunnel
       Kestrel__Limits__KeepAliveTimeout: ${GATEWAY_KEEP_ALIVE_TIMEOUT:-01:00:00}
-      ReverseProxy__Clusters__financial-rag-service-cluster__HttpRequest__ActivityTimeout: ${RAG_PROXY_ACTIVITY_TIMEOUT:-01:00:00}
+      ReverseProxy__Clusters__financial-rag-service-cluster__HttpRequest__ActivityTimeout: ${AI_PROXY_ACTIVITY_TIMEOUT:-01:00:00}
+      ReverseProxy__Clusters__sentiment-analysis-service-cluster__HttpRequest__ActivityTimeout: ${AI_PROXY_ACTIVITY_TIMEOUT:-01:00:00}
+      ReverseProxy__Clusters__predictive-analytics-service-cluster__HttpRequest__ActivityTimeout: ${AI_PROXY_ACTIVITY_TIMEOUT:-01:00:00}
+      ReverseProxy__Clusters__price-forecasting-service-cluster__HttpRequest__ActivityTimeout: ${AI_PROXY_ACTIVITY_TIMEOUT:-01:00:00}
+      ReverseProxy__Clusters__etl-pipeline-service-cluster__HttpRequest__ActivityTimeout: ${AI_PROXY_ACTIVITY_TIMEOUT:-01:00:00}
+      ReverseProxy__Clusters__ekyc-service-cluster__HttpRequest__ActivityTimeout: ${AI_PROXY_ACTIVITY_TIMEOUT:-01:00:00}
       # YARP cluster upstreams (Investor Management on IM VPS)
       ReverseProxy__Clusters__identity-service-cluster__Destinations__identity-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:44301/
       ReverseProxy__Clusters__investor-profile-service-cluster__Destinations__investor-profile-service__Address: http://${IM_VPS_HOST:-157.245.48.34}:44302/

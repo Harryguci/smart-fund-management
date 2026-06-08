@@ -10,7 +10,7 @@ Mô-đun này cung cấp:
 import asyncio
 import logging
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Any, Optional
 
 from app.core.config import settings
 from app.db.session import feature_store_session_maker
@@ -59,15 +59,14 @@ async def run_scheduled_analysis_reports():
                     symbols[:5]
                 )
                 
-                service = AnalysisAgentService(repo)
                 results = {"completed": 0, "failed": 0, "skipped": 0}
-                
+
                 for symbol in symbols:
                     try:
                         logger.debug("Đang tạo báo cáo phân tích theo lịch cho %s", symbol)
-                        report = await service.generate_report_for_symbol(
+                        report = await _generate_report_for_symbol_isolated(
                             symbol,
-                            force_regenerate=False
+                            force_regenerate=False,
                         )
                         if report:
                             if report.status == "completed":
@@ -106,6 +105,24 @@ async def run_scheduled_analysis_reports():
             await asyncio.sleep(300)  # Chờ 5 phút trước khi thử lại nếu lỗi
 
 
+async def _generate_report_for_symbol_isolated(
+    symbol: str,
+    force_regenerate: bool,
+) -> Optional[Any]:
+    """Run report generation in its own DB session so one failure does not poison the batch."""
+    async with feature_store_session_maker() as session:
+        repo = FeatureStoreRepository(session)
+        service = AnalysisAgentService(repo)
+        try:
+            return await service.generate_report_for_symbol(
+                symbol,
+                force_regenerate=force_regenerate,
+            )
+        except Exception:
+            await session.rollback()
+            raise
+
+
 async def generate_reports_for_symbols(
     symbols: list[str],
     force_regenerate: bool = False
@@ -121,37 +138,37 @@ async def generate_reports_for_symbols(
         Dict với bản tóm tắt kết quả
     """
     results = {"completed": 0, "failed": 0, "skipped": 0, "total": len(symbols)}
-    
-    async with feature_store_session_maker() as session:
-        repo = FeatureStoreRepository(session)
-        
-        # Chuyển ["*"] thành toàn bộ mã đang hoạt động
-        if symbols == ["*"] or symbols == "*":
-            symbols = await fetch_active_symbols()
-            if not symbols:
-                symbols = ["AAPL", "VNINDEX"]
-        
-        service = AnalysisAgentService(repo)
-        
-        for symbol in symbols:
-            try:
-                report = await service.generate_report_for_symbol(
-                    symbol,
-                    force_regenerate=force_regenerate
-                )
-                if report:
-                    if report.status == "completed":
-                        results["completed"] += 1
-                    elif report.status == "failed":
-                        results["failed"] += 1
-                    else:
-                        results["skipped"] += 1
+
+    if symbols == ["*"] or symbols == "*":
+        symbols = await fetch_active_symbols()
+        if not symbols:
+            symbols = ["AAPL", "VNINDEX"]
+
+    for symbol in symbols:
+        try:
+            report = await _generate_report_for_symbol_isolated(
+                symbol,
+                force_regenerate=force_regenerate,
+            )
+            if report:
+                if report.status == "completed":
+                    results["completed"] += 1
+                elif report.status == "failed":
+                    results["failed"] += 1
                 else:
                     results["skipped"] += 1
-            except Exception as e:
-                logger.error("Không thể tạo báo cáo cho %s: %s", symbol, e)
-                results["failed"] += 1
-        
-        results["total"] = len(symbols)
-    
+            else:
+                results["skipped"] += 1
+        except Exception as e:
+            logger.error("Không thể tạo báo cáo cho %s: %s", symbol, e, exc_info=True)
+            results["failed"] += 1
+
+    results["total"] = len(symbols)
+    logger.info(
+        "Hoàn tất trigger báo cáo phân tích: completed=%d failed=%d skipped=%d total=%d",
+        results["completed"],
+        results["failed"],
+        results["skipped"],
+        results["total"],
+    )
     return results

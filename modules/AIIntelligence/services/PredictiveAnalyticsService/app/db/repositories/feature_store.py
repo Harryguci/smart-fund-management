@@ -114,7 +114,7 @@ class FeatureStoreRepository:
             select(AnalysisReport)
             .where(AnalysisReport.symbol == symbol.upper())
             .where(AnalysisReport.status == "completed")
-            .order_by(desc(AnalysisReport.generated_at))
+            .order_by(desc(AnalysisReport.id))
             .limit(1)
         )
         result = await self.session.execute(stmt)

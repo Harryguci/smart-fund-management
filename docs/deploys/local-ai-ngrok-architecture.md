@@ -104,6 +104,34 @@ curl -H "ngrok-skip-browser-warning: true" \
   https://YOUR.ngrok-free.dev/api/sentiment/v1/public/health
 ```
 
+## Timeouts (504 / 499 troubleshooting)
+
+Long AI calls (sentiment `/explain`, predictive report/DOCX) traverse **five** hops. Every layer must allow ≥ 30 minutes or you see **504** at the browser and **499** in local tunnel nginx (client/ngrok closed when an upstream layer timed out first).
+
+| Layer | Config | Default before fix |
+|-------|--------|---------------------|
+| Browser / frontend | `AI_REQUEST_TIMEOUT_MS` = 30 min | OK |
+| **VPS nginx** `smartfund.ddns.net` | `proxy_read_timeout` on `location /api/` | **60s → 504** |
+| VPS `api-gateway` YARP | `ActivityTimeout` per AI cluster | RAG only; sentiment default ~100s |
+| Local tunnel nginx | `local-ai-tunnel/nginx/nginx.conf` | 3600s OK |
+| Local `sub-gateway` YARP | `sub-gateway/appsettings.json` | RAG only; others default ~100s |
+
+After pulling repo changes:
+
+```bash
+# VPS — reload nginx (see docs/deploys/nginx-smartfund-https.conf)
+sudo nginx -t && sudo systemctl reload nginx
+
+# VPS — recreate gateway
+cd /root/sfms-gateway
+docker compose -f docker-compose.gateway.yml up -d --no-build --force-recreate api-gateway
+
+# Local — rebuild sub-gateway if appsettings changed
+docker compose --env-file .env.local-ai-tunnel -f docker-compose.local-ai-tunnel.yml up -d --build sub-gateway
+```
+
+**HTTP 499** in `sfms-local-ai-nginx` logs is usually a *symptom*: ngrok disconnected because VPS nginx or gateway gave up waiting—not a bug in local nginx itself.
+
 ## Files
 
 | Path | Purpose |
@@ -111,5 +139,6 @@ curl -H "ngrok-skip-browser-warning: true" \
 | `sub-gateway/` | YARP reverse proxy (AI + Ekyc routes only) |
 | `local-ai-tunnel/nginx/nginx.conf` | Nginx → sub-gateway + ngrok headers |
 | `docker-compose.local-ai-tunnel.yml` | sub-gateway + nginx + ngrok |
+| `docs/deploys/nginx-smartfund-https.conf` | VPS edge nginx (must set `/api/` proxy timeouts) |
 | `modules/.../EkycService/docker-compose.local.yml` | Ekyc on local network |
 | `etc/scripts/start-local-ai-stack.ps1` | Start all local AI composes |

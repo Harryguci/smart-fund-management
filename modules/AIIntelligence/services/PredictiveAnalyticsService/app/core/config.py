@@ -71,6 +71,8 @@ class Settings(BaseSettings):
     REPORTS_DIR: str = "./reports"  # Directory to store .docx report files
     ANALYSIS_SCHEDULE_ENABLED: bool = True  # Master toggle for scheduled analysis
     ANALYSIS_SCHEDULE_CRON: str = "0 6 * * 1-5"  # Default: weekdays at 6AM
+    # SARIMA grid search can run 10–30+ min/symbol; skip for report generation.
+    ANALYSIS_SKIP_SARIMA: bool = True
 
     class Config:
         env_file = ".env"

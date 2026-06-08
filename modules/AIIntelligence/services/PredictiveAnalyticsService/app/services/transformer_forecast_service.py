@@ -69,6 +69,8 @@ class TransformerForecastService:
         include_confidence: bool = True,
         force_refresh: bool = False,
         bearer_token: Optional[str] = None,
+        skip_sarima: bool = False,
+        persist_forecast: bool = True,
     ) -> PriceForecastResponse:
         """Generate price forecast using the best available model for the horizon tier."""
         sym_upper = symbol.upper()
@@ -131,7 +133,7 @@ class TransformerForecastService:
             except Exception as e:
                 logger.error("Boosting inference error for %s: %s", sym_upper, e, exc_info=True)
 
-        if selection.model_type in ("transformer-tft", "boosting", "sarima"):
+        if not skip_sarima and selection.model_type in ("transformer-tft", "boosting", "sarima"):
             try:
                 result = await self.sarima_service.get_price_forecast(
                     symbol=sym_upper,
@@ -155,6 +157,7 @@ class TransformerForecastService:
             include_confidence=include_confidence,
             force_refresh=force_refresh,
             bearer_token=bearer_token,
+            persist_forecast=persist_forecast,
         )
 
     async def get_multi_horizon_forecast(
@@ -163,6 +166,8 @@ class TransformerForecastService:
         include_confidence: bool = True,
         force_refresh: bool = False,
         bearer_token: Optional[str] = None,
+        skip_sarima: bool = False,
+        persist_forecast: bool = True,
     ):
         """Generate forecasts for short, medium, and long tiers."""
         return await gather_multi_horizon_forecasts(
@@ -171,6 +176,8 @@ class TransformerForecastService:
             include_confidence=include_confidence,
             force_refresh=force_refresh,
             bearer_token=bearer_token,
+            skip_sarima=skip_sarima,
+            persist_forecast=persist_forecast,
         )
 
     async def _try_tft_forecast(

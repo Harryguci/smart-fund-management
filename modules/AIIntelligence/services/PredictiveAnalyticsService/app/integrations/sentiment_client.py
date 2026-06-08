@@ -10,8 +10,8 @@ class SentimentClient:
         self.base_url = settings.SENTIMENT_ANALYSIS_SERVICE_URL.rstrip("/")
 
     async def get_ticker_sentiment(self, ticker: str) -> Optional[Dict[str, Any]]:
-        """Get aggregated sentiment for a ticker."""
-        url = f"{self.base_url}/sentiment/ticker/{ticker}"
+        """Get aggregated sentiment for a ticker (service-to-service, no JWT)."""
+        url = f"{self.base_url}/internal/sentiment/ticker/{ticker}"
         try:
             async with httpx.AsyncClient() as client:
                 response = await client.get(url, timeout=10.0)
@@ -23,8 +23,8 @@ class SentimentClient:
         return None
 
     async def get_ticker_news(self, ticker: str, limit: int = 5) -> List[Dict[str, Any]]:
-        """Get recent news with sentiment for a ticker."""
-        url = f"{self.base_url}/sentiment/news/{ticker}"
+        """Get recent news with sentiment for a ticker (service-to-service, no JWT)."""
+        url = f"{self.base_url}/sentiment/public/news/{ticker}"
         try:
             async with httpx.AsyncClient() as client:
                 params = {"limit": limit}

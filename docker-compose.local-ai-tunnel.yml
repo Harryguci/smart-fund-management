@@ -25,6 +25,13 @@ services:
       Jwt__Authority: ${JWT_AUTHORITY:-http://smartfund.ddns.net:5000}
       Jwt__Audience: SmartFundManagementSystemApplication
       Cors__AllowedOrigins: "${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://smartfund.ddns.net:3000,http://smartfund.ddns.net:5000}"
+      # Match local nginx (3600s) and VPS gateway — sentiment explain / report / DOCX can run 5–30+ min
+      ReverseProxy__Clusters__sentiment-analysis-service-cluster__HttpRequest__ActivityTimeout: ${AI_PROXY_ACTIVITY_TIMEOUT:-01:00:00}
+      ReverseProxy__Clusters__predictive-analytics-service-cluster__HttpRequest__ActivityTimeout: ${AI_PROXY_ACTIVITY_TIMEOUT:-01:00:00}
+      ReverseProxy__Clusters__price-forecasting-service-cluster__HttpRequest__ActivityTimeout: ${AI_PROXY_ACTIVITY_TIMEOUT:-01:00:00}
+      ReverseProxy__Clusters__financial-rag-service-cluster__HttpRequest__ActivityTimeout: ${AI_PROXY_ACTIVITY_TIMEOUT:-01:00:00}
+      ReverseProxy__Clusters__etl-pipeline-service-cluster__HttpRequest__ActivityTimeout: ${AI_PROXY_ACTIVITY_TIMEOUT:-01:00:00}
+      ReverseProxy__Clusters__ekyc-service-cluster__HttpRequest__ActivityTimeout: ${AI_PROXY_ACTIVITY_TIMEOUT:-01:00:00}
       ReverseProxy__Clusters__ekyc-service-cluster__Destinations__ekyc-service__Address: ${EKYC_UPSTREAM:-http://host.docker.internal:5130}/
       ReverseProxy__Clusters__sentiment-analysis-service-cluster__Destinations__sentiment-analysis-service__Address: ${SENTIMENT_UPSTREAM:-http://sfms-sentiment-api:8000}/
       # PredictiveAnalyticsService runs in Docker on sfms-network, so route directly to the container.

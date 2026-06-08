@@ -159,6 +159,8 @@ async def gather_multi_horizon_forecasts(
     include_confidence: bool = True,
     force_refresh: bool = False,
     bearer_token: Optional[str] = None,
+    skip_sarima: bool = False,
+    persist_forecast: bool = True,
 ) -> MultiHorizonForecastResponse:
     """Run forecasts for all tiers in parallel."""
     tasks = [
@@ -169,10 +171,17 @@ async def gather_multi_horizon_forecasts(
             include_confidence=include_confidence,
             force_refresh=force_refresh,
             bearer_token=bearer_token,
+            skip_sarima=skip_sarima,
+            persist_forecast=persist_forecast,
         )
         for tier in all_tiers()
     ]
-    results = await asyncio.gather(*tasks, return_exceptions=True)
+    if persist_forecast:
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+    else:
+        results = []
+        for task in tasks:
+            results.append(await task)
 
     tiers_map: Dict[str, PriceForecastResponse] = {}
     for tier, result in zip(all_tiers(), results):

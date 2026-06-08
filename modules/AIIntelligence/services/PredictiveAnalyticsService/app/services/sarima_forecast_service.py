@@ -4,6 +4,7 @@ Provides PriceForecastService-compatible interface using SARIMA models
 with automatic order selection and prediction intervals.
 """
 
+import asyncio
 import logging
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional
@@ -93,13 +94,14 @@ class SarimaForecastService:
         if force_refresh:
             invalidate_sarima_cache(symbol=sym_upper)
 
-        # 4. Generate SARIMA forecast
+        # 4. Generate SARIMA forecast (CPU-heavy grid search — must not block the event loop)
         try:
-            forecast = generate_sarima_forecast(
-                close_prices=close_prices,
-                symbol=sym_upper,
-                horizon_days=horizon_days,
-                use_cache=not force_refresh,
+            forecast = await asyncio.to_thread(
+                generate_sarima_forecast,
+                close_prices,
+                sym_upper,
+                horizon_days,
+                not force_refresh,
             )
         except Exception as e:
             logger.error("SARIMA forecast failed for %s: %s", sym_upper, e, exc_info=True)
@@ -130,11 +132,12 @@ class SarimaForecastService:
             sym_upper, order, seasonal_order, horizon_days, len(closes),
         )
 
-        chart_path = render_forecast_chart(
-            symbol=sym_upper,
-            current_price=current_price,
-            forecast_points=points_data,
-            historical_prices=historical_prices,
+        chart_path = await asyncio.to_thread(
+            render_forecast_chart,
+            sym_upper,
+            current_price,
+            points_data,
+            historical_prices,
         )
 
         return PriceForecastResponse(

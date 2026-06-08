@@ -39,6 +39,7 @@ class PriceForecastService:
         include_confidence: bool = True,
         force_refresh: bool = False,
         bearer_token: Optional[str] = None,
+        persist_forecast: bool = True,
     ) -> PriceForecastResponse:
         """
         Generate or fetch price forecast for a symbol.
@@ -150,17 +151,18 @@ class PriceForecastService:
             ),
         )
 
-        # 8. Persist to DB
-        await self.repository.save_forecast(
-            symbol=symbol,
-            generated_at=generated_at,
-            horizon_days=horizon_days,
-            forecast_tier=horizon_tier,
-            model_version="statistical-v1.1",
-            current_price=current_price,
-            forecast_data=forecast_points,
-            confidence_level=settings.CONFIDENCE_LEVEL
-        )
+        # 8. Persist to DB (skip during parallel analysis report generation)
+        if persist_forecast:
+            await self.repository.save_forecast(
+                symbol=symbol,
+                generated_at=generated_at,
+                horizon_days=horizon_days,
+                forecast_tier=horizon_tier,
+                model_version="statistical-v1.1",
+                current_price=current_price,
+                forecast_data=forecast_points,
+                confidence_level=settings.CONFIDENCE_LEVEL,
+            )
 
         return self._attach_visuals(response, symbol, historical_prices)
 
