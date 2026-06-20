@@ -1,0 +1,7 @@
+# Template for git-filter-repo --replace-text (one literal:old==>new per line).
+# History was scrubbed before open-source; keep this as documentation only.
+# Do NOT commit real secret values here.
+#
+# Example:
+# literal:YOUR_OLD_DEEPSEEK_KEY==>REDACTED_DEEPSEEK_KEY
+# literal:YOUR_OLD_GEMINI_KEY==>REDACTED_GEMINI_KEY
