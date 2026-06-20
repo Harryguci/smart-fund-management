@@ -25,6 +25,7 @@ services:
       Registration__InternalApiKey: ${REGISTRATION_INTERNAL_API_KEY:-REDACTED_INTERNAL_API_KEY}
       RemoteServices__Identity__BaseUrl: ${IDENTITY_SERVICE_BASE_URL:-http://157.245.48.34:44301}
       FaceLogin__AssertionSigningKey: ${FACE_LOGIN_ASSERTION_SIGNING_KEY:-sfms-face-login-assertion-key-change-in-production-2026}
+      Luxand__MatchingThreshold: "0.7"
     networks:
       - sfms-network
 

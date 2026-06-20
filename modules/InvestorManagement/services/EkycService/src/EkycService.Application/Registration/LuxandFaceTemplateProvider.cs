@@ -10,8 +10,6 @@ public class LuxandFaceTemplateProvider : IFaceTemplateProvider, IFaceVerificati
     private readonly LuxandSdkInitializer _initializer;
     private readonly LuxandSettings _settings;
     private readonly ILogger<LuxandFaceTemplateProvider> _logger;
-    private float? _threshold;
-
     public LuxandFaceTemplateProvider(
         LuxandSdkInitializer initializer,
         Microsoft.Extensions.Options.IOptions<LuxandSettings> settings,
@@ -60,19 +58,7 @@ public class LuxandFaceTemplateProvider : IFaceTemplateProvider, IFaceVerificati
         return MatchTemplates(referenceTemplate, liveTemplate);
     }
 
-    public float GetMatchingThreshold()
-    {
-        if (_threshold.HasValue)
-        {
-            return _threshold.Value;
-        }
-
-        _initializer.EnsureInitialized();
-        var threshold = 0f;
-        var result = FSDK.GetMatchingThresholdAtFAR(_settings.FARThreshold, ref threshold);
-        _threshold = result == FSDK.FSDKE_OK ? threshold : 0.5f;
-        return _threshold.Value;
-    }
+    public float GetMatchingThreshold() => _settings.MatchingThreshold;
 
     private float MatchTemplates(byte[] template1, byte[] template2)
     {
